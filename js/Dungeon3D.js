@@ -213,6 +213,7 @@ class Dungeon3D {
         const waxMat = new BABYLON.StandardMaterial('candle-wax', this.scene);
         waxMat.diffuseColor = World3D.hexColor3(0xd9cdb0);
         waxMat.emissiveColor = World3D.hexColor3(0x3a2a14);
+        waxMat.maxSimultaneousLights = 6;   // fill + candles + the Seal + the (dark) sun reach it
         wax.material = waxMat;
         const flame = BABYLON.MeshBuilder.CreateSphere('candle-flame', { diameter: 4, segments: 8 }, this.scene);
         flame.scaling.y = 2.2;

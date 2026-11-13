@@ -145,6 +145,8 @@ class DuelView {
         const src = name === 'clash' ? 'assets/sounds/clash_sword.mp3'
             : name === 'hit' ? 'assets/sounds/hit_sword.mp3'
             : name === 'strike' ? 'assets/sounds/strike_sword.mp3'
+            : name === 'chain' ? 'assets/sounds/chain.wav'
+            : name === 'potion' ? 'assets/sounds/potion.wav'
             : 'assets/sounds/step_stone.mp3';
         try { Sound3D.play(src); } catch (e) { /* no audio — the duel goes on */ }
     }

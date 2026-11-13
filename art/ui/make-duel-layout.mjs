@@ -1,4 +1,4 @@
-// art/ui/make-duel-layout.mjs — writes js/UILayout.js with the duel HUD (M01 gym) through the
+// art/ui/make-duel-layout.mjs — writes js/UILayout.js with the duel HUD (M01–M02 gym) through the
 // editor's own saveUI, so the file is exactly what the UI tab writes. Run once:
 //   node art/ui/make-duel-layout.mjs
 // After that the layout belongs to the editor (editor.bat -> UI tab): move and restyle there.
@@ -37,7 +37,7 @@ const elements = [
   t('poseName', 'posePanel', 'top-center', 0, 8, '«Оружие над головой»', 22, { color: '#f0dcb4' }),
   t('poseHint', 'posePanel', 'top-center', 0, 42, 'Две тени — одна из них настоящая', 14, { color: '#bfae90' }),
   Object.assign(bar('timerBar', 'posePanel', 20, 66, 420, { value: 1, color: '#e0a35a', fill: '#3a2f28', border: '', radius: 2, alpha: 1, visible: 1 }), { h: 6 }),
-  t('gymHint', '', 'top-center', 0, 104, 'ГИМ M01 · W/A/D блок · S уклон · F толчок · I присмотреться · Пробел — пауза · R заново · 1 гоблин · 2 Гнилец · G серия · H тени (отладка) · Tab настройки · O оверлей', 11, { color: '#8a7c6a' }),
+  t('gymHint', '', 'top-center', 0, 104, 'ГИМ M02 · W/A/D блок · S уклон · F толчок · I присмотреться · Пробел сумка и пауза · Q зелье · C или клик по цепи · X отступить · Enter добивание · R заново · 1/2 враг · G серия · Tab настройки', 11, { color: '#8a7c6a' }),
   // «Присмотреться» plate: which attack the shadow is and where to defend (PT-02)
   p('inspectPlate', '', 'top-center', 0, 128, 380, 70, { border: '#e0a35a', alpha: 0.94, visible: 0 }),
   t('inspectName', 'inspectPlate', 'top-center', 0, 8, 'Рубящий Верх', 22, { color: '#f0dcb4' }),
@@ -61,22 +61,32 @@ const elements = [
   b('resBlockRight', 'choicePanel', 'bottom-center', 0, 52, 130, 48, 'Блок →'),
   b('resDodge', 'choicePanel', 'bottom-center', 140, 52, 130, 48, 'Уклон · 3'),
   b('resShove', 'choicePanel', 'bottom-center', 280, 52, 130, 48, 'Толчок · −10'),
-  // «Быстрое действие»: for now an active pause (the timer stops, choices stay open); quick
-  // items and scrolls come later (PT-03). It took the place of «Клинч!» — the timer resolves the turn.
-  b('quick', 'choicePanel', 'bottom-right', 24, 40, 220, 72, 'Быстрое действие', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   // Opportunity turn
   p('oppPanel', '', 'bottom-center', 0, 0, 0, 160, { stretch: 'h', fill: '', border: '', alpha: 1, visible: 0 }),
   t('oppHint', 'oppPanel', 'bottom-center', 0, 120, 'Враг сбит с равновесия — атаки не будет', 16, { color: '#f0dcb4' }),
   b('finisher', 'oppPanel', 'bottom-center', 0, 52, 320, 56, 'Добивание · 30 HP', { fontSize: 20, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  // «Быстрое действие» (PT-03, M02): an active pause that opens the bag — the healing potion and
+  // the retreat. On the root, not in choicePanel: the opportunity turn needs it too.
+  b('quick', '', 'bottom-right', 24, 40, 220, 72, 'Быстрое действие', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  p('bagPanel', '', 'bottom-right', 24, 124, 300, 184, { border: '#e0a35a', alpha: 0.95, visible: 0 }),
+  t('bagTitle', 'bagPanel', 'top-center', 0, 10, 'Быстрое действие · время стоит', 15, { color: '#f0dcb4' }),
+  b('bagPotion', 'bagPanel', 'top-center', 0, 42, 272, 56, 'Зелье · +5 HP × 3 хода · 2'),
+  b('bagRetreat', 'bagPanel', 'top-center', 0, 108, 272, 56, 'Отступить · без удара'),
+  // «Рвануть цепь»: what the chain in the room does, shown while the cursor is on it (M02).
+  p('envLabel', '', 'top-right', 40, 392, 320, 66, { border: '#e0a35a', alpha: 0.92, visible: 0 }),
+  t('envTitle', 'envLabel', 'top-center', 0, 8, 'Рвануть цепь', 17, { color: '#f0dcb4' }),
+  t('envText', 'envLabel', 'top-center', 0, 38, '−16 Ст. врагу · вместо удара · раз за бой', 12, { color: '#e0a35a' }),
   // Hero (bottom-left)
-  p('heroPanel', '', 'bottom-left', 16, 16, 260, 100),
+  p('heroPanel', '', 'bottom-left', 16, 16, 260, 118),
   t('heroTitle', 'heroPanel', 'top-left', 12, 8, 'Ключник', 16),
   bar('heroHp', 'heroPanel', 12, 36, 150, HP),
   t('heroHpText', 'heroPanel', 'top-left', 170, 33, 'HP 100 / 100', 12, { color: '#c9b89a' }),
   bar('heroPosture', 'heroPanel', 12, 58, 150, POSTURE),
   t('heroPostureText', 'heroPanel', 'top-left', 170, 55, 'Ст. 50 / 50', 12, { color: '#aab6c0' }),
   t('heroCharges', 'heroPanel', 'top-left', 12, 77, 'Заряды уклона: 3', 12, { color: '#d8c8a8' }),
-  t('sealLine', '', 'bottom-left', 16, 128, '', 14, { color: '#c9a07a' }),
+  t('heroPotions', 'heroPanel', 'top-left', 12, 96, 'Зелья: 2', 12, { color: '#d8c8a8' }),
+  // The Seal's line: above the hero panel and the answer hints, where it collides with no button.
+  t('sealLine', '', 'bottom-left', 16, 180, '', 14, { color: '#c9a07a' }),
   // Result
   p('resultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('resultPanel', 'resultDim', 'middle-center', 0, 0, 480, 230, { alpha: 1 }),

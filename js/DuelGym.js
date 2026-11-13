@@ -1,15 +1,18 @@
-// DuelGym.js — the M01 gym (studioigor phase 6): one room, one enemy, the duel in production
-// code (Duel.js rules, DuelView, the HUD from UILayout.js) plus gym scaffolding: restart, enemy
-// presets, a gauntlet, slow motion, a tuning panel (Tab) and a debug overlay (O).
-// The turn after PT-03: read the pose, pick a response (it can be changed); the decision timer
-// resolves the turn with the picked response — none picked: no defence. «Присмотреться» costs
-// a charge (and the own strike), shows the attack on a plate and lights the right answer.
-// «Быстрое действие» is an active pause for now (quick items and scrolls come later).
+// DuelGym.js — the M01–M02 gym (studioigor phase 6): one room, one enemy, the duel in production
+// code (Duel.js rules, DuelView, Chain3D, the HUD from UILayout.js) plus gym scaffolding: restart,
+// enemy presets, a gauntlet, slow motion, a tuning panel (Tab) and a debug overlay (O).
+// The turn (M01 after PT-03): read the pose, pick a response (it can be changed); the decision
+// timer resolves the turn with the picked response — none picked: no defence. «Присмотреться»
+// costs a charge (and the own strike), shows the attack on a plate and lights the right answer.
+// M02: «Быстрое действие» is an active pause that opens the bag — the healing potion (portions
+// over 3 turns, keeps the strike) and «Отступить» (survive this attack, then step out; «Вернуться»
+// continues the same duel). The lamp on a chain hangs in the room: click it — «Рвануть цепь».
 // The tuning panel and the overlay are debug DOM, not game HUD (the HUD is UILayout.js only).
 // Keys (physical codes): W/A/D — block top/left/right, S — dodge, F — shove, I — inspect,
-// Space — «Быстрое действие» (pause; on an opportunity turn — the finisher), Enter — finisher,
-// R — restart, 1 — goblin, 2 — rotter, G — a gauntlet of 4 goblins without rest,
-// H — attack shadows (debug, off), T — slow motion ×0.25, Tab — tuning, P — copy tuning, O — overlay.
+// Space — «Быстрое действие» (the bag and the pause), Q — potion, C — the chain, X — retreat,
+// Enter — finisher, R — restart, 1 — goblin, 2 — rotter, G — a gauntlet of 4 goblins without
+// rest, H — attack shadows (debug, off), T — slow motion ×0.25, Tab — tuning, P — copy tuning,
+// O — overlay.
 
 /** Response ids on the HUD: button, highlight panel, the response itself, the label.
  *  @type {[string, string, { kind: string, sector?: string }, string][]} */
@@ -30,15 +33,22 @@ class DuelGym {
     constructor(app, level, opts) {
         this.dungeon = app.dungeon;
         this.hero = app.hero;
+        this.cell = level.duel;
         this.view = new DuelView(this.dungeon, this.hero, level.duel);
         this.view.shadowsOn = false;   // PT-03: the pose alone tells the attack
+        const chainDef = (level.env || []).find(e => e.kind === 'chain') || null;
+        this.chain = chainDef ? new Chain3D(this.dungeon, chainDef, this.chainHit('goblin')) : null;
         this.seed = (opts.seed >>> 0) || 1;
         /** @type {any} */
         this.s = null;
         /** @type {{ kind: string, sector?: string } | null} */
         this.response = null;
         this.busy = false;
-        this.paused = false;
+        this.paused = false;            // the bag is open and the decision timer stands
+        this.outside = false;           // the hero stepped out of the room (a retreat)
+        this.chainHover = false;
+        this.healShown = 0;             // HP of the last heal, flashed next to the HP bar
+        this.healT = 0;
         /** @type {{ t: number, fn: () => void }[]} */
         this.timeline = [];
         this.clock = 0;
@@ -46,22 +56,28 @@ class DuelGym {
         this.gauntlet = 0;
         this.timeLeft = 0;          // s of the decision timer; real time, not slowed by T
         this.shownSec = -1;
-        this.stats = { duels: 0, won: 0, lost: 0, turns: 0, timeouts: 0 };
+        this.stats = { duels: 0, won: 0, lost: 0, turns: 0, timeouts: 0, potions: 0, chains: 0, retreats: 0 };
         /** @type {HTMLDivElement | null} */
         this.panel = null;
         /** @type {HTMLDivElement | null} */
         this.overlay = null;
         this.bindUI();
         this.bindKeys();
-        this.hero.setAdvance(typeof DUEL_CAMERA_ADVANCE !== 'undefined' ? DUEL_CAMERA_ADVANCE : 180,
-            typeof DUEL_CAMERA_PITCH_DEG !== 'undefined' ? DUEL_CAMERA_PITCH_DEG : 18);
+        this.bindPointer();
         this.start('goblin');
     }
 
     // --- Duel flow -------------------------------------------------------------
 
     start(enemyId, carry) {
-        this.s = Duel.start(enemyId, { seed: this.seed, hero: carry });
+        if (this.outside) { this.outside = false; this.hero.command('forward'); }
+        this.hero.setAdvance(typeof DUEL_CAMERA_ADVANCE !== 'undefined' ? DUEL_CAMERA_ADVANCE : 180,
+            typeof DUEL_CAMERA_PITCH_DEG !== 'undefined' ? DUEL_CAMERA_PITCH_DEG : 18);
+        if (this.chain) {
+            this.chain.hit = this.chainHit(enemyId);
+            if (this.chain.state !== 'hang') this.chain.reset();
+        }
+        this.s = Duel.start(enemyId, { seed: this.seed, hero: carry, env: { chain: this.chain ? 1 : 0 } });
         this.view.spawn(enemyId);
         this.view.setPose(this.s.poseId, 0);
         this.response = null;
@@ -69,7 +85,8 @@ class DuelGym {
         this.paused = false;
         this.timeline = [];
         this.show('resultDim', false);
-        this.seal(enemyId === 'rotter' ? 'Первый ход учебный: Гнилец бьёт сверху.' : '');
+        this.seal(enemyId === 'rotter' ? 'Первый ход учебный: Гнилец бьёт сверху.'
+            : this.chain && this.stats.chains === 0 ? DUEL_SEAL_LINES.lamp : '');
         this.resetTimer();
         this.refresh();
     }
@@ -83,6 +100,13 @@ class DuelGym {
     resetTimer() {
         this.timeLeft = Duel.params().decisionSec;
         this.shownSec = -1;
+    }
+
+    // Where the falling lamp strikes (the enemy's shoulder on the lamp's side, by its height) and
+    // where it lies after: behind and right of the enemy, on floor the HUD does not cover.
+    chainHit(enemyId) {
+        const c = this.dungeon.cellCenter(this.cell.i, this.cell.j);
+        return { x: c.x + 14, y: c.y + 6, h: (enemyId === 'rotter' ? 1.3 : 1) * 100, restX: c.x + 78, restY: c.y - 70 };
     }
 
     // A response can be picked and changed until the timer runs out (also during the pause).
@@ -105,13 +129,120 @@ class DuelGym {
         this.refresh();
     }
 
-    // «Быстрое действие»: an active pause for now.
+    // «Быстрое действие»: the active pause and the bag (also on an opportunity turn, without a timer).
     quick() {
-        if (this.s.phase === 'opportunity') { this.finish(); return; }
-        if (this.busy || this.s.phase !== 'choose') return;
+        const s = this.s;
+        if (this.busy || (s.phase !== 'choose' && s.phase !== 'opportunity')) return;
         this.paused = !this.paused;
-        this.seal(this.paused ? 'Пауза: время стоит, можно подумать.' : '');
+        this.seal(this.paused ? (s.phase === 'choose' ? 'Пауза: время стоит. В сумке — зелье и отход.' : 'Сумка открыта.') : '');
         this.refresh();
+    }
+
+    // The healing potion: the first portion at once, the next ones at the start of the next turns.
+    drink() {
+        const s = this.s;
+        if (this.busy) return;
+        const can = Duel.canDrink(s);
+        if (!can.ok) { this.seal('Зелье: ' + can.reason + '.'); return; }
+        const ev = Duel.drink(s);
+        this.stats.potions++;
+        this.view.sound('potion');
+        this.healFlash(ev[0].hp);
+        this.seal(DUEL_SEAL_LINES.potion);
+        this.refresh();
+    }
+
+    // «Рвануть цепь»: the lamp falls onto the enemy. Broke its Posture — the attack is cancelled
+    // and the turn ends right after the impact; otherwise the turn goes on without the own strike.
+    pullChain() {
+        const s = this.s;
+        if (!this.chain || this.busy) return;
+        const can = Duel.canChain(s);
+        if (!can.ok) { this.seal('Цепь: ' + can.reason + '.'); return; }
+        const ev = Duel.pullChain(s);
+        const chainEv = ev.find(e => e.type === 'chain');
+        const broke = ev.some(e => e.type === 'attackCancelled');
+        const won = ev.some(e => e.type === 'victory');
+        const tick = ev.find(e => e.type === 'potionTick');
+        this.stats.chains++;
+        this.paused = false;
+        this.busy = true;
+        this.setChainHover(false);
+        this.show('bagPanel', false);
+        this.show('quick', false);
+        if (broke) { this.show('choicePanel', false); this.show('inspectPlate', false); this.response = null; }
+        this.seal('');
+        this.text('poseHint', 'Рванули цепь!');
+        this.view.sound('chain');
+        this.chain.onImpact = () => {
+            this.view.impact(0.5, 10, '');
+            this.view.figure.hit();
+            this.refreshNumbers(tick ? -tick.hp : 0);
+            this.text('poseHint', 'Лампа на враге: −' + chainEv.posture + ' Ст.' + (broke ? ' — атака сорвана!' : ''));
+        };
+        this.chain.drop();
+        const I = Chain3D.IMPACT_SEC;
+        if (broke) {
+            this.at(I + 0.25, () => { this.view.setPose(won ? 'dead' : 'stagger', 0.3); this.seal(won ? '' : DUEL_SEAL_LINES.chainBreak); });
+            this.at(I + 1.0, () => { this.endBeat(); if (tick) this.healFlash(tick.hp); });
+        } else {
+            this.at(I + 0.35, () => { this.busy = false; this.seal(DUEL_SEAL_LINES.chain); this.refresh(); });
+        }
+    }
+
+    // «Отступить»: a normal turn — marks the turn (click again to cancel); the opportunity turn — at once.
+    retreat() {
+        const s = this.s;
+        if (this.busy) return;
+        const can = Duel.canRetreat(s);
+        if (!can.ok) { this.seal('Отступить нельзя: ' + can.reason + '.'); return; }
+        const ev = Duel.retreat(s);
+        if (ev.some(e => e.type === 'retreat')) { this.leaveRoom(); return; }
+        this.seal(s.action === 'retreat' ? DUEL_SEAL_LINES.retreat : 'Отступление отменено: удар снова ваш.');
+        this.refresh();
+    }
+
+    // The hero steps back into the corridor; the duel waits as it is.
+    leaveRoom() {
+        this.busy = true;
+        this.paused = false;
+        for (const id of ['choicePanel', 'oppPanel', 'bagPanel', 'quick', 'inspectPlate', 'timerBar']) this.show(id, false);
+        this.text('poseHint', 'Отход');
+        this.hero.setAdvance(0, 0);
+        this.hero.command('back');
+        this.view.sound('step');
+        this.outside = true;
+        this.stats.retreats++;
+        this.at(0.6, () => this.showRetreat());
+    }
+
+    showRetreat() {
+        const s = this.s, e = s.enemy, h = s.hero;
+        this.text('resultTitle', 'Отступили');
+        this.text('resultText', DUEL_ENEMIES[s.enemyId].name + ' ждёт: HP ' + e.hp + ' / ' + e.hpMax + ' · Ст. ' + e.posture + ' / ' + e.postureMax);
+        this.text('resultSeal', 'У вас: HP ' + h.hp + ' · Ст. ' + h.posture + ' · заряды ' + h.charges + ' · зелья ' + h.potions);
+        this.text('resultRestart', 'Вернуться');
+        this.text('resultSwitch', 'Новая дуэль');
+        this.show('resultDim', true);
+        this.publish();
+    }
+
+    // «Вернуться»: a step forward, and the same duel goes on with the next turn.
+    comeBack() {
+        this.show('resultDim', false);
+        this.busy = true;
+        this.outside = false;
+        this.hero.command('forward');
+        this.view.sound('step');
+        this.at(0.4, () => {
+            this.hero.setAdvance(typeof DUEL_CAMERA_ADVANCE !== 'undefined' ? DUEL_CAMERA_ADVANCE : 180,
+                typeof DUEL_CAMERA_PITCH_DEG !== 'undefined' ? DUEL_CAMERA_PITCH_DEG : 18);
+            const ev = Duel.resume(this.s);
+            const tick = ev.find(e => e.type === 'potionTick');
+            this.seal(DUEL_SEAL_LINES.back);
+            this.endBeat();
+            if (tick) this.healFlash(tick.hp);
+        });
     }
 
     // The timer ran out: the picked response is resolved; none picked — no defence.
@@ -139,23 +270,31 @@ class DuelGym {
         const s = this.s;
         if (this.busy || s.phase !== 'opportunity') return;
         const ev = Duel.finisher(s);
+        const tick = ev.find(e => e.type === 'potionTick');
         this.stats.turns++;
         this.busy = true;
+        this.paused = false;
         this.show('oppPanel', false);
+        this.show('bagPanel', false);
+        this.show('quick', false);
         const fig = this.view.figure;
-        this.at(0.05, () => { this.view.impact(0.3, 3, 'strike'); fig.hit(); this.refreshNumbers(); });
+        this.at(0.05, () => { this.view.impact(0.3, 3, 'strike'); fig.hit(); this.refreshNumbers(tick ? -tick.hp : 0); });
         if (ev.some(e => e.type === 'victory')) this.at(0.35, () => this.view.setPose('dead', 0.5));
-        this.at(0.9, () => this.endBeat());
+        this.at(0.9, () => { this.endBeat(); if (tick) this.healFlash(tick.hp); });
     }
 
     // The clash on screen: the attack, the impact (numbers update), the hero's strike, the result.
+    // A potion portion of the next turn shows only when that turn begins.
     playClash(ev, attackId, r) {
         const fig = this.view.figure;
         const clash = ev.find(e => e.type === 'clash');
+        const tick = ev.find(e => e.type === 'potionTick');
+        const lag = tick ? -tick.hp : 0;
         if (r.kind !== 'none') this.seal('');
         this.busy = true;
-        this.show('choicePanel', false);
-        this.show('inspectPlate', false);
+        this.paused = false;
+        for (const id of ['choicePanel', 'inspectPlate', 'bagPanel', 'quick']) this.show(id, false);
+        this.setChainHover(false);
         this.view.clearShadows();
         this.text('poseHint', DUEL_ATTACKS[attackId].name + '!');
         this.at(0, () => fig.attack(attackId));
@@ -164,20 +303,21 @@ class DuelGym {
             else if (r.kind === 'dodge') this.view.impact(0, 0, 'step');
             else this.view.impact(0.25, 2, 'clash');
             this.text('poseHint', DUEL_ATTACKS[attackId].name + ' против «' + Duel.responseName(r) + '» — ' + this.describe(clash));
-            this.refreshNumbers();
+            this.refreshNumbers(lag);
         });
-        if (ev.some(e => e.type === 'strike')) this.at(0.5, () => { this.view.impact(0.12, 0, 'strike'); fig.hit(); this.refreshNumbers(); });
+        if (ev.some(e => e.type === 'strike')) this.at(0.5, () => { this.view.impact(0.12, 0, 'strike'); fig.hit(); this.refreshNumbers(lag); });
         if (ev.some(e => e.type === 'heroStagger')) this.at(0.55, () => this.seal(DUEL_SEAL_LINES.stagger));
         if (ev.some(e => e.type === 'enemyStagger')) this.at(0.65, () => { this.view.setPose('stagger', 0.3); this.seal(DUEL_SEAL_LINES.opportunity); });
         if (ev.some(e => e.type === 'victory')) this.at(0.65, () => this.view.setPose('dead', 0.5));
         if (ev.some(e => e.type === 'death')) this.at(0.3, () => this.view.impact(1, 14, 'hit'));
-        this.at(1.2, () => this.endBeat());
+        this.at(1.2, () => { this.endBeat(); if (tick) this.healFlash(tick.hp); });
     }
 
     endBeat() {
         this.busy = false;
         const s = this.s;
         if (s.phase === 'won' || s.phase === 'lost') { this.showResult(); return; }
+        if (s.phase === 'retreated') { this.leaveRoom(); return; }
         this.view.setPose(s.phase === 'opportunity' ? 'stagger' : s.poseId, 0.3);
         this.resetTimer();
         this.refresh();
@@ -189,23 +329,24 @@ class DuelGym {
         if (won) this.stats.won++; else this.stats.lost++;
         this.text('resultTitle', won ? 'Победа' : 'Гибель');
         this.text('resultText', 'Ходов: ' + s.turn + ' · HP ' + s.hero.hp + ' / ' + s.hero.hpMax +
-            ' · Ст. ' + s.hero.posture + ' / ' + s.hero.postureMax + ' · зарядов осталось ' + s.hero.charges);
+            ' · Ст. ' + s.hero.posture + ' / ' + s.hero.postureMax + ' · заряды ' + s.hero.charges + ' · зелья ' + s.hero.potions);
         this.text('resultSeal', 'Печать: ' + (won ? DUEL_SEAL_LINES.win : DUEL_SEAL_LINES.death));
         this.seal('');
         const next = won && this.gauntlet > 1;
         this.text('resultRestart', next ? 'Следующий (' + (this.gauntlet - 1) + ')' : 'Ещё дуэль');
-        this.show('choicePanel', false);
-        this.show('oppPanel', false);
+        this.text('resultSwitch', 'Сменить врага');
+        for (const id of ['choicePanel', 'oppPanel', 'bagPanel', 'quick']) this.show(id, false);
         this.show('resultDim', true);
         this.publish();
     }
 
     onResultRestart() {
         const s = this.s;
+        if (s.phase === 'retreated') { this.comeBack(); return; }
         if (s.phase === 'won' && this.gauntlet > 1) {
-            const left = this.gauntlet - 1;
+            const left = this.gauntlet - 1, h = s.hero;
             this.seed++;
-            this.start('goblin', { hp: s.hero.hp, posture: s.hero.posture });
+            this.start('goblin', { hp: h.hp, posture: h.posture, potions: h.potions, courses: h.courses });
             this.gauntlet = left;
             this.seal('Серия: без отдыха, осталось гоблинов — ' + this.gauntlet + '.');
             return;
@@ -213,11 +354,16 @@ class DuelGym {
         this.restart();
     }
 
+    onResultSwitch() {
+        if (this.s.phase === 'retreated') { this.restart(); return; }
+        this.restart(this.s.enemyId === 'goblin' ? 'rotter' : 'goblin');
+    }
+
     startGauntlet() {
         this.seed++;
         this.gauntlet = 4;
         this.start('goblin');
-        this.seal('Серия из 4 гоблинов: HP и Стойкость не восстанавливаются, заряды — да.');
+        this.seal('Серия из 4 гоблинов: HP, Стойкость и зелья не восстанавливаются, заряды — да.');
     }
 
     // The answers that take the least HP, then the least Posture, of what is available now.
@@ -229,23 +375,64 @@ class DuelGym {
         return ok.filter(r => score(r) === min);
     }
 
+    // --- The chain under the cursor ------------------------------------------------
+
+    bindPointer() {
+        const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
+        if (!canvas || !this.chain) return;
+        this.canvas = canvas;
+        canvas.addEventListener('pointermove', (e) => {
+            if (this.panel || this.outside) { this.setChainHover(false); return; }
+            this.setChainHover(this.chain.pick(e.offsetX, e.offsetY));
+        });
+        canvas.addEventListener('pointerleave', () => this.setChainHover(false));
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.button === 0 && this.chainHover) this.pullChain();
+        });
+    }
+
+    // The label tells what the chain does or why not now; the lamp warms up only when it can be pulled.
+    setChainHover(on) {
+        this.chainHover = on;
+        if (!this.chain) return;
+        const p = Duel.params(), can = this.s ? Duel.canChain(this.s) : { ok: false, reason: '' };
+        const live = on && can.ok && !this.busy;
+        this.chain.setHover(live);
+        if (this.canvas) this.canvas.style.cursor = live ? 'pointer' : '';
+        this.show('envLabel', on && this.chain.state === 'hang');
+        if (on) this.text('envText', can.ok
+            ? '−' + p.chainPosture + ' Ст. врагу · ' + (p.chainNoStrike ? 'вместо удара' : 'удар остаётся') + ' · раз за бой'
+            : 'Сейчас нельзя: ' + can.reason);
+    }
+
     // --- HUD (UILayout.js elements only) -------------------------------------------
 
     bindUI() {
         const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(fn); };
         for (const [id, , r] of DUEL_GYM_RESPONSES) on(id, () => this.pick(r));
-        on('actStrike', () => {});
+        on('actStrike', () => { if (this.s.action === 'retreat') this.retreat(); });
         on('actInspect', () => this.inspect());
         on('quick', () => this.quick());
+        on('bagPotion', () => this.drink());
+        on('bagRetreat', () => this.retreat());
         on('finisher', () => this.finish());
         on('resultRestart', () => this.onResultRestart());
-        on('resultSwitch', () => this.restart(this.s.enemyId === 'goblin' ? 'rotter' : 'goblin'));
+        on('resultSwitch', () => this.onResultSwitch());
     }
 
     text(id, value) { const e = UI.get(id); if (e) e.setText(value); }
     bar(id, value) { const e = UI.get(id); if (e) e.setValue(value); }
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
     seal(line) { this.text('sealLine', line ? 'Печать: ' + line : ''); }
+
+    // "+5" next to the HP bar for a moment: the potion worked.
+    healFlash(hp) {
+        if (!hp) return;
+        this.healShown = hp;
+        this.healT = 1.4;
+        this.view.impact(0.12, 0, '');
+        this.refreshNumbers();
+    }
 
     // "−7 HP · −10 Ст. · враг −12 Ст." — an outcome in words.
     describe(o) {
@@ -255,18 +442,22 @@ class DuelGym {
         return parts.join(' · ');
     }
 
-    refreshNumbers() {
-        const s = this.s, h = s.hero, e = s.enemy;
+    // hpLag (≤ 0): a potion portion of the next turn is already in the state but not on screen yet.
+    refreshNumbers(hpLag) {
+        const s = this.s, h = s.hero, e = s.enemy, p = Duel.params();
+        const hp = h.hp + (hpLag || 0);
         this.text('enemyName', DUEL_ENEMIES[s.enemyId].name);
         this.bar('enemyHp', e.hp / e.hpMax);
         this.text('enemyHpText', 'HP ' + e.hp + ' / ' + e.hpMax);
         this.bar('enemyPosture', e.posture / e.postureMax);
         this.text('enemyPostureText', 'Ст. ' + e.posture + ' / ' + e.postureMax);
-        this.bar('heroHp', h.hp / h.hpMax);
-        this.text('heroHpText', 'HP ' + h.hp + ' / ' + h.hpMax);
+        this.bar('heroHp', hp / h.hpMax);
+        this.text('heroHpText', 'HP ' + hp + ' / ' + h.hpMax + (this.healT > 0 ? '  +' + this.healShown : ''));
         this.bar('heroPosture', h.posture / h.postureMax);
         this.text('heroPostureText', 'Ст. ' + h.posture + ' / ' + h.postureMax);
+        const left = h.courses.reduce((a, n) => a + n, 0) * p.potionTickHp;
         this.text('heroCharges', 'Заряды уклона: ' + h.charges);
+        this.text('heroPotions', 'Зелья: ' + h.potions + (left ? ' · лечит ещё +' + left + ' HP' : ''));
         const log = s.log.slice(-3);
         while (log.length < 3) log.unshift('');
         this.text('log1', log[0]);
@@ -281,17 +472,36 @@ class DuelGym {
         const left = p.decisionSec > 0 ? ' · ' + Math.max(0, Math.ceil(this.timeLeft)) + ' с' : '';
         if (this.paused) return 'Пауза — время стоит';
         if (s.exact) return 'Учебный ход: Гнилец бьёт сверху' + left;
+        if (s.action === 'retreat') return (this.response ? 'Отступаете с ответом «' + Duel.responseName(this.response) + '»' : 'Отступаете: выберите ответ') + ' — после атаки шаг назад' + left;
         if (this.response) return 'Ответ: ' + Duel.responseName(this.response) + ' — сработает, когда выйдет время' + left;
         return 'Прочитайте позу и выберите ответ' + left;
+    }
+
+    // What the turn's action row says: the strike, or what took its place.
+    actionLabel() {
+        const s = this.s;
+        return ({ strike: '● Удар', inspect: 'Удар — отменён', chain: 'Цепь — вместо удара',
+            retreat: 'Отступление · отменить', item: 'Зелье — вместо удара' })[s.action] || '● Удар';
     }
 
     refresh() {
         const s = this.s, p = Duel.params();
         this.refreshNumbers();
         for (const [, hl] of DUEL_GYM_RESPONSES) this.show(hl, false);
+        const live = !this.busy && (s.phase === 'choose' || s.phase === 'opportunity');
+        // «Быстрое действие» and the bag.
+        this.show('quick', live);
+        this.text('quick', this.paused ? (s.phase === 'choose' ? 'Продолжить ▶' : 'Закрыть сумку') : 'Быстрое действие');
+        this.show('bagPanel', live && this.paused);
+        const drink = Duel.canDrink(s);
+        this.text('bagPotion', 'Зелье ×' + s.hero.potions + ' · ' +
+            (drink.ok ? '+' + p.potionTickHp + ' HP × ' + p.potionTicks + ' хода' : drink.reason));
+        this.text('bagRetreat', s.phase === 'opportunity' ? 'Отступить · сейчас, без атаки'
+            : s.action === 'retreat' ? '● Отступаю · отменить' : 'Отступить · после атаки');
+        if (this.chainHover) this.setChainHover(true);
         if (s.phase === 'opportunity') {
             this.show('choicePanel', false);
-            this.show('oppPanel', true);
+            this.show('oppPanel', !this.busy);
             this.show('inspectPlate', false);
             this.text('poseName', 'Враг сбит с равновесия');
             this.text('poseHint', 'Ход возможности: атаки не будет');
@@ -302,7 +512,7 @@ class DuelGym {
         }
         if (s.phase !== 'choose') return;
         this.show('oppPanel', false);
-        this.show('choicePanel', true);
+        this.show('choicePanel', !this.busy);
         this.text('poseName', '«' + DUEL_POSES[s.poseId].name + '»');
         this.text('poseHint', this.hintLine());
         this.show('timerBar', p.decisionSec > 0);
@@ -324,22 +534,23 @@ class DuelGym {
             if (r.kind === 'shove') label = s.hero.posture > p.shoveCost ? 'Толчок · −' + p.shoveCost : 'Толчок · нет Ст.';
             this.text(id, sel(r) + label);
         }
-        this.text('actStrike', s.revealed && p.inspectNoStrike ? 'Удар — отменён' : '● Удар');
+        this.text('actStrike', this.actionLabel());
         const price = (p.inspectCharge ? 'заряд' : '') + (p.inspectNoStrike ? (p.inspectCharge ? ' и удар' : 'удар') : '');
         this.text('actInspect', s.exact ? 'Присмотреться: не нужно'
             : s.revealed ? '● Присмотрелся'
+            : s.action !== 'strike' ? 'Присмотреться: ход занят'
             : s.hero.charges < p.inspectCharge ? 'Присмотреться: нет зарядов'
             : 'Присмотреться · ' + price);
-        this.text('quick', this.paused ? 'Продолжить ▶' : 'Быстрое действие');
         if (!this.busy) this.view.showShadows(Duel.variants(s));
     }
 
     publish() {
         const s = this.s;
         window.__metrics = Object.assign(window.__metrics || {}, {
-            scene: 'duel', enemy: s.enemyId, phase: s.phase, turn: s.turn, pose: s.poseId,
-            hero: { hp: s.hero.hp, posture: s.hero.posture, charges: s.hero.charges },
+            scene: 'duel', enemy: s.enemyId, phase: s.phase, turn: s.turn, pose: s.poseId, action: s.action,
+            hero: { hp: s.hero.hp, posture: s.hero.posture, charges: s.hero.charges, potions: s.hero.potions, courses: s.hero.courses },
             foe: { hp: s.enemy.hp, posture: s.enemy.posture },
+            chain: this.chain ? this.chain.state : 'none', outside: this.outside,
             response: this.response, busy: this.busy, paused: this.paused, timeLeft: this.timeLeft,
             stats: this.stats, seed: this.seed
         });
@@ -362,12 +573,17 @@ class DuelGym {
             if (sec !== this.shownSec) { this.shownSec = sec; this.text('poseHint', this.hintLine()); }
             if (this.timeLeft <= 0) this.resolveTurn();
         }
+        if (this.healT > 0) {
+            this.healT -= dt;
+            if (this.healT <= 0) this.refreshNumbers();
+        }
         const d = dt * this.timeScale;
         this.clock += d;
         const due = this.timeline.filter(k => k.t <= this.clock);
         this.timeline = this.timeline.filter(k => k.t > this.clock);
         for (const k of due) k.fn();
         this.view.update(d);
+        if (this.chain) this.chain.update(d);
         if (this.overlay) this.drawOverlay();
     }
 
@@ -384,6 +600,9 @@ class DuelGym {
                 KeyF: () => this.pick({ kind: 'shove' }),
                 KeyI: () => this.inspect(),
                 Space: () => this.quick(),
+                KeyQ: () => this.drink(),
+                KeyC: () => this.pullChain(),
+                KeyX: () => this.retreat(),
                 Enter: () => this.finish(),
                 KeyR: () => this.restart(),
                 Digit1: () => this.restart('goblin'),
@@ -412,6 +631,9 @@ class DuelGym {
             ['opportunityPosture', 'Ст. после возможности', 0.1, 1, 0.05],
             ['inspectCharge', 'Присмотреться: заряды', 0, 3, 1],
             ['inspectNoStrike', 'Присмотреться отменяет удар (1/0)', 0, 1, 1],
+            ['potions', 'Зелья на дуэль', 0, 5, 1], ['potionTickHp', 'Зелье: HP за порцию', 1, 20, 1],
+            ['potionTicks', 'Зелье: порций (ходов)', 1, 5, 1], ['potionNoStrike', 'Зелье отменяет удар (1/0)', 0, 1, 1],
+            ['chainPosture', 'Цепь: Ст. врагу', 4, 40, 1], ['chainNoStrike', 'Цепь вместо удара (1/0)', 0, 1, 1],
             ['goblinHp', 'Гоблин: HP', 20, 120, 2], ['goblinPosture', 'Гоблин: Ст.', 10, 80, 2],
             ['goblinDmg', 'Гоблин: урон', 4, 24, 1], ['rotterHp', 'Гнилец: HP', 10, 80, 2],
             ['rotterPosture', 'Гнилец: Ст.', 8, 60, 2], ['rotterDmg', 'Гнилец: урон', 2, 20, 1]
@@ -451,7 +673,7 @@ class DuelGym {
 
     dumpTuning() {
         const json = JSON.stringify(Duel.params(), null, 2);
-        console.log('TUNING M01 ' + json);
+        console.log('TUNING M02 ' + json);
         try { navigator.clipboard.writeText(json).catch(() => {}); } catch (e) { /* no clipboard */ }
         this.seal('Настройки скопированы (консоль и буфер обмена).');
     }
@@ -467,8 +689,10 @@ class DuelGym {
 
     drawOverlay() {
         const s = this.s;
-        this.overlay.textContent = 'seed ' + this.seed + '  turn ' + s.turn + '  phase ' + s.phase +
+        this.overlay.textContent = 'seed ' + this.seed + '  turn ' + s.turn + '  phase ' + s.phase + '  action ' + s.action +
             '\nhidden ' + (s.intent || '—') + '  t ' + this.timeLeft.toFixed(1) + '  ×' + this.timeScale + '  fps ' + Math.round(World3D.engine.getFps()) +
-            '\nduels ' + this.stats.duels + '  won ' + this.stats.won + '  lost ' + this.stats.lost + '  timeouts ' + this.stats.timeouts;
+            '\npotions ' + s.hero.potions + ' [' + s.hero.courses.join(',') + ']  chain ' + (this.chain ? this.chain.state : '—') +
+            '\nduels ' + this.stats.duels + '  won ' + this.stats.won + '  lost ' + this.stats.lost + '  timeouts ' + this.stats.timeouts +
+            '  potions ' + this.stats.potions + '  chains ' + this.stats.chains + '  retreats ' + this.stats.retreats;
     }
 }

@@ -43,6 +43,8 @@ const LEVEL_DUEL = {
     ],
     start: { i: 2, j: 3, facing: 0 },
     duel: { i: 2, j: 2 },
+    // M02: a cage lamp on a chain hangs low on the enemy's screen-right side: «Рвануть цепь».
+    env: [{ kind: 'chain', i: 2, j: 2, dx: 80, dy: 45, h: 150 }],
     lights: [
         { i: 1, j: 2, dx: -150, dy: 40, h: 140 },
         { i: 2, j: 1, dy: -150, h: 165 },

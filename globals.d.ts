@@ -31,6 +31,9 @@ interface LevelDef {
     dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string }[];
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };
+    /** Duel environment objects (M02): kind 'chain' — a lamp hanging on a chain (Chain3D); its top
+     *  is dx/dy px from the cell center, h px above the floor. */
+    env?: { kind: string; i: number; j: number; dx?: number; dy?: number; h?: number }[];
 }
 
 /** UI_LAYOUT record (UILayout.js, written by the editor's UI tab); fields by kind — UI.DEFAULTS. */

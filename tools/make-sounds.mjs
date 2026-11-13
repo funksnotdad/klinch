@@ -1,5 +1,7 @@
 // make-sounds.mjs — the kit's sample sounds in assets/sounds/, synthesized from numbers:
 //   step.wav — a footstep: a short thump with a gritty tail (Game.js, while the character runs).
+//   chain.wav — «Рвануть цепь» (M02): a rattle of links, then the iron lamp's clank.
+//   potion.wav — the healing potion (M02): a cork pop and three glugs.
 // Generated — no source file, no licence questions; replace it with a recording. Other files in
 // assets/sounds are ordinary assets — this tool does not touch them.
 // An effect of your own is a few lines here: an oscillator or noise() × an envelope -> writeWav.
@@ -64,6 +66,50 @@ export function loopedNoise(seconds = 2, seed = 11, cutoff = 0.06, gain = 3.2) {
   return out;
 }
 
+// A struck piece of iron: a few inharmonic partials with their own decays (a bell-ish clank).
+function clank(out, at, gain, base, seed) {
+  const parts = [[1, 1.0, 9], [2.76, 0.6, 14], [5.4, 0.35, 22], [8.9, 0.2, 30]];
+  const rnd = noise(seed), hp = lowpass(0.6);
+  const i0 = Math.round(at * RATE);
+  for (let i = i0; i < out.length; i++) {
+    const t = (i - i0) / RATE;
+    let v = 0;
+    for (const [m, a, d] of parts) v += a * Math.sin(2 * Math.PI * base * m * t) * Math.exp(-t * d);
+    const n = rnd() - hp(rnd());                       // a bright noise click on the hit
+    out[i] += gain * (Math.min(1, t / 0.002) * v * 0.45 + n * 0.5 * Math.exp(-t * 90));
+  }
+}
+
+// «Рвануть цепь», 0.9 s: the yank rattles the links (short bright ticks), the lamp hits iron at
+// 0.38 s (the gym's impact beat) and rattles once more on the floor.
+function chain() {
+  const out = new Float64Array(Math.round(RATE * 0.9)), r = noise(23);
+  for (let k = 0; k < 9; k++) clank(out, 0.012 + k * 0.032 + 0.008 * r(), 0.18, 1400 + 500 * r(), 31 + k);
+  clank(out, 0.38, 0.9, 210, 5);
+  clank(out, 0.385, 0.5, 330, 6);
+  for (let k = 0; k < 5; k++) clank(out, 0.62 + k * 0.045, 0.14, 1200 + 400 * r(), 61 + k);
+  return out;
+}
+
+// The potion, 0.75 s: a cork pop, then three glugs — a sine whose pitch rises inside a bubble.
+function potion() {
+  const out = new Float64Array(Math.round(RATE * 0.75)), rnd = noise(5), lp = lowpass(0.3);
+  for (let i = 0; i < Math.round(RATE * 0.05); i++) {
+    const t = i / RATE;
+    out[i] += 0.6 * Math.sin(2 * Math.PI * 520 * t * (1 - 3 * t)) * Math.exp(-t * 80) + 0.3 * lp(rnd()) * Math.exp(-t * 120);
+  }
+  [[0.2, 170], [0.36, 150], [0.52, 190]].forEach(([at, f]) => {
+    let phase = 0;
+    const i0 = Math.round(at * RATE), n = Math.round(RATE * 0.11);
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE;
+      phase += 2 * Math.PI * f * (1 + 2.2 * t / 0.11) / RATE;
+      out[i0 + i] += 0.55 * Math.sin(phase) * Math.sin(Math.PI * t / 0.11);
+    }
+  });
+  return out;
+}
+
 // Samples −1..1 -> the bytes of a WAV file.
 function writeWav(samples) {
   const data = Buffer.alloc(samples.length * 2);
@@ -88,7 +134,7 @@ function writeWav(samples) {
 
 // File name -> bytes. Only what this tool owns: other files in assets/sounds are left alone.
 function buildSounds() {
-  return { 'step.wav': writeWav(step()) };
+  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()) };
 }
 
 export { buildSounds, OUT_DIR, RATE };
