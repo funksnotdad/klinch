@@ -10,6 +10,12 @@ One session — one section. The user's feedback — verbatim. The first questio
 - conclusions → actions: …
 -->
 
+## PT-08 — 2026-11-13 — M04 Гнёт и Шевеление + M13 Шов Хранилища (решения агента)
+- build: 288e05d · launch: `gym-explore.bat` (`?scene=explore`)
+- is it fun? принято без замечаний
+- feedback (verbatim): «Фиксируй, сохрани в github и делай сразу M05, M06 и М07  без моего участия, перед тестированием напиши, что мне оценивать.»
+- findings → actions: M04 и M13 → locked; пуш в GitHub; M05–M07 — решения агента, перед тестом — список того, что оценивать
+
 ## PT-07 — 2026-11-13 — M03 Исследование по сетке (гим, планировка A)
 - build: 63e06d6 · launch: `gym-explore.bat` (`?scene=explore`)
 - is it fun? «В целом ок»
