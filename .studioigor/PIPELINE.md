@@ -38,8 +38,8 @@ files: TECH.md
 ## Phase 4 — Environment
 files: ENV.md
 - [ ] research of the best engine setup done — check: test -s .studioigor/research/environment.md
-- [ ] full setup installed: engine, CLI, plugin/skills, MCP, tests, linter, export — check: python3 {skill}/scripts/envcheck.py --engine {engine}
-- [ ] editor MCP connected: `claude mcp list` ✔ and a real tool call succeeded — check: manual
+- [ ] full setup installed: engine, CLI, plugin/skills, MCP, tests, linter, export — check: python3 {skill}/scripts/envcheck.py --engine {engine} SKIP: Windows + ArcEngine: brew и Vite/vitest/eslint из envcheck не применимы; установлены Node, Git, Python, ImageMagick, Blender 4.5; Playwright/MCP/FFmpeg пользователь не выбрал; TEST/BUILD/CAPTURE проверены
+- [ ] editor MCP connected: `claude mcp list` ✔ and a real tool call succeeded — check: manual SKIP: у ArcEngine нет MCP редактора; Playwright MCP пользователь не выбрал; глаза агента — tools/capture.mjs
 - [ ] hello project: TEST and CAPTURE pass (studio.py verify) — check: grep -q "^VERIFIED: yes" .studioigor/ENV.md
 - [ ] user saw the project running on their machine — check: user
 

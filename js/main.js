@@ -1,6 +1,7 @@
-// main.js — entry point: 3D engine -> location with objects from Objects.js -> camera ->
-// UI (UILayout.js) -> game (Game.js) -> frame loop (Sound3D hears from where the camera is). window.app = { location, camera, game } —
-// for the console and for game code built on top of the kit.
+// main.js — entry point: 3D engine -> dungeon level (Levels.js, Dungeon3D) -> the hero's
+// first-person eye (FirstPerson) -> frame loop. window.app = { dungeon, hero } — for the console
+// and tools/capture.mjs; window.__GAME__.ready — the first frame can be captured.
+// The kit's outdoor sample (Location3D + CameraController + Game.js) stays for the editor.
 
 function updateLoadingProgress(percent) {
     const bar = /** @type {HTMLElement | null} */ (document.querySelector('.loading-progress'));
@@ -29,30 +30,27 @@ function startGame() {
     updateLoadingProgress(40);
     if (!World3D.init(canvas)) { showBootError('3D недоступен: нет libs/babylon.js или WebGL'); return; }
 
-    const location = new Location3D({ objects: typeof LOCATION_OBJECTS !== 'undefined' ? LOCATION_OBJECTS : [] });
-    const camera = new CameraController(location.view, {
-        terrain: location.terrain,
-        bounds: { w: location.width, h: location.height }
-    });
-    camera.attach(canvas);
-    UI.init(canvas);
-    window.app = { location, camera, game: null };
-    const game = window.app.game = new Game(window.app);
-    console.log('ArcEngine: локация запущена, объектов ' + location.objects.length + '.');
+    const level = LEVEL_HELLO;
+    const dungeon = new Dungeon3D(level);
+    const hero = new FirstPerson(dungeon, level.start);
+    hero.attach(canvas);
+    window.app = { dungeon, hero };
+    console.log('Клинч: уровень «' + level.name + '», ' + dungeon.w + '×' + dungeon.h + ' клеток.');
     updateLoadingProgress(70);
 
     let last = performance.now();
     World3D.engine.runRenderLoop(() => {
         const now = performance.now(), dt = (now - last) / 1000;
         last = now;
-        game.update(Math.min(0.1, dt));
-        location.update(dt);
-        camera.update(dt);
-        Sound3D.update(camera);
+        hero.update(Math.min(0.1, dt));
+        dungeon.update(dt);
         World3D.renderFrame();
     });
     window.addEventListener('resize', () => World3D.resize());
-    location.ready.then(hideLoader);
+    dungeon.ready.then(() => {
+        hideLoader();
+        window.__GAME__ = { ready: true };
+    });
 }
 
 window.onload = () => startGame();

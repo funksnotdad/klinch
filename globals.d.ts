@@ -10,8 +10,25 @@ declare namespace BABYLON {
 }
 
 interface Window {
-    /** main.js: the game's location, camera and game logic — for the console and game code. */
-    app?: { location: Location3D; camera: CameraController; game: Game | null };
+    /** main.js: the running game — for the console and game code. The kit's sample used
+     *  location/camera/game; the dungeon game uses dungeon/hero. */
+    app?: { location?: Location3D; camera?: CameraController; game?: Game | null; dungeon?: Dungeon3D; hero?: FirstPerson };
+    /** Numbers for tools/capture.mjs (metrics.json, field "game"). */
+    __metrics?: Record<string, any>;
+    /** Set when the first frame of the game is ready (capture --wait). */
+    __GAME__?: { ready: boolean };
+}
+
+/** A dungeon level record (Levels.js). Cells: i — column, j — row; facing 0..3 = N, E, S, W. */
+interface LevelDef {
+    name: string;
+    /** Rows of the map: '#' — rock, '.' — floor. */
+    map: string[];
+    start: { i: number; j: number; facing: number };
+    /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor. */
+    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number }[];
+    /** Greybox enemy stand-ins. */
+    dummies?: { i: number; j: number; facing: number }[];
 }
 
 /** UI_LAYOUT record (UILayout.js, written by the editor's UI tab); fields by kind — UI.DEFAULTS. */

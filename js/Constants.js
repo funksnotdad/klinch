@@ -75,7 +75,7 @@ const GAME_STEP_SEC = 0.35;             // s: between footstep sounds while the 
 // --- CAMERA (CameraControl.js): target on the map, azimuth, pitch and zoom. Zoom is
 // screen px per world px at the look-at point; distance is derived from it. Flight
 // (WASD, Q/E) lifts the look-at point off the ground. ---
-const CAMERA_FOV_DEG = 52;              // vertical field of view
+const CAMERA_FOV_DEG = 60;              // vertical field of view (first person, GDD §8.1)
 const CAMERA_AZIMUTH_DEG = -90;         // where the camera looks on the map: −90 — north up, 0 — east up
 const CAMERA_PITCH_DEG = 57;            // pitch toward the ground: 90 — straight from above, less — more perspective
 const CAMERA_ZOOM = 1;                  // starting zoom: PC and tablets
@@ -92,6 +92,31 @@ const CAMERA_ORBIT = 1;                 // camera rotation by the player (RMB: l
 const CAMERA_ORBIT_DEG_PER_PX = 0.3;    // degrees of rotation per screen px of drag
 const CAMERA_ORBIT_PITCH_MIN_DEG = 35;  // with limits: won't go lower toward the ground (the limit also rises on its own — ground edge stays out of the frame)
 const CAMERA_ORBIT_PITCH_MAX_DEG = 88;  // with limits: higher — almost straight from above
+
+// --- DUNGEON (Dungeon3D.js, FirstPerson.js): the first-person grid crawler. 1 px = 1 cm.
+// Light per the art bible: a warm key per room, a cold dim fill, cold fog. ---
+const DUNGEON_CELL = 400;               // px: grid cell, 4 m (GDD §8.1)
+const DUNGEON_CEILING = 350;            // px: ceiling height
+const DUNGEON_FOG_COLOR = 0x0f1216;     // fog and background color underground
+const DUNGEON_FOG_DENSITY = 0.0006;     // EXP2 fog: a room reads, the far end of a corridor sinks into the dark
+const DUNGEON_FILL_COLOR = 0x33404c;    // cold fill (hemispheric light): everything outside warm light
+const DUNGEON_FILL_INTENSITY = 0.15;    // cold fill strength
+const DUNGEON_TORCH_COLOR = 0xe0a35a;   // warm key light: candle, torch, campfire
+const DUNGEON_TORCH_INTENSITY = 1.8;    // candle strength
+const DUNGEON_TORCH_RANGE = 900;        // px: candle light reach
+const DUNGEON_TORCH_FLICKER = 0.08;     // 0..1: candle flicker depth (0 — steady)
+const DUNGEON_SEAL_LIGHT_INTENSITY = 0.8; // the Seal's weak glow around the hero: enough to read a pose and walk back (GDD §8.3)
+const DUNGEON_SEAL_LIGHT_RANGE = 650;   // px: the Seal's glow reach
+const DUNGEON_STONE_SPECULAR = 0.18;    // wet stone highlight 0..1
+const DUNGEON_STONE_SPEC_POWER = 18;    // wet stone highlight size (larger — smaller)
+const DUNGEON_WALL_COLOR = 0x5a544a;    // wall stone in light
+const DUNGEON_FLOOR_COLOR = 0x47423b;   // floor slabs
+const DUNGEON_CEILING_COLOR = 0x3a3631; // vault stone
+const DUNGEON_MORTAR_COLOR = 0x1d1916;  // mortar between stones
+const FP_EYE_HEIGHT = 165;              // px: hero's eye height (GDD §8.1)
+const FP_STEP_SEC = 0.35;               // s: one cell step (animation only, rules do not wait for it)
+const FP_TURN_SEC = 0.25;               // s: a 90° turn
+const FP_BOB = 3;                       // px: head bob during a step (0 — none)
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---
@@ -122,7 +147,7 @@ const WORLD3D_PROP_SPEC_POWER = 7;     // environment specular highlight size
 const WORLD3D_ACTOR_SPECULAR = 0;       // main objects specular highlight (group 'actor'); with toon — toon glint brightness
 const WORLD3D_ACTOR_SPEC_POWER = 23;    // main objects specular highlight size
 // Toon shader (ArcToonPlugin): light from all sources (sun + sky, with shadow) is quantized into bands
-const WORLD3D_TOON = 1;                 // 1 — toon shading with the silhouette outline and the edge lines, 0 — regular smooth shading without them
+const WORLD3D_TOON = 0;                 // 1 — toon shading with the silhouette outline and the edge lines, 0 — regular smooth shading without them (the game's art bible: off)
 const WORLD3D_TOON_BANDS = 4;           // number of light bands (2..6)
 const WORLD3D_TOON_SOFT = 0.02;         // band boundary softness (0 — sharp, 0.5 — almost smooth)
 const WORLD3D_TOON_LOW = 0.48;          // brightness of the darkest band (fraction of full)
