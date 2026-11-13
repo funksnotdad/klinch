@@ -7,3 +7,5 @@ decision is not deleted: a new line says "replaces #N".
 | # | date | phase | decision | options | by | why |
 |---|---|---|---|---|---|---|
 | 1 | 2026-11-13 | 0 | папка игры: C:\DDV\GemDeff\DC\Klinch — копия ArcEngine-main; оригинал движка оставлен эталоном, диздок остаётся в Obsidian-хранилище уровнем выше | — | agent | игра = корень движка (ArcEngine ждёт run.bat/tools/ в корне); git не тянет 66 референсов и архив хранилища |
+| 2 | 2026-11-13 | 3 | движок: ArcEngine (Babylon.js 9.26, ванильный JS, ноль зависимостей) вместо гипотезы GDD Three.js+TS+Vite; VFX — Arcadia Effector (атласы) | ArcEngine / Three.js+TS+Vite (GDD) / Godot web | user | пользователь: «используй приложенный движок», положил ArcEngine-main и Arcadia Effector |
+| 3 | 2026-11-13 | 3 | платформы: сначала браузер (локальная web-сборка), затем Windows/Steam | — | user | GDD v0.4 §0 и §16 — порядок проверки, заданный автором |
