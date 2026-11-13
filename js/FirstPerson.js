@@ -26,6 +26,13 @@ class FirstPerson {
         /** @type {string | null} */
         this.queued = null;
         this.stats = { steps: 0, turns: 0, bumps: 0 };
+        this.advance = 0;          // px the eye leans toward the facing (a duel: half a cell)
+        this.advanceTarget = 0;
+        this.pitch = 0;            // rad, look down (a duel: toward the enemy's chest)
+        this.pitchTarget = 0;
+        this.shakeAmp = 0;         // px, decays over shakeDur
+        this.shakeDur = 0.12;
+        this.shakeT = 0;
         const c = FirstPerson.cfg();
         this.c = c;
         this.camera.fov = c.fov * Math.PI / 180;
@@ -104,7 +111,26 @@ class FirstPerson {
         this.publish();
     }
 
+    // Lean the eye toward the facing: the duel camera (GDD §8.1 + art bible: enemy ~2 m away).
+    setAdvance(px, pitchDeg) {
+        this.advanceTarget = px;
+        this.pitchTarget = (pitchDeg || 0) * Math.PI / 180;
+    }
+
+    // A camera reaction to a hit: amplitude in px, decays to zero over `sec`.
+    shake(amp, sec) {
+        this.shakeAmp = amp;
+        this.shakeDur = Math.max(0.01, sec);
+        this.shakeT = 0;
+    }
+
     update(dt) {
+        this.advance += (this.advanceTarget - this.advance) * (1 - Math.exp(-dt * 8));
+        this.pitch += (this.pitchTarget - this.pitch) * (1 - Math.exp(-dt * 8));
+        if (this.shakeAmp > 0) {
+            this.shakeT += dt;
+            if (this.shakeT >= this.shakeDur) this.shakeAmp = 0;
+        }
         const m = this.move;
         if (m) {
             m.t = m.dur > 0 ? Math.min(1, m.t + dt / m.dur) : 1;
@@ -127,12 +153,16 @@ class FirstPerson {
     }
 
     apply() {
-        const h = this.c.eye + this.bob;
         const sx = Math.sin(this.yaw), sy = -Math.cos(this.yaw);
-        this.camera.position.set(this.x, h, this.y);
-        this.camera.setTarget(new BABYLON.Vector3(this.x + sx * 100, h, this.y + sy * 100));
+        // Shake: a decaying sine pair, no randomness (frames stay repeatable).
+        const k = this.shakeAmp > 0 ? this.shakeAmp * (1 - this.shakeT / this.shakeDur) : 0;
+        const jx = k * Math.sin(this.shakeT * 90), jy = k * Math.sin(this.shakeT * 67 + 1.3);
+        const h = this.c.eye + this.bob + jy;
+        const ex = this.x + sx * this.advance - sy * jx, ey = this.y + sy * this.advance + sx * jx;
+        this.camera.position.set(ex, h, ey);
+        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch) * 100, ey + sy * 100));
         // The Seal glows at the left wrist: a little below and to the left of the eye.
-        this.seal.position.set(this.x + sy * 25 + sx * 30, h - 55, this.y - sx * 25 + sy * 30);
+        this.seal.position.set(ex + sy * 25 + sx * 30, h - 55, ey - sx * 25 + sy * 30);
     }
 
     publish() {

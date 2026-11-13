@@ -177,8 +177,8 @@ const Duel = {
         s.history.push(r.kind === 'block' ? 'block_' + r.sector : r.kind);
         const line = 'Ход ' + s.turn + ': ' + DUEL_ATTACKS[attackId].name + ' против «' + this.responseName(r) + '» — ' +
             (o.heroHp ? '−' + o.heroHp + ' HP' : 'без раны') + (o.heroPosture - o.heroHp > 0 ? ', −' + (o.heroPosture - o.heroHp) + ' Ст.' : '') +
-            (o.enemyPosture ? ', враг −' + o.enemyPosture + ' Ст.' : '') + '.';
-        s.log.push(line);
+            (o.enemyPosture ? ', враг −' + o.enemyPosture + ' Ст.' : '');
+        s.log.push(line.endsWith('.') ? line : line + '.');
         // 4. Death ends the turn before the hero's strike.
         if (h.hp <= 0) {
             s.phase = 'lost';

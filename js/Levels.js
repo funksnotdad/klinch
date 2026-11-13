@@ -24,6 +24,28 @@ const LEVEL_HELLO = {
         { i: 3, j: 2, dx: -40, dy: 80, h: 110 }  // free-standing candle: warm side key on the enemy
     ],
     dummies: [
-        { i: 4, j: 2, facing: 2 }           // goblin stand-in, "weapon over head", facing the corridor
+        { i: 4, j: 2, facing: 2, kind: 'goblin', pose: 'overhead' }   // goblin stand-in facing the corridor
+    ]
+};
+
+// M01 gym (?scene=duel): a small vault, the enemy one cell north of the hero. Lights: a side key
+// on the enemy, the back wall behind it (the silhouette reads against light), a low fill by the hero.
+/** @type {LevelDef} */
+const LEVEL_DUEL = {
+    name: 'duel',
+    map: [
+        '#####',
+        '#...#',
+        '#...#',
+        '#...#',
+        '##.##',
+        '#####'
+    ],
+    start: { i: 2, j: 3, facing: 0 },
+    duel: { i: 2, j: 2 },
+    lights: [
+        { i: 1, j: 2, dx: -150, dy: 40, h: 140 },
+        { i: 2, j: 1, dy: -150, h: 165 },
+        { i: 3, j: 3, dx: 150, dy: 60, h: 120 }
     ]
 };

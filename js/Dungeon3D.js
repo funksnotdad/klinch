@@ -17,7 +17,7 @@ class Dungeon3D {
         this.scene = this.view.scene;
         /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh, phase: number }[]} */
         this.candles = [];
-        /** @type {BABYLON.Mesh[]} */
+        /** @type {StandIn3D[]} */
         this.dummies = [];
         this.time = 0;
         this.applyLight();
@@ -224,52 +224,19 @@ class Dungeon3D {
         this.candles.push({ light, flame, phase: this.candles.length * 1.7 });
     }
 
-    // Greybox goblin (~125 cm) in the pose "weapon over head", built from primitives; its nose
-    // looks along +X like every kit model, then it is turned to `facing`.
+    // A greybox enemy stand-in (StandIn3D) on a cell, turned to `facing`, holding a pose.
     addDummy(d) {
-        const s = this.scene, p = this.cellCenter(d.i, d.j);
-        const root = new BABYLON.Mesh('dummy-goblin', s);
-        const skin = new BABYLON.StandardMaterial('goblin-skin', s);
-        skin.diffuseColor = World3D.hexColor3(0x5d5a3f);
-        const cloth = new BABYLON.StandardMaterial('goblin-cloth', s);
-        cloth.diffuseColor = World3D.hexColor3(0x4a3a2c);
-        const steel = new BABYLON.StandardMaterial('goblin-blade', s);
-        steel.diffuseColor = World3D.hexColor3(0x7d7a74);
-        steel.specularColor = new BABYLON.Color3(0.6, 0.6, 0.6);
-        steel.specularPower = 40;
-        const part = (mesh, mat, x, y, z) => {
-            mesh.material = mat;
-            mesh.parent = root;
-            mesh.position.set(x, y, z);
-            return mesh;
-        };
-        const M = BABYLON.MeshBuilder;
-        part(M.CreateCylinder('leg', { height: 46, diameter: 10 }, s), skin, 0, 23, 9);
-        part(M.CreateCylinder('leg', { height: 46, diameter: 10 }, s), skin, 0, 23, -9);
-        const torso = part(M.CreateCapsule('torso', { height: 56, radius: 16 }, s), cloth, 2, 70, 0);
-        torso.rotation.z = -0.18;
-        part(M.CreateSphere('head', { diameter: 26, segments: 12 }, s), skin, 9, 108, 0);
-        const earL = part(M.CreateCylinder('ear', { height: 16, diameterTop: 0, diameterBottom: 7 }, s), skin, 7, 112, 15);
-        earL.rotation.x = -1.2;
-        const earR = part(M.CreateCylinder('ear', { height: 16, diameterTop: 0, diameterBottom: 7 }, s), skin, 7, 112, -15);
-        earR.rotation.x = 1.2;
-        // Right arm (+Z is the figure's right when it faces +X) raised, blade over the head.
-        const armR = part(M.CreateCylinder('arm', { height: 44, diameter: 8 }, s), skin, 2, 110, 17);
-        armR.rotation.x = -0.35;
-        const blade = part(M.CreateBox('blade', { width: 3, height: 46, depth: 7 }, s), steel, -2, 150, 12);
-        blade.rotation.z = 0.5;
-        // Left arm low and forward, free hand at the belt.
-        const armL = part(M.CreateCylinder('arm', { height: 42, diameter: 8 }, s), skin, 12, 72, -18);
-        armL.rotation.z = -0.6;
-        const heading = Math.atan2([-1, 0, 1, 0][d.facing], [0, 1, 0, -1][d.facing]);
-        root.rotation.y = -heading;
-        root.position.set(p.x, 0, p.y);
-        World3D.addObject(this.view, root, 'actor', { castShadow: false, ink: false, outline: false });
-        for (const m of root.getChildMeshes(false)) {
-            const mat = /** @type {BABYLON.StandardMaterial} */ (m.material);
-            if (mat) mat.maxSimultaneousLights = 6;
-        }
-        this.dummies.push(root);
+        const p = this.cellCenter(d.i, d.j);
+        const f = new StandIn3D(this.view, d.kind || 'goblin', p.x, p.y, Dungeon3D.headingOf(d.facing));
+        f.setPose(d.pose || 'overhead', 0);
+        this.dummies.push(f);
+        return f;
+    }
+
+    // Map heading (atan2(vy, vx)) of a facing 0..3 = N, E, S, W.
+    static headingOf(facing) {
+        const f = ((facing % 4) + 4) % 4;
+        return Math.atan2([-1, 0, 1, 0][f], [0, 1, 0, -1][f]);
     }
 
     // Candle flicker: a sum of sines (render only, no rules depend on it).
@@ -281,5 +248,6 @@ class Dungeon3D {
             k.light.intensity = this.c.torchIntensity * w;
             k.flame.scaling.y = 2.2 * (0.9 + 0.1 * w);
         }
+        for (const d of this.dummies) d.update(dt);
     }
 }

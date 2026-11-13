@@ -12,7 +12,7 @@ declare namespace BABYLON {
 interface Window {
     /** main.js: the running game — for the console and game code. The kit's sample used
      *  location/camera/game; the dungeon game uses dungeon/hero. */
-    app?: { location?: Location3D; camera?: CameraController; game?: Game | null; dungeon?: Dungeon3D; hero?: FirstPerson };
+    app?: { location?: Location3D; camera?: CameraController; game?: Game | null; dungeon?: Dungeon3D; hero?: FirstPerson; duel?: DuelGym };
     /** Numbers for tools/capture.mjs (metrics.json, field "game"). */
     __metrics?: Record<string, any>;
     /** Set when the first frame of the game is ready (capture --wait). */
@@ -27,8 +27,10 @@ interface LevelDef {
     start: { i: number; j: number; facing: number };
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor. */
     lights?: { i: number; j: number; dx?: number; dy?: number; h?: number }[];
-    /** Greybox enemy stand-ins. */
-    dummies?: { i: number; j: number; facing: number }[];
+    /** Greybox enemy stand-ins (StandIn3D): kind 'goblin' | 'rotter', pose — STANDIN_POSES id. */
+    dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string }[];
+    /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
+    duel?: { i: number; j: number };
 }
 
 /** UI_LAYOUT record (UILayout.js, written by the editor's UI tab); fields by kind — UI.DEFAULTS. */

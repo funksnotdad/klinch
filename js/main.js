@@ -30,19 +30,29 @@ function startGame() {
     updateLoadingProgress(40);
     if (!World3D.init(canvas)) { showBootError('3D недоступен: нет libs/babylon.js или WebGL'); return; }
 
-    const level = LEVEL_HELLO;
+    // ?scene=duel — the M01 duel gym; anything else — the walkable hello level. ?seed=N — duel seed.
+    const params = new URLSearchParams(window.location.search);
+    const scene = params.get('scene') || 'hello';
+    const level = scene === 'duel' ? LEVEL_DUEL : LEVEL_HELLO;
     const dungeon = new Dungeon3D(level);
     const hero = new FirstPerson(dungeon, level.start);
-    hero.attach(canvas);
     window.app = { dungeon, hero };
-    console.log('Клинч: уровень «' + level.name + '», ' + dungeon.w + '×' + dungeon.h + ' клеток.');
+    if (scene === 'duel') {
+        UI.init(canvas);
+        window.app.duel = new DuelGym({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
+    } else {
+        hero.attach(canvas);
+    }
+    const duel = window.app.duel || null;
+    console.log('Клинч: сцена «' + level.name + '», ' + dungeon.w + '×' + dungeon.h + ' клеток.');
     updateLoadingProgress(70);
 
     let last = performance.now();
     World3D.engine.runRenderLoop(() => {
-        const now = performance.now(), dt = (now - last) / 1000;
+        const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
         last = now;
-        hero.update(Math.min(0.1, dt));
+        hero.update(dt);
+        if (duel) duel.update(dt);
         dungeon.update(dt);
         World3D.renderFrame();
     });

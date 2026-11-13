@@ -137,7 +137,8 @@ const DUEL_GOBLIN_DMG = 12;             // base damage: matrix shares are taken 
 const DUEL_ROTTER_HP = 32;              // rotter
 const DUEL_ROTTER_POSTURE = 24;
 const DUEL_ROTTER_DMG = 8;
-const DUEL_CAMERA_ADVANCE = 200;        // px: in a duel the eye steps half a cell toward the enemy (~2 m apart)
+const DUEL_CAMERA_ADVANCE = 180;        // px: in a duel the eye steps toward the enemy (~2.2 m apart: it fills about half the frame)
+const DUEL_CAMERA_PITCH_DEG = 18;       // °: in a duel the eye looks down at the enemy's chest
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---
