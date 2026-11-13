@@ -14,6 +14,7 @@ const STANDIN_POSES = {
     overhead: { torsoZ: 0.12, armRZ: 3.49, armRX: -0.2, armLZ: 0.6, armLX: 0.35 },
     weight_right: { hipsZ: -14, torsoX: -0.18, armRZ: 0.45, armRX: 1.35, armLZ: 0.25, armLX: 0.5 },
     crouch: { hipsY: 30, hipsX: -4, torsoZ: -0.4, armLZ: 1.0, armLX: 0.15, armRZ: 0.55, armRX: -0.8 },
+    hunch: { hipsY: 40, hipsX: -2, torsoZ: -0.5, torsoX: 0.1, armRZ: 0.9, armRX: -0.5, armLZ: 0.9, armLX: 0.5 },
     stagger: { hipsY: 40, hipsX: -10, torsoZ: 0.35, armRZ: 0.2, armRX: -0.3, armLZ: 0.2, armLX: 0.3 },
     dead: { hipsY: 14, hipsX: -30, torsoZ: 1.4, armRZ: 0.1, armRX: -0.6, armLZ: 0.1, armLX: 0.6 }
 };
@@ -25,7 +26,11 @@ const STANDIN_STRIKES = {
     chop_left: [{ to: { torsoX: 0.2, armRZ: 1.3, armRX: -0.7, hipsX: 10 }, dur: 0.18 }],
     thrust: [{ to: { torsoZ: -0.35, armRZ: 1.57, armRX: 0, hipsX: 22 }, dur: 0.16 }],
     grab: [{ to: { hipsY: 36, torsoZ: -0.35, armLZ: 1.57, armLX: 0.1, hipsX: 25 }, dur: 0.18 }],
-    feint: [{ to: { armRZ: 2.2, armRX: -0.1, hipsX: 4 }, dur: 0.12 }, { to: { armRZ: 1.0, armRX: 0.9, hipsX: 6 }, dur: 0.12 }]
+    feint: [{ to: { armRZ: 2.2, armRX: -0.1, hipsX: 4 }, dur: 0.12 }, { to: { armRZ: 1.0, armRX: 0.9, hipsX: 6 }, dur: 0.12 }],
+    rot_slam: [{ to: { torsoZ: -0.4, armRZ: 1.1, armRX: -0.1, hipsX: 12 }, dur: 0.22 }],
+    rot_bite: [{ to: { hipsY: 40, torsoZ: -0.7, hipsX: 30, armLZ: 1.3, armRZ: 1.3 }, dur: 0.2 }],
+    rot_lurch: [{ to: { torsoZ: -0.55, hipsX: 36, armRZ: 1.5, armLZ: 1.5, armRX: -0.2, armLX: 0.2 }, dur: 0.2 }],
+    rot_rake: [{ to: { torsoX: 0.25, armRZ: 1.3, armRX: -0.9, hipsX: 10 }, dur: 0.2 }]
 };
 
 class StandIn3D {

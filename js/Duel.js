@@ -30,6 +30,9 @@ const Duel = {
             staggerRecover: typeof DUEL_STAGGER_RECOVER !== U ? DUEL_STAGGER_RECOVER : 20,
             finisherMult: typeof DUEL_FINISHER_MULT !== U ? DUEL_FINISHER_MULT : 2.5,
             opportunityPosture: typeof DUEL_OPPORTUNITY_POSTURE !== U ? DUEL_OPPORTUNITY_POSTURE : 0.4,
+            decisionSec: typeof DUEL_DECISION_SEC !== U ? DUEL_DECISION_SEC : 5,
+            inspectCharge: typeof DUEL_INSPECT_CHARGE !== U ? DUEL_INSPECT_CHARGE : 1,
+            inspectNoStrike: typeof DUEL_INSPECT_CANCELS_STRIKE !== U ? DUEL_INSPECT_CANCELS_STRIKE : 1,
             goblinHp: typeof DUEL_GOBLIN_HP !== U ? DUEL_GOBLIN_HP : 60,
             goblinPosture: typeof DUEL_GOBLIN_POSTURE !== U ? DUEL_GOBLIN_POSTURE : 40,
             goblinDmg: typeof DUEL_GOBLIN_DMG !== U ? DUEL_GOBLIN_DMG : 12,
@@ -59,6 +62,8 @@ const Duel = {
             poseIndex: -1,
             /** @type {string | null} */
             poseId: null,
+            /** @type {string[]} the two attacks the pose hides: [a, b] */
+            pair: [],
             /** @type {string | null} */
             intent: null,
             exact: false,
@@ -81,18 +86,19 @@ const Duel = {
         s.revealed = false;
         s.action = 'strike';
         s.exact = false;
-        if (s.phase === 'opportunity') { s.poseId = null; s.intent = null; return; }
+        if (s.phase === 'opportunity') { s.poseId = null; s.pair = []; s.intent = null; return; }
         const e = DUEL_ENEMIES[s.enemyId];
-        s.poseIndex = (s.poseIndex + 1) % e.poses.length;
-        s.poseId = e.poses[s.poseIndex];
-        const pose = DUEL_POSES[s.poseId];
+        s.poseIndex = (s.poseIndex + 1) % e.cycle.length;
+        const entry = e.cycle[s.poseIndex];
+        s.poseId = entry.pose;
+        s.pair = [entry.a, entry.b];
         if (s.turn === 1 && e.tutorialFirst) {
             s.intent = e.tutorialFirst;
             s.exact = true;
         } else if (s.script && s.script.length) {
             s.intent = s.script.shift();
         } else {
-            s.intent = this.rand(s.seed, s.turn) < 0.5 ? pose.a : pose.b;
+            s.intent = this.rand(s.seed, s.turn) < 0.5 ? entry.a : entry.b;
         }
     },
 
@@ -109,20 +115,20 @@ const Duel = {
     // (tutorial turn, or after «Присмотреться»).
     variants(s) {
         if (!s.poseId) return [];
-        const pose = DUEL_POSES[s.poseId];
         if (s.exact || s.revealed) {
-            return [pose.a, pose.b].map(id => ({ attackId: id, chance: id === s.intent ? 1 : 0 }));
+            return s.pair.map(id => ({ attackId: id, chance: id === s.intent ? 1 : 0 }));
         }
-        return [{ attackId: pose.a, chance: 0.5 }, { attackId: pose.b, chance: 0.5 }];
+        return s.pair.map(id => ({ attackId: id, chance: 0.5 }));
     },
 
-    // Can this response be confirmed now? { ok, reason }
+    // Can this response be confirmed now? { ok, reason }. 'none' — only the decision timer sends it.
     canRespond(s, r) {
         if (!r) return { ok: false, reason: 'нет ответа' };
+        if (r.kind === 'none') return { ok: true, reason: '' };
         if (r.kind === 'dodge' && s.hero.charges <= 0) return { ok: false, reason: 'нет зарядов уклона' };
         if (r.kind === 'shove' && s.hero.posture <= this.params().shoveCost) return { ok: false, reason: 'Стойкость не выше ' + this.params().shoveCost };
         if (r.kind === 'block' && !['top', 'left', 'right'].includes(r.sector)) return { ok: false, reason: 'нет сектора' };
-        if (!['block', 'dodge', 'shove'].includes(r.kind)) return { ok: false, reason: 'неизвестный ответ' };
+        if (!['block', 'dodge', 'shove', 'none'].includes(r.kind)) return { ok: false, reason: 'неизвестный ответ' };
         return { ok: true, reason: '' };
     },
 
@@ -143,12 +149,25 @@ const Duel = {
         };
     },
 
-    // «Присмотреться»: an irreversible choice of the action for this turn; reveals the attack.
+    // Can «Присмотреться» be bought now? It costs a dodge charge (PT-01) and, by default, the
+    // hero's own strike this turn (GDD §5.2) — both are tunable.
+    canInspect(s) {
+        const p = this.params();
+        if (s.phase !== 'choose') return { ok: false, reason: 'не время' };
+        if (s.revealed || s.exact) return { ok: false, reason: 'атака уже известна' };
+        if (s.hero.charges < p.inspectCharge) return { ok: false, reason: 'нет зарядов' };
+        return { ok: true, reason: '' };
+    },
+
+    // «Присмотреться»: an irreversible purchase for this turn; reveals the hidden attack.
     inspect(s) {
-        if (s.phase !== 'choose' || s.revealed || s.exact) return false;
-        s.action = 'inspect';
+        if (!this.canInspect(s).ok) return false;
+        const p = this.params();
+        s.hero.charges -= p.inspectCharge;
+        s.action = p.inspectNoStrike ? 'inspect' : 'strike';
         s.revealed = true;
-        s.log.push('Ход ' + s.turn + ': присмотрелся — ' + DUEL_ATTACKS[s.intent].name + ', своего удара не будет.');
+        s.log.push('Ход ' + s.turn + ': присмотрелся — ' + DUEL_ATTACKS[s.intent].name +
+            (p.inspectCharge ? ', −' + p.inspectCharge + ' заряд' : '') + (p.inspectNoStrike ? ', своего удара не будет.' : '.'));
         return true;
     },
 
@@ -246,6 +265,6 @@ const Duel = {
 
     responseName(r) {
         if (r.kind === 'block') return 'Блок ' + ({ top: '↑', left: '←', right: '→' })[r.sector];
-        return ({ dodge: 'Уклон', shove: 'Толчок' })[r.kind] || r.kind;
+        return ({ dodge: 'Уклон', shove: 'Толчок', none: 'без защиты' })[r.kind] || r.kind;
     }
 };

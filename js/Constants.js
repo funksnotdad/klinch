@@ -137,7 +137,10 @@ const DUEL_GOBLIN_DMG = 12;             // base damage: matrix shares are taken 
 const DUEL_ROTTER_HP = 32;              // rotter
 const DUEL_ROTTER_POSTURE = 24;
 const DUEL_ROTTER_DMG = 8;
-const DUEL_CAMERA_ADVANCE = 180;        // px: in a duel the eye steps toward the enemy (~2.2 m apart: it fills about half the frame)
+const DUEL_INSPECT_CHARGE = 1;          // «Присмотреться» costs this many dodge charges (PT-01; 0 — free)
+const DUEL_INSPECT_CANCELS_STRIKE = 1;  // 1 — «Присмотреться» also costs the own strike this turn (GDD §5.2), 0 — the strike stays
+const DUEL_DECISION_SEC = 5;            // s: time to confirm «Клинч!»; then the clash happens without defence (PT-01; 0 — no timer)
+const DUEL_CAMERA_ADVANCE = 180;       // px: in a duel the eye steps toward the enemy (~2.2 m apart: it fills about half the frame)
 const DUEL_CAMERA_PITCH_DEG = 18;       // °: in a duel the eye looks down at the enemy's chest
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by

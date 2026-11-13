@@ -9,6 +9,7 @@ const B = (sector) => ({ kind: 'block', sector });
 const DODGE = { kind: 'dodge' }, SHOVE = { kind: 'shove' };
 const snap = (s) => [s.enemy.hp, s.enemy.posture, s.hero.hp, s.hero.posture, s.hero.charges];
 
+// The protocol's control duel (GDD v0.4) with the PT-01 change: «Присмотреться» also costs a charge.
 test('контрольная дуэль протокола: 48/24 → 48/28 → 36/9 → 24/0 → победа, герой 100/36', () => {
   const Duel = load();
   const s = Duel.start('goblin', { seed: 7, script: ['chop_top', 'thrust', 'grab', 'feint'] });
@@ -19,13 +20,13 @@ test('контрольная дуэль протокола: 48/24 → 48/28 → 
   assert.equal(Duel.inspect(s), true);
   assert.equal(s.intent, 'thrust', 'присмотрелся — раскрыт Тычок');
   Duel.clash(s, DODGE);
-  assert.deepEqual(snap(s), [48, 28, 100, 50, 2], 'ход 2: Присмотреться + Уклон — без удара, враг +4');
+  assert.deepEqual(snap(s), [48, 28, 100, 50, 1], 'ход 2: Присмотреться (заряд) + Уклон (заряд) — без удара, враг +4');
   assert.equal(s.poseId, 'crouch');
   Duel.clash(s, SHOVE);
-  assert.deepEqual(snap(s), [36, 9, 100, 40, 2], 'ход 3: Удар + Толчок против Захвата, регенерации нет');
+  assert.deepEqual(snap(s), [36, 9, 100, 40, 1], 'ход 3: Удар + Толчок против Захвата, регенерации нет');
   assert.equal(s.poseId, 'overhead');
   Duel.clash(s, SHOVE);
-  assert.deepEqual(snap(s), [24, 0, 100, 30, 2], 'ход 4: Удар + Толчок против Обманки — враг ошеломлён');
+  assert.deepEqual(snap(s), [24, 0, 100, 30, 1], 'ход 4: Удар + Толчок против Обманки — враг ошеломлён');
   assert.equal(s.phase, 'opportunity');
   assert.equal(s.poseId, null, 'на ходу возможности позы нет');
   const ev = Duel.finisher(s);
@@ -132,12 +133,37 @@ test('намерение фиксируется до показа позы: то
   assert.equal(s.intent, before);
 });
 
-test('Гнилец: первый ход — точный Рубящий Верх, дальше 50/50 в одной позе', () => {
+test('Гнилец: свои атаки; первый ход — точный удар сверху, дальше 50/50', () => {
   const Duel = load();
   const s = Duel.start('rotter', { seed: 5 });
-  assert.equal(s.intent, 'chop_top');
+  assert.equal(s.intent, 'rot_slam');
   assert.deepEqual(Array.from(Duel.variants(s), v => v.chance), [1, 0]);
   Duel.clash(s, B('top'));
-  assert.equal(s.poseId, 'overhead');
+  assert.equal(s.poseId, 'hunch');
+  assert.deepEqual(Array.from(s.pair), ['rot_lurch', 'rot_rake']);
   assert.deepEqual(Array.from(Duel.variants(s), v => v.chance), [0.5, 0.5]);
+});
+
+test('«Присмотреться» тратит заряд; без зарядов недоступно', () => {
+  const Duel = load();
+  const s = Duel.start('goblin', { script: ['chop_top', 'chop_top'] });
+  s.hero.charges = 1;
+  assert.equal(Duel.inspect(s), true);
+  assert.equal(s.hero.charges, 0);
+  assert.equal(s.action, 'inspect', 'свой удар отменён (DUEL_INSPECT_CANCELS_STRIKE = 1)');
+  Duel.clash(s, B('top'));
+  assert.equal(Duel.canInspect(s).ok, false);
+  assert.equal(Duel.inspect(s), false);
+});
+
+test('таймер вышел — сшибка без защиты: полный урон, у захвата ещё −20 Ст.', () => {
+  const Duel = load();
+  const a = Duel.start('goblin', { script: ['chop_top'] });
+  Duel.clash(a, { kind: 'none' });
+  assert.equal(a.hero.hp, 88);
+  assert.equal(a.hero.posture, 38);
+  const g = Duel.start('goblin', { script: ['grab'] });
+  const o = Duel.outcome(g, 'grab', { kind: 'none' });
+  assert.equal(o.heroHp, 12);
+  assert.equal(o.heroPosture, 32);
 });
