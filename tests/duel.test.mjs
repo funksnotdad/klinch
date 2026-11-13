@@ -133,15 +133,25 @@ test('намерение фиксируется до показа позы: то
   assert.equal(s.intent, before);
 });
 
-test('Гнилец: свои атаки; первый ход — точный удар сверху, дальше 50/50', () => {
+test('Гнилец: свои атаки; первый ход — точный удар сверху', () => {
   const Duel = load();
   const s = Duel.start('rotter', { seed: 5 });
   assert.equal(s.intent, 'rot_slam');
-  assert.deepEqual(Array.from(Duel.variants(s), v => v.chance), [1, 0]);
   Duel.clash(s, B('top'));
   assert.equal(s.poseId, 'hunch');
   assert.deepEqual(Array.from(s.pair), ['rot_lurch', 'rot_rake']);
+  assert.ok(s.pair.includes(s.intent));
+});
+
+test('тени: по умолчанию видна только настоящая атака; режим 50/50 — обе до осмотра', () => {
+  const Duel = load();
+  const s = Duel.start('goblin', { seed: 9 });
+  assert.deepEqual(Array.from(Duel.variants(s), v => v.attackId), [s.intent]);
+  Duel.tuning = Object.assign({}, Duel.params(), { exactShadow: 0 });
   assert.deepEqual(Array.from(Duel.variants(s), v => v.chance), [0.5, 0.5]);
+  Duel.inspect(s);
+  assert.deepEqual(Array.from(Duel.variants(s), v => v.chance).sort(), [0, 1]);
+  Duel.tuning = null;
 });
 
 test('«Присмотреться» тратит заряд; без зарядов недоступно', () => {

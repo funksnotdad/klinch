@@ -30,7 +30,8 @@ const Duel = {
             staggerRecover: typeof DUEL_STAGGER_RECOVER !== U ? DUEL_STAGGER_RECOVER : 20,
             finisherMult: typeof DUEL_FINISHER_MULT !== U ? DUEL_FINISHER_MULT : 2.5,
             opportunityPosture: typeof DUEL_OPPORTUNITY_POSTURE !== U ? DUEL_OPPORTUNITY_POSTURE : 0.4,
-            decisionSec: typeof DUEL_DECISION_SEC !== U ? DUEL_DECISION_SEC : 5,
+            decisionSec: typeof DUEL_DECISION_SEC !== U ? DUEL_DECISION_SEC : 15,
+            exactShadow: typeof DUEL_EXACT_SHADOW !== U ? DUEL_EXACT_SHADOW : 1,
             inspectCharge: typeof DUEL_INSPECT_CHARGE !== U ? DUEL_INSPECT_CHARGE : 1,
             inspectNoStrike: typeof DUEL_INSPECT_CANCELS_STRIKE !== U ? DUEL_INSPECT_CANCELS_STRIKE : 1,
             goblinHp: typeof DUEL_GOBLIN_HP !== U ? DUEL_GOBLIN_HP : 60,
@@ -111,10 +112,11 @@ const Duel = {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     },
 
-    // What the player may know now: the two variants with their shares, or the exact attack
-    // (tutorial turn, or after «Присмотреться»).
+    // What the shadows show: by default (PT-02) only the attack the enemy really prepares; with
+    // exactShadow = 0 — both attacks of the pose at 50/50 until the tutorial turn or «Присмотреться».
     variants(s) {
         if (!s.poseId) return [];
+        if (this.params().exactShadow) return [{ attackId: s.intent, chance: 1 }];
         if (s.exact || s.revealed) {
             return s.pair.map(id => ({ attackId: id, chance: id === s.intent ? 1 : 0 }));
         }

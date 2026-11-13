@@ -30,6 +30,7 @@ class DuelGym {
         this.timeScale = 1;
         this.gauntlet = 0;
         this.timeLeft = 0;         // s of the decision timer (PT-01); real time, not slowed by T
+        this.legendOn = false;     // the shadow legend (L): hidden by default — reading is the skill
         this.stats = { duels: 0, won: 0, lost: 0, turns: 0, timeouts: 0 };
         /** @type {HTMLDivElement | null} */
         this.panel = null;
@@ -167,6 +168,7 @@ class DuelGym {
         if (r.kind !== 'none') this.seal('');
         this.busy = true;
         this.show('choicePanel', false);
+        this.show('inspectPlate', false);
         this.view.clearShadows();
         this.text('poseHint', DUEL_ATTACKS[attackId].name + '!');
         this.at(0, () => fig.attack(attackId));
@@ -302,10 +304,17 @@ class DuelGym {
         const pose = DUEL_POSES[s.poseId];
         this.text('poseName', '«' + pose.name + '»');
         const vars = Duel.variants(s);
-        this.text('poseHint', s.exact ? 'Учебный ход: тень одна — ' + DUEL_ATTACKS[s.intent].name
-            : s.revealed ? 'Присмотрелся: настоящая — ' + DUEL_ATTACKS[s.intent].name
+        const atk = DUEL_ATTACKS[s.intent];
+        this.text('poseHint', s.exact ? 'Учебный ход: Гнилец бьёт сверху'
+            : p.exactShadow ? 'Тень показывает удар — узнайте его'
             : 'Две тени — одна из них настоящая');
         this.show('timerBar', p.decisionSec > 0);
+        // «Присмотреться» bought: the plate names the attack and where to defend (PT-02).
+        this.show('inspectPlate', s.revealed && !this.busy);
+        if (s.revealed) {
+            this.text('inspectName', atk.name);
+            this.text('inspectHint', 'Закрывайтесь: ' + atk.hint);
+        }
         const sel = (r) => this.response && this.response.kind === r.kind && this.response.sector === r.sector ? '● ' : '';
         const label = (id, r, base) => this.text(id, sel(r) + base);
         label('resBlockLeft', { kind: 'block', sector: 'left' }, 'Блок ←');
@@ -376,6 +385,7 @@ class DuelGym {
                 Digit2: () => this.restart('rotter'),
                 KeyG: () => this.startGauntlet(),
                 KeyH: () => { this.view.shadowsOn = !this.view.shadowsOn; this.seal('Тени удара: ' + (this.view.shadowsOn ? 'вкл' : 'выкл')); this.refresh(); },
+                KeyL: () => { this.legendOn = !this.legendOn; this.show('legendPanel', this.legendOn); },
                 KeyT: () => { this.timeScale = this.timeScale === 1 ? 0.25 : 1; this.seal('Скорость анимации ×' + this.timeScale); },
                 Tab: () => this.togglePanel(),
                 KeyP: () => this.dumpTuning(),
@@ -398,6 +408,7 @@ class DuelGym {
             ['decisionSec', 'Таймер решения, с (0 — нет)', 0, 15, 0.5],
             ['inspectCharge', 'Присмотреться: заряды', 0, 3, 1],
             ['inspectNoStrike', 'Присмотреться отменяет удар (1/0)', 0, 1, 1],
+            ['exactShadow', 'Тень только настоящей атаки (1/0)', 0, 1, 1],
             ['goblinHp', 'Гоблин: HP', 20, 120, 2], ['goblinPosture', 'Гоблин: Ст.', 10, 80, 2],
             ['goblinDmg', 'Гоблин: урон', 4, 24, 1], ['rotterHp', 'Гнилец: HP', 10, 80, 2],
             ['rotterPosture', 'Гнилец: Ст.', 8, 60, 2], ['rotterDmg', 'Гнилец: урон', 2, 20, 1]

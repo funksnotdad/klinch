@@ -37,9 +37,14 @@ const elements = [
   t('poseName', 'posePanel', 'top-center', 0, 8, '«Оружие над головой»', 22, { color: '#f0dcb4' }),
   t('poseHint', 'posePanel', 'top-center', 0, 42, 'Две тени — одна из них настоящая', 14, { color: '#bfae90' }),
   Object.assign(bar('timerBar', 'posePanel', 20, 66, 420, { value: 1, color: '#e0a35a', fill: '#3a2f28', border: '', radius: 2, alpha: 1, visible: 1 }), { h: 6 }),
-  t('gymHint', '', 'top-center', 0, 104, 'ГИМ M01 · W/A/D блок · S уклон · F толчок · I присмотреться · Пробел — Клинч! · R заново · 1 гоблин · 2 Гнилец · G серия · H тени · Tab настройки · O оверлей', 11, { color: '#8a7c6a' }),
-  // Legend: this enemy's shadows and what answers them (learning aid, not a per-turn preview)
-  p('legendPanel', '', 'middle-left', 24, -30, 380, 150, { alpha: 0.82 }),
+  t('gymHint', '', 'top-center', 0, 104, 'ГИМ M01 · W/A/D блок · S уклон · F толчок · I присмотреться · Пробел — Клинч! · R заново · 1 гоблин · 2 Гнилец · G серия · L легенда · H тени · Tab настройки · O оверлей', 11, { color: '#8a7c6a' }),
+  // «Присмотреться» plate: which attack the shadow is and where to defend (PT-02)
+  p('inspectPlate', '', 'top-center', 0, 128, 380, 70, { border: '#e0a35a', alpha: 0.94, visible: 0 }),
+  t('inspectName', 'inspectPlate', 'top-center', 0, 8, 'Рубящий Верх', 22, { color: '#f0dcb4' }),
+  t('inspectHint', 'inspectPlate', 'top-center', 0, 40, 'Закрывайтесь: блок ↑', 15, { color: '#e0a35a' }),
+  // Legend: this enemy's shadows and what answers them; hidden by default (L), so that reading
+  // the shadow is the player's skill and the plate above has a price worth paying
+  p('legendPanel', '', 'middle-left', 24, -30, 380, 150, { alpha: 0.82, visible: 0 }),
   t('legendTitle', 'legendPanel', 'top-left', 12, 8, 'Тени гоблина', 15, { color: '#f0dcb4' }),
   t('legend1', 'legendPanel', 'top-left', 12, 36, '', 12, { color: '#d8c8a8' }),
   t('legend2', 'legendPanel', 'top-left', 12, 62, '', 12, { color: '#d8c8a8' }),
