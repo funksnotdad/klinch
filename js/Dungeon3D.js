@@ -23,6 +23,7 @@ class Dungeon3D {
         this.applyLight();
         this.buildGeometry();
         for (const l of level.lights || []) this.addCandle(l);
+        this.clusterCandles();
         for (const d of level.dummies || []) this.addDummy(d);
         this.sunLast();
         this.ready = this.scene.whenReadyAsync();
@@ -113,6 +114,7 @@ class Dungeon3D {
         this.floor = floor;
         this.ceiling = ceil;
         this.walls = walls;
+        this.wallMat = wallMat;
         for (const m of [floor, ceil, walls]) {
             if (!m) continue;
             World3D.addObject(this.view, m, 'prop', { castShadow: false, ink: false, outline: false });
@@ -223,6 +225,21 @@ class Dungeon3D {
         fm.emissiveColor = World3D.hexColor3(0xffd08a);
         flame.material = fm;
         this.candles.push({ light, flame, phase: this.candles.length * 1.7 });
+    }
+
+    // More candles than a material's light slots (fill + the Seal + the sun + 3) — one per room on
+    // a sortie level: they go into ONE ClusteredLightContainer (WebGL2), a single light slot for all
+    // of them (skill render-conventions; candles cast no shadows). Small levels keep plain lights.
+    clusterCandles() {
+        const from = typeof DUNGEON_CLUSTER_FROM !== 'undefined' ? DUNGEON_CLUSTER_FROM : 4;
+        if (this.candles.length < from || !BABYLON.ClusteredLightContainer) return;
+        // The container takes the lights out of the scene itself; an unsupported one takes none.
+        const cluster = new BABYLON.ClusteredLightContainer('candles', this.candles.map(k => k.light), this.scene);
+        if (!cluster.isSupported || cluster.lights.length !== this.candles.length) {
+            console.warn('Dungeon3D: clustered lights unsupported — candles stay separate lights');
+            return;
+        }
+        this.cluster = cluster;
     }
 
     // A greybox enemy stand-in (StandIn3D) on a cell, turned to `facing`, holding a pose.

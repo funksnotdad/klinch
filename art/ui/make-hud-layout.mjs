@@ -1,6 +1,7 @@
-// art/ui/make-duel-layout.mjs — writes js/UILayout.js with the duel HUD (M01–M02 gym) through the
-// editor's own saveUI, so the file is exactly what the UI tab writes. Run once:
-//   node art/ui/make-duel-layout.mjs
+// art/ui/make-hud-layout.mjs — writes js/UILayout.js with the game HUD through the editor's own
+// saveUI, so the file is exactly what the UI tab writes: the duel (M01–M02) in the container
+// duelHud, exploration (M03) in exploreHud — each scene shows its own one. Run:
+//   node art/ui/make-hud-layout.mjs
 // After that the layout belongs to the editor (editor.bat -> UI tab): move and restyle there.
 // Palette — ART_BIBLE.md: umber panels, brass edges, parchment text; crimson only for the Seal.
 import path from 'node:path';
@@ -24,7 +25,7 @@ const b = (id, parent, anchor, x, y, w, h, text, extra) =>
 const bar = (id, parent, x, y, w, style) =>
   Object.assign({ id, kind: 'bar', anchor: 'top-left', parent, x, y, w, h: 12 }, style);
 
-const elements = [
+const duel = [
   // Enemy (top-left)
   p('enemyPanel', '', 'top-left', 16, 16, 300, 86),
   t('enemyName', 'enemyPanel', 'top-left', 12, 8, 'Гоблин-налётчик', 18),
@@ -96,6 +97,58 @@ const elements = [
   b('resultRestart', 'resultPanel', 'bottom-center', -115, 24, 210, 48, 'Ещё дуэль'),
   b('resultSwitch', 'resultPanel', 'bottom-center', 115, 24, 210, 48, 'Сменить врага'),
 ];
+
+// Exploration (M03): turn arrows and «Назад» always visible (GDD §3.1), the room plate, the ink
+// mini-map (9×9 cells around the hero) and the full parchment with autopath, the encounter panel.
+// Map cells, doors, omens and route dots are TEMPLATES (visible 0): InkMap copies them by cell.
+const INK = '#2a211b', CORR = '#55473b', PARCH = '#cdbb98', BRASS = '#a8803f', CRIMSON = '#8e1a1f', SEAL = '#e2483f';
+const cellBtn = (id, parent, x, y, size, fill) =>
+  b(id, parent, 'top-left', x, y, size, size, '', { fill, border: '', radius: 0, alpha: 1, visible: 0 });
+const explore = [
+  p('roomPlate', '', 'top-center', 0, 16, 460, 68),
+  t('roomName', 'roomPlate', 'top-center', 0, 8, 'Вход', 22, { color: '#f0dcb4' }),
+  t('roomOmens', 'roomPlate', 'top-center', 0, 42, '⌂ Выход', 14, { color: '#e0a35a' }),
+  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03 · клик по полу впереди — шаг · клик по двери — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · R заново', 11, { color: '#8a7c6a' }),
+  t('doorHint', '', 'bottom-center', 0, 164, '', 15, { color: '#e0a35a' }),
+  t('exSeal', '', 'bottom-left', 16, 96, '', 14, { color: '#c9a07a' }),
+  // Movement: the arrows are always on screen; forward is a click on the floor ahead.
+  b('turnLeft', '', 'bottom-center', -150, 24, 96, 60, '↶', { fontSize: 28 }),
+  b('stepBack', '', 'bottom-center', 0, 24, 170, 60, '↩ Назад', { fontSize: 17 }),
+  b('turnRight', '', 'bottom-center', 150, 24, 96, 60, '↷', { fontSize: 28 }),
+  b('stopBtn', '', 'bottom-center', 0, 96, 200, 50, 'Стоп', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
+  b('mapBtn', '', 'bottom-right', 24, 24, 170, 60, 'Карта · M', { fontSize: 17 }),
+  // Mini-map: a 9×9 window around the hero, north up; cell 20 px.
+  p('miniPanel', '', 'top-right', 16, 16, 190, 190, { fill: PARCH, border: BRASS, alpha: 0.92 }),
+  p('miniRoom', 'miniPanel', 'top-left', 5, 5, 20, 20, { fill: INK, border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('miniCorr', 'miniPanel', 'top-left', 5, 5, 20, 20, { fill: CORR, border: '', radius: 0, alpha: 1, visible: 0 }),
+  t('miniHero', 'miniPanel', 'top-left', 88, 84, '▲', 16, { color: SEAL, shadow: '' }),
+  // The parchment: the whole level, cell 24 px from (50, 50); a click on an inked cell plans a route.
+  // The dim and the parchment are siblings: an element's alpha is its opacity, children included.
+  p('mapDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.6, visible: 0 }),
+  p('mapPanel', '', 'middle-center', 0, 0, 580, 610, { fill: PARCH, border: BRASS, alpha: 1, visible: 0 }),
+  t('mapTitle', 'mapPanel', 'top-center', 0, 14, 'Карта яруса · тушью — где вы были', 17, { color: INK, shadow: '' }),
+  cellBtn('mapRoom', 'mapPanel', 50, 50, 24, INK),
+  cellBtn('mapCorr', 'mapPanel', 50, 50, 24, CORR),
+  p('mapDoor', 'mapPanel', 'top-left', 50, 50, 14, 6, { fill: BRASS, border: '', radius: 1, alpha: 1, visible: 0 }),
+  p('mapDoorOpen', 'mapPanel', 'top-left', 50, 50, 14, 6, { fill: PARCH, border: BRASS, radius: 1, alpha: 1, visible: 0 }),
+  t('mapOmen', 'mapPanel', 'top-left', 50, 50, '⚔', 15, { color: '#8a4a1c', shadow: '', visible: 0 }),
+  t('mapDot', 'mapPanel', 'top-left', 50, 50, '•', 20, { color: CRIMSON, shadow: '', visible: 0 }),
+  t('mapHero', 'mapPanel', 'top-left', 50, 50, '▲', 18, { color: SEAL, shadow: '' }),
+  t('mapHint', 'mapPanel', 'bottom-center', 0, 70, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
+  b('mapGo', 'mapPanel', 'bottom-center', -110, 16, 190, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
+  b('mapClose', 'mapPanel', 'bottom-center', 110, 16, 190, 46, 'Закрыть · M', { fontSize: 16 }),
+  // A room with a living enemy stops the hero (GDD §5.2); the duel joins the sortie in M05.
+  p('encPanel', '', 'bottom-center', 0, 100, 460, 150, { border: '#e0a35a', alpha: 0.95, visible: 0 }),
+  t('encTitle', 'encPanel', 'top-center', 0, 14, 'Бой: Гнилец', 22, { color: '#f0dcb4' }),
+  t('encText', 'encPanel', 'top-center', 0, 50, 'Здесь начнётся дуэль. В гиме исследования её можно пропустить.', 13, { color: '#bfae90' }),
+  b('encSkip', 'encPanel', 'bottom-center', -110, 14, 200, 48, 'Победить (гим)'),
+  b('encBack', 'encPanel', 'bottom-center', 110, 14, 200, 48, '↩ Отступить'),
+];
+
+// Every scene shows its own container: the duel gym — duelHud, the exploration gym — exploreHud.
+const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible });
+const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
+const elements = [scene('duelHud', 1), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

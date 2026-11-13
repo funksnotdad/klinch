@@ -2,6 +2,7 @@
 //   step.wav — a footstep: a short thump with a gritty tail (Game.js, while the character runs).
 //   chain.wav — «Рвануть цепь» (M02): a rattle of links, then the iron lamp's clank.
 //   potion.wav — the healing potion (M02): a cork pop and three glugs.
+//   door.wav — a heavy door (M03): a low wooden creak and the thud of it swinging open.
 // Generated — no source file, no licence questions; replace it with a recording. Other files in
 // assets/sounds are ordinary assets — this tool does not touch them.
 // An effect of your own is a few lines here: an oscillator or noise() × an envelope -> writeWav.
@@ -110,6 +111,21 @@ function potion() {
   return out;
 }
 
+// A heavy door, 0.6 s: a creak — a buzzy tone sliding down with a slow wobble — then a dull thud.
+function door() {
+  const out = new Float64Array(Math.round(RATE * 0.6)), rnd = noise(41), lp = lowpass(0.08);
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE;
+    phase += 2 * Math.PI * (180 - 90 * t + 18 * Math.sin(t * 31)) / RATE;
+    const env = Math.min(1, t / 0.03) * Math.exp(-t * 3.5) * (t < 0.42 ? 1 : 0);
+    const buzz = Math.sign(Math.sin(phase)) * 0.25 + Math.sin(phase * 2) * 0.2;
+    out[i] = env * buzz * (0.6 + 0.4 * lp(rnd()) * 4);
+    if (t >= 0.42) { const u = t - 0.42; out[i] += 0.7 * Math.sin(2 * Math.PI * 70 * u) * Math.exp(-u * 30) + 0.3 * lp(rnd()) * Math.exp(-u * 40); }
+  }
+  return out;
+}
+
 // Samples −1..1 -> the bytes of a WAV file.
 function writeWav(samples) {
   const data = Buffer.alloc(samples.length * 2);
@@ -134,7 +150,7 @@ function writeWav(samples) {
 
 // File name -> bytes. Only what this tool owns: other files in assets/sounds are left alone.
 function buildSounds() {
-  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()) };
+  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()), 'door.wav': writeWav(door()) };
 }
 
 export { buildSounds, OUT_DIR, RATE };
