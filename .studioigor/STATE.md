@@ -1,7 +1,7 @@
 # studioigor — Клинч Подземелья
 
 PROJECT: Клинч Подземелья
-PHASE: 1 — Idea
+PHASE: 4 — Environment
 UPDATED: 2026-11-13 13:00
 
 ## Now
