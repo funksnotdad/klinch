@@ -9,8 +9,8 @@
 // Phases: 'choose' — a normal turn; 'opportunity' — the enemy is off balance (§5.5);
 // 'retreated' — the hero stepped out, resume() continues the same duel; 'won' | 'lost' — over.
 // One action per turn (s.action): 'strike' (default) | 'inspect' | 'chain' | 'retreat'; only the
-// strike hits. The healing potion is a quick action on top of it (M02, user decisions #25, #27):
-// the first portion at once, the rest at the start of the next turns.
+// strike hits. Quick actions — the healing potion or the retreat — one per turn (PT-05, #29); the
+// potion keeps the strike (#25, #27): the first portion at once, the rest at the next turn starts.
 
 /** @satisfies {Record<string, any>} */
 const Duel = {
@@ -48,7 +48,8 @@ const Duel = {
             potionTicks: typeof DUEL_POTION_TICKS !== U ? DUEL_POTION_TICKS : 3,
             potionNoStrike: typeof DUEL_POTION_CANCELS_STRIKE !== U ? DUEL_POTION_CANCELS_STRIKE : 0,
             chainPosture: typeof DUEL_CHAIN_POSTURE !== U ? DUEL_CHAIN_POSTURE : 16,
-            chainNoStrike: typeof DUEL_CHAIN_CANCELS_STRIKE !== U ? DUEL_CHAIN_CANCELS_STRIKE : 1
+            chainNoStrike: typeof DUEL_CHAIN_CANCELS_STRIKE !== U ? DUEL_CHAIN_CANCELS_STRIKE : 1,
+            responseSec: typeof DUEL_RESPONSE_SEC !== U ? DUEL_RESPONSE_SEC : 3
         };
     },
 
@@ -315,12 +316,12 @@ const Duel = {
 
     // --- M02: the healing potion, the chain, the retreat ---------------------------------
 
-    // The potion is a quick action: one per turn, not at full HP; by default it keeps the strike.
+    // The potion is a quick action: one quick action per turn, not at full HP; it keeps the strike.
     canDrink(s) {
         const p = this.params(), h = s.hero;
         if (s.phase !== 'choose' && s.phase !== 'opportunity') return { ok: false, reason: 'не время' };
         if (h.potions <= 0) return { ok: false, reason: 'зелий нет' };
-        if (s.quickUsed >= 1) return { ok: false, reason: 'одно зелье за ход' };
+        if (s.quickUsed >= 1) return { ok: false, reason: Duel.QUICK_USED };
         if (h.hp >= h.hpMax) return { ok: false, reason: 'HP полное' };
         if (p.potionNoStrike && s.phase === 'choose' && s.action !== 'strike') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
         return { ok: true, reason: '' };
@@ -374,20 +375,25 @@ const Duel = {
         return ev;
     },
 
+    // The retreat is a quick action too: after a potion this turn — no; unmarking it is always allowed.
     canRetreat(s) {
         if (s.phase !== 'choose' && s.phase !== 'opportunity') return { ok: false, reason: 'не время' };
-        if (s.phase === 'choose' && s.action !== 'strike' && s.action !== 'retreat') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
+        if (s.phase === 'choose' && s.action === 'retreat') return { ok: true, reason: '' };
+        if (s.quickUsed >= 1) return { ok: false, reason: Duel.QUICK_USED };
+        if (s.phase === 'choose' && s.action !== 'strike') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
         return { ok: true, reason: '' };
     },
 
     // A normal turn: marks (or unmarks) the turn as a retreat — the clash still comes, then the
-    // hero steps out. An opportunity turn: the enemy has no attack, the hero leaves at once.
+    // hero steps out; unmarking gives the quick action back. An opportunity turn: the enemy has no
+    // attack, the hero leaves at once.
     retreat(s) {
         /** @type {Record<string, any>[]} */
         const ev = [];
         if (!this.canRetreat(s).ok) return ev;
         if (s.phase === 'choose') {
             s.action = s.action === 'retreat' ? 'strike' : 'retreat';
+            s.quickUsed = s.action === 'retreat' ? 1 : 0;
             ev.push({ type: 'retreatMarked', on: s.action === 'retreat' });
             return ev;
         }
@@ -409,6 +415,9 @@ const Duel = {
         s.log.push('Вернулся в бой.');
         return this.nextTurn(s);
     },
+
+    /** Why a second quick action is refused (the HUD shortens it). */
+    get QUICK_USED() { return 'быстрое действие уже было в этот ход'; },
 
     actionName(a) {
         return ({ strike: 'удар', inspect: 'присмотрелся', chain: 'цепь', retreat: 'отступление', item: 'предмет' })[a] || a;

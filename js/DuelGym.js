@@ -7,6 +7,8 @@
 // M02: «Быстрое действие» is an active pause that opens the bag — the healing potion (portions
 // over 3 turns, keeps the strike) and «Отступить» (survive this attack, then step out; «Вернуться»
 // continues the same duel). The lamp on a chain hangs in the room: click it — «Рвануть цепь».
+// PT-05: a picked response cuts the turn timer to 3 s (never extends it); in the pause only the
+// bag works; one quick action per turn, after it the bag closes and time runs on.
 // The tuning panel and the overlay are debug DOM, not game HUD (the HUD is UILayout.js only).
 // Keys (physical codes): W/A/D — block top/left/right, S — dodge, F — shove, I — inspect,
 // Space — «Быстрое действие» (the bag and the pause), Q — potion, C — the chain, X — retreat,
@@ -109,19 +111,29 @@ class DuelGym {
         return { x: c.x + 14, y: c.y + 6, h: (enemyId === 'rotter' ? 1.3 : 1) * 100, restX: c.x + 78, restY: c.y - 70 };
     }
 
-    // A response can be picked and changed until the timer runs out (also during the pause).
+    // In the pause only quick actions work (PT-05): no response, no «Присмотреться», no chain.
+    blockedByPause() {
+        if (!this.paused || this.s.phase !== 'choose') return false;
+        this.seal('Пауза: сейчас только быстрое действие. Защита — после «Продолжить».');
+        return true;
+    }
+
+    // A response can be picked and changed until the timer runs out. Picking it cuts the timer to
+    // DUEL_RESPONSE_SEC if more is left, and never adds time (PT-05).
     pick(r) {
-        if (this.busy || this.s.phase !== 'choose') return;
+        if (this.busy || this.s.phase !== 'choose' || this.blockedByPause()) return;
         const can = Duel.canRespond(this.s, r);
         if (!can.ok) { this.seal('Недоступно: ' + can.reason + '.'); return; }
         this.response = r;
+        const cut = Duel.params().responseSec;
+        if (cut > 0 && this.timeLeft > cut) { this.timeLeft = cut; this.shownSec = -1; }
         this.refresh();
     }
 
     // «Присмотреться»: one click, no confirmation (PT-03); the plate and the highlight follow.
     inspect() {
         const s = this.s;
-        if (this.busy || s.phase !== 'choose') return;
+        if (this.busy || s.phase !== 'choose' || this.blockedByPause()) return;
         const can = Duel.canInspect(s);
         if (!can.ok) { if (!s.revealed && !s.exact) this.seal('Присмотреться нельзя: ' + can.reason + '.'); return; }
         Duel.inspect(s);
@@ -134,7 +146,7 @@ class DuelGym {
         const s = this.s;
         if (this.busy || (s.phase !== 'choose' && s.phase !== 'opportunity')) return;
         this.paused = !this.paused;
-        this.seal(this.paused ? (s.phase === 'choose' ? 'Пауза: время стоит. В сумке — зелье и отход.' : 'Сумка открыта.') : '');
+        this.seal(this.paused ? (s.phase === 'choose' ? 'Пауза: время стоит. Одно быстрое действие за ход.' : 'Сумка открыта: одно быстрое действие.') : '');
         this.refresh();
     }
 
@@ -146,6 +158,7 @@ class DuelGym {
         if (!can.ok) { this.seal('Зелье: ' + can.reason + '.'); return; }
         const ev = Duel.drink(s);
         this.stats.potions++;
+        this.paused = false;            // the turn's one quick action is spent: back to the fight
         this.view.sound('potion');
         this.healFlash(ev[0].hp);
         this.seal(DUEL_SEAL_LINES.potion);
@@ -156,7 +169,7 @@ class DuelGym {
     // and the turn ends right after the impact; otherwise the turn goes on without the own strike.
     pullChain() {
         const s = this.s;
-        if (!this.chain || this.busy) return;
+        if (!this.chain || this.busy || this.blockedByPause()) return;
         const can = Duel.canChain(s);
         if (!can.ok) { this.seal('Цепь: ' + can.reason + '.'); return; }
         const ev = Duel.pullChain(s);
@@ -198,6 +211,7 @@ class DuelGym {
         if (!can.ok) { this.seal('Отступить нельзя: ' + can.reason + '.'); return; }
         const ev = Duel.retreat(s);
         if (ev.some(e => e.type === 'retreat')) { this.leaveRoom(); return; }
+        if (s.action === 'retreat') this.paused = false;   // marked: the quick action is spent
         this.seal(s.action === 'retreat' ? DUEL_SEAL_LINES.retreat : 'Отступление отменено: удар снова ваш.');
         this.refresh();
     }
@@ -395,7 +409,9 @@ class DuelGym {
     setChainHover(on) {
         this.chainHover = on;
         if (!this.chain) return;
-        const p = Duel.params(), can = this.s ? Duel.canChain(this.s) : { ok: false, reason: '' };
+        const p = Duel.params();
+        const can = !this.s ? { ok: false, reason: '' }
+            : this.paused ? { ok: false, reason: 'пауза — только быстрое действие' } : Duel.canChain(this.s);
         const live = on && can.ok && !this.busy;
         this.chain.setHover(live);
         if (this.canvas) this.canvas.style.cursor = live ? 'pointer' : '';
@@ -470,7 +486,7 @@ class DuelGym {
     hintLine() {
         const s = this.s, p = Duel.params();
         const left = p.decisionSec > 0 ? ' · ' + Math.max(0, Math.ceil(this.timeLeft)) + ' с' : '';
-        if (this.paused) return 'Пауза — время стоит';
+        if (this.paused) return 'Пауза — время стоит · только быстрое действие' + (this.response ? ' · ответ: ' + Duel.responseName(this.response) : '');
         if (s.exact) return 'Учебный ход: Гнилец бьёт сверху' + left;
         if (s.action === 'retreat') return (this.response ? 'Отступаете с ответом «' + Duel.responseName(this.response) + '»' : 'Отступаете: выберите ответ') + ' — после атаки шаг назад' + left;
         if (this.response) return 'Ответ: ' + Duel.responseName(this.response) + ' — сработает, когда выйдет время' + left;
@@ -493,11 +509,13 @@ class DuelGym {
         this.show('quick', live);
         this.text('quick', this.paused ? (s.phase === 'choose' ? 'Продолжить ▶' : 'Закрыть сумку') : 'Быстрое действие');
         this.show('bagPanel', live && this.paused);
-        const drink = Duel.canDrink(s);
+        const drink = Duel.canDrink(s), away = Duel.canRetreat(s);
+        const why = (c) => c.reason === Duel.QUICK_USED ? 'уже было в этот ход' : c.reason;
         this.text('bagPotion', 'Зелье ×' + s.hero.potions + ' · ' +
-            (drink.ok ? '+' + p.potionTickHp + ' HP × ' + p.potionTicks + ' хода' : drink.reason));
-        this.text('bagRetreat', s.phase === 'opportunity' ? 'Отступить · сейчас, без атаки'
-            : s.action === 'retreat' ? '● Отступаю · отменить' : 'Отступить · после атаки');
+            (drink.ok ? '+' + p.potionTickHp + ' HP × ' + p.potionTicks + ' хода' : why(drink)));
+        this.text('bagRetreat', s.phase === 'choose' && s.action === 'retreat' ? '● Отступаю · отменить'
+            : !away.ok ? 'Отступить · ' + why(away)
+            : s.phase === 'opportunity' ? 'Отступить · сейчас, без атаки' : 'Отступить · после атаки');
         if (this.chainHover) this.setChainHover(true);
         if (s.phase === 'opportunity') {
             this.show('choicePanel', false);
@@ -512,7 +530,7 @@ class DuelGym {
         }
         if (s.phase !== 'choose') return;
         this.show('oppPanel', false);
-        this.show('choicePanel', !this.busy);
+        this.show('choicePanel', !this.busy && !this.paused);   // PT-05: the pause is for the bag only
         this.text('poseName', '«' + DUEL_POSES[s.poseId].name + '»');
         this.text('poseHint', this.hintLine());
         this.show('timerBar', p.decisionSec > 0);
@@ -623,6 +641,7 @@ class DuelGym {
     static ranges() {
         return [
             ['decisionSec', 'Таймер хода, с (0 — нет)', 0, 20, 0.5],
+            ['responseSec', 'Таймер после выбора ответа, с (0 — нет)', 0, 10, 0.5],
             ['heroHp', 'HP героя', 40, 200, 5], ['heroPosture', 'Стойкость героя', 20, 100, 5],
             ['charges', 'Заряды уклона', 0, 6, 1], ['swordHp', 'Меч: HP', 4, 30, 1],
             ['swordPosture', 'Меч: Стойкость', 0, 15, 1], ['shoveCost', 'Цена Толчка', 0, 25, 1],

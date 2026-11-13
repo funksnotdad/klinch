@@ -246,3 +246,18 @@ test('отступление: пережить атаку без удара → 
   Duel.resume(o);
   assert.equal(o.phase, 'choose');
 });
+
+test('PT-05: одно быстрое действие за ход — зелье или отступление; отмена отступления возвращает право', () => {
+  const Duel = load();
+  const s = Duel.start('goblin', { script: ['chop_top', 'chop_top'] });
+  s.hero.hp = 60;
+  Duel.drink(s);
+  assert.equal(Duel.canRetreat(s).ok, false, 'после зелья отступить в этот ход нельзя');
+  Duel.clash(s, B('top'));
+  Duel.retreat(s);
+  assert.equal(s.action, 'retreat');
+  assert.equal(Duel.canDrink(s).ok, false, 'отступление отмечено — зелье нельзя');
+  Duel.retreat(s);
+  assert.equal(s.action, 'strike');
+  assert.equal(Duel.canDrink(s).ok, true, 'отмена отступления возвращает быстрое действие');
+});
