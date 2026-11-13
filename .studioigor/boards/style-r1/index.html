@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" style="color-scheme:dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Клинч Подземелья — стиль, раунд 1</title>
+<style>
+:root{--bg:#111214;--panel:#1a1b1f;--line:#2a2c31;--fg:#e9e9ea;--dim:#9a9ba0;--acc:#e8a33d;--ok:#57c48a;--bad:#ec6a5e;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:7rem}
+header{padding:2rem 1.25rem 1rem;max-width:88rem;margin:0 auto}
+h1{margin:0 0 .3rem;font-size:1.7rem;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:0 0 .6rem}
+.q{font-size:1.1rem;margin:.6rem 0 0;font-weight:600}
+main{max-width:88rem;margin:0 auto;padding:0 1.25rem}
+.opt{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.1rem 1.2rem;margin:0 0 1.2rem;transition:border-color .15s}
+.opt.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.ohd{display:flex;gap:.8rem;align-items:flex-start;flex-wrap:wrap}
+.ohd h2{margin:0;font-size:1.25rem;flex:1 1 20rem}
+.pick{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:.4rem 1rem;font:inherit;cursor:pointer}
+.opt.sel .pick{background:var(--acc);border-color:var(--acc);color:#111}
+.tags{margin:.35rem 0 0}.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .55rem;margin:0 .3rem .3rem 0;font-size:.8rem;color:var(--dim)}
+.text{margin:.6rem 0 .2rem;white-space:pre-wrap;max-width:60rem}
+.pal{display:flex;gap:.35rem;margin:.6rem 0 1.7rem;flex-wrap:wrap}
+.sw{width:3.2rem;height:2.2rem;border-radius:6px;position:relative;border:1px solid var(--line)}
+.sw span{position:absolute;bottom:-1.25rem;left:0;font-size:.68rem;color:var(--dim);font-family:ui-monospace,Menlo,monospace}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.6rem 0;max-width:60rem}
+.pc ul{margin:.2rem 0;padding-left:1.1rem}.pc h4{margin:0;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.6rem;margin-top:.8rem}
+.m{position:relative;border-radius:10px;overflow:hidden;background:#000;border:2px solid transparent;aspect-ratio:16/10}
+.m.like{border-color:var(--ok)}.m.dislike{border-color:var(--bad);opacity:.55}
+.m img,.m video{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.m .bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:.3rem;padding:.35rem;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.m .bar button{flex:0 0 auto;border:0;border-radius:6px;padding:.2rem .55rem;font:600 .78rem/1.4 inherit;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+.m.like .b-like{background:var(--ok);color:#06140c}.m.dislike .b-dis{background:var(--bad);color:#1a0503}
+.m .cap{flex:1;color:#ddd;font-size:.75rem;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gen{position:absolute;top:.4rem;left:.4rem;background:rgba(0,0,0,.7);color:#fff;font-size:.7rem;padding:.05rem .45rem;border-radius:4px}
+textarea{width:100%;min-height:3.2rem;margin-top:.8rem;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;font:inherit;resize:vertical}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:.7rem 1.25rem}
+.fin{max-width:88rem;margin:0 auto;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.fin textarea{margin:0;flex:1 1 20rem;min-height:2.6rem}
+.send{background:var(--acc);color:#111;border:0;border-radius:10px;padding:.7rem 1.4rem;font:700 1rem inherit;cursor:pointer}
+.stat{color:var(--dim);font-size:.85rem}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:10;padding:1rem}
+#lb.on{display:flex}#lb img,#lb video{max-width:96vw;max-height:84vh;object-fit:contain}
+#lb .meta{color:#ccc;font-size:.85rem;margin-top:.6rem;text-align:center;max-width:70rem}
+#lb a{color:var(--acc)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:11;padding:1rem}
+#ov.on{display:flex}#ov .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.4rem;max-width:44rem;width:100%}
+#ov textarea{min-height:12rem;font-family:ui-monospace,Menlo,monospace;font-size:.8rem}
+@media (max-width:40rem){.pc{grid-template-columns:1fr}.grid{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))}}
+</style>
+</head>
+<body>
+<header><h1 id="t"></h1><p class="sub" id="s"></p><p class="q" id="qq"></p></header>
+<main id="opts"></main>
+<footer><div class="fin">
+  <textarea id="gc" placeholder="General comment: what to take, what to drop, what's missing…"></textarea>
+  <span class="stat" id="stat"></span>
+  <button class="send" id="send">Send</button>
+</div></footer>
+<div id="lb"></div>
+<div id="ov"><div class="box" id="ovb"></div></div>
+<script type="application/json" id="data">{"title": "Клинч Подземелья — стиль, раунд 1", "subtitle": "4 направления: из ваших референсов, концептов и реальных игр", "question": "Какое направление ближе? Отметьте «Нравится» / «Не то» на картинках и напишите, что взять", "mode": "single", "options": [{"id": "tush-kamen", "title": "Тушь по мокрому камню", "text": "Правило: контур тушью толще у того, кто угрожает; стены и пол — без тяжёлой линии. Настроение: тесный холодный погреб, тёплые пятна свечей, резкие тени. Форма: рубленые камни, крупные ясные силуэты, позы как на комикс-панели. Цвет: серо-зелёный камень и умбра; тёплая охра огня = безопасность, багрянец = Печать.", "palette": [], "tags": ["3D", "toon", "родной стиль ArcEngine"], "pros": ["силуэт позы читается сразу — работает на главный столп", "toon и контур уже есть в движке", "дешёвые ассеты с ручной покраской"], "cons": ["риск «мультяшности» против GDD «не мультфильм»", "контур рябит на мелкой геометрии"], "media": [{"src": "..\\..\\refs\\tush-kamen\\local-2e43ca0d.jpg", "caption": "R01: тушевой контур по камню, грибы-светильники как ориентир, HUD карты справа", "source": "", "credit": "", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\tush-kamen\\local-82be7f25.jpg", "caption": "R02: гоблин крупно в коридоре — масштаб угрозы на расстоянии вытянутой руки", "source": "", "credit": "", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\tush-kamen\\steam-aa9c9693.jpg", "caption": "толстая тушь на фигурах, фон темнее и почти без линий — угроза читается силуэтом", "source": "https://store.steampowered.com/app/1940340/", "credit": "Red Hook Studios", "license": "© Red Hook Studios — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\tush-kamen\\steam-05ea09ea.jpg", "caption": "кадр удара: росчерки и искры — образец момента «Клинч!»", "source": "https://store.steampowered.com/app/1940340/", "credit": "Red Hook Studios", "license": "© Red Hook Studios — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\tush-kamen\\steam-63eed27f.jpg", "caption": "3D-архитектура со штриховкой тушью и тёплыми лужами света — так может выглядеть коридор на toon ArcEngine", "source": "https://store.steampowered.com/app/1940340/", "credit": "Red Hook Studios", "license": "© Red Hook Studios — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\tush-kamen\\steam-040a125d.jpg", "caption": "холодные свечи и чёрные силуэты в тумане — тушь держит форму даже в темноте", "source": "https://store.steampowered.com/app/1940340/", "credit": "Red Hook Studios", "license": "© Red Hook Studios — moodboard only", "generated": false, "kind": "image"}]}, {"id": "zhivopis-pogreb", "title": "Живописный погреб", "text": "Правило: свет рассказывает — тёплое безопасно или награда, холодное угрожает. Настроение: свеча против темноты, влажный камень бликует, мягкие переходы как на картине маслом. Форма: реальные пропорции, тяжёлые своды, тактильные материалы. Цвет: мокрая умбра и холодная синь, тёплый огонь как награда, багрянец Печати.", "palette": [], "tags": ["3D", "PBR-ish", "концепт №1", "GDD §14"], "pros": ["ближе всего к рабочему направлению GDD и концепту №1", "взрослый тон"], "cons": ["самый дорогой в ассетах (реалистичные персонажи, карты нормалей)", "на Radeon 780M нужен бюджет света", "без контура позу читать труднее"], "media": [{"src": "..\\..\\refs\\zhivopis-pogreb\\gen-104cdab1.png", "caption": "концепт №1: свеча против холодного свода, рука с Печатью и клинок в кадре", "source": "", "credit": "image generation", "license": "generated for the project", "generated": true, "kind": "image"}, {"src": "..\\..\\refs\\zhivopis-pogreb\\local-6cca196a.jpg", "caption": "R63: реалистичный гоблин — материал кожи и ткани, читаемые плечи и кисти", "source": "", "credit": "Maria Panfilova", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\zhivopis-pogreb\\steam-2f12013c.jpg", "caption": "Grimrock 2: враг по центру клетки впереди — эталон композиции FP-краулера (солнечный лес — не наше настроение)", "source": "https://store.steampowered.com/app/251730/", "credit": "Almost Human Games", "license": "© Almost Human Games — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\zhivopis-pogreb\\steam-da04c8e4.jpg", "caption": "Grimrock 2: каменный зал, островки тёплого света в глубокой тени, читаемые своды", "source": "https://store.steampowered.com/app/251730/", "credit": "Almost Human Games", "license": "© Almost Human Games — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\zhivopis-pogreb\\wikimedia-ed9a4a50.jpg", "caption": "де Латур: свеча на руках крупно — так светится рука героя с Печатью", "source": "https://commons.wikimedia.org/wiki/File:Georges_de_La_Tour_049.jpg", "credit": "Georges de La Tour", "license": "Public domain", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\zhivopis-pogreb\\wikimedia-3994e83a.jpg", "caption": "де Латур: один скрытый источник, лица выхвачены из тьмы — свет как рассказ", "source": "https://commons.wikimedia.org/wiki/File:Georges_de_La_Tour_022.jpg", "credit": "Georges de La Tour", "license": "Public domain", "generated": false, "kind": "image"}]}, {"id": "akvarel-kromka", "title": "Акварель Кромки", "text": "Правило: мир написан акварелью по бумаге — края размыты, тени штрихом карандаша, белый лист проступает в свете. Настроение: синие сумерки и охра очагов, усталая нежность быта. Форма: мягкие массы, простые костюмы, архитектура человеческого масштаба. Цвет: синие сумерки, охра, мокрая умбра; тёплое окно = жизнь города.", "palette": [], "tags": ["3D", "NPR-шейдер", "основной корпус References"], "pros": ["ближе всего к большинству ваших референсов", "Кромка станет тёплой сама", "ни у одного краулера такого нет"], "cons": ["нужен свой шейдер бумаги и штриха", "в тёмном подземелье акварель теряет силу", "риск выглядеть как фильтр"], "media": [{"src": "..\\..\\refs\\akvarel-kromka\\local-3db08a1a.jpg", "caption": "R52: акварельный набросок — размытые края, белая бумага в свете", "source": "", "credit": "", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\akvarel-kromka\\local-6217165c.jpg", "caption": "R42: синяя ночь и тёплые окна — так город показывает жизнь", "source": "", "credit": "", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\akvarel-kromka\\local-2bcc2669.jpg", "caption": "R17: модульные постройки и проходы в синих сумерках", "source": "", "credit": "", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\akvarel-kromka\\local-80800756.jpg", "caption": "R09: тёплая станция хаба — очаг как центр света", "source": "", "credit": "", "license": "", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\akvarel-kromka\\gen-4a152c1c.png", "caption": "концепт №2: Кромка до и после горна — награда видна без цифр", "source": "", "credit": "image generation", "license": "generated for the project", "generated": true, "kind": "image"}, {"src": "..\\..\\refs\\akvarel-kromka\\steam-114a127f.jpg", "caption": "Valkyria: карандашный штрих по камню и бумажная виньетка по краям кадра", "source": "https://store.steampowered.com/app/294860/", "credit": "SEGA", "license": "© SEGA — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\akvarel-kromka\\steam-791a4800.jpg", "caption": "Valkyria: игровая камера внутри акварели — края кадра растворяются в бумагу", "source": "https://store.steampowered.com/app/294860/", "credit": "SEGA", "license": "© SEGA — moodboard only", "generated": false, "kind": "image"}]}, {"id": "opis-surguch", "title": "Опись и сургуч", "text": "Правило: мир — гравюра из долговой книги Печати; цвет есть только у Печати, крови и огня. Настроение: бесконечные своды Хранилища, канцелярский холод, тишина. Форма: штриховка вместо теней, пустые залы, острые силуэты на светлом фоне. Цвет: бумага и чернила, один зарезервированный багрянец.", "palette": [], "tags": ["3D", "пост-шейдер штриховки", "смелое"], "pros": ["уникально и запоминается с одного кадра", "почти нет текстур — дёшево", "связывает стиль с сюжетом (Печать-бухгалтер)"], "cons": ["монохром спорит со столпом «тёплая Кромка»", "утомляет глаз за 20 минут", "свой пост-эффект на WebGL2"], "media": [{"src": "..\\..\\refs\\opis-surguch\\steam-f46dcd84.jpg", "caption": "Obra Dinn: рука в кадре держит артефакт (как Печать на запястье), гравюрный дизер, контур по рёбрам", "source": "https://store.steampowered.com/app/653530/", "credit": "Lucas Pope", "license": "© Lucas Pope — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\opis-surguch\\steam-1108f686.jpg", "caption": "Obra Dinn: журнал как книга описи — интерфейс в той же гравюре", "source": "https://store.steampowered.com/app/653530/", "credit": "Lucas Pope", "license": "© Lucas Pope — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\opis-surguch\\wikimedia-fb841f10.jpg", "caption": "Пиранези, «Темницы»: бесконечные своды и мосты — Хранилище; тон только штрихом", "source": "https://commons.wikimedia.org/wiki/File:The_Round_Tower,_from_%27Carceri_d%27invenzione%27_(Imaginary_Prisons)_MET_37.45.3.27.R.jpg", "credit": "Giovanni Battista Piranesi", "license": "CC0", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\opis-surguch\\wikimedia-cfe8e893.jpg", "caption": "Доре: тела и ткань строятся гравюрной линией, сепия бумаги вместо белого", "source": "https://commons.wikimedia.org/wiki/File:Shepp%27s_Literary_world-_containing_the_lives_of_our_noted_American_and_favorite_English_authors._Together_with_choice_selections_from_their_writings_(1897)_(14563569429).jpg", "credit": "Internet Archive Book Images", "license": "No restrictions", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\opis-surguch\\steam-dcd201c9.jpg", "caption": "Obra Dinn: тёмный трюм, светлые контуры по рёбрам, свет пятнами дизера — так выглядел бы погреб", "source": "https://store.steampowered.com/app/653530/", "credit": "Lucas Pope", "license": "© Lucas Pope — moodboard only", "generated": false, "kind": "image"}, {"src": "..\\..\\refs\\opis-surguch\\wikimedia-fbf588c2.jpg", "caption": "Пиранези, «Подъёмный мост»: цепи, мосты, фонарь — пространство Хранилища в штрихе", "source": "https://commons.wikimedia.org/wiki/File:Giovanni_Battista_Piranesi_-_Le_Carceri_d%27Invenzione_-_Second_Edition_-_1761_-_07_-_The_Drawbridge.jpg", "credit": "Giovanni Battista Piranesi", "license": "Public domain", "generated": false, "kind": "image"}]}]}</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const KEY = 'studioigor-board:' + location.pathname;
+let S = {selected: [], reactions: {}, comments: {}, comment: ''};
+try { const v = localStorage.getItem(KEY); if (v) S = Object.assign(S, JSON.parse(v)); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} stat(); };
+const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.textContent = h; return e; };
+document.getElementById('t').textContent = D.title || '';
+document.getElementById('s').textContent = D.subtitle || '';
+document.getElementById('qq').textContent = D.question || '';
+document.title = D.title || 'Board';
+const flat = [];
+const box = document.getElementById('opts');
+(D.options || []).forEach(o => {
+  const c = el('section', 'opt'); c.dataset.id = o.id;
+  const hd = el('div', 'ohd'); hd.appendChild(el('h2', '', o.title));
+  if (D.mode !== 'none') {
+    const b = el('button', 'pick', D.mode === 'multi' ? 'Mark' : 'Choose');
+    b.onclick = () => {
+      if (D.mode === 'multi') S.selected = S.selected.includes(o.id) ? S.selected.filter(x => x !== o.id) : [...S.selected, o.id];
+      else S.selected = S.selected.includes(o.id) ? [] : [o.id];
+      paint(); save();
+    };
+    hd.appendChild(b);
+  }
+  c.appendChild(hd);
+  if (o.tags && o.tags.length) { const t = el('div', 'tags'); o.tags.forEach(x => t.appendChild(el('span', 'tag', x))); c.appendChild(t); }
+  if (o.text) c.appendChild(el('p', 'text', o.text));
+  if (o.palette && o.palette.length) {
+    const p = el('div', 'pal');
+    o.palette.forEach(h => { const w = el('div', 'sw'); w.style.background = h; w.appendChild(el('span', '', h)); p.appendChild(w); });
+    c.appendChild(p);
+  }
+  if ((o.pros && o.pros.length) || (o.cons && o.cons.length)) {
+    const pc = el('div', 'pc');
+    [['Pros', o.pros || []], ['Cons', o.cons || []]].forEach(([h, l]) => {
+      const d = el('div'); d.appendChild(el('h4', '', h)); const u = el('ul'); l.forEach(x => u.appendChild(el('li', '', x))); d.appendChild(u); pc.appendChild(d);
+    });
+    c.appendChild(pc);
+  }
+  if (o.media && o.media.length) {
+    const g = el('div', 'grid');
+    o.media.forEach(m => {
+      const idx = flat.length; flat.push(m);
+      const key = m.src;
+      const w = el('div', 'm'); w.dataset.key = key;
+      const v = m.kind === 'video' ? el('video') : el('img');
+      if (m.kind === 'video') { v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; }
+      else v.loading = 'lazy';
+      v.src = m.src; v.alt = m.caption || ''; v.onclick = () => lb(idx);
+      w.appendChild(v);
+      if (m.generated) w.appendChild(el('span', 'gen', 'generated'));
+      const bar = el('div', 'bar');
+      const bl = el('button', 'b-like', 'Like'); bl.onclick = () => react(key, 'like');
+      const bd = el('button', 'b-dis', 'Not it'); bd.onclick = () => react(key, 'dislike');
+      bar.appendChild(bl); bar.appendChild(bd); bar.appendChild(el('span', 'cap', m.caption || ''));
+      w.appendChild(bar); g.appendChild(w);
+    });
+    c.appendChild(g);
+  }
+  const ta = el('textarea'); ta.placeholder = 'Comment on option "' + o.title + '"';
+  ta.value = S.comments[o.id] || ''; ta.oninput = () => { S.comments[o.id] = ta.value; save(); };
+  c.appendChild(ta);
+  box.appendChild(c);
+});
+const gc = document.getElementById('gc'); gc.value = S.comment || ''; gc.oninput = () => { S.comment = gc.value; save(); };
+function react(k, v) { S.reactions[k] = S.reactions[k] === v ? undefined : v; if (!S.reactions[k]) delete S.reactions[k]; paint(); save(); }
+function paint() {
+  document.querySelectorAll('.opt').forEach(c => c.classList.toggle('sel', S.selected.includes(c.dataset.id)));
+  document.querySelectorAll('.m').forEach(w => { const r = S.reactions[w.dataset.key]; w.classList.toggle('like', r === 'like'); w.classList.toggle('dislike', r === 'dislike'); });
+}
+function stat() {
+  const r = Object.values(S.reactions);
+  document.getElementById('stat').textContent = 'Selected: ' + S.selected.length + ' · liked: ' + r.filter(x => x === 'like').length + ' · not it: ' + r.filter(x => x === 'dislike').length;
+}
+let cur = -1;
+function lb(i) {
+  cur = i; const m = flat[i]; const L = document.getElementById('lb'); L.innerHTML = '';
+  const v = m.kind === 'video' ? el('video') : el('img'); v.src = m.src;
+  if (m.kind === 'video') { v.controls = true; v.autoplay = true; v.loop = true; }
+  L.appendChild(v);
+  const meta = el('div', 'meta');
+  meta.appendChild(document.createTextNode([m.caption, m.credit, m.license, m.generated ? 'generated' : ''].filter(Boolean).join(' · ') + ' '));
+  if (m.source) { const a = el('a', '', 'source'); a.href = m.source; a.target = '_blank'; a.rel = 'noopener'; meta.appendChild(a); }
+  meta.appendChild(el('div', '', '← → browse · Esc close · L like · D not it'));
+  L.appendChild(meta); L.classList.add('on');
+}
+document.getElementById('lb').onclick = e => { if (e.target.id === 'lb') { e.currentTarget.classList.remove('on'); cur = -1; } };
+document.addEventListener('keydown', e => {
+  if (cur < 0) return;
+  if (e.key === 'Escape') { document.getElementById('lb').classList.remove('on'); cur = -1; }
+  if (e.key === 'ArrowRight') lb((cur + 1) % flat.length);
+  if (e.key === 'ArrowLeft') lb((cur - 1 + flat.length) % flat.length);
+  if (e.key === 'l' || e.key === 'L' || e.key === '\u0434') react(flat[cur].src, 'like');
+  if (e.key === 'd' || e.key === 'D' || e.key === '\u0432') react(flat[cur].src, 'dislike');
+});
+function overlay(nodes) { const b = document.getElementById('ovb'); b.innerHTML = ''; nodes.forEach(n => b.appendChild(n)); document.getElementById('ov').classList.add('on'); }
+document.getElementById('ov').onclick = e => { if (e.target.id === 'ov') e.currentTarget.classList.remove('on'); };
+document.getElementById('send').onclick = async () => {
+  const payload = {board: D.title, selected: S.selected, reactions: S.reactions, comments: S.comments, comment: S.comment};
+  try {
+    const r = await fetch('/api/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+    if (!r.ok) throw new Error(r.status);
+    overlay([el('h2', '', 'Sent'), el('p', '', 'The agent got the feedback. You can go back to the terminal.')]);
+  } catch (e) {
+    const ta = el('textarea'); ta.value = JSON.stringify(payload, null, 2);
+    const cp = el('button', 'send', 'Copy'); cp.onclick = () => { ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (x) { document.execCommand('copy'); } cp.textContent = 'Copied'; };
+    overlay([el('h2', '', 'The board server is not running'), el('p', '', 'Copy the feedback and paste it into the chat with the agent.'), ta, cp]);
+  }
+};
+paint(); stat();
+</script>
+</body>
+</html>

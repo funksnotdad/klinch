@@ -1,0 +1,148 @@
+{
+  "title": "Тушь по мокрому камню",
+  "text": "Правило: контур тушью толще у того, кто угрожает; стены и пол — без тяжёлой линии. Настроение: тесный холодный погреб, тёплые пятна свечей, резкие тени. Форма: рубленые камни, крупные ясные силуэты, позы как на комикс-панели. Цвет: серо-зелёный камень и умбра; тёплая охра огня = безопасность, багрянец = Печать.",
+  "palette": [],
+  "tags": [
+    "3D",
+    "toon",
+    "родной стиль ArcEngine"
+  ],
+  "items": [
+    {
+      "file": "local-2e43ca0d.jpg",
+      "url": "",
+      "page": "",
+      "title": "R01 коридор",
+      "credit": "",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R01: тушевой контур по камню, грибы-светильники как ориентир, HUD карты справа",
+      "w": 1376,
+      "h": 768,
+      "sha1": "2e43ca0d51b693c5e94eb958ad5e1de2bfe52f90"
+    },
+    {
+      "file": "local-82be7f25.jpg",
+      "url": "",
+      "page": "",
+      "title": "R02 гоблин",
+      "credit": "",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R02: гоблин крупно в коридоре — масштаб угрозы на расстоянии вытянутой руки",
+      "w": 1376,
+      "h": 768,
+      "sha1": "82be7f25144fa3eef79a95268a20b77fb682636b"
+    },
+    {
+      "file": "steam-aa9c9693.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_bc4c7aec5704ed4108a181ec9a790c3fea4a9f12.1920x1080.jpg?t=1759351183",
+      "page": "https://store.steampowered.com/app/1940340/",
+      "title": "Darkest Dungeon® II — screenshot 1",
+      "credit": "Red Hook Studios",
+      "license": "© Red Hook Studios — moodboard only",
+      "api": "steam",
+      "query": "Darkest Dungeon® II",
+      "generated": false,
+      "note": "толстая тушь на фигурах, фон темнее и почти без линий — угроза читается силуэтом",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "aa9c9693fc7f24ce455f92313e1562fef809a110"
+    },
+    {
+      "file": "steam-05ea09ea.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_254e72f3356e62496b02c1faf7852bb5053e0338.1920x1080.jpg?t=1759351183",
+      "page": "https://store.steampowered.com/app/1940340/",
+      "title": "Darkest Dungeon® II — screenshot 2",
+      "credit": "Red Hook Studios",
+      "license": "© Red Hook Studios — moodboard only",
+      "api": "steam",
+      "query": "Darkest Dungeon® II",
+      "generated": false,
+      "note": "кадр удара: росчерки и искры — образец момента «Клинч!»",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "05ea09ea3872f228a4cca82fa8167b38d0eb292f"
+    },
+    {
+      "file": "steam-63eed27f.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_9fab75b3c27e5dfc4b55a105b457623d0a76f924.1920x1080.jpg?t=1759351183",
+      "page": "https://store.steampowered.com/app/1940340/",
+      "title": "Darkest Dungeon® II — screenshot 4",
+      "credit": "Red Hook Studios",
+      "license": "© Red Hook Studios — moodboard only",
+      "api": "steam",
+      "query": "Darkest Dungeon® II",
+      "generated": false,
+      "note": "3D-архитектура со штриховкой тушью и тёплыми лужами света — так может выглядеть коридор на toon ArcEngine",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "63eed27fe71c7ab2760f9de0e8817f1d6801b03c"
+    },
+    {
+      "file": "steam-040a125d.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_7c63e2d7ec491bf2b4a94209742a75b869b47814.1920x1080.jpg?t=1759351183",
+      "page": "https://store.steampowered.com/app/1940340/",
+      "title": "Darkest Dungeon® II — screenshot 5",
+      "credit": "Red Hook Studios",
+      "license": "© Red Hook Studios — moodboard only",
+      "api": "steam",
+      "query": "Darkest Dungeon® II",
+      "generated": false,
+      "note": "холодные свечи и чёрные силуэты в тумане — тушь держит форму даже в темноте",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "040a125dc39d7a2772ecb8d7e3e2406aa9213867"
+    }
+  ],
+  "pros": [
+    "силуэт позы читается сразу — работает на главный столп",
+    "toon и контур уже есть в движке",
+    "дешёвые ассеты с ручной покраской"
+  ],
+  "cons": [
+    "риск «мультяшности» против GDD «не мультфильм»",
+    "контур рябит на мелкой геометрии"
+  ],
+  "dropped": [
+    {
+      "file": "steam-fbf111dc.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_19b4a3415f5c4167121cb2acd12b7d6d90555e2c.1920x1080.jpg?t=1759351183",
+      "sha1": "fbf111dc997d4762c1855e8f4a39b3ba8b7bc467"
+    },
+    {
+      "file": "steam-a4688bba.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_e25bc022fa98e7b235eb7146a3e54507893f3ab0.1920x1080.jpg?t=1759351183",
+      "sha1": "a4688bba04caab4aa44d0bb97e0e7c861b6b958a"
+    },
+    {
+      "file": "steam-a0fd07de.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_e1e58fd089d3223d6af5e2285ec957ce4fa47601.1920x1080.jpg?t=1759351183",
+      "sha1": "a0fd07de66e5456a17f5da339c62b0fe0be78558"
+    },
+    {
+      "file": "steam-7fce53cf.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_d9ace881030b51b9f405198111df391f4573d092.1920x1080.jpg?t=1759351183",
+      "sha1": "7fce53cfe8a9e162c6a234716c4d74bb81e5018b"
+    },
+    {
+      "file": "steam-ae357f3b.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_aa9bc1b0dff5ab82c008e3b944b0ad6487a3f868.1920x1080.jpg?t=1759351183",
+      "sha1": "ae357f3b8ebde2d165ef4136095db2866505ea72"
+    },
+    {
+      "file": "steam-6de237fd.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_740a7bb85276e21d85f7ed8aec558e9d040be748.1920x1080.jpg?t=1759351183",
+      "sha1": "6de237fd9e94a90e8d2f95d296a16048ed67814d"
+    },
+    {
+      "file": "steam-e71de696.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_a250419aa699d9676acb374972df287d522305ac.1920x1080.jpg?t=1759351183",
+      "sha1": "e71de69674d9d5fd348ebe536fd2607600dcbc9c"
+    }
+  ]
+}

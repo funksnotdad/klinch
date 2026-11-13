@@ -1,0 +1,120 @@
+{
+  "title": "Живописный погреб",
+  "text": "Правило: свет рассказывает — тёплое безопасно или награда, холодное угрожает. Настроение: свеча против темноты, влажный камень бликует, мягкие переходы как на картине маслом. Форма: реальные пропорции, тяжёлые своды, тактильные материалы. Цвет: мокрая умбра и холодная синь, тёплый огонь как награда, багрянец Печати.",
+  "palette": [],
+  "tags": [
+    "3D",
+    "PBR-ish",
+    "концепт №1",
+    "GDD §14"
+  ],
+  "items": [
+    {
+      "file": "gen-104cdab1.png",
+      "url": "",
+      "page": "",
+      "title": "01-клинч-в-погребе",
+      "credit": "image generation",
+      "license": "generated for the project",
+      "api": "generated",
+      "query": "",
+      "generated": true,
+      "note": "концепт №1: свеча против холодного свода, рука с Печатью и клинок в кадре",
+      "w": 1672,
+      "h": 941,
+      "sha1": "104cdab18a90480b33b1c465666039a6feac2594",
+      "prompt": "см. Концепты/промпты.json №1"
+    },
+    {
+      "file": "local-6cca196a.jpg",
+      "url": "",
+      "page": "",
+      "title": "R63 гоблин",
+      "credit": "Maria Panfilova",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R63: реалистичный гоблин — материал кожи и ткани, читаемые плечи и кисти",
+      "w": 1920,
+      "h": 1282,
+      "sha1": "6cca196ac14f7d6e717d354d16fd59542f53ee80"
+    },
+    {
+      "file": "steam-2f12013c.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/251730/ss_2f12013cf0c9b20e9c4521b0db6ea9b5edaa3b84.1920x1080.jpg?t=1447358653",
+      "page": "https://store.steampowered.com/app/251730/",
+      "title": "Legend of Grimrock 2 — screenshot 1",
+      "credit": "Almost Human Games",
+      "license": "© Almost Human Games — moodboard only",
+      "api": "steam",
+      "query": "Legend of Grimrock 2",
+      "generated": false,
+      "note": "Grimrock 2: враг по центру клетки впереди — эталон композиции FP-краулера (солнечный лес — не наше настроение)",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "2f12013cf0c9b20e9c4521b0db6ea9b5edaa3b84"
+    },
+    {
+      "file": "steam-da04c8e4.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/251730/ss_da04c8e4a60e32c61530988e37d1db2f58d860c8.1920x1080.jpg?t=1447358653",
+      "page": "https://store.steampowered.com/app/251730/",
+      "title": "Legend of Grimrock 2 — screenshot 2",
+      "credit": "Almost Human Games",
+      "license": "© Almost Human Games — moodboard only",
+      "api": "steam",
+      "query": "Legend of Grimrock 2",
+      "generated": false,
+      "note": "Grimrock 2: каменный зал, островки тёплого света в глубокой тени, читаемые своды",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "da04c8e4a60e32c61530988e37d1db2f58d860c8"
+    },
+    {
+      "file": "wikimedia-ed9a4a50.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Georges_de_La_Tour_049.jpg/1280px-Georges_de_La_Tour_049.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "page": "https://commons.wikimedia.org/wiki/File:Georges_de_La_Tour_049.jpg",
+      "title": "Hl. Josef als Zimmermann, Detail: Hände des Christuskind mit Kerze",
+      "credit": "Georges de La Tour",
+      "license": "Public domain",
+      "api": "wikimedia",
+      "query": "Georges de La Tour candle painting",
+      "generated": false,
+      "note": "де Латур: свеча на руках крупно — так светится рука героя с Печатью",
+      "w": 1280,
+      "h": 1565,
+      "sha1": "ed9a4a504b0f40dc3be0ab71753ed1d4c35ca06d"
+    },
+    {
+      "file": "wikimedia-3994e83a.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Georges_de_La_Tour_022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "page": "https://commons.wikimedia.org/wiki/File:Georges_de_La_Tour_022.jpg",
+      "title": "The Dream of Saint Josephlabel QS:Les,\"La aparición del ángel a san José\"label QS:Lja,\"聖ヨセフの夢 (ラ・トゥール)\"label QS:Lfr,\"L'Apparition de l'ange à Joseph\"label QS:Lth,\"ความฝันของนักบุญโยเซฟ (ลา ตูร์)\"label QS:Lpl,\"Sen świętego Józefa\"label QS:Lnl,\"Verschijning van de Engel aan Jozef\"label QS:Lde,\"Erscheinung des Engels beim hl. Josef\"label QS:Len,\"The Dream of Saint Joseph\"label QS:Lgl,\"A aparición do anxo a San Xosé\"label QS:Lhy,\"Հրեշտակը հայտնվում է Սուրբ Հովսեփին\"label QS:Lmk,\"Сонот на Јосиф\"label QS:Lit,\"Apparizione dell'angelo a San Giuseppe\"",
+      "credit": "Georges de La Tour",
+      "license": "Public domain",
+      "api": "wikimedia",
+      "query": "Georges de La Tour candle painting",
+      "generated": false,
+      "note": "де Латур: один скрытый источник, лица выхвачены из тьмы — свет как рассказ",
+      "w": 904,
+      "h": 1047,
+      "sha1": "3994e83a7f284859a1b8fa9cecae458fc8fbee49"
+    }
+  ],
+  "pros": [
+    "ближе всего к рабочему направлению GDD и концепту №1",
+    "взрослый тон"
+  ],
+  "cons": [
+    "самый дорогой в ассетах (реалистичные персонажи, карты нормалей)",
+    "на Radeon 780M нужен бюджет света",
+    "без контура позу читать труднее"
+  ],
+  "dropped": [
+    {
+      "file": "steam-bfeafb52.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/251730/ss_bfeafb5256363eb1592b52fa54f53c68308f1e8e.1920x1080.jpg?t=1447358653",
+      "sha1": "bfeafb5256363eb1592b52fa54f53c68308f1e8e"
+    }
+  ]
+}

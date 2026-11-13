@@ -1,0 +1,154 @@
+{
+  "title": "Опись и сургуч",
+  "text": "Правило: мир — гравюра из долговой книги Печати; цвет есть только у Печати, крови и огня. Настроение: бесконечные своды Хранилища, канцелярский холод, тишина. Форма: штриховка вместо теней, пустые залы, острые силуэты на светлом фоне. Цвет: бумага и чернила, один зарезервированный багрянец.",
+  "palette": [],
+  "tags": [
+    "3D",
+    "пост-шейдер штриховки",
+    "смелое"
+  ],
+  "items": [
+    {
+      "file": "steam-f46dcd84.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_380dc35237fde7d3863a44270abafc37924d1db4.1920x1080.jpg?t=1686697594",
+      "page": "https://store.steampowered.com/app/653530/",
+      "title": "Return of the Obra Dinn — screenshot 2",
+      "credit": "Lucas Pope",
+      "license": "© Lucas Pope — moodboard only",
+      "api": "steam",
+      "query": "Return of the Obra Dinn",
+      "generated": false,
+      "note": "Obra Dinn: рука в кадре держит артефакт (как Печать на запястье), гравюрный дизер, контур по рёбрам",
+      "w": 1600,
+      "h": 900,
+      "sha1": "f46dcd84314599a907a45434090283d311a39ae4"
+    },
+    {
+      "file": "steam-1108f686.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_69b3c98eda3c3476a4dee6a1a220169ac70dcb6d.1920x1080.jpg?t=1686697594",
+      "page": "https://store.steampowered.com/app/653530/",
+      "title": "Return of the Obra Dinn — screenshot 3",
+      "credit": "Lucas Pope",
+      "license": "© Lucas Pope — moodboard only",
+      "api": "steam",
+      "query": "Return of the Obra Dinn",
+      "generated": false,
+      "note": "Obra Dinn: журнал как книга описи — интерфейс в той же гравюре",
+      "w": 1600,
+      "h": 900,
+      "sha1": "1108f68637c9a93f1fb4b155d8ed16fdf60e32ee"
+    },
+    {
+      "file": "wikimedia-fb841f10.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/The_Round_Tower%2C_from_%27Carceri_d%27invenzione%27_%28Imaginary_Prisons%29_MET_37.45.3.27.R.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Round_Tower,_from_%27Carceri_d%27invenzione%27_(Imaginary_Prisons)_MET_37.45.3.27.R.jpg",
+      "title": "Le Carceri d'Invenzione, plate III: The Round Towerlabel QS:Len,\"Le Carceri d'Invenzione, plate III: The Round Tower\"label QS:Lde,\"Le Carceri d'Invenzione, Platte III: Der runde Turm\"label QS:Lfr,\"Le Carceri d'Invenzione, planche III : La Tour ronde\"",
+      "credit": "Giovanni Battista Piranesi",
+      "license": "CC0",
+      "api": "wikimedia",
+      "query": "Piranesi Carceri prison etching",
+      "generated": false,
+      "note": "Пиранези, «Темницы»: бесконечные своды и мосты — Хранилище; тон только штрихом",
+      "w": 971,
+      "h": 1275,
+      "sha1": "fb841f10cc1540314d51824cb70b7e5a260ba87f"
+    },
+    {
+      "file": "wikimedia-cfe8e893.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Shepp%27s_Literary_world-_containing_the_lives_of_our_noted_American_and_favorite_English_authors._Together_with_choice_selections_from_their_writings_%281897%29_%2814563569429%29.jpg/1280px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "page": "https://commons.wikimedia.org/wiki/File:Shepp%27s_Literary_world-_containing_the_lives_of_our_noted_American_and_favorite_English_authors._Together_with_choice_selections_from_their_writings_(1897)_(14563569429).jpg",
+      "title": "Shepp's Literary world- containing the lives of our noted American and favorite English authors. Together with choice selections from their writings (1897) (14563569429)",
+      "credit": "Internet Archive Book Images",
+      "license": "No restrictions",
+      "api": "wikimedia",
+      "query": "Gustave Dore engraving dungeon",
+      "generated": false,
+      "note": "Доре: тела и ткань строятся гравюрной линией, сепия бумаги вместо белого",
+      "w": 1280,
+      "h": 1769,
+      "sha1": "cfe8e893db0ea6796f83657bcf30942e8fcce8b6"
+    },
+    {
+      "file": "steam-dcd201c9.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_4f555f01fa82723c28fcce8f0909570caaee8e8f.1920x1080.jpg?t=1686697594",
+      "page": "https://store.steampowered.com/app/653530/",
+      "title": "Return of the Obra Dinn — screenshot 4",
+      "credit": "Lucas Pope",
+      "license": "© Lucas Pope — moodboard only",
+      "api": "steam",
+      "query": "Return of the Obra Dinn",
+      "generated": false,
+      "note": "Obra Dinn: тёмный трюм, светлые контуры по рёбрам, свет пятнами дизера — так выглядел бы погреб",
+      "w": 1600,
+      "h": 900,
+      "sha1": "dcd201c969665ae01dce27c26f42030b97b3caa7"
+    },
+    {
+      "file": "wikimedia-fbf588c2.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Giovanni_Battista_Piranesi_-_Le_Carceri_d%27Invenzione_-_Second_Edition_-_1761_-_07_-_The_Drawbridge.jpg/1280px-Giovanni_Battista_Piranesi_-_Le_Carceri_d%27Invenzione_-_Second_Edition_-_1761_-_07_-_The_Drawbridge.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "page": "https://commons.wikimedia.org/wiki/File:Giovanni_Battista_Piranesi_-_Le_Carceri_d%27Invenzione_-_Second_Edition_-_1761_-_07_-_The_Drawbridge.jpg",
+      "title": "Le Carceri d'Invenzione, plate VII: The Drawbridge",
+      "credit": "Giovanni Battista Piranesi",
+      "license": "Public domain",
+      "api": "wikimedia",
+      "query": "Piranesi Carceri plate VII drawbridge",
+      "generated": false,
+      "note": "Пиранези, «Подъёмный мост»: цепи, мосты, фонарь — пространство Хранилища в штрихе",
+      "w": 1280,
+      "h": 1663,
+      "sha1": "fbf588c2682c510f151017a931e0de6de7c00c22"
+    }
+  ],
+  "pros": [
+    "уникально и запоминается с одного кадра",
+    "почти нет текстур — дёшево",
+    "связывает стиль с сюжетом (Печать-бухгалтер)"
+  ],
+  "cons": [
+    "монохром спорит со столпом «тёплая Кромка»",
+    "утомляет глаз за 20 минут",
+    "свой пост-эффект на WebGL2"
+  ],
+  "dropped": [
+    {
+      "file": "steam-1c23b3a9.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_7dd3476ace2170e134141e487f9491d4c9d094f3.1920x1080.jpg?t=1686697594",
+      "sha1": "1c23b3a98c500301bc3c58cec0c147b56e235cf0"
+    },
+    {
+      "file": "wikimedia-840d715a.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/The_Round_Tower%2C_from_%27Carceri_d%27invenzione%27_%28Imaginary_Prisons%29_MET_DP828191.jpg/1280px-The_Round_Tower%2C_from_%27Carceri_d%27invenzione%27_%28Imaginary_Prisons%29_MET_DP828191.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha1": "840d715a64a5aada1fbc4b4151b1a2cbdcbcb080"
+    },
+    {
+      "file": "wikimedia-6f34d20e.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/10/The_Round_Tower%2C_from_%27Carceri_d%27invenzione%27_%28Imaginary_Prisons%29_MET_dp37.45.27.R.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "sha1": "6f34d20e893d11abb692e878e168ca2be12e47f0"
+    },
+    {
+      "file": "steam-3b8dd3ac.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_7a8824f581b399abc52f598966b339fada982349.1920x1080.jpg?t=1686697594",
+      "sha1": "3b8dd3ace39972ec4b2caa6c86dc99c60f83954b"
+    },
+    {
+      "file": "steam-b6f97fc6.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_f3e24e7a7f86ad925076f63b4e6cd86258f63d2c.1920x1080.jpg?t=1686697594",
+      "sha1": "b6f97fc66a4bb7afc1913ac888ac84c78fc17114"
+    },
+    {
+      "file": "steam-a285188b.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_63206a87c60ff7b4a5e22d98f10b426a6789981d.1920x1080.jpg?t=1686697594",
+      "sha1": "a285188be55547f23d2284ec41f51c7a858da046"
+    },
+    {
+      "file": "steam-1e51c67b.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_a9b3e454ca8d710838c9fe44b13eae7ace557bf4.1920x1080.jpg?t=1686697594",
+      "sha1": "1e51c67bf9c3ed25a1a3b68f812af5cebd6450e8"
+    },
+    {
+      "file": "steam-4fe0939f.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/653530/ss_996fca2ef1e1f9cf16fd71f06c00919a61b1a2cc.1920x1080.jpg?t=1686697594",
+      "sha1": "4fe0939f317faea5cb9eaabce0ddad15f4cea676"
+    }
+  ]
+}

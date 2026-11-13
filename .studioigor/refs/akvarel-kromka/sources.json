@@ -1,0 +1,135 @@
+{
+  "title": "Акварель Кромки",
+  "text": "Правило: мир написан акварелью по бумаге — края размыты, тени штрихом карандаша, белый лист проступает в свете. Настроение: синие сумерки и охра очагов, усталая нежность быта. Форма: мягкие массы, простые костюмы, архитектура человеческого масштаба. Цвет: синие сумерки, охра, мокрая умбра; тёплое окно = жизнь города.",
+  "palette": [],
+  "tags": [
+    "3D",
+    "NPR-шейдер",
+    "основной корпус References"
+  ],
+  "items": [
+    {
+      "file": "local-3db08a1a.jpg",
+      "url": "",
+      "page": "",
+      "title": "R52 стена и ров",
+      "credit": "",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R52: акварельный набросок — размытые края, белая бумага в свете",
+      "w": 1280,
+      "h": 720,
+      "sha1": "3db08a1ad34aa93fe729c1feea0e15d4e4415e1c"
+    },
+    {
+      "file": "local-6217165c.jpg",
+      "url": "",
+      "page": "",
+      "title": "R42 ночные дома",
+      "credit": "",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R42: синяя ночь и тёплые окна — так город показывает жизнь",
+      "w": 1916,
+      "h": 1074,
+      "sha1": "6217165c17d9ea91799870e70ce4df4d0967ce8d"
+    },
+    {
+      "file": "local-2bcc2669.jpg",
+      "url": "",
+      "page": "",
+      "title": "R17 синий двор",
+      "credit": "",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R17: модульные постройки и проходы в синих сумерках",
+      "w": 1920,
+      "h": 1069,
+      "sha1": "2bcc26697fade63cb8403d1bf1aa6f63b2c5f342"
+    },
+    {
+      "file": "local-80800756.jpg",
+      "url": "",
+      "page": "",
+      "title": "R09 очаг",
+      "credit": "",
+      "license": "",
+      "api": "local",
+      "query": "",
+      "generated": false,
+      "note": "R09: тёплая станция хаба — очаг как центр света",
+      "w": 1906,
+      "h": 1066,
+      "sha1": "808007562d7fc633f475b76ee972582fb911d1f7"
+    },
+    {
+      "file": "gen-4a152c1c.png",
+      "url": "",
+      "page": "",
+      "title": "02-кромка-первый-огонь",
+      "credit": "image generation",
+      "license": "generated for the project",
+      "api": "generated",
+      "query": "",
+      "generated": true,
+      "note": "концепт №2: Кромка до и после горна — награда видна без цифр",
+      "w": 1774,
+      "h": 887,
+      "sha1": "4a152c1cdf2661d2cea499efde76c221a48e76d7",
+      "prompt": "см. Концепты/промпты.json №2"
+    },
+    {
+      "file": "steam-114a127f.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/294860/ss_114a127f2a50239dca897e1a7665e39aec947aba.1920x1080.jpg?t=1769644498",
+      "page": "https://store.steampowered.com/app/294860/",
+      "title": "Valkyria Chronicles™ — screenshot 1",
+      "credit": "SEGA",
+      "license": "© SEGA — moodboard only",
+      "api": "steam",
+      "query": "Valkyria Chronicles™",
+      "generated": false,
+      "note": "Valkyria: карандашный штрих по камню и бумажная виньетка по краям кадра",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "114a127f2a50239dca897e1a7665e39aec947aba"
+    },
+    {
+      "file": "steam-791a4800.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/294860/ss_791a4800ed4063730aee61602df1f27694be08a6.1920x1080.jpg?t=1769644498",
+      "page": "https://store.steampowered.com/app/294860/",
+      "title": "Valkyria Chronicles™ — screenshot 2",
+      "credit": "SEGA",
+      "license": "© SEGA — moodboard only",
+      "api": "steam",
+      "query": "Valkyria Chronicles™",
+      "generated": false,
+      "note": "Valkyria: игровая камера внутри акварели — края кадра растворяются в бумагу",
+      "w": 1920,
+      "h": 1080,
+      "sha1": "791a4800ed4063730aee61602df1f27694be08a6"
+    }
+  ],
+  "pros": [
+    "ближе всего к большинству ваших референсов",
+    "Кромка станет тёплой сама",
+    "ни у одного краулера такого нет"
+  ],
+  "cons": [
+    "нужен свой шейдер бумаги и штриха",
+    "в тёмном подземелье акварель теряет силу",
+    "риск выглядеть как фильтр"
+  ],
+  "dropped": [
+    {
+      "file": "steam-c24c25d8.jpg",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/294860/ss_c24c25d800d26e0672e310857ab5b5fb7b577727.1920x1080.jpg?t=1769644498",
+      "sha1": "c24c25d800d26e0672e310857ab5b5fb7b577727"
+    }
+  ]
+}
