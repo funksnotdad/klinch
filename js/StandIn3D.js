@@ -40,8 +40,9 @@ class StandIn3D {
      * @param {number} x map px
      * @param {number} y map px
      * @param {number} heading rad, atan2(vy, vx) on the map
+     * @param {string} [look] 'marauder' — a goblin carrying the hero's bag on a strap (M14)
      */
-    constructor(view, kind, x, y, heading) {
+    constructor(view, kind, x, y, heading, look) {
         const s = view.scene, M = BABYLON.MeshBuilder;
         this.view = view;
         this.kind = kind;
@@ -96,6 +97,16 @@ class StandIn3D {
         part(M.CreateCylinder('armL', { height: 44, diameter: 8, tessellation: 8 }, s), this.skin, this.shoulderL, 0, -22, 0);
         part(M.CreateSphere('handL', { diameter: 10, segments: 6 }, s), this.skin, this.shoulderL, 0, -44, 0);
         part(M.CreateBox('blade', { width: 3, height: 46, depth: 7 }, s), this.steel, this.shoulderR, 0, -70, 0);
+        if (look === 'marauder') {
+            // YOUR bag: the same canvas sack on its back, a leather strap across the chest (M14).
+            const sackMat = mat('standin-sack', 0x6b5a42, 0.05), strapMat = mat('standin-strap', 0x2b1d14, 0.1);
+            this.mats.push(sackMat, strapMat);
+            const sack = part(M.CreateSphere('sack', { diameter: 44, segments: 10 }, s), sackMat, this.torso, -22, 38, 0);
+            sack.scaling.set(0.8, 1.05, 0.95);
+            part(M.CreateCylinder('sack-neck', { height: 12, diameterTop: 8, diameterBottom: 16, tessellation: 8 }, s), sackMat, this.torso, -22, 62, 0);
+            const strap = part(M.CreateBox('strap', { width: 3, height: 66, depth: 5 }, s), strapMat, this.torso, 14, 34, 0);
+            strap.rotation.x = 0.75;
+        }
 
         this.j = Object.assign({}, STANDIN_NEUTRAL);
         this.base = Object.assign({}, STANDIN_NEUTRAL);

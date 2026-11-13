@@ -12,7 +12,7 @@ declare namespace BABYLON {
 interface Window {
     /** main.js: the running game — for the console and game code. The kit's sample used
      *  location/camera/game; the dungeon game uses dungeon/hero. */
-    app?: { location?: Location3D; camera?: CameraController; game?: Game | null; dungeon?: Dungeon3D; hero?: FirstPerson; duel?: DuelGym; explore?: ExploreGym };
+    app?: { location?: Location3D; camera?: CameraController; game?: Game | KlinchGame | null; dungeon?: Dungeon3D; hero?: FirstPerson; duel?: DuelScene; explore?: ExploreScene };
     /** Numbers for tools/capture.mjs (metrics.json, field "game"). */
     __metrics?: Record<string, any>;
     /** Set when the first frame of the game is ready (capture --wait). */
@@ -26,12 +26,17 @@ interface LevelDef {
     map: string[];
     start: { i: number; j: number; facing: number };
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor. */
-    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number }[];
+    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number }[];
+    /** Own stone and air of a level (hex colors, fog density, cold fill) instead of DUNGEON_*. */
+    wallColor?: number;
+    floorColor?: number;
+    fogDensity?: number;
+    fillIntensity?: number;
     /** Greybox enemy stand-ins (StandIn3D): kind 'goblin' | 'rotter', pose — STANDIN_POSES id. */
     dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string; room?: string }[];
     /** Exploration (M03): rooms as rects of cells — id, name, kind (exit | fork | fight | rest |
      *  stash | stairs) and an optional second omen `extra`. Arches, doors and omens follow from them. */
-    rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; i: number; j: number; w: number; h: number }[];
+    rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; loot?: string; chain?: boolean; i: number; j: number; w: number; h: number }[];
     /** M04 seams: a gate on the boundary between cells (i, j) and (ni, nj), open at the start or
      *  sealed; rooms — the two rooms the passage joins (named in the warning). */
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[] }[];

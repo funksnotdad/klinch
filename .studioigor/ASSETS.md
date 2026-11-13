@@ -61,4 +61,4 @@
 | Sword Impact | https://freesound.org/people/TheBuilder15/sounds/434896 | CC0 | TheBuilder15 | assets/sounds/hit_sword.mp3 | не требуется (укажем в титрах) |
 | Hit Impact Sword 3 | https://freesound.org/people/CogFireStudios/sounds/547042 | CC0 | CogFireStudios | assets/sounds/strike_sword.mp3 | не требуется (укажем в титрах) |
 | Footstep on Stone | https://freesound.org/people/sgossner/sounds/197778 | CC0 | sgossner | assets/sounds/step_stone.mp3 | не требуется (укажем в титрах) |
-| Цепь и лампа, зелье (синтез) | tools/make-sounds.mjs — сгенерировано кодом | собственное | проект | assets/sounds/chain.wav, assets/sounds/potion.wav, assets/sounds/door.wav, assets/sounds/rumble.wav | не требуется |
+| Цепь и лампа, зелье (синтез) | tools/make-sounds.mjs — сгенерировано кодом | собственное | проект | assets/sounds/chain.wav, assets/sounds/potion.wav, assets/sounds/door.wav, assets/sounds/rumble.wav, assets/sounds/coins.wav | не требуется |

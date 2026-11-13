@@ -1,5 +1,6 @@
-// ExploreGym.js — the M03 gym (studioigor phase 6): layout A of the P0 sortie, walked with the
-// mouse. Rules — Explore.js (the state decides at once, FirstPerson only animates, GDD §8.1);
+// ExploreScene.js — walking a level with the mouse (M03–M04). gym (?scene=explore) — layout A
+// with gym keys; the sortie (SortieScene, M05) extends it: opts.gym false, opts.restore fills the
+// state from the Moon's memory, `locked` stops input while a duel or a report holds the screen. Rules — Explore.js (the state decides at once, FirstPerson only animates, GDD §8.1);
 // view — Dungeon3D + Arch3D (arches, doors, omens, props); HUD — UILayout.js exploreHud + InkMap.
 // Forward is a click on the lit floor of the cell ahead (or on the door there — it opens); the
 // arrows and «Назад» are always on screen; «Карта» opens the parchment, a click on an inked cell
@@ -10,17 +11,23 @@
 // Keys (physical codes): W — forward, S — back, A/Q — left, D/E — right, M — map, Space — stop,
 // Escape — close the map, G — +1 Гнёт, K — the switch now, R — restart the sortie, O — overlay.
 
-class ExploreGym {
+class ExploreScene {
     /**
      * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
      * @param {LevelDef} level
+     * @param {{ gym?: boolean, restore?: (s: any) => void }} [opts]
      */
-    constructor(app, level) {
+    constructor(app, level, opts) {
+        const o = opts || {};
+        this.gym = o.gym !== false;
+        this.dead = false;              // a disposed scene ignores input left on window and canvas
+        this.locked = false;            // a duel or a report holds the screen
         this.dungeon = app.dungeon;
         this.hero = app.hero;
         this.level = level;
         this.world = Explore.build(level);
         this.s = Explore.start(this.world, level);
+        if (o.restore) o.restore(this.s);
         this.arches = new Arch3D(this.dungeon, this.world);
         this.arches.addSeams(this.world.gates, this.s.gates);
         this.shiftShownT = 0;           // s the «Шевеление прошло» panel stays up
@@ -41,6 +48,7 @@ class ExploreGym {
         this.marker = this.makeMarker();
         this.show('duelHud', false);
         this.show('exploreHud', true);
+        this.show('exHint', this.gym);
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
@@ -52,7 +60,12 @@ class ExploreGym {
 
     // One move may wait for the current animation; more clicks are dropped (no drift between them).
     canAct() {
-        return !this.encounter && !this.map.isOpen && !(this.hero.move && this.hero.queued);
+        return !this.dead && !this.locked && !this.encounter && !this.map.isOpen && !(this.hero.move && this.hero.queued);
+    }
+
+    dispose() {
+        this.dead = true;
+        this.map.dispose();
     }
 
     forward() {
@@ -67,7 +80,7 @@ class ExploreGym {
     }
 
     back() {
-        if (!this.canAct() && !this.encounter) return;
+        if (this.dead || this.locked || (!this.canAct() && !this.encounter)) return;
         const ev = Explore.step(this.world, this.s, true);
         if (ev[0].type !== 'step') { this.seal('Назад не пройти: ' + ev[0].reason + '.'); return; }
         this.hideEncounter();
@@ -228,7 +241,7 @@ class ExploreGym {
     // --- Map --------------------------------------------------------------------------------
 
     toggleMap() {
-        if (this.encounter) return;
+        if (this.encounter || this.locked || this.dead) return;
         if (this.map.isOpen) { this.closeMap(); return; }
         this.queue = [];
         this.stats.maps++;
@@ -262,10 +275,10 @@ class ExploreGym {
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
         if (!canvas) return;
         this.canvas = canvas;
-        canvas.addEventListener('pointermove', (e) => this.hoverAt(e.offsetX, e.offsetY));
-        canvas.addEventListener('pointerleave', () => this.setHover(''));
+        canvas.addEventListener('pointermove', (e) => { if (!this.dead) this.hoverAt(e.offsetX, e.offsetY); });
+        canvas.addEventListener('pointerleave', () => { if (!this.dead) this.setHover(''); });
         canvas.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || this.dead || this.locked) return;
             this.hoverAt(e.offsetX, e.offsetY);
             if (this.hover === 'floor' || this.hover === 'door') this.forward();
         });
@@ -403,7 +416,13 @@ class ExploreGym {
         window.addEventListener('keydown', (e) => {
             const t = /** @type {HTMLElement} */ (e.target);
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-            if (e.repeat) return;
+            if (e.repeat || this.dead || this.locked) return;
+            const gym = !this.gym ? {} : {
+                KeyG: () => { this.handle(Explore.debugGnet(this.world, this.s, 1)); this.refresh(); },
+                KeyK: () => { this.handle(Explore.debugShift(this.world, this.s)); this.refresh(); },
+                KeyR: () => window.location.reload(),
+                KeyO: () => this.toggleOverlay()
+            };
             const map = {
                 KeyW: () => this.forward(), ArrowUp: () => this.forward(),
                 KeyS: () => this.back(), ArrowDown: () => this.back(),
@@ -412,10 +431,7 @@ class ExploreGym {
                 KeyM: () => this.toggleMap(),
                 Escape: () => { if (this.map.isOpen) this.closeMap(); },
                 Space: () => this.stop(),
-                KeyG: () => { this.handle(Explore.debugGnet(this.world, this.s, 1)); this.refresh(); },
-                KeyK: () => { this.handle(Explore.debugShift(this.world, this.s)); this.refresh(); },
-                KeyR: () => window.location.reload(),
-                KeyO: () => this.toggleOverlay()
+                ...gym
             };
             const fn = map[e.code];
             if (fn) { e.preventDefault(); fn(); }

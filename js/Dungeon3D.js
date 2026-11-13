@@ -9,6 +9,11 @@ class Dungeon3D {
     constructor(level) {
         const c = Dungeon3D.cfg();
         if (level.ceiling) c.ceiling = level.ceiling;     // a level may vault higher (PT-07)
+        // A level may have its own stone and air (the town square of M07 is not the Vault).
+        if (level.wallColor != null) c.wallColor = level.wallColor;
+        if (level.floorColor != null) c.floorColor = level.floorColor;
+        if (level.fogDensity != null) c.fogDensity = level.fogDensity;
+        if (level.fillIntensity != null) c.fillIntensity = level.fillIntensity;
         this.c = c;
         this.level = level;
         this.rows = level.map;
@@ -16,7 +21,7 @@ class Dungeon3D {
         this.w = Math.max(...this.rows.map(r => r.length));
         this.view = World3D.createView({ sky: c.fogColor, fogDensity: c.fogDensity });
         this.scene = this.view.scene;
-        /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh, phase: number }[]} */
+        /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh, phase: number, scale: number }[]} */
         this.candles = [];
         /** @type {StandIn3D[]} */
         this.dummies = [];
@@ -225,7 +230,9 @@ class Dungeon3D {
         fm.disableLighting = true;
         fm.emissiveColor = World3D.hexColor3(0xffd08a);
         flame.material = fm;
-        this.candles.push({ light, flame, phase: this.candles.length * 1.7 });
+        // scale: 0 — a fire not lit yet (the hub's forge, M07); the flicker keeps it dark
+        this.candles.push({ light, flame, phase: this.candles.length * 1.7, scale: l.off ? 0 : (l.scale || 1) });
+        if (l.off) flame.setEnabled(false);
     }
 
     // More candles than a material's light slots (fill + the Seal + the sun + 3) — one per room on
@@ -264,7 +271,7 @@ class Dungeon3D {
         const f = this.c.flicker, t = this.time;
         for (const k of this.candles) {
             const w = 1 + f * (0.6 * Math.sin(9.1 * t + k.phase) + 0.4 * Math.sin(23.7 * t + 2 * k.phase));
-            k.light.intensity = this.c.torchIntensity * w;
+            k.light.intensity = this.c.torchIntensity * w * k.scale;
             k.flame.scaling.y = 2.2 * (0.9 + 0.1 * w);
         }
         for (const d of this.dummies) d.update(dt);

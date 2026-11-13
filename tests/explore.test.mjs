@@ -135,3 +135,18 @@ test('смена ждёт, пока герой стоит у закрывающ�
   assert.equal(Object.keys(Explore.reachable(world, { CD: true, EF: false })).length, floor, 'до смены: каждая клетка ведёт ко входу');
   assert.equal(Object.keys(Explore.reachable(world, { CD: false, EF: true })).length, floor, 'после смены: тоже');
 });
+
+test('планировка B (M06): граф Материалы/04, пара E–D / C–F, путь ко входу в обоих состояниях', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/Explore.js']);
+  const Explore = s.get('Explore'), level = s.get('LEVEL_LAYOUT_B');
+  const world = Explore.build(level);
+  for (const row of level.map) assert.equal(row.length, 20);
+  const pairs = new Set(world.arches.map(a => [a.room, a.far].sort().join('–')));
+  assert.deepEqual([...pairs].sort(), ['A–B', 'B–C', 'B–E', 'C–F', 'C–G', 'D–E', 'D–F', 'F–H', 'G–H']);
+  let floor = 0;
+  for (const row of level.map) for (const ch of row) if (ch === '.') floor++;
+  assert.equal(Object.keys(Explore.reachable(world, { ED: true, CF: false })).length, floor);
+  assert.equal(Object.keys(Explore.reachable(world, { ED: false, CF: true })).length, floor);
+  const st = Explore.start(world, level);
+  assert.equal(world.roomAt[st.j][st.i], 'A');
+});

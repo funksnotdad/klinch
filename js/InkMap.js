@@ -21,6 +21,8 @@ class InkMap {
         /** @type {string[]} route dot ids */
         this.dots = [];
         this.isOpen = false;
+        /** @type {{ i: number, j: number, text: string }[]} marks on the parchment (the Marauder's room, M06) */
+        this.marks = [];
         this.buildMini();
     }
 
@@ -140,6 +142,11 @@ class InkMap {
             if (e) e.setText(Explore.omensOf(w, id).map(k => EXPLORE_OMENS[k].glyph).join(''));
             for (const a of w.arches) if (a.far === id) UI.remove('mapO_' + a.id.replace(/[^A-Za-z0-9]/g, '_'));
         }
+        // Marks: known places not yet walked to (the Marauder with your bag — GDD §9.3).
+        this.marks.forEach((m, k) => {
+            const e = this.place('mapMark', 'mapK_' + k, m.i, m.j, 0, 4);
+            if (e) e.setText(m.text);
+        });
         // The hero: an arrow centered in his cell, over the ink.
         this.toTop('mapHero');
         const hero = UI.get('mapHero'), base = UI.def('mapRoom');
@@ -159,6 +166,16 @@ class InkMap {
             this.place('mapDot', id, i, j, 7, -1);
             this.dots.push(id);
         });
+    }
+
+    // A new level takes the HUD: the copies of this map go.
+    dispose() {
+        for (const id of Object.keys(this.made)) UI.remove(id);
+        for (const id of this.dots) UI.remove(id);
+        for (const { c, r } of this.slots) { UI.remove('miniRoom_' + c + '_' + r); UI.remove('miniCorr_' + c + '_' + r); }
+        this.made = {};
+        this.dots = [];
+        this.close();
     }
 
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }

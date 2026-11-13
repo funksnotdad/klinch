@@ -1,6 +1,10 @@
-// DuelGym.js — the M01–M02 gym (studioigor phase 6): one room, one enemy, the duel in production
-// code (Duel.js rules, DuelView, Chain3D, the HUD from UILayout.js) plus gym scaffolding: restart,
-// enemy presets, a gauntlet, slow motion, a tuning panel (Tab) and a debug overlay (O).
+// DuelScene.js — the «Клинч» duel on screen (M01–M02): Duel.js rules, DuelView, Chain3D, the HUD
+// from UILayout.js (duelHud). Two modes:
+//   gym (?scene=duel) — one room, one enemy, plus scaffolding: restart, enemy presets, a gauntlet,
+//                      slow motion, a tuning panel (Tab), a debug overlay (O), its own result screen;
+//   embedded (the sortie, M05) — sleeps until engage(enemy, cell, facing): the enemy stands in the
+//                      cell before the hero, the lamp hangs if the room has one; the end of the duel
+//                      goes to onEnd('won' | 'lost' | 'retreated', state) — the sortie decides.
 // The turn (M01 after PT-03): read the pose, pick a response (it can be changed); the decision
 // timer resolves the turn with the picked response — none picked: no defence. «Присмотреться»
 // costs a charge (and the own strike), shows the attack on a plate and lights the right answer.
@@ -26,19 +30,25 @@ const DUEL_GYM_RESPONSES = [
     ['resShove', 'hlShove', { kind: 'shove' }, 'Толчок']
 ];
 
-class DuelGym {
+class DuelScene {
     /**
      * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
      * @param {LevelDef} level
-     * @param {{ seed?: number }} opts
+     * @param {{ seed?: number, embedded?: boolean, onEnd?: (kind: string, s: any) => void }} opts
      */
     constructor(app, level, opts) {
         this.dungeon = app.dungeon;
         this.hero = app.hero;
-        this.cell = level.duel;
-        this.view = new DuelView(this.dungeon, this.hero, level.duel);
+        this.embedded = !!opts.embedded;
+        /** @type {((kind: string, s: any) => void) | null} */
+        this.onEnd = opts.onEnd || null;
+        this.active = !this.embedded;
+        this.heroFacing = 0;            // the gym hero looks north; a sortie duel — wherever he looks
+        this.cell = level.duel || { i: 0, j: 0 };
+        this.view = new DuelView(this.dungeon, this.hero, this.cell);
         this.view.shadowsOn = false;   // PT-03: the pose alone tells the attack
-        const chainDef = (level.env || []).find(e => e.kind === 'chain') || null;
+        const chainDef = this.embedded ? null : (level.env || []).find(e => e.kind === 'chain') || null;
+        /** @type {Chain3D | null} */
         this.chain = chainDef ? new Chain3D(this.dungeon, chainDef, this.chainHit('goblin')) : null;
         this.seed = (opts.seed >>> 0) || 1;
         /** @type {any} */
@@ -66,12 +76,29 @@ class DuelGym {
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
-        this.start('goblin');
+        if (!this.embedded) this.start('goblin');
     }
 
     // --- Duel flow -------------------------------------------------------------
 
-    start(enemyId, carry) {
+    // The sortie: a duel in the cell before the hero. opts: { carry — hero HP, Стойкость, potions,
+    // potion courses; resume — the state a retreat left; chain — the room has the lamp; look —
+    // 'marauder' (the goblin carrying your bag, M14) }.
+    engage(enemyId, cell, heroFacing, opts) {
+        const o = opts || {};
+        this.cell = cell;
+        this.heroFacing = heroFacing;
+        this.view.cell = cell;
+        this.view.facing = (heroFacing + 2) % 4;
+        this.view.look = o.look || '';
+        if (this.chain) { this.chain.dispose(); this.chain = null; }
+        if (o.chain && (!o.resume || o.resume.env.chain > 0)) this.chain = new Chain3D(this.dungeon, this.chainDef(), this.chainHit(enemyId));
+        this.active = true;
+        this.show('gymHint', false);
+        this.start(enemyId, o.carry, o.resume);
+    }
+
+    start(enemyId, carry, resume) {
         if (this.outside) { this.outside = false; this.hero.command('forward'); }
         this.hero.setAdvance(typeof DUEL_CAMERA_ADVANCE !== 'undefined' ? DUEL_CAMERA_ADVANCE : 180,
             typeof DUEL_CAMERA_PITCH_DEG !== 'undefined' ? DUEL_CAMERA_PITCH_DEG : 18);
@@ -79,7 +106,12 @@ class DuelGym {
             this.chain.hit = this.chainHit(enemyId);
             if (this.chain.state !== 'hang') this.chain.reset();
         }
-        this.s = Duel.start(enemyId, { seed: this.seed, hero: carry, env: { chain: this.chain ? 1 : 0 } });
+        if (resume) {
+            this.s = resume;
+            if (this.s.phase === 'retreated') Duel.resume(this.s);
+        } else {
+            this.s = Duel.start(enemyId, { seed: this.seed, hero: carry, env: { chain: this.chain ? 1 : 0 } });
+        }
         this.view.spawn(enemyId);
         this.view.setPose(this.s.poseId, 0);
         this.response = null;
@@ -105,10 +137,30 @@ class DuelGym {
     }
 
     // Where the falling lamp strikes (the enemy's shoulder on the lamp's side, by its height) and
-    // where it lies after: behind and right of the enemy, on floor the HUD does not cover.
+    // where it lies after: behind and right of the enemy, on floor the HUD does not cover. Screen
+    // right and «toward the hero» follow the hero's facing (the gym: north).
     chainHit(enemyId) {
         const c = this.dungeon.cellCenter(this.cell.i, this.cell.j);
-        return { x: c.x + 14, y: c.y + 6, h: (enemyId === 'rotter' ? 1.3 : 1) * 100, restX: c.x + 78, restY: c.y - 70 };
+        const [rx, ry] = FirstPerson.dir(this.heroFacing + 1), [tx, ty] = FirstPerson.dir(this.heroFacing + 2);
+        return { x: c.x + rx * 14 + tx * 6, y: c.y + ry * 14 + ty * 6, h: (enemyId === 'rotter' ? 1.3 : 1) * 100,
+            restX: c.x + rx * 78 - tx * 70, restY: c.y + ry * 78 - ty * 70 };
+    }
+
+    // The lamp of a sortie room: low on the hero's screen-right of the enemy (as in the gym).
+    chainDef() {
+        const [rx, ry] = FirstPerson.dir(this.heroFacing + 1), [tx, ty] = FirstPerson.dir(this.heroFacing + 2);
+        return { i: this.cell.i, j: this.cell.j, dx: rx * 80 + tx * 45, dy: ry * 80 + ty * 45, h: 150 };
+    }
+
+    // The sortie takes over at the end of the duel; the scene sleeps until the next engage.
+    endEmbedded(kind) {
+        this.active = false;
+        this.busy = false;
+        this.paused = false;
+        this.timeline = [];
+        this.setChainHover(false);
+        this.hero.setAdvance(0, 0);
+        if (this.onEnd) this.onEnd(kind, this.s);
     }
 
     // In the pause only quick actions work (PT-05): no response, no «Присмотреться», no chain.
@@ -210,7 +262,7 @@ class DuelGym {
         const can = Duel.canRetreat(s);
         if (!can.ok) { this.seal('Отступить нельзя: ' + can.reason + '.'); return; }
         const ev = Duel.retreat(s);
-        if (ev.some(e => e.type === 'retreat')) { this.leaveRoom(); return; }
+        if (ev.some(e => e.type === 'retreat')) { if (this.embedded) this.endEmbedded('retreated'); else this.leaveRoom(); return; }
         if (s.action === 'retreat') this.paused = false;   // marked: the quick action is spent
         this.seal(s.action === 'retreat' ? DUEL_SEAL_LINES.retreat : 'Отступление отменено: удар снова ваш.');
         this.refresh();
@@ -330,6 +382,7 @@ class DuelGym {
     endBeat() {
         this.busy = false;
         const s = this.s;
+        if (this.embedded && (s.phase === 'won' || s.phase === 'lost' || s.phase === 'retreated')) { this.endEmbedded(s.phase); return; }
         if (s.phase === 'won' || s.phase === 'lost') { this.showResult(); return; }
         if (s.phase === 'retreated') { this.leaveRoom(); return; }
         this.view.setPose(s.phase === 'opportunity' ? 'stagger' : s.poseId, 0.3);
@@ -396,12 +449,12 @@ class DuelGym {
         if (!canvas || !this.chain) return;
         this.canvas = canvas;
         canvas.addEventListener('pointermove', (e) => {
-            if (this.panel || this.outside) { this.setChainHover(false); return; }
+            if (!this.active || this.panel || this.outside) { this.setChainHover(false); return; }
             this.setChainHover(this.chain.pick(e.offsetX, e.offsetY));
         });
         canvas.addEventListener('pointerleave', () => this.setChainHover(false));
         canvas.addEventListener('pointerdown', (e) => {
-            if (e.button === 0 && this.chainHover) this.pullChain();
+            if (this.active && e.button === 0 && this.chainHover) this.pullChain();
         });
     }
 
@@ -424,7 +477,7 @@ class DuelGym {
     // --- HUD (UILayout.js elements only) -------------------------------------------
 
     bindUI() {
-        const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(fn); };
+        const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(() => { if (this.active) fn(); }); };
         for (const [id, , r] of DUEL_GYM_RESPONSES) on(id, () => this.pick(r));
         on('actStrike', () => { if (this.s.action === 'retreat') this.retreat(); });
         on('actInspect', () => this.inspect());
@@ -462,7 +515,7 @@ class DuelGym {
     refreshNumbers(hpLag) {
         const s = this.s, h = s.hero, e = s.enemy, p = Duel.params();
         const hp = h.hp + (hpLag || 0);
-        this.text('enemyName', DUEL_ENEMIES[s.enemyId].name);
+        this.text('enemyName', this.view.look === 'marauder' ? 'Мародёр — ваш мешок' : DUEL_ENEMIES[s.enemyId].name);
         this.bar('enemyHp', e.hp / e.hpMax);
         this.text('enemyHpText', 'HP ' + e.hp + ' / ' + e.hpMax);
         this.bar('enemyPosture', e.posture / e.postureMax);
@@ -582,9 +635,9 @@ class DuelGym {
 
     update(dt) {
         // The decision timer: real time; stopped by the pause, the clash, the tuning panel,
-        // the result screen and a hidden tab.
+        // the result screen and a hidden tab. A sleeping embedded scene only animates its view.
         const p = Duel.params(), s = this.s;
-        if (p.decisionSec > 0 && s.phase === 'choose' && !this.busy && !this.paused && !this.panel && !document.hidden) {
+        if (this.active && s && p.decisionSec > 0 && s.phase === 'choose' && !this.busy && !this.paused && !this.panel && !document.hidden) {
             this.timeLeft -= dt;
             this.bar('timerBar', Math.max(0, this.timeLeft / p.decisionSec));
             const sec = Math.ceil(this.timeLeft);
@@ -602,14 +655,25 @@ class DuelGym {
         for (const k of due) k.fn();
         this.view.update(d);
         if (this.chain) this.chain.update(d);
-        if (this.overlay) this.drawOverlay();
+        if (this.overlay && s) this.drawOverlay();
     }
 
     bindKeys() {
         window.addEventListener('keydown', (e) => {
             const t = /** @type {HTMLElement} */ (e.target);
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-            if (e.repeat) return;
+            if (e.repeat || !this.active) return;
+            const gym = this.embedded ? {} : {
+                KeyR: () => this.restart(),
+                Digit1: () => this.restart('goblin'),
+                Digit2: () => this.restart('rotter'),
+                KeyG: () => this.startGauntlet(),
+                KeyH: () => { this.view.shadowsOn = !this.view.shadowsOn; this.seal('Тени удара (отладка): ' + (this.view.shadowsOn ? 'вкл' : 'выкл')); this.refresh(); },
+                KeyT: () => { this.timeScale = this.timeScale === 1 ? 0.25 : 1; this.seal('Скорость анимации ×' + this.timeScale); },
+                Tab: () => this.togglePanel(),
+                KeyP: () => this.dumpTuning(),
+                KeyO: () => this.toggleOverlay()
+            };
             const map = {
                 KeyW: () => this.pick({ kind: 'block', sector: 'top' }),
                 KeyA: () => this.pick({ kind: 'block', sector: 'left' }),
@@ -622,15 +686,7 @@ class DuelGym {
                 KeyC: () => this.pullChain(),
                 KeyX: () => this.retreat(),
                 Enter: () => this.finish(),
-                KeyR: () => this.restart(),
-                Digit1: () => this.restart('goblin'),
-                Digit2: () => this.restart('rotter'),
-                KeyG: () => this.startGauntlet(),
-                KeyH: () => { this.view.shadowsOn = !this.view.shadowsOn; this.seal('Тени удара (отладка): ' + (this.view.shadowsOn ? 'вкл' : 'выкл')); this.refresh(); },
-                KeyT: () => { this.timeScale = this.timeScale === 1 ? 0.25 : 1; this.seal('Скорость анимации ×' + this.timeScale); },
-                Tab: () => this.togglePanel(),
-                KeyP: () => this.dumpTuning(),
-                KeyO: () => this.toggleOverlay()
+                ...gym
             };
             const fn = map[e.code];
             if (fn) { e.preventDefault(); fn(); }
@@ -672,7 +728,7 @@ class DuelGym {
         head.textContent = 'Настройки дуэли — Tab закрыть, P скопировать, R новая дуэль';
         head.style.marginBottom = '8px';
         d.appendChild(head);
-        for (const [key, label, min, max, step] of DuelGym.ranges()) {
+        for (const [key, label, min, max, step] of DuelScene.ranges()) {
             const row = document.createElement('label');
             row.style.cssText = 'display:block;margin:4px 0;';
             const val = document.createElement('span');

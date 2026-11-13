@@ -30,20 +30,37 @@ function startGame() {
     updateLoadingProgress(40);
     if (!World3D.init(canvas)) { showBootError('3D недоступен: нет libs/babylon.js или WebGL'); return; }
 
-    // ?scene=duel — the M01–M02 duel gym; ?scene=explore — the M03 exploration gym (layout A);
-    // anything else — the walkable hello level. ?seed=N — duel seed.
+    // ?scene=game — the game loop of P0 (Кромка ↔ sorties, M05–M07); ?scene=duel — the duel gym
+    // (M01–M02); ?scene=explore — the exploration gym (M03–M04, layout A); anything else — the
+    // walkable hello level. ?seed=N — duel seed.
     const params = new URLSearchParams(window.location.search);
     const scene = params.get('scene') || 'hello';
+    if (scene === 'game') {
+        UI.init(canvas);
+        const game = new KlinchGame();
+        console.log('Клинч: игра — Кромка.');
+        updateLoadingProgress(70);
+        let t0 = performance.now();
+        World3D.engine.runRenderLoop(() => {
+            const now = performance.now(), dt = Math.min(0.1, (now - t0) / 1000);
+            t0 = now;
+            game.update(dt);
+            World3D.renderFrame();
+        });
+        window.addEventListener('resize', () => World3D.resize());
+        game.ready.then(() => { hideLoader(); window.__GAME__ = { ready: true }; });
+        return;
+    }
     const level = scene === 'duel' ? LEVEL_DUEL : scene === 'explore' ? LEVEL_EXPLORE : LEVEL_HELLO;
     const dungeon = new Dungeon3D(level);
     const hero = new FirstPerson(dungeon, level.start);
     window.app = { dungeon, hero };
     if (scene === 'duel') {
         UI.init(canvas);
-        window.app.duel = new DuelGym({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
+        window.app.duel = new DuelScene({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
     } else if (scene === 'explore') {
         UI.init(canvas);
-        window.app.explore = new ExploreGym({ dungeon, hero }, level);
+        window.app.explore = new ExploreScene({ dungeon, hero }, level);
     } else {
         hero.attach(canvas);
     }

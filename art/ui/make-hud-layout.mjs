@@ -120,7 +120,7 @@ const explore = [
   t('shiftExit', 'shiftPanel', 'top-center', 0, 64, '', 13, { color: '#bfae90' }),
   b('restBtn', '', 'bottom-right', 24, 96, 170, 50, 'Привал · +1 Гнёт', { fontSize: 15, visible: 0 }),
   t('doorHint', '', 'bottom-center', 0, 164, '', 15, { color: '#e0a35a' }),
-  t('exSeal', '', 'bottom-left', 16, 96, '', 14, { color: '#c9a07a' }),
+  t('exSeal', '', 'bottom-left', 16, 112, '', 14, { color: '#c9a07a' }),
   // Movement: the arrows are always on screen; forward is a click on the floor ahead.
   b('turnLeft', '', 'bottom-center', -150, 24, 96, 60, '↶', { fontSize: 28 }),
   b('stepBack', '', 'bottom-center', 0, 24, 170, 60, '↩ Назад', { fontSize: 17 }),
@@ -145,6 +145,7 @@ const explore = [
   t('mapDot', 'mapPanel', 'top-left', 50, 50, '•', 20, { color: CRIMSON, shadow: '', visible: 0 }),
   t('mapSeam', 'mapPanel', 'top-left', 50, 50, '∞', 15, { color: '#8a5a12', shadow: '', visible: 0 }),
   t('mapHatch', 'mapPanel', 'top-left', 50, 50, '░', 18, { color: INK, shadow: '', visible: 0 }),
+  t('mapMark', 'mapPanel', 'top-left', 50, 50, '◉ мешок', 13, { color: CRIMSON, shadow: '', visible: 0 }),
   t('mapHero', 'mapPanel', 'top-left', 50, 50, '▲', 18, { color: SEAL, shadow: '' }),
   t('mapHint', 'mapPanel', 'bottom-center', 0, 70, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
   b('mapGo', 'mapPanel', 'bottom-center', -110, 16, 190, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
@@ -157,10 +158,64 @@ const explore = [
   b('encBack', 'encPanel', 'bottom-center', 110, 14, 200, 48, '↩ Отступить'),
 ];
 
-// Every scene shows its own container: the duel gym — duelHud, the exploration gym — exploreHud.
+// The sortie (M05–M06) on top of exploration: the hero, the bag that rings (M12), the room action.
+const sortie = [
+  p('sHero', '', 'bottom-left', 16, 16, 270, 86),
+  bar('sHpBar', 'sHero', 12, 12, 150, HP),
+  t('sHpText', 'sHero', 'top-left', 170, 9, 'HP 100 / 100', 12, { color: '#c9b89a' }),
+  bar('sPostBar', 'sHero', 12, 34, 150, POSTURE),
+  t('sPostText', 'sHero', 'top-left', 170, 31, 'Ст. 50 / 50', 12, { color: '#aab6c0' }),
+  t('sPotions', 'sHero', 'top-left', 12, 56, 'Зелья: 2', 13, { color: '#d8c8a8' }),
+  p('sBag', '', 'top-right', 16, 214, 190, 58, { border: '#e0a35a' }),
+  t('sBagText', 'sBag', 'top-left', 10, 8, 'Мешок: пусто', 14, { color: '#f0dcb4' }),
+  t('sBagText2', 'sBag', 'top-left', 10, 32, '', 11, { color: '#e0a35a' }),
+  t('sMoon', '', 'top-left', 16, 90, 'Луна I', 12, { color: '#bfae90' }),
+  b('sAct', '', 'bottom-right', 24, 96, 300, 50, 'Взять', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
+];
+
+// Кромка (M07): the square stands, two working cards; the rest are signs «закрыто».
+const card = (id, anchor) => p(id, '', anchor, 16, 16, 440, 262, { alpha: 0.95 });
+const hub = [
+  t('hubTitle', '', 'top-center', 0, 14, 'Кромка', 32, { color: '#f0dcb4' }),
+  t('hubSub', '', 'top-center', 0, 58, 'Луна I · 41 житель · ночь', 14, { color: '#bfae90' }),
+  t('hubClosed', '', 'top-center', 0, 82, 'Таверна · Рынок · Алхимик — закрыто (после P0)', 12, { color: '#8a7c6a' }),
+  p('hubStatus', '', 'top-left', 16, 16, 300, 86),
+  t('hubSilver', 'hubStatus', 'top-left', 12, 8, 'Серебро: 0', 16, { color: '#f0dcb4' }),
+  t('hubDebt', 'hubStatus', 'top-left', 12, 34, 'Долг Печати: 0 / 120', 13, { color: '#c9a07a' }),
+  t('hubIron', 'hubStatus', 'top-left', 12, 58, 'Железо: 0', 12, { color: '#bfae90' }),
+  card('cardZhdan', 'bottom-left'),
+  t('zTitle', 'cardZhdan', 'top-left', 16, 12, 'Подготовка · Ждан', 20, { color: '#f0dcb4' }),
+  t('zQuote', 'cardZhdan', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
+  t('zInfo1', 'cardZhdan', 'top-left', 16, 76, '', 12, { color: '#bfae90' }),
+  t('zInfo2', 'cardZhdan', 'top-left', 16, 98, '', 12, { color: '#e0a35a' }),
+  b('zDescend', 'cardZhdan', 'bottom-center', 0, 70, 400, 52, 'Спуститься в Хранилище', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  b('zRepay', 'cardZhdan', 'bottom-center', 0, 14, 400, 44, 'Погасить 10 серебра долга', { fontSize: 15, visible: 0 }),
+  card('cardRadim', 'bottom-right'),
+  t('rTitle', 'cardRadim', 'top-left', 16, 12, 'Горн · Радим', 20, { color: '#f0dcb4' }),
+  t('rQuote', 'cardRadim', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
+  t('rContract', 'cardRadim', 'top-left', 16, 76, '', 12, { color: '#e0a35a' }),
+  t('rProject', 'cardRadim', 'top-left', 16, 98, '', 12, { color: '#bfae90' }),
+  b('rForge', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Разжечь горн', { fontSize: 16 }),
+  t('hubSeal', '', 'bottom-center', 0, 292, '', 15, { color: '#c9a07a' }),
+];
+
+// Reports over everything: a live exit's settlement or a death's consequences (GDD §9.3).
+const report = [
+  p('reportDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
+  p('reportPanel', '', 'middle-center', 0, 0, 640, 330, { alpha: 1, visible: 0 }),
+  t('reportTitle', 'reportPanel', 'top-center', 0, 18, 'Гибель', 28, { color: '#f0dcb4' }),
+  ...[1, 2, 3, 4, 5].map(k => t('reportLine' + k, 'reportPanel', 'top-left', 28, 52 + k * 30, '', 15, { color: '#d8c8a8' })),
+  t('reportSeal', 'reportPanel', 'bottom-center', 0, 78, '', 14, { color: '#c9a07a' }),
+  b('reportBtn', 'reportPanel', 'bottom-center', 0, 18, 260, 48, 'В Кромку', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+];
+
+// Every scene shows its own container: the duel — duelHud, walking — exploreHud (+ sortieHud in
+// the game), the town — hubHud; gameHud holds the reports over all of them.
 const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible });
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
-const elements = [scene('duelHud', 1), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud')];
+const elements = [scene('duelHud', 1), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
+  scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
+  scene('gameHud', 1), ...inScene(report, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

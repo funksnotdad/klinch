@@ -19,6 +19,8 @@ class DuelView {
         /** @type {StandIn3D | null} */
         this.figure = null;
         this.enemyId = 'goblin';
+        this.facing = 2;               // the enemy faces the hero: the gym hero looks north
+        this.look = '';                // 'marauder' — the goblin with your bag (M14)
         /** @type {BABYLON.Mesh[]} */
         this.strokes = [];
         this.exposure = 0;
@@ -40,8 +42,15 @@ class DuelView {
         if (this.figure) this.figure.dispose();
         this.enemyId = enemyId;
         const p = this.dungeon.cellCenter(this.cell.i, this.cell.j);
-        this.figure = new StandIn3D(this.dungeon.view, enemyId, p.x, p.y, Dungeon3D.headingOf(2));
+        this.figure = new StandIn3D(this.dungeon.view, enemyId, p.x, p.y, Dungeon3D.headingOf(this.facing), this.look);
         this.clearShadows();
+    }
+
+    // The beaten body stays where it fell: the next duel spawns its own figure.
+    detach() {
+        const f = this.figure;
+        this.figure = null;
+        return f;
     }
 
     setPose(poseId, sec) {

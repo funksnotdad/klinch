@@ -168,7 +168,7 @@ const Sortie = {
     canBuildForge(profile) {
         const p = this.params();
         if (profile.forgeLit) return { ok: false, reason: 'горн уже горит' };
-        if (profile.iron < p.forgeIron) return { ok: false, reason: 'нужен пакет железа — контракт в складе' };
+        if (profile.iron < p.forgeIron) return { ok: false, reason: 'нужен пакет железа' };
         if (profile.silver < p.forgeSilver) return { ok: false, reason: 'нужно ' + p.forgeSilver + ' серебра' };
         return { ok: true, reason: '' };
     },

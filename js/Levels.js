@@ -89,9 +89,9 @@ const LEVEL_EXPLORE = {
         { id: 'B', name: 'Развилка', short: 'Развилка', kind: 'fork', i: 5, j: 11, w: 3, h: 3 },
         { id: 'C', name: 'Погреб Гнильца', short: 'Гнилец', kind: 'fight', doors: ['B'], i: 2, j: 8, w: 2, h: 2 },
         { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 2, j: 2, w: 2, h: 2 },
-        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
-        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
-        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', i: 17, j: 8, w: 2, h: 2 },
+        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', loot: 'cache_e', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
+        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', loot: 'contract_f', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
+        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', loot: 'cache_g', chain: true, i: 17, j: 8, w: 2, h: 2 },
         { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 17, j: 2, w: 2, h: 2 }
     ],
     // M04: the Шевеление pair of layout A — seams on C's north arch (open) and E's north arch
@@ -115,5 +115,92 @@ const LEVEL_EXPLORE = {
         { i: 10, j: 2, dy: -150, h: 160 },
         { i: 18, j: 9, dx: 150, h: 140 },
         { i: 18, j: 2, dx: 150, h: 140 }
+    ]
+};
+
+// M06: layout B — the other plan of the same 8 rooms (a death swaps A ↔ B and hides the map):
+// A–B, B–E, E–D, D–F, F–H, B–C, C–G, G–H; Шевеление B: E–D closes, C–F opens (Материалы/04).
+/** @type {LevelDef} */
+const LEVEL_LAYOUT_B = {
+    name: 'layout-b',
+    ceiling: 450,
+    map: [
+        '####################',
+        '####################',
+        '########...####..###',
+        '####.............###',
+        '####.###...#####.###',
+        '####.#####.#####.###',
+        '####.#####...###.###',
+        '###..#######.###.###',
+        '###...######.##..###',
+        '#####.######.#...###',
+        '#####.######.#.#####',
+        '#####.##...#...#####',
+        '#####.........######',
+        '########...#########',
+        '#########.##########',
+        '#########.##########',
+        '########..##########',
+        '########..##########',
+        '####################'
+    ],
+    start: { i: 9, j: 17, facing: 0 },
+    rooms: [
+        { id: 'A', name: 'Вход', short: 'Вход', kind: 'exit', i: 8, j: 16, w: 2, h: 2 },
+        { id: 'B', name: 'Развилка', short: 'Развилка', kind: 'fork', i: 8, j: 11, w: 3, h: 3 },
+        { id: 'C', name: 'Погреб Гнильца', short: 'Гнилец', kind: 'fight', doors: ['B'], i: 12, j: 11, w: 2, h: 2 },
+        { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 3, j: 7, w: 2, h: 2 },
+        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', loot: 'cache_e', doors: ['B'], i: 5, j: 12, w: 1, h: 1 },
+        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', loot: 'contract_f', doors: ['D'], i: 8, j: 2, w: 3, h: 3 },
+        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', loot: 'cache_g', chain: true, i: 15, j: 8, w: 2, h: 2 },
+        { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 15, j: 2, w: 2, h: 2 }
+    ],
+    gates: [
+        { id: 'ED', i: 5, j: 12, ni: 5, nj: 11, open: true, rooms: ['E', 'D'] },
+        { id: 'CF', i: 12, j: 11, ni: 12, nj: 10, open: false, rooms: ['C', 'F'] }
+    ],
+    shift: { warnAt: 3, countdown: 3, pair: ['ED', 'CF'] },
+    dummies: [
+        { i: 13, j: 12, facing: 3, kind: 'rotter', pose: 'hunch', room: 'C' },
+        { i: 9, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
+        { i: 16, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
+    ],
+    lights: [
+        { i: 8, j: 17, dx: -150, h: 140 },
+        { i: 9, j: 11, dy: -150, h: 150 },
+        { i: 13, j: 12, dx: 150, h: 140 },
+        { i: 3, j: 7, dx: 200, dy: 200, h: 45 },     // the campfire of D
+        { i: 5, j: 12, dx: -150, h: 140 },
+        { i: 9, j: 2, dy: -150, h: 160 },
+        { i: 16, j: 9, dx: 150, h: 140 },
+        { i: 16, j: 2, dx: 150, h: 140 }
+    ]
+};
+
+// M07: the square of Кромка — the town between sorties: Radim's forge (cold until «Первый огонь»),
+// his cart packed to leave, the stair down to the Crypt and the Vault, shut facades. Night sky —
+// a high dark vault; warm lanterns. The camera stands (HubScene).
+/** @type {LevelDef} */
+const LEVEL_HUB = {
+    name: 'hub',
+    ceiling: 900,
+    wallColor: 0x7a644c,          // limewashed timber and plaster, not the Vault's wet stone
+    floorColor: 0x5a4c3c,
+    fogDensity: 0.0004,
+    fillIntensity: 0.35,
+    map: [
+        '#######',
+        '#.....#',
+        '#.....#',
+        '#.....#',
+        '#######'
+    ],
+    start: { i: 3, j: 3, facing: 0 },
+    lights: [
+        { i: 1, j: 1, dx: -150, dy: 60, h: 260, scale: 2.2 },
+        { i: 5, j: 1, dx: 150, dy: 60, h: 260, scale: 2.2 },
+        { i: 3, j: 3, dy: 120, h: 300, scale: 1.6 },
+        { i: 1, j: 1, dx: 40, dy: -40, h: 130, off: true }   // the forge — lit by «Первый огонь»
     ]
 };

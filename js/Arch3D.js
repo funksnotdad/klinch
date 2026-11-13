@@ -38,6 +38,8 @@ class Arch3D {
         };
         this.mats.ember.emissiveColor = World3D.hexColor3(0xd9662a);
         this.mats.pit.disableLighting = true;
+        /** @type {Record<string, BABYLON.Mesh[]>} props by room (loot taken — they change) */
+        this.roomProps = {};
         /** @type {Record<string, { hinge: BABYLON.TransformNode, slab: BABYLON.Mesh, t: number, open: boolean, t0: number, glyph: BABYLON.Mesh }>} */
         this.doors = {};
         /** @type {BABYLON.Mesh[]} */
@@ -279,7 +281,8 @@ class Arch3D {
     addProps(r) {
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
         const cx = (r.i + r.w / 2) * cell, cy = (r.j + r.h / 2) * cell;
-        const put = (mesh, material, x, y, z) => { mesh.material = material; mesh.position.set(x, y, z); return this.register(mesh); };
+        const list = this.roomProps[r.id] = [];
+        const put = (mesh, material, x, y, z) => { mesh.material = material; mesh.position.set(x, y, z); list.push(mesh); return this.register(mesh); };
         const kinds = [r.kind].concat(r.extra ? [r.extra] : []);
         if (kinds.includes('rest')) {
             for (let k = 0; k < 6; k++) {
@@ -331,6 +334,14 @@ class Arch3D {
         ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.stroke();
         tex.update(true);
         return tex;
+    }
+
+    // The loot of a room is taken: the chest stands open, the sack and the contract crate are gone.
+    clearLoot(roomId) {
+        for (const m of this.roomProps[roomId] || []) {
+            if (m.name === 'chest-lid') { m.rotation.x = -1.2; m.position.y += 18; m.position.z -= 26; }
+            if (m.name === 'sack' || m.name === 'contract-crate' || m.name === 'contract-seal') m.setEnabled(false);
+        }
     }
 
     // A canvas texture with centered text, scaled down to fit. bg '' — transparent. mirror — drawn
