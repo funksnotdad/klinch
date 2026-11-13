@@ -118,6 +118,20 @@ class InkMap {
                 if (e) e.setText(glyphs);
             }
         }
+        // Seams of the pair (M04): the emblem where seen, a brass bar when sealed, hatching on a
+        // changed seam until the hero looks at it again («не проверен», GDD §8.2).
+        for (const g of w.gates) {
+            for (const id of ['mapS_' + g.id, 'mapSB_' + g.id, 'mapH_' + g.id]) UI.remove(id);
+            if (!s.gateSeen[g.id] && !s.hatch[g.id]) continue;
+            const di = g.ni - g.i, dj = g.nj - g.j, vertical = di !== 0;
+            const t = UI.def('mapDoor');
+            if (!s.gates[g.id] && t) {
+                const dw = vertical ? t.h + 2 : t.w + 6, dh = vertical ? t.w + 6 : t.h + 2;
+                this.place('mapDoor', 'mapSB_' + g.id, g.i, g.j, (cell - dw) / 2 + di * cell / 2, (cell - dh) / 2 + dj * cell / 2, { w: dw, h: dh });
+            }
+            this.place('mapSeam', 'mapS_' + g.id, g.i, g.j, di * cell / 2 + 5, dj * cell / 2 + 2);
+            if (s.hatch[g.id]) this.place('mapHatch', 'mapH_' + g.id, g.ni, g.nj, 4, 0);
+        }
         // Rooms entered: their omens at the room's corner, the far-room hints of their arches drop.
         for (const id of Object.keys(s.entered)) {
             const r = w.rooms[id], lid = 'mapL_' + id;

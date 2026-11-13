@@ -5,8 +5,10 @@
 // arrows and «Назад» are always on screen; «Карта» opens the parchment, a click on an inked cell
 // draws a route, «Идти» walks it step by step, «Стоп» halts. A room with a living enemy stops the
 // hero; the duel joins the sortie in M05 — here «Победить (гим)» skips it.
+// M04: Гнёт on the HUD; at 3 the Шевеление warning (pair, countdown, exit direction), dust at both
+// seams, then the slabs switch; «Привал» in the campfire room.
 // Keys (physical codes): W — forward, S — back, A/Q — left, D/E — right, M — map, Space — stop,
-// Escape — close the map, R — restart the sortie, O — overlay.
+// Escape — close the map, G — +1 Гнёт, K — the switch now, R — restart the sortie, O — overlay.
 
 class ExploreGym {
     /**
@@ -20,6 +22,8 @@ class ExploreGym {
         this.world = Explore.build(level);
         this.s = Explore.start(this.world, level);
         this.arches = new Arch3D(this.dungeon, this.world);
+        this.arches.addSeams(this.world.gates, this.s.gates);
+        this.shiftShownT = 0;           // s the «Шевеление прошло» panel stays up
         this.map = new InkMap(this.world, (i, j) => this.planRoute(i, j));
         /** @type {Record<string, StandIn3D>} the stand-in of each room's enemy */
         this.enemies = {};
@@ -31,7 +35,7 @@ class ExploreGym {
         this.pause = 0;
         this.hover = '';                // 'floor' | 'door' | ''
         this.encounter = '';            // the room whose enemy stopped the hero
-        this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0 };
+        this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0, rests: 0, shifts: 0 };
         /** @type {HTMLDivElement | null} */
         this.overlay = null;
         this.marker = this.makeMarker();
@@ -85,12 +89,72 @@ class ExploreGym {
         this.stats.doors++;
         try { Sound3D.play('assets/sounds/door.wav'); } catch (e) { /* no audio */ }
         this.seal('Дверь открыта.');
+        this.handle(ev);
         this.refresh();
+    }
+
+    // Привал at the campfire: +1 Гнёт, once a sortie (HP and Стойкость return with the sortie, M05).
+    rest() {
+        if (!this.canAct()) return;
+        const can = Explore.canRest(this.world, this.s);
+        if (!can.ok) { this.seal('Привал нельзя: ' + can.reason + '.'); return; }
+        const ev = Explore.rest(this.world, this.s);
+        this.stats.rests++;
+        this.seal('Привал. Огонь погас до следующей Луны. Гнёт растёт.');
+        this.handle(ev);
+        this.refresh();
+    }
+
+    // M04 events of any world action: Гнёт, the warning, the countdown, the switch.
+    handle(ev) {
+        const w = this.world, sh = w.shift;
+        for (const e of ev) {
+            if (e.type === 'gnet') this.seal(e.by === 'fight' ? 'Новый бой — Гнёт ' + e.gnet + '.' : e.by === 'rest' ? 'Привал — Гнёт ' + e.gnet + '.' : 'Гнёт ' + e.gnet + '.');
+            if (e.type === 'shiftWarn') {
+                this.queue = [];
+                this.arches.setDust(0.3);
+                this.rumble(0.6);
+                this.seal('Камень стонет. Шевеление скоро — знак пары на обоих швах.');
+            }
+            if (e.type === 'shiftTick') this.arches.setDust(1 - (e.left - 1) / Math.max(1, sh.countdown));
+            if (e.type === 'shiftHeld') this.seal('Шов ждёт: вы стоите в проходе, который закроется.');
+            if (e.type === 'shift') {
+                this.queue = [];
+                for (const id of e.closed) this.arches.setSeam(id, false);
+                for (const id of e.opened) this.arches.setSeam(id, true);
+                this.arches.setDust(0);
+                this.rumble(1);
+                this.hero.shake(7, 0.35);
+                this.stats.shifts++;
+                this.shiftShownT = 4;
+                this.seal('Шевеление: ' + this.pairLine(e.closed, e.opened, true) + '.');
+                // GDD §8.4 invariant: every floor cell still leads to the entrance.
+                let floor = 0;
+                for (const row of this.level.map) for (const ch of row) if (ch === '.') floor++;
+                const reach = Object.keys(Explore.reachable(w, this.s.gates)).length;
+                if (reach !== floor) console.error('Explore: после Шевеления ко входу ведут ' + reach + ' из ' + floor + ' клеток');
+            }
+        }
+    }
+
+    // «∞ Гнилец ↔ Кострище закроется · ∞ Тайник ↔ Склад откроется»
+    pairLine(closed, opened, done) {
+        const name = (id) => {
+            const g = this.world.gates.find(x => x.id === id);
+            return g ? g.rooms.map(r => (this.world.rooms[r] || {}).short || r).join(' ↔ ') : id;
+        };
+        return closed.map(id => '∞ ' + name(id) + (done ? ' закрылся' : ' закроется'))
+            .concat(opened.map(id => '∞ ' + name(id) + (done ? ' открылся' : ' откроется'))).join(' · ');
+    }
+
+    rumble(volume) {
+        try { Sound3D.play('assets/sounds/rumble.wav', { volume }); } catch (e) { /* no audio */ }
     }
 
     afterStep(ev) {
         this.stats.steps++;
         try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.5 }); } catch (e) { /* no audio */ }
+        this.handle(ev);
         for (const e of ev) {
             if (e.type === 'enterRoom') {
                 const r = this.world.rooms[e.room];
@@ -250,6 +314,7 @@ class ExploreGym {
         on('mapGo', () => this.go());
         on('stopBtn', () => this.stop());
         on('encSkip', () => this.skipDuel());
+        on('restBtn', () => this.rest());
         on('encBack', () => this.back());
     }
 
@@ -271,7 +336,31 @@ class ExploreGym {
         const ahead = a ? Explore.omenFace(w, a, a.room === s.room) : null;
         this.text('roomOmens', ahead ? 'Впереди: ' + this.omenLine(ahead) : room ? this.omenLine(Explore.omensOf(w, s.room)) : '');
         const door = Explore.doorAhead(w, s);
-        this.text('doorHint', door ? 'Дверь: ' + this.omenLine(Explore.omenFace(w, door, false)) + ' — клик по двери, чтобы открыть' : '');
+        const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
+        this.text('doorHint', g && !s.gates[g.id] ? 'Проход замурован: шов пары ∞ — откроется при Шевелении'
+            : door ? 'Дверь: ' + this.omenLine(Explore.omenFace(w, door, false)) + ' — клик по двери, чтобы открыть' : '');
+        // Гнёт and the Шевеление warning.
+        const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
+        this.text('gnetTitle', 'Гнёт ' + s.gnet + ' / ' + max);
+        const bar = UI.get('gnetBar');
+        if (bar) bar.setValue(s.gnet / max);
+        const sh = w.shift;
+        if (sh && s.shift.phase === 'warn') {
+            const closing = sh.pair.filter(id => s.gates[id]), opening = sh.pair.filter(id => !s.gates[id]);
+            this.text('shiftTitle', s.shift.left > 0 ? 'Шевеление через ' + s.shift.left + ' ' + (s.shift.left === 1 ? 'действие' : 'действия') : 'Шевеление ждёт: отойдите от шва');
+            this.text('shiftText', this.pairLine(closing, opening, false));
+            this.text('shiftExit', 'Выход: ' + Explore.exitDirection(w, s) + ' · считаются шаги, двери и Привал');
+            this.show('shiftPanel', true);
+        } else if (sh && s.shift.phase === 'done' && this.shiftShownT > 0) {
+            this.text('shiftTitle', 'Шевеление прошло');
+            this.text('shiftText', this.pairLine(sh.pair.filter(id => !s.gates[id]), sh.pair.filter(id => s.gates[id]), true));
+            this.text('shiftExit', 'Выход: ' + Explore.exitDirection(w, s) + ' · изменённое на карте — «не проверен»');
+            this.show('shiftPanel', true);
+        } else this.show('shiftPanel', false);
+        const restRoom = room && room.kind === 'rest';
+        const rest = Explore.canRest(w, s);
+        this.show('restBtn', !!restRoom && !this.encounter);
+        if (restRoom) this.text('restBtn', rest.ok ? 'Привал · +1 Гнёт' : s.rested ? 'Привал: использован' : 'Привал: Гнёт ' + max);
         this.show('stopBtn', this.queue.length > 0);
         this.map.drawMini(s);
         if (this.map.isOpen) this.map.drawFull(s);
@@ -293,6 +382,7 @@ class ExploreGym {
 
     update(dt) {
         this.arches.update(dt);
+        if (this.shiftShownT > 0) { this.shiftShownT -= dt; if (this.shiftShownT <= 0) this.refresh(); }
         // Autopath: the next move when the previous animation is over, after a short pause.
         if (this.queue.length && !this.hero.move && !this.encounter && !this.map.isOpen) {
             this.pause -= dt;
@@ -322,6 +412,8 @@ class ExploreGym {
                 KeyM: () => this.toggleMap(),
                 Escape: () => { if (this.map.isOpen) this.closeMap(); },
                 Space: () => this.stop(),
+                KeyG: () => { this.handle(Explore.debugGnet(this.world, this.s, 1)); this.refresh(); },
+                KeyK: () => { this.handle(Explore.debugShift(this.world, this.s)); this.refresh(); },
                 KeyR: () => window.location.reload(),
                 KeyO: () => this.toggleOverlay()
             };

@@ -3,6 +3,9 @@
 // doorway on both faces (from the corridor — this room, from the room — the room behind the
 // corridor), the omen glyph painted on the door at eye height, and greybox room props (campfire,
 // chest, contract crate, sack, stairs). Plaques are self-lit: omens are true and always readable.
+// M04/M13 «Шов Хранилища»: a seam arch gets a brass strip in the stone and the PAIR's emblem on
+// both faces (both seams of a pair carry the same sign), a stone slab that slides in the doorway
+// when the pair switches, and dust from under the vault while the countdown runs.
 // Geometry per arch is in its own frame: n — from the room into the corridor, t — along the wall
 // (map px; Babylon x = map x, z = map y, y — up).
 
@@ -39,6 +42,9 @@ class Arch3D {
         this.doors = {};
         /** @type {BABYLON.Mesh[]} */
         this.meshes = [];
+        /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[] }>} */
+        this.seams = {};
+        this.mats.brass = mat('seam-brass', 0xb08a46, 0.6);
         this.T = 26;            // wall thickness
         this.OW = 240;          // doorway width (PT-07: passages not cramped)
         this.OH = 270;          // doorway height under a 4.5 m vault
@@ -144,6 +150,96 @@ class Arch3D {
         this.doors[a.id] = { hinge, slab: door, t: 0, open: false, t0, glyph: g };
     }
 
+    // The seams of the pair: brass strip, emblem on both faces, a slab (down — sealed), dust.
+    addSeams(gates, state) {
+        const s = this.scene, OW = this.OW, OH = this.OH, T = this.T, ceil = this.dungeon.c.ceiling;
+        const emblem = Arch3D.emblemTexture(s);
+        for (const g of gates) {
+            const a = this.world.arches.find(x => (x.i === g.i && x.j === g.j && x.ci === g.ni && x.cj === g.nj) ||
+                (x.i === g.ni && x.j === g.nj && x.ci === g.i && x.cj === g.j));
+            if (!a) continue;
+            const f = this.frame(a);
+            for (const side of [-1, 1]) {
+                const strip = this.boxAt(f, 'seam-strip', 8, ceil, 4, OW / 2 + 22, side * (T / 2 + 1), ceil / 2);
+                strip.material = this.mats.brass;
+                this.register(strip);
+                const em = new BABYLON.StandardMaterial('seam-emblem', s);
+                em.disableLighting = true;
+                em.emissiveTexture = emblem;
+                em.opacityTexture = emblem;
+                em.diffuseColor = new BABYLON.Color3(0, 0, 0);
+                const plane = BABYLON.MeshBuilder.CreatePlane('seam-emblem', { width: 56, height: 56 }, s);
+                plane.material = em;
+                const u = -(OW / 2 + 55), v = side * (T / 2 + 3);
+                plane.position.set(f.cx + f.tx * u + f.nx * v, 160, f.cy + f.ty * u + f.ny * v);
+                plane.rotation.y = -Math.atan2(f.ny * side, f.nx * side) - Math.PI / 2;
+                plane.isPickable = false;
+                this.meshes.push(plane);
+            }
+            const open = !!state[g.id];
+            const down = OH / 2, up = OH / 2 + OH + 20;
+            const slab = this.boxAt(f, 'seam-slab', OW + 4, OH, T - 8, 0, 0, open ? up : down);
+            slab.material = this.dungeon.wallMat;
+            this.register(slab);
+            const dust = [-1, 1].map(side => this.dustAt(f, side));
+            this.seams[g.id] = { slab, open, t: 1, from: open ? up : down, to: open ? up : down, dust };
+        }
+    }
+
+    // Dust from under the vault on one face of a seam arch (off until the countdown).
+    dustAt(f, side) {
+        const s = this.scene;
+        if (!this.dustTex) {
+            const t = new BABYLON.DynamicTexture('dust-tex', { width: 32, height: 32 }, s, true);
+            const ctx = /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (t.getContext()));
+            const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            g.addColorStop(0, 'rgba(210,190,160,1)');
+            g.addColorStop(1, 'rgba(210,190,160,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 32, 32);
+            t.hasAlpha = true;
+            t.update(true);
+            this.dustTex = t;
+        }
+        const ps = new BABYLON.ParticleSystem('seam-dust', 400, s);
+        ps.particleTexture = this.dustTex;
+        const v = side * (this.T / 2 + 30), h = this.OH + 40;
+        ps.emitter = new BABYLON.Vector3(f.cx + f.nx * v, h, f.cy + f.ny * v);
+        const w = this.OW / 2 + 40;
+        ps.minEmitBox = new BABYLON.Vector3(-Math.abs(f.tx) * w - 10, 0, -Math.abs(f.ty) * w - 10);
+        ps.maxEmitBox = new BABYLON.Vector3(Math.abs(f.tx) * w + 10, 20, Math.abs(f.ty) * w + 10);
+        ps.color1 = new BABYLON.Color4(0.85, 0.78, 0.66, 0.55);
+        ps.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.4);
+        ps.colorDead = new BABYLON.Color4(0.5, 0.45, 0.4, 0);
+        ps.minSize = 2; ps.maxSize = 7;
+        ps.minLifeTime = 0.9; ps.maxLifeTime = 1.8;
+        ps.gravity = new BABYLON.Vector3(0, -320, 0);
+        ps.direction1 = new BABYLON.Vector3(-8, -20, -8);
+        ps.direction2 = new BABYLON.Vector3(8, 0, 8);
+        ps.minEmitPower = 0.5; ps.maxEmitPower = 1;
+        ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+        ps.emitRate = 0;
+        ps.start();
+        return ps;
+    }
+
+    // 0 — no dust, 1 — the switch is one action away.
+    setDust(level) {
+        for (const id in this.seams) for (const ps of this.seams[id].dust) ps.emitRate = level > 0 ? 40 + 160 * level : 0;
+    }
+
+    // The pair switches: slabs slide (0.8 s), a burst of dust.
+    setSeam(id, open) {
+        const sm = this.seams[id];
+        if (!sm || sm.open === open) return;
+        const OH = this.OH;
+        sm.open = open;
+        sm.from = sm.slab.position.y;
+        sm.to = open ? OH / 2 + OH + 20 : OH / 2;
+        sm.t = 0;
+        for (const ps of sm.dust) ps.manualEmitCount = 160;
+    }
+
     // Swing a door into the room (0.35 s).
     open(archId) {
         const d = this.doors[archId];
@@ -157,6 +253,13 @@ class Arch3D {
     }
 
     update(dt) {
+        for (const id in this.seams) {
+            const sm = this.seams[id];
+            if (sm.t >= 1) continue;
+            sm.t = Math.min(1, sm.t + dt / 0.8);
+            const e = sm.t * sm.t * (3 - 2 * sm.t);
+            sm.slab.position.y = sm.from + (sm.to - sm.from) * e;
+        }
         for (const id in this.doors) {
             const d = this.doors[id];
             if (!d.open || d.t >= 1) continue;
@@ -211,6 +314,23 @@ class Arch3D {
                 put(M.CreateBox('stairs-rim', { width: w, height: 16, depth: d }, s), this.dungeon.wallMat, cx + u, 8, cy + v);
             }
         }
+    }
+
+    // The pair's emblem: two linked rings in brass on dark wood — the same on both seams.
+    static emblemTexture(scene) {
+        const tex = new BABYLON.DynamicTexture('seam-emblem-tex', { width: 128, height: 128 }, scene, true);
+        tex.hasAlpha = true;
+        const ctx = /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (tex.getContext()));
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.fillStyle = '#1c1612';
+        ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#d9a54e';
+        ctx.lineWidth = 9;
+        for (const x of [46, 82]) { ctx.beginPath(); ctx.arc(x, 64, 24, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.stroke();
+        tex.update(true);
+        return tex;
     }
 
     // A canvas texture with centered text, scaled down to fit. bg '' — transparent. mirror — drawn

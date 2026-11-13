@@ -3,6 +3,7 @@
 //   chain.wav — «Рвануть цепь» (M02): a rattle of links, then the iron lamp's clank.
 //   potion.wav — the healing potion (M02): a cork pop and three glugs.
 //   door.wav — a heavy door (M03): a low wooden creak and the thud of it swinging open.
+//   rumble.wav — the vault shifts (M04): a deep stone grind that swells and settles.
 // Generated — no source file, no licence questions; replace it with a recording. Other files in
 // assets/sounds are ordinary assets — this tool does not touch them.
 // An effect of your own is a few lines here: an oscillator or noise() × an envelope -> writeWav.
@@ -126,6 +127,20 @@ function door() {
   return out;
 }
 
+// The vault shifts, 1.6 s: low filtered noise with a slow swell and a grinding wobble.
+function rumble() {
+  const out = new Float64Array(Math.round(RATE * 1.6)), rnd = noise(77), lp1 = lowpass(0.02), lp2 = lowpass(0.05);
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE;
+    phase += 2 * Math.PI * (38 + 6 * Math.sin(t * 7)) / RATE;
+    const env = Math.min(1, t / 0.25) * Math.exp(-Math.max(0, t - 0.6) * 2.4);
+    const grind = lp2(rnd()) * (0.6 + 0.4 * Math.sin(t * 23));
+    out[i] = env * (6 * lp1(rnd()) + 0.35 * Math.sin(phase) + 1.6 * grind);
+  }
+  return out;
+}
+
 // Samples −1..1 -> the bytes of a WAV file.
 function writeWav(samples) {
   const data = Buffer.alloc(samples.length * 2);
@@ -150,7 +165,7 @@ function writeWav(samples) {
 
 // File name -> bytes. Only what this tool owns: other files in assets/sounds are left alone.
 function buildSounds() {
-  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()), 'door.wav': writeWav(door()) };
+  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()), 'door.wav': writeWav(door()), 'rumble.wav': writeWav(rumble()) };
 }
 
 export { buildSounds, OUT_DIR, RATE };
