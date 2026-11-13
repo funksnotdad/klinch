@@ -51,3 +51,60 @@ const LEVEL_DUEL = {
         { i: 3, j: 3, dx: 150, dy: 60, h: 120 }
     ]
 };
+
+// M03 gym (?scene=explore): layout A of the P0 sortie (Материалы/04) — 8 rooms on a 4 m grid,
+// joined by short corridors: A–B, B–C, C–D, D–F, F–H, B–E, E–G, G–H. Rock is left free between
+// E and F for the M04 pair. Rooms are rects of cells; the rules (Explore.js) derive the arches,
+// doors and omens from them. kind: exit | fork | fight | rest | stash | stairs; extra — a second
+// omen of the room. One warm candle per room, the corridors are dark (art bible).
+/** @type {LevelDef} */
+const LEVEL_EXPLORE = {
+    name: 'explore',
+    map: [
+        '####################',
+        '####################',
+        '##..#####...#####..#',
+        '##.................#',
+        '##.######...######.#',
+        '##.###############.#',
+        '##.###############.#',
+        '##.###############.#',
+        '##..#############..#',
+        '##..######.........#',
+        '###.######.#########',
+        '###.#...##.#########',
+        '###........#########',
+        '#####...############',
+        '######.#############',
+        '######.#############',
+        '#####..#############',
+        '#####..#############',
+        '####################'
+    ],
+    start: { i: 6, j: 17, facing: 0 },
+    rooms: [
+        { id: 'A', name: 'Вход', kind: 'exit', i: 5, j: 16, w: 2, h: 2 },
+        { id: 'B', name: 'Развилка', kind: 'fork', i: 5, j: 11, w: 3, h: 3 },
+        { id: 'C', name: 'Погреб Гнильца', kind: 'fight', i: 2, j: 8, w: 2, h: 2 },
+        { id: 'D', name: 'Кострище', kind: 'rest', i: 2, j: 2, w: 2, h: 2 },
+        { id: 'E', name: 'Тайник', kind: 'stash', i: 10, j: 9, w: 1, h: 1 },
+        { id: 'F', name: 'Склад с контрактом', kind: 'fight', extra: 'contract', i: 9, j: 2, w: 3, h: 3 },
+        { id: 'G', name: 'Запас налётчика', kind: 'fight', extra: 'stash', i: 17, j: 8, w: 2, h: 2 },
+        { id: 'H', name: 'Лестница вниз', kind: 'stairs', i: 17, j: 2, w: 2, h: 2 }
+    ],
+    dummies: [
+        { i: 3, j: 8, facing: 2, kind: 'rotter', pose: 'hunch', room: 'C' },
+        { i: 10, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
+        { i: 18, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
+    ],
+    lights: [
+        { i: 5, j: 17, dx: -150, h: 140 },
+        { i: 6, j: 11, dy: -150, h: 150 },
+        { i: 2, j: 9, dx: -150, h: 140 },
+        { i: 2, j: 2, dx: 200, dy: 200, h: 45 },     // the campfire of D
+        { i: 10, j: 9, dy: -150, h: 140 },
+        { i: 10, j: 2, dy: -150, h: 160 },
+        { i: 18, j: 9, dx: 150, h: 140 },
+        { i: 18, j: 2, dx: 150, h: 140 }
+    ]
+};

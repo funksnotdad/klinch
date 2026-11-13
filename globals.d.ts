@@ -28,7 +28,10 @@ interface LevelDef {
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor. */
     lights?: { i: number; j: number; dx?: number; dy?: number; h?: number }[];
     /** Greybox enemy stand-ins (StandIn3D): kind 'goblin' | 'rotter', pose — STANDIN_POSES id. */
-    dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string }[];
+    dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string; room?: string }[];
+    /** Exploration (M03): rooms as rects of cells — id, name, kind (exit | fork | fight | rest |
+     *  stash | stairs) and an optional second omen `extra`. Arches, doors and omens follow from them. */
+    rooms?: { id: string; name: string; kind: string; extra?: string; i: number; j: number; w: number; h: number }[];
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };
     /** Duel environment objects (M02): kind 'chain' — a lamp hanging on a chain (Chain3D); its top
