@@ -40,8 +40,8 @@ class Arch3D {
         /** @type {BABYLON.Mesh[]} */
         this.meshes = [];
         this.T = 26;            // wall thickness
-        this.OW = 170;          // doorway width
-        this.OH = 205;          // doorway height: the plaque above stays in frame from the next cell
+        this.OW = 240;          // doorway width (PT-07: passages not cramped)
+        this.OH = 270;          // doorway height under a 4.5 m vault
         this.buildWalls();
         for (const a of world.arches) {
             this.addPlaque(a, false);

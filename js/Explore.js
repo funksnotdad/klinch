@@ -1,7 +1,7 @@
 // Explore.js — exploration on the grid (M03, GDD §3.1, §8.1–8.2), pure JS: no Babylon, no DOM.
 // The world (Explore.build) is derived from a level record: floor cells, rooms (rects), ARCHES
-// where a room cell meets a corridor cell, a DOOR on every arch of a room with content (not the
-// entrance, not the fork) and OMENS: an arch has two faces — from the corridor it names THIS room,
+// where a room cell meets a corridor cell, a DOOR on the arches the level lists (room.doors — the
+// rooms behind them; PT-07: not every passage) and OMENS: an arch has two faces — from the corridor it names THIS room,
 // from inside the room it names the room at the other end of the corridor (GDD: "the nearest room
 // behind it, not the whole branch"). All omens of P0 are true.
 // The state is plain data (saves, M08): hero cell and facing, inked cells, open doors, seen
@@ -49,7 +49,7 @@ const Explore = {
                         const ci = i + dx, cj = j + dy;
                         if (!this.isFloor(world, ci, cj) || roomAt[cj][ci] !== '') return;
                         const arch = { id: r.id + ':' + i + ',' + j + ':' + dir, room: r.id, i, j, ci, cj, dir,
-                            door: r.kind !== 'exit' && r.kind !== 'fork', far: '' };
+                            door: false, far: '' };
                         world.arches.push(arch);
                         world.archAt[i + ',' + j + '>' + ci + ',' + cj] = arch;
                         world.archAt[ci + ',' + cj + '>' + i + ',' + j] = arch;
@@ -57,7 +57,10 @@ const Explore = {
                 }
             }
         }
-        for (const a of world.arches) a.far = this.farRoom(world, a);
+        for (const a of world.arches) {
+            a.far = this.farRoom(world, a);
+            a.door = (world.rooms[a.room].doors || []).includes(a.far);
+        }
         return world;
     },
 

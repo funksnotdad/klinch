@@ -26,7 +26,7 @@ test('планировка A: каждая строка 20 клеток, гра�
   assert.ok(world.arches.every(a => a.far), 'у каждой арки есть комната на том конце');
 });
 
-test('знамения: снаружи — эта комната, изнутри — комната за коридором; двери не на входе и развилке', () => {
+test('знамения: снаружи — эта комната, изнутри — комната за коридором; двери только где указаны', () => {
   const { Explore, world } = load();
   const bc = world.arches.find(a => a.room === 'B' && a.far === 'C');
   assert.deepEqual(Array.from(Explore.omenFace(world, bc, true)), ['fight'], 'из развилки к Гнильцу — Бой');
@@ -36,6 +36,8 @@ test('знамения: снаружи — эта комната, изнутри
   assert.equal(bc.door, false);
   assert.equal(world.arches.find(a => a.room === 'A').door, false);
   assert.equal(world.arches.find(a => a.room === 'C' && a.far === 'B').door, true);
+  assert.equal(world.arches.find(a => a.room === 'C' && a.far === 'D').door, false, 'PT-07: не каждый проход за дверью');
+  assert.equal(world.arches.filter(a => a.door).length, 4);
 });
 
 test('тушь: старт наносит весь вход A; коридор — по клетке; комната — целиком при входе', () => {

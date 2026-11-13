@@ -31,7 +31,9 @@ interface LevelDef {
     dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string; room?: string }[];
     /** Exploration (M03): rooms as rects of cells — id, name, kind (exit | fork | fight | rest |
      *  stash | stairs) and an optional second omen `extra`. Arches, doors and omens follow from them. */
-    rooms?: { id: string; name: string; kind: string; extra?: string; i: number; j: number; w: number; h: number }[];
+    rooms?: { id: string; name: string; kind: string; extra?: string; doors?: string[]; i: number; j: number; w: number; h: number }[];
+    /** px: this level's ceiling instead of DUNGEON_CEILING (PT-07: the sortie vaults higher). */
+    ceiling?: number;
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };
     /** Duel environment objects (M02): kind 'chain' — a lamp hanging on a chain (Chain3D); its top

@@ -8,6 +8,7 @@ class Dungeon3D {
     /** @param {LevelDef} level */
     constructor(level) {
         const c = Dungeon3D.cfg();
+        if (level.ceiling) c.ceiling = level.ceiling;     // a level may vault higher (PT-07)
         this.c = c;
         this.level = level;
         this.rows = level.map;
