@@ -140,7 +140,13 @@ const DUEL_ROTTER_DMG = 8;
 const DUEL_INSPECT_CHARGE = 1;          // «Присмотреться» costs this many dodge charges (PT-01; 0 — free)
 const DUEL_INSPECT_CANCELS_STRIKE = 1;  // 1 — «Присмотреться» also costs the own strike this turn (GDD §5.2), 0 — the strike stays
 const DUEL_DECISION_SEC = 10;           // s: a turn lasts this long, then the clash resolves the chosen response — none chosen: no defence (PT-03; 0 — no timer)
-const DUEL_EXACT_SHADOW = 1;            // 1 — only the real attack's shadow is drawn (PT-02), 0 — both attacks of the pose (50/50)
+const DUEL_POTIONS = 2;                 // healing potions per duel (a gauntlet: per the whole series), M02
+const DUEL_POTION_TICK_HP = 5;          // HP per portion: the first at once, the next at the start of the following turns
+const DUEL_POTION_TICKS = 3;            // portions in one potion (user: «лечит порционно за 3 хода»)
+const DUEL_POTION_CANCELS_STRIKE = 0;   // 0 — the potion is a quick action, the strike stays (user #25); 1 — it costs the strike (GDD §5.2)
+const DUEL_CHAIN_POSTURE = 16;          // «Рвануть цепь»: enemy Posture lost at once, once per duel (GDD §5.2)
+const DUEL_CHAIN_CANCELS_STRIKE = 1;    // 1 — the chain is the turn's action instead of the strike (GDD), 0 — on top of it
+const DUEL_EXACT_SHADOW = 1;           // 1 — only the real attack's shadow is drawn (PT-02), 0 — both attacks of the pose (50/50)
 const DUEL_CAMERA_ADVANCE = 180;       // px: in a duel the eye steps toward the enemy (~2.2 m apart: it fills about half the frame)
 const DUEL_CAMERA_PITCH_DEG = 18;       // °: in a duel the eye looks down at the enemy's chest
 

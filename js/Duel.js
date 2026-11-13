@@ -7,7 +7,10 @@
 //
 // Response: { kind: 'block', sector: 'top' | 'left' | 'right' } | { kind: 'dodge' } | { kind: 'shove' }.
 // Phases: 'choose' — a normal turn; 'opportunity' — the enemy is off balance (§5.5);
-// 'won' | 'lost' — the duel is over.
+// 'retreated' — the hero stepped out, resume() continues the same duel; 'won' | 'lost' — over.
+// One action per turn (s.action): 'strike' (default) | 'inspect' | 'chain' | 'retreat'; only the
+// strike hits. The healing potion is a quick action on top of it (M02, user decisions #25, #27):
+// the first portion at once, the rest at the start of the next turns.
 
 /** @satisfies {Record<string, any>} */
 const Duel = {
@@ -39,12 +42,19 @@ const Duel = {
             goblinDmg: typeof DUEL_GOBLIN_DMG !== U ? DUEL_GOBLIN_DMG : 12,
             rotterHp: typeof DUEL_ROTTER_HP !== U ? DUEL_ROTTER_HP : 32,
             rotterPosture: typeof DUEL_ROTTER_POSTURE !== U ? DUEL_ROTTER_POSTURE : 24,
-            rotterDmg: typeof DUEL_ROTTER_DMG !== U ? DUEL_ROTTER_DMG : 8
+            rotterDmg: typeof DUEL_ROTTER_DMG !== U ? DUEL_ROTTER_DMG : 8,
+            potions: typeof DUEL_POTIONS !== U ? DUEL_POTIONS : 2,
+            potionTickHp: typeof DUEL_POTION_TICK_HP !== U ? DUEL_POTION_TICK_HP : 5,
+            potionTicks: typeof DUEL_POTION_TICKS !== U ? DUEL_POTION_TICKS : 3,
+            potionNoStrike: typeof DUEL_POTION_CANCELS_STRIKE !== U ? DUEL_POTION_CANCELS_STRIKE : 0,
+            chainPosture: typeof DUEL_CHAIN_POSTURE !== U ? DUEL_CHAIN_POSTURE : 16,
+            chainNoStrike: typeof DUEL_CHAIN_CANCELS_STRIKE !== U ? DUEL_CHAIN_CANCELS_STRIKE : 1
         };
     },
 
     // A fresh duel. opts: { seed?, script?: attackId[] — forced hidden attacks for normal
-    // turns (tests, the control duel), hero?: { hp, posture } — carried over (a gauntlet) }.
+    // turns (tests, the control duel), hero?: { hp, posture, potions?, courses? } — carried over
+    // (a gauntlet), env?: { chain: n } — the room's environment objects }.
     start(enemyId, opts) {
         const o = opts || {}, p = this.params();
         if (!DUEL_ENEMIES[enemyId]) throw new Error('Duel: unknown enemy ' + enemyId);
@@ -57,8 +67,16 @@ const Duel = {
             hero: {
                 hp: o.hero ? o.hero.hp : p.heroHp, hpMax: p.heroHp,
                 posture: o.hero ? o.hero.posture : p.heroPosture, postureMax: p.heroPosture,
-                charges: p.charges
+                charges: p.charges,
+                potions: o.hero && o.hero.potions != null ? o.hero.potions : p.potions,
+                /** @type {number[]} portions left in every potion course being drunk */
+                courses: o.hero && o.hero.courses ? o.hero.courses.slice() : []
             },
+            env: { chain: o.env && o.env.chain ? o.env.chain : 0 },
+            quickUsed: 0,
+            /** Posture lost this turn before the clash (the chain): blocks regen like any loss. */
+            turnLoss: { hero: 0, enemy: 0 },
+            resumePhase: 'choose',
             enemy: { hp, hpMax: hp, posture, postureMax: posture, dmg: p[enemyId + 'Dmg'] },
             poseIndex: -1,
             /** @type {string | null} */
@@ -82,12 +100,25 @@ const Duel = {
     },
 
     // §5.1: the next pose of the cycle and its hidden attack. An opportunity turn has neither.
+    // The potion's next portion lands at the start of the turn, before the enemy attacks.
     nextTurn(s) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
         s.turn++;
         s.revealed = false;
         s.action = 'strike';
         s.exact = false;
-        if (s.phase === 'opportunity') { s.poseId = null; s.pair = []; s.intent = null; return; }
+        s.quickUsed = 0;
+        s.turnLoss = { hero: 0, enemy: 0 };
+        const h = s.hero, p = this.params();
+        if (h.courses.length && h.hp > 0) {
+            const before = h.hp;
+            h.hp = Math.min(h.hpMax, h.hp + p.potionTickHp * h.courses.length);
+            h.courses = h.courses.map(n => n - 1).filter(n => n > 0);
+            ev.push({ type: 'potionTick', hp: h.hp - before });
+            s.log.push('Ход ' + s.turn + ': зелье — +' + (h.hp - before) + ' HP.');
+        }
+        if (s.phase === 'opportunity') { s.poseId = null; s.pair = []; s.intent = null; return ev; }
         const e = DUEL_ENEMIES[s.enemyId];
         s.poseIndex = (s.poseIndex + 1) % e.cycle.length;
         const entry = e.cycle[s.poseIndex];
@@ -101,6 +132,7 @@ const Duel = {
         } else {
             s.intent = this.rand(s.seed, s.turn) < 0.5 ? entry.a : entry.b;
         }
+        return ev;
     },
 
     // Deterministic 0..1 from (seed, turn): the same duel replays the same hidden attacks.
@@ -157,6 +189,7 @@ const Duel = {
         const p = this.params();
         if (s.phase !== 'choose') return { ok: false, reason: 'не время' };
         if (s.revealed || s.exact) return { ok: false, reason: 'атака уже известна' };
+        if (s.action !== 'strike') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
         if (s.hero.charges < p.inspectCharge) return { ok: false, reason: 'нет зарядов' };
         return { ok: true, reason: '' };
     },
@@ -180,9 +213,9 @@ const Duel = {
         if (s.phase !== 'choose') return ev;
         const can = this.canRespond(s, r);
         if (!can.ok) return [{ type: 'rejected', reason: can.reason }];
-        const p = this.params(), h = s.hero, e = s.enemy, attackId = s.intent;
+        const h = s.hero, e = s.enemy, attackId = s.intent;
         const o = this.outcome(s, attackId, r);
-        let heroLost = 0, enemyLost = 0;
+        let heroLost = s.turnLoss.hero, enemyLost = s.turnLoss.enemy;
         // 2. The response's price is paid first.
         h.charges -= o.cost.charges;
         if (o.cost.posture) { h.posture -= o.cost.posture; heroLost += o.cost.posture; }
@@ -209,6 +242,14 @@ const Duel = {
         // 5. Knocked off balance: no own strike this turn.
         const staggered = h.posture <= 0;
         if (staggered) ev.push({ type: 'heroStagger' });
+        this.endTurn(s, ev, heroLost, enemyLost, staggered);
+        return ev;
+    },
+
+    // Steps 6–11 of §5.4: the hero's strike, victory, opportunity, recovery, the retreat, the
+    // next intent. Shared by the clash and by a chain that broke the enemy before its attack.
+    endTurn(s, ev, heroLost, enemyLost, staggered) {
+        const p = this.params(), h = s.hero, e = s.enemy;
         // 6. The hero's clean strike (P0-A: automatic, ×1.0).
         if (s.action === 'strike' && !staggered) {
             e.hp = Math.max(0, e.hp - p.swordHp);
@@ -222,7 +263,7 @@ const Duel = {
             s.phase = 'won';
             ev.push({ type: 'victory' });
             s.log.push('Враг повержен.');
-            return ev;
+            return;
         }
         // 8. The enemy is alive at 0 Posture: the next turn is an opportunity.
         const opportunity = e.posture <= 0;
@@ -237,12 +278,19 @@ const Duel = {
             ev.push({ type: 'enemyStagger' });
             s.log.push('Враг сбит с равновесия: ход возможности.');
         }
-        this.nextTurn(s);
-        return ev;
+        // GDD §5.2: the hero survived the attack — he steps out; the duel waits as it is.
+        if (s.action === 'retreat') {
+            s.resumePhase = s.phase;
+            s.phase = 'retreated';
+            ev.push({ type: 'retreat' });
+            s.log.push('Отступил. Враг ждёт.');
+            return;
+        }
+        ev.push(...this.nextTurn(s));
     },
 
     // §5.5: the opportunity turn — the enemy neither attacks nor picks a pose. Finisher: sword
-    // HP × DUEL_FINISHER_MULT, no ring. Items and retreat arrive with M02.
+    // HP × DUEL_FINISHER_MULT, no ring. The other choices of this turn: drink(), retreat().
     finisher(s) {
         /** @type {Record<string, any>[]} */
         const ev = [];
@@ -261,8 +309,109 @@ const Duel = {
         }
         e.posture = Math.max(1, Math.floor(e.postureMax * p.opportunityPosture));
         s.phase = 'choose';
-        this.nextTurn(s);
+        ev.push(...this.nextTurn(s));
         return ev;
+    },
+
+    // --- M02: the healing potion, the chain, the retreat ---------------------------------
+
+    // The potion is a quick action: one per turn, not at full HP; by default it keeps the strike.
+    canDrink(s) {
+        const p = this.params(), h = s.hero;
+        if (s.phase !== 'choose' && s.phase !== 'opportunity') return { ok: false, reason: 'не время' };
+        if (h.potions <= 0) return { ok: false, reason: 'зелий нет' };
+        if (s.quickUsed >= 1) return { ok: false, reason: 'одно зелье за ход' };
+        if (h.hp >= h.hpMax) return { ok: false, reason: 'HP полное' };
+        if (p.potionNoStrike && s.phase === 'choose' && s.action !== 'strike') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
+        return { ok: true, reason: '' };
+    },
+
+    // Drink: the first portion at once, the others at the start of the next turns.
+    drink(s) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!this.canDrink(s).ok) return ev;
+        const p = this.params(), h = s.hero;
+        h.potions--;
+        s.quickUsed++;
+        const before = h.hp;
+        h.hp = Math.min(h.hpMax, h.hp + p.potionTickHp);
+        if (p.potionTicks > 1) h.courses.push(p.potionTicks - 1);
+        if (p.potionNoStrike && s.phase === 'choose') s.action = 'item';
+        ev.push({ type: 'potion', hp: h.hp - before });
+        s.log.push('Ход ' + s.turn + ': зелье — +' + (h.hp - before) + ' HP' +
+            (p.potionTicks > 1 ? ', ещё ' + (p.potionTicks - 1) + ' порц. в начале ходов.' : '.'));
+        return ev;
+    },
+
+    // «Рвануть цепь»: once per duel, a normal turn only, instead of the own strike (GDD §5.2).
+    canChain(s) {
+        const p = this.params();
+        if (s.env.chain <= 0) return { ok: false, reason: 'цепь уже сорвана' };
+        if (s.phase !== 'choose') return { ok: false, reason: s.phase === 'opportunity' ? 'враг и так без опоры' : 'не время' };
+        if (p.chainNoStrike && s.action !== 'strike') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
+        return { ok: true, reason: '' };
+    },
+
+    // The chain hits the enemy's Posture at once. Broken to 0 — its attack is cancelled and the
+    // turn ends now (§5.4 step 3); otherwise the turn goes on and the enemy gets no regen.
+    pullChain(s) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!this.canChain(s).ok) return ev;
+        const p = this.params(), e = s.enemy;
+        s.env.chain--;
+        if (p.chainNoStrike) s.action = 'chain';
+        const lost = Math.min(e.posture, p.chainPosture);
+        e.posture -= lost;
+        s.turnLoss.enemy += lost;
+        ev.push({ type: 'chain', posture: lost, broke: e.posture <= 0 });
+        s.log.push('Ход ' + s.turn + ': цепь — враг −' + lost + ' Ст.');
+        if (e.posture > 0) return ev;
+        ev.push({ type: 'attackCancelled' });
+        s.log.push('Атака сорвана.');
+        this.endTurn(s, ev, s.turnLoss.hero, s.turnLoss.enemy, false);
+        return ev;
+    },
+
+    canRetreat(s) {
+        if (s.phase !== 'choose' && s.phase !== 'opportunity') return { ok: false, reason: 'не время' };
+        if (s.phase === 'choose' && s.action !== 'strike' && s.action !== 'retreat') return { ok: false, reason: 'ход занят: ' + this.actionName(s.action) };
+        return { ok: true, reason: '' };
+    },
+
+    // A normal turn: marks (or unmarks) the turn as a retreat — the clash still comes, then the
+    // hero steps out. An opportunity turn: the enemy has no attack, the hero leaves at once.
+    retreat(s) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!this.canRetreat(s).ok) return ev;
+        if (s.phase === 'choose') {
+            s.action = s.action === 'retreat' ? 'strike' : 'retreat';
+            ev.push({ type: 'retreatMarked', on: s.action === 'retreat' });
+            return ev;
+        }
+        // The end of the opportunity turn (§5.5) without a finisher.
+        const p = this.params(), h = s.hero, e = s.enemy;
+        e.posture = Math.max(1, Math.floor(e.postureMax * p.opportunityPosture));
+        if (s.turnLoss.hero === 0) h.posture = Math.min(h.postureMax, h.posture + p.regenHero);
+        s.resumePhase = 'choose';
+        s.phase = 'retreated';
+        ev.push({ type: 'retreat' });
+        s.log.push('Ход ' + s.turn + ': отступил без боя. Враг ждёт.');
+        return ev;
+    },
+
+    // Back into the room: the same duel goes on with the next turn (charges and potions as they were).
+    resume(s) {
+        if (s.phase !== 'retreated') return [];
+        s.phase = s.resumePhase;
+        s.log.push('Вернулся в бой.');
+        return this.nextTurn(s);
+    },
+
+    actionName(a) {
+        return ({ strike: 'удар', inspect: 'присмотрелся', chain: 'цепь', retreat: 'отступление', item: 'предмет' })[a] || a;
     },
 
     responseName(r) {
