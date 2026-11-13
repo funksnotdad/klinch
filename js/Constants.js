@@ -140,6 +140,7 @@ const DUEL_ROTTER_DMG = 8;
 const DUEL_INSPECT_CHARGE = 1;          // «Присмотреться» costs this many dodge charges (PT-01; 0 — free)
 const DUEL_INSPECT_CANCELS_STRIKE = 1;  // 1 — «Присмотреться» also costs the own strike this turn (GDD §5.2), 0 — the strike stays
 const DUEL_DECISION_SEC = 10;           // s: a turn lasts this long, then the clash resolves the chosen response — none chosen: no defence (PT-03; 0 — no timer)
+const EXPLORE_GNET_MAX = 6;             // Гнёт 0…max (GDD §8.4); at max — no Привал
 const EXPLORE_AUTOPATH_PAUSE = 0.05;     // s between autopath moves (M03): each step stays readable
 const DUNGEON_CLUSTER_FROM = 4;         // from this many candles a level puts them into one clustered light (one light slot)
 const DUEL_RESPONSE_SEC = 3;            // s: picking a response cuts the turn timer to this, never extends it (PT-05; 0 — off)

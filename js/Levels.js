@@ -54,7 +54,7 @@ const LEVEL_DUEL = {
 
 // M03 gym (?scene=explore): layout A of the P0 sortie (Материалы/04) — 8 rooms on a 4 m grid,
 // joined by short corridors: A–B, B–C, C–D, D–F, F–H, B–E, E–G, G–H. Rock is left free between
-// E and F for the M04 pair. Rooms are rects of cells; the rules (Explore.js) derive the arches
+// E and F: the M04 pair (a corridor sealed at E's seam). Rooms are rects of cells; the rules (Explore.js) derive the arches
 // and omens from them. kind: exit | fork | fight | rest | stash | stairs; extra — a second omen;
 // doors — the rooms behind this room's arches that get a door (PT-07: not every passage). One
 // warm candle per room, the corridors are dark (art bible). Vaults 4.5 m (PT-07: not cramped).
@@ -68,10 +68,10 @@ const LEVEL_EXPLORE = {
         '##..#####...#####..#',
         '##.................#',
         '##.######...######.#',
-        '##.###############.#',
-        '##.###############.#',
-        '##.###############.#',
-        '##..#############..#',
+        '##.#######.#######.#',
+        '##.#######.#######.#',
+        '##.#######.#######.#',
+        '##..######.######..#',
         '##..######.........#',
         '###.######.#########',
         '###.#...##.#########',
@@ -85,15 +85,22 @@ const LEVEL_EXPLORE = {
     ],
     start: { i: 6, j: 17, facing: 0 },
     rooms: [
-        { id: 'A', name: 'Вход', kind: 'exit', i: 5, j: 16, w: 2, h: 2 },
-        { id: 'B', name: 'Развилка', kind: 'fork', i: 5, j: 11, w: 3, h: 3 },
-        { id: 'C', name: 'Погреб Гнильца', kind: 'fight', doors: ['B'], i: 2, j: 8, w: 2, h: 2 },
-        { id: 'D', name: 'Кострище', kind: 'rest', i: 2, j: 2, w: 2, h: 2 },
-        { id: 'E', name: 'Тайник', kind: 'stash', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
-        { id: 'F', name: 'Склад с контрактом', kind: 'fight', extra: 'contract', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
-        { id: 'G', name: 'Запас налётчика', kind: 'fight', extra: 'stash', i: 17, j: 8, w: 2, h: 2 },
-        { id: 'H', name: 'Лестница вниз', kind: 'stairs', doors: ['F'], i: 17, j: 2, w: 2, h: 2 }
+        { id: 'A', name: 'Вход', short: 'Вход', kind: 'exit', i: 5, j: 16, w: 2, h: 2 },
+        { id: 'B', name: 'Развилка', short: 'Развилка', kind: 'fork', i: 5, j: 11, w: 3, h: 3 },
+        { id: 'C', name: 'Погреб Гнильца', short: 'Гнилец', kind: 'fight', doors: ['B'], i: 2, j: 8, w: 2, h: 2 },
+        { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 2, j: 2, w: 2, h: 2 },
+        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
+        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
+        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', i: 17, j: 8, w: 2, h: 2 },
+        { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 17, j: 2, w: 2, h: 2 }
     ],
+    // M04: the Шевеление pair of layout A — seams on C's north arch (open) and E's north arch
+    // (sealed). At Гнёт 3 a warning, 3 world actions later both flip: C–D closes, E–F opens.
+    gates: [
+        { id: 'CD', i: 2, j: 8, ni: 2, nj: 7, open: true, rooms: ['C', 'D'] },
+        { id: 'EF', i: 10, j: 9, ni: 10, nj: 8, open: false, rooms: ['E', 'F'] }
+    ],
+    shift: { warnAt: 3, countdown: 3, pair: ['CD', 'EF'] },
     dummies: [
         { i: 3, j: 8, facing: 2, kind: 'rotter', pose: 'hunch', room: 'C' },
         { i: 10, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },

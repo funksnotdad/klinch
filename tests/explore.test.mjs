@@ -22,7 +22,7 @@ test('планировка A: каждая строка 20 клеток, гра�
   const { level, world } = load();
   for (const row of level.map) assert.equal(row.length, 20);
   const pairs = new Set(world.arches.map(a => [a.room, a.far].sort().join('–')));
-  assert.deepEqual([...pairs].sort(), ['A–B', 'B–C', 'B–E', 'C–D', 'D–F', 'E–G', 'F–H', 'G–H']);
+  assert.deepEqual([...pairs].sort(), ['A–B', 'B–C', 'B–E', 'C–D', 'D–F', 'E–F', 'E–G', 'F–H', 'G–H'], 'E–F — проход пары Шевеления, замурован до смены');
   assert.ok(world.arches.every(a => a.far), 'у каждой арки есть комната на том конце');
 });
 
@@ -81,4 +81,57 @@ test('автопуть: только по нанесённой туши, не в
   s.defeated.C = true;
   assert.deepEqual(Array.from(Explore.route(world, s, 3, 8)).map(c => c.join(',')), ['3,10', '3,9', '3,8']);
   assert.deepEqual(Array.from(Explore.movesTo(0, 2)), ['right', 'right', 'forward']);
+});
+
+// M04 Гнёт и Шевеление (GDD §8.4): the pair must switch exactly when promised and never trap the hero.
+const TO_C_DOOR = ['F', 'F', 'F', 'F', 'F', 'L', 'F', 'F', 'F', 'R', 'F', 'F'];   // A → B → (3,10) facing C's door
+
+test('Гнёт: первый бой +1 один раз, Привал +1 один раз, при 6 Привал запрещён', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  walk(Explore, world, s, TO_C_DOOR.concat(['O', 'F']));
+  assert.equal(s.gnet, 1, 'вход к Гнильцу — +1');
+  walk(Explore, world, s, ['B', 'F']);
+  assert.equal(s.gnet, 1, 'повтор того же боя не добавляет');
+  s.room = 'D';
+  assert.equal(Explore.canRest(world, s).ok, true);
+  Explore.rest(world, s);
+  assert.deepEqual([s.gnet, s.rested], [2, true]);
+  assert.equal(Explore.canRest(world, s).reason, 'кострище уже использовано');
+  s.rested = false; s.gnet = 6;
+  assert.equal(Explore.canRest(world, s).ok, false, 'Гнёт 6 — отдых запрещён');
+});
+
+test('Шевеление: порог 3 → предупреждение; отсчёт только действиями мира; смена раньше боя', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  walk(Explore, world, s, TO_C_DOOR.slice(0, -1));          // (3,11), facing north
+  const warn = Explore.debugGnet(world, s, 3);
+  assert.ok(warn.some(e => e.type === 'shiftWarn' && e.left === 3));
+  Explore.turn(s, 1); Explore.turn(s, -1);
+  assert.equal(s.shift.left, 3, 'повороты не тратят отсчёт');
+  walk(Explore, world, s, ['F']);                            // (3,10): 2 left
+  Explore.openDoor(world, s);                                // 1 left
+  assert.equal(s.shift.left, 1);
+  const ev = Explore.step(world, s);                         // into C: the third action
+  const kinds = ev.map(e => e.type);
+  assert.ok(kinds.indexOf('shift') >= 0 && kinds.indexOf('shift') < kinds.indexOf('encounter'), 'смена раньше боя: ' + kinds);
+  assert.deepEqual([s.gates.CD, s.gates.EF, s.hatch.CD, s.hatch.EF], [false, true, true, true]);
+});
+
+test('смена ждёт, пока герой стоит у закрывающегося шва; путь ко входу есть в обоих состояниях пары', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  s.i = 2; s.j = 8; s.room = 'C';                             // in C, at the seam C–D
+  assert.ok(Explore.debugShift(world, s).some(e => e.type === 'shiftHeld'));
+  assert.equal(s.gates.CD, true, 'проход не захлопнулся «внутри» героя');
+  s.i = 3;
+  Explore.debugShift(world, s);
+  assert.deepEqual([s.gates.CD, s.gates.EF], [false, true]);
+  s.i = 2; s.facing = 0;
+  assert.equal(Explore.canStep(world, s, false).reason, 'проход замурован');
+  let floor = 0;
+  for (const row of level.map) for (const ch of row) if (ch === '.') floor++;
+  assert.equal(Object.keys(Explore.reachable(world, { CD: true, EF: false })).length, floor, 'до смены: каждая клетка ведёт ко входу');
+  assert.equal(Object.keys(Explore.reachable(world, { CD: false, EF: true })).length, floor, 'после смены: тоже');
 });

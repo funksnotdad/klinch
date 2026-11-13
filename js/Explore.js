@@ -6,6 +6,11 @@
 // behind it, not the whole branch"). All omens of P0 are true.
 // The state is plain data (saves, M08): hero cell and facing, inked cells, open doors, seen
 // arches, rooms entered, defeated enemies. Commands return events for the view.
+// M04 (GDD §8.4): Гнёт 0…6 grows from decisions — +1 at the first start of each fight, +1 for
+// the one Привал; at the first 3 a warning names the PAIR of seams (gates on arches, level.gates)
+// and counts 3 world actions (step, door, Привал — not turns, reading or duel turns); then the
+// pair switches atomically, after the action and before its fight; never while the hero stands
+// at a seam that closes. Changed seams are hatched «не проверен» until seen. Гнёт 6 — no Привал.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -26,7 +31,7 @@ const Explore = {
 
     key(i, j) { return i + ',' + j; },
 
-    // The world from a level record: never changes during a sortie (M04 will switch pairs).
+    // The world from a level record: never changes during a sortie (the pair lives in the state).
     build(level) {
         const rows = level.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
         /** @type {string[][]} room id per cell, '' — corridor or rock */
@@ -41,7 +46,12 @@ const Explore = {
         /** @type {Record<string, string>} enemy kind per room */
         const enemies = {};
         for (const d of level.dummies || []) if (d.room) enemies[d.room] = d.kind || 'goblin';
-        const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {} };
+        /** @type {Record<string, any>} seams by boundary (both ways) */
+        const gateAt = {};
+        const gates = (level.gates || []).map(g => Object.assign({}, g));
+        for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
+        const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
+            exit: (level.rooms || []).find(r => r.kind === 'exit') || null };
         for (const r of level.rooms || []) {
             for (let j = r.j; j < r.j + r.h; j++) {
                 for (let i = r.i; i < r.i + r.w; i++) {
@@ -118,8 +128,20 @@ const Explore = {
             defeated: {},
             room: '',
             steps: 0,
-            actions: 0          // world actions: steps and opened doors (Гнёт, M04, counts these)
+            actions: 0,         // world actions: steps, opened doors, Привал
+            gnet: 0,
+            /** @type {Record<string, boolean>} fights already started this sortie */
+            fought: {},
+            rested: false,
+            /** @type {Record<string, boolean>} seam id → open */
+            gates: {},
+            /** @type {Record<string, boolean>} changed seams not seen since («не проверен») */
+            hatch: {},
+            /** @type {Record<string, boolean>} */
+            gateSeen: {},
+            shift: { phase: 'idle', left: 0 }    // idle → warn → done
         };
+        for (const g of world.gates) s.gates[g.id] = !!g.open;
         this.arrive(world, s);
         return s;
     },
@@ -138,12 +160,143 @@ const Explore = {
             for (const a of world.arches) if (a.room === room) s.seen[a.id] = true;
             ev.push({ type: 'enterRoom', room, first: !s.entered[room] });
             s.entered[room] = true;
-            if (world.enemies[room] && !s.defeated[room]) ev.push({ type: 'encounter', room, enemy: world.enemies[room] });
+            if (world.enemies[room] && !s.defeated[room]) {
+                if (!s.fought[room]) { s.fought[room] = true; this.addGnet(world, s, 1, 'fight', ev); }
+                ev.push({ type: 'encounter', room, enemy: world.enemies[room] });
+            }
         } else if (!room && s.room) {
             ev.push({ type: 'leaveRoom', room: s.room });
         }
         s.room = room;
+        // A seam next to the hero is seen: on the map, and a changed one is checked now.
+        for (const g of world.gates) {
+            if ((g.i === s.i && g.j === s.j) || (g.ni === s.i && g.nj === s.j)) { s.gateSeen[g.id] = true; delete s.hatch[g.id]; }
+        }
         return ev;
+    },
+
+    gate(world, i, j, ni, nj) {
+        return world.gateAt[i + ',' + j + '>' + ni + ',' + nj] || null;
+    },
+
+    addGnet(world, s, n, by, ev) {
+        const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
+        const before = s.gnet;
+        s.gnet = Math.max(0, Math.min(max, s.gnet + n));
+        if (s.gnet !== before) ev.push({ type: 'gnet', gnet: s.gnet, by });
+    },
+
+    // After every world action: the countdown runs, the pair switches, a fresh threshold warns.
+    // The action that crossed the threshold does not count (GDD §8.4).
+    afterAction(world, s, ev, gnetBefore) {
+        const sh = world.shift;
+        if (!sh) return;
+        if (s.shift.phase === 'warn' && gnetBefore >= sh.warnAt) {
+            if (s.shift.left > 0) s.shift.left--;
+            if (s.shift.left === 0) this.trySwitch(world, s, ev);
+            else ev.push({ type: 'shiftTick', left: s.shift.left });
+        }
+        if (s.shift.phase === 'idle' && gnetBefore < sh.warnAt && s.gnet >= sh.warnAt) this.warn(world, s, ev);
+    },
+
+    warn(world, s, ev) {
+        s.shift.phase = 'warn';
+        s.shift.left = world.shift.countdown;
+        ev.push({ type: 'shiftWarn', left: s.shift.left, pair: world.shift.pair.slice() });
+    },
+
+    // The pair flips at once — unless the hero stands at a seam about to close («не внутри героя»).
+    trySwitch(world, s, ev) {
+        const pair = world.shift.pair;
+        const held = pair.some(id => {
+            const g = world.gates.find(x => x.id === id);
+            return s.gates[id] && ((g.i === s.i && g.j === s.j) || (g.ni === s.i && g.nj === s.j));
+        });
+        if (held) { ev.push({ type: 'shiftHeld' }); return; }
+        const closed = [], opened = [];
+        for (const id of pair) {
+            s.gates[id] = !s.gates[id];
+            (s.gates[id] ? opened : closed).push(id);
+            s.hatch[id] = true;
+        }
+        s.shift.phase = 'done';
+        ev.push({ type: 'shift', closed, opened });
+    },
+
+    // Привал: in a rest room, once a sortie, not at the top Гнёт; +1 Гнёт, a world action.
+    canRest(world, s) {
+        const r = world.rooms[s.room];
+        const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
+        if (!r || r.kind !== 'rest') return { ok: false, reason: 'здесь не кострище' };
+        if (s.rested) return { ok: false, reason: 'кострище уже использовано' };
+        if (s.gnet >= max) return { ok: false, reason: 'Гнёт ' + max + ' — отдых запрещён' };
+        return { ok: true, reason: '' };
+    },
+
+    rest(world, s) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!this.canRest(world, s).ok) return ev;
+        const before = s.gnet;
+        s.rested = true;
+        s.actions++;
+        ev.push({ type: 'rest' });
+        this.addGnet(world, s, 1, 'rest', ev);
+        this.afterAction(world, s, ev, before);
+        return ev;
+    },
+
+    // Gym accelerators: +n Гнёт as if from a decision, and the switch now.
+    debugGnet(world, s, n) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        const before = s.gnet;
+        this.addGnet(world, s, n, 'debug', ev);
+        if (world.shift && s.shift.phase === 'idle' && before < world.shift.warnAt && s.gnet >= world.shift.warnAt) this.warn(world, s, ev);
+        return ev;
+    },
+
+    debugShift(world, s) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!world.shift || s.shift.phase === 'done') return ev;
+        s.shift.phase = 'warn';
+        s.shift.left = 0;
+        this.trySwitch(world, s, ev);
+        return ev;
+    },
+
+    // Every floor cell reachable from the exit room with these seams (doors open, enemies beatable):
+    // the invariant «a way to the entrance always exists» holds when it is ALL floor cells.
+    reachable(world, gates) {
+        const r = world.exit;
+        if (!r) return {};
+        const seen = { [this.key(r.i, r.j)]: true }, queue = [[r.i, r.j]];
+        while (queue.length) {
+            const [i, j] = queue.shift();
+            for (const [dx, dy] of this.DIRS) {
+                const ni = i + dx, nj = j + dy, k = this.key(ni, nj);
+                if (seen[k] || !this.isFloor(world, ni, nj)) continue;
+                const g = this.gate(world, i, j, ni, nj);
+                if (g && !gates[g.id]) continue;
+                seen[k] = true;
+                queue.push([ni, nj]);
+            }
+        }
+        return seen;
+    },
+
+    // Where the exit is from the hero's eyes: «впереди», «сзади слева»…
+    exitDirection(world, s) {
+        const r = world.exit;
+        if (!r) return '';
+        if (world.roomAt[s.j][s.i] === r.id) return 'вы у выхода';
+        const dx = r.i + r.w / 2 - (s.i + 0.5), dy = r.j + r.h / 2 - (s.j + 0.5);
+        const [fx, fy] = this.DIRS[s.facing];
+        const ahead = dx * fx + dy * fy, right = dx * -fy + dy * fx;
+        const a = Math.atan2(right, ahead) * 180 / Math.PI;
+        const names = ['впереди', 'впереди справа', 'справа', 'сзади справа', 'сзади', 'сзади слева', 'слева', 'впереди слева'];
+        return names[(Math.round(a / 45) + 8) % 8];
     },
 
     // Can the hero step forward (or back, keeping the facing)? { ok, reason, ni, nj, arch }.
@@ -152,6 +305,8 @@ const Explore = {
         const ni = s.i + dx, nj = s.j + dy;
         if (!this.isFloor(world, ni, nj)) return { ok: false, reason: 'стена', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
+        const g = this.gate(world, s.i, s.j, ni, nj);
+        if (g && !s.gates[g.id]) return { ok: false, reason: 'проход замурован', ni, nj, arch };
         if (arch && arch.door && !s.open[arch.id]) return { ok: false, reason: 'дверь закрыта', ni, nj, arch };
         return { ok: true, reason: '', ni, nj, arch };
     },
@@ -159,11 +314,17 @@ const Explore = {
     step(world, s, back) {
         const can = this.canStep(world, s, back);
         if (!can.ok) return [{ type: 'blocked', reason: can.reason, arch: can.arch ? can.arch.id : '' }];
+        const before = s.gnet;
         s.i = can.ni;
         s.j = can.nj;
         s.steps++;
         s.actions++;
-        return [{ type: 'step', back: !!back }].concat(this.arrive(world, s));
+        const ev = [{ type: 'step', back: !!back }].concat(this.arrive(world, s));
+        // The pair switches after the step and before its fight: the encounter goes last.
+        const fight = ev.filter(e => e.type === 'encounter');
+        const rest = ev.filter(e => e.type !== 'encounter');
+        this.afterAction(world, s, rest, before);
+        return rest.concat(fight);
     },
 
     // Turning is free: no world action (GDD §3.1).
@@ -181,10 +342,14 @@ const Explore = {
     openDoor(world, s) {
         const a = this.doorAhead(world, s);
         if (!a) return [];
+        const before = s.gnet;
         s.open[a.id] = true;
         s.seen[a.id] = true;
         s.actions++;
-        return [{ type: 'door', arch: a.id }];
+        /** @type {Record<string, any>[]} */
+        const ev = [{ type: 'door', arch: a.id }];
+        this.afterAction(world, s, ev, before);
+        return ev;
     },
 
     // A room the hero must not walk into on autopath: a living enemy there (GDD §3.1).
@@ -209,6 +374,8 @@ const Explore = {
                 if (k in from || !s.inked[k] || !this.isFloor(world, ni, nj)) continue;
                 const a = this.arch(world, i, j, ni, nj);
                 if (a && a.door && !s.open[a.id]) continue;
+                const g = this.gate(world, i, j, ni, nj);
+                if (g && !s.gates[g.id]) continue;
                 const room = world.roomAt[nj][ni];
                 if (room !== s.room && this.hostile(world, s, room)) continue;
                 from[k] = this.key(i, j);
