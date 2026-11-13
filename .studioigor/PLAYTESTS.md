@@ -10,6 +10,11 @@ One session — one section. The user's feedback — verbatim. The first questio
 - conclusions → actions: …
 -->
 
+## PT-04 — 2026-11-13 — M01 Дуэль «Клинч» (без теней, таймер разрешает ход, пауза)
+- build: 6ca8518 · launch: `gym-duel.bat`
+- is it fun? «Да, хочу ещё»
+- findings → actions: M01 → locked (числа в Constants.js: таймер 10 с, «Присмотреться» — заряд и удар); «Быстрое действие» (M15) пока только пауза — предметы добавляются с M02
+
 ## PT-03 — 2026-11-13 — M01 Дуэль «Клинч» (одна настоящая тень, табличка осмотра, таймер 15 с)
 - build: 37555d3 · launch: `gym-duel.bat`
 - is it fun? вердикт не выбран — сразу правки
