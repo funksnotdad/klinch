@@ -10,6 +10,11 @@ One session — one section. The user's feedback — verbatim. The first questio
 - conclusions → actions: …
 -->
 
+## PT-06 — 2026-11-13 — M02 после PT-05 (таймер 3 с после ответа, пауза только для сумки, одно быстрое действие)
+- build: 555ba44 · launch: `gym-duel.bat` (`?scene=duel`)
+- is it fun? «весело, продолжаем»
+- findings → actions: M02 → locked; M15 «Быстрое действие» (пауза + сумка: зелье, отступление) → locked вместе с M02; числа в Constants.js без изменений
+
 ## PT-05 — 2026-11-13 — M02 Зелье, «Рвануть цепь», отступление (гим)
 - build: 2f84a63 · launch: `gym-duel.bat` (`?scene=duel`)
 - what we tried: зелье заранее в серии G; блок рубящего + цепь ради хода возможности; отступление и возврат
