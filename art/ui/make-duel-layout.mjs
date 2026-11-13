@@ -37,19 +37,11 @@ const elements = [
   t('poseName', 'posePanel', 'top-center', 0, 8, '«Оружие над головой»', 22, { color: '#f0dcb4' }),
   t('poseHint', 'posePanel', 'top-center', 0, 42, 'Две тени — одна из них настоящая', 14, { color: '#bfae90' }),
   Object.assign(bar('timerBar', 'posePanel', 20, 66, 420, { value: 1, color: '#e0a35a', fill: '#3a2f28', border: '', radius: 2, alpha: 1, visible: 1 }), { h: 6 }),
-  t('gymHint', '', 'top-center', 0, 104, 'ГИМ M01 · W/A/D блок · S уклон · F толчок · I присмотреться · Пробел — Клинч! · R заново · 1 гоблин · 2 Гнилец · G серия · L легенда · H тени · Tab настройки · O оверлей', 11, { color: '#8a7c6a' }),
+  t('gymHint', '', 'top-center', 0, 104, 'ГИМ M01 · W/A/D блок · S уклон · F толчок · I присмотреться · Пробел — пауза · R заново · 1 гоблин · 2 Гнилец · G серия · H тени (отладка) · Tab настройки · O оверлей', 11, { color: '#8a7c6a' }),
   // «Присмотреться» plate: which attack the shadow is and where to defend (PT-02)
   p('inspectPlate', '', 'top-center', 0, 128, 380, 70, { border: '#e0a35a', alpha: 0.94, visible: 0 }),
   t('inspectName', 'inspectPlate', 'top-center', 0, 8, 'Рубящий Верх', 22, { color: '#f0dcb4' }),
   t('inspectHint', 'inspectPlate', 'top-center', 0, 40, 'Закрывайтесь: блок ↑', 15, { color: '#e0a35a' }),
-  // Legend: this enemy's shadows and what answers them; hidden by default (L), so that reading
-  // the shadow is the player's skill and the plate above has a price worth paying
-  p('legendPanel', '', 'middle-left', 24, -30, 380, 150, { alpha: 0.82, visible: 0 }),
-  t('legendTitle', 'legendPanel', 'top-left', 12, 8, 'Тени гоблина', 15, { color: '#f0dcb4' }),
-  t('legend1', 'legendPanel', 'top-left', 12, 36, '', 12, { color: '#d8c8a8' }),
-  t('legend2', 'legendPanel', 'top-left', 12, 62, '', 12, { color: '#d8c8a8' }),
-  t('legend3', 'legendPanel', 'top-left', 12, 88, '', 12, { color: '#d8c8a8' }),
-  t('legend4', 'legendPanel', 'top-left', 12, 114, '', 12, { color: '#d8c8a8' }),
   // Log (top-right)
   p('logPanel', '', 'top-right', 16, 16, 380, 86, { alpha: 0.75 }),
   t('log1', 'logPanel', 'top-left', 10, 8, '', 12, { color: '#bfae90' }),
@@ -61,12 +53,17 @@ const elements = [
   t('resHint', 'choicePanel', 'bottom-center', 0, 160, 'Блок — рубящие, в их сторону · Уклон — тычок и обманка (заряд) · Толчок — захват и обманка (−10 Ст.)', 12, { color: '#bfae90' }),
   b('actStrike', 'choicePanel', 'bottom-center', -130, 110, 240, 40, '● Удар'),
   b('actInspect', 'choicePanel', 'bottom-center', 130, 110, 240, 40, 'Присмотреться · заряд'),
+  // Highlights behind the responses: «Присмотреться» lights the right answer (PT-03)
+  ...[['hlBlockLeft', -280], ['hlBlockTop', -140], ['hlBlockRight', 0], ['hlDodge', 140], ['hlShove', 280]].map(([id, x]) =>
+    p(id, 'choicePanel', 'bottom-center', x, 46, 142, 60, { fill: '#6a4a1c', border: '#f0c070', radius: 9, alpha: 0.95, visible: 0 })),
   b('resBlockLeft', 'choicePanel', 'bottom-center', -280, 52, 130, 48, 'Блок ←'),
   b('resBlockTop', 'choicePanel', 'bottom-center', -140, 52, 130, 48, 'Блок ↑'),
   b('resBlockRight', 'choicePanel', 'bottom-center', 0, 52, 130, 48, 'Блок →'),
   b('resDodge', 'choicePanel', 'bottom-center', 140, 52, 130, 48, 'Уклон · 3'),
   b('resShove', 'choicePanel', 'bottom-center', 280, 52, 130, 48, 'Толчок · −10'),
-  b('clinch', 'choicePanel', 'bottom-right', 24, 40, 200, 72, 'Клинч!', { fontSize: 28, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  // «Быстрое действие»: for now an active pause (the timer stops, choices stay open); quick
+  // items and scrolls come later (PT-03). It took the place of «Клинч!» — the timer resolves the turn.
+  b('quick', 'choicePanel', 'bottom-right', 24, 40, 220, 72, 'Быстрое действие', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   // Opportunity turn
   p('oppPanel', '', 'bottom-center', 0, 0, 0, 160, { stretch: 'h', fill: '', border: '', alpha: 1, visible: 0 }),
   t('oppHint', 'oppPanel', 'bottom-center', 0, 120, 'Враг сбит с равновесия — атаки не будет', 16, { color: '#f0dcb4' }),

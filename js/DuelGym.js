@@ -1,11 +1,25 @@
 // DuelGym.js — the M01 gym (studioigor phase 6): one room, one enemy, the duel in production
 // code (Duel.js rules, DuelView, the HUD from UILayout.js) plus gym scaffolding: restart, enemy
-// presets, a gauntlet, shadows on/off, slow motion, a tuning panel (Tab) and a debug overlay (O).
+// presets, a gauntlet, slow motion, a tuning panel (Tab) and a debug overlay (O).
+// The turn after PT-03: read the pose, pick a response (it can be changed); the decision timer
+// resolves the turn with the picked response — none picked: no defence. «Присмотреться» costs
+// a charge (and the own strike), shows the attack on a plate and lights the right answer.
+// «Быстрое действие» is an active pause for now (quick items and scrolls come later).
 // The tuning panel and the overlay are debug DOM, not game HUD (the HUD is UILayout.js only).
 // Keys (physical codes): W/A/D — block top/left/right, S — dodge, F — shove, I — inspect,
-// Space — «Клинч!» (on an opportunity turn — the finisher), R — restart, 1 — goblin, 2 — rotter,
-// G — a gauntlet of 4 goblins without rest, H — attack shadows, T — slow motion ×0.25,
-// Tab — tuning, P — copy tuning, O — overlay.
+// Space — «Быстрое действие» (pause; on an opportunity turn — the finisher), Enter — finisher,
+// R — restart, 1 — goblin, 2 — rotter, G — a gauntlet of 4 goblins without rest,
+// H — attack shadows (debug, off), T — slow motion ×0.25, Tab — tuning, P — copy tuning, O — overlay.
+
+/** Response ids on the HUD: button, highlight panel, the response itself, the label.
+ *  @type {[string, string, { kind: string, sector?: string }, string][]} */
+const DUEL_GYM_RESPONSES = [
+    ['resBlockLeft', 'hlBlockLeft', { kind: 'block', sector: 'left' }, 'Блок ←'],
+    ['resBlockTop', 'hlBlockTop', { kind: 'block', sector: 'top' }, 'Блок ↑'],
+    ['resBlockRight', 'hlBlockRight', { kind: 'block', sector: 'right' }, 'Блок →'],
+    ['resDodge', 'hlDodge', { kind: 'dodge' }, 'Уклон'],
+    ['resShove', 'hlShove', { kind: 'shove' }, 'Толчок']
+];
 
 class DuelGym {
     /**
@@ -17,20 +31,21 @@ class DuelGym {
         this.dungeon = app.dungeon;
         this.hero = app.hero;
         this.view = new DuelView(this.dungeon, this.hero, level.duel);
+        this.view.shadowsOn = false;   // PT-03: the pose alone tells the attack
         this.seed = (opts.seed >>> 0) || 1;
         /** @type {any} */
         this.s = null;
         /** @type {{ kind: string, sector?: string } | null} */
         this.response = null;
-        this.inspectArmed = false;
         this.busy = false;
+        this.paused = false;
         /** @type {{ t: number, fn: () => void }[]} */
         this.timeline = [];
         this.clock = 0;
         this.timeScale = 1;
         this.gauntlet = 0;
-        this.timeLeft = 0;         // s of the decision timer (PT-01); real time, not slowed by T
-        this.legendOn = false;     // the shadow legend (L): hidden by default — reading is the skill
+        this.timeLeft = 0;          // s of the decision timer; real time, not slowed by T
+        this.shownSec = -1;
         this.stats = { duels: 0, won: 0, lost: 0, turns: 0, timeouts: 0 };
         /** @type {HTMLDivElement | null} */
         this.panel = null;
@@ -50,54 +65,13 @@ class DuelGym {
         this.view.spawn(enemyId);
         this.view.setPose(this.s.poseId, 0);
         this.response = null;
-        this.inspectArmed = false;
         this.busy = false;
+        this.paused = false;
         this.timeline = [];
         this.show('resultDim', false);
-        this.seal(enemyId === 'rotter' ? 'Первый ход учебный: тень одна — Гнилец бьёт сверху.' : '');
-        this.fillLegend();
+        this.seal(enemyId === 'rotter' ? 'Первый ход учебный: Гнилец бьёт сверху.' : '');
         this.resetTimer();
         this.refresh();
-    }
-
-    resetTimer() {
-        this.timeLeft = Duel.params().decisionSec;
-    }
-
-    // The decision timer ran out: «Клинч!» fires without any defence (PT-01).
-    timeout() {
-        const s = this.s;
-        if (this.busy || s.phase !== 'choose') return;
-        this.stats.timeouts++;
-        this.seal(DUEL_SEAL_LINES.timeout);
-        const attackId = s.intent, r = { kind: 'none' };
-        const ev = Duel.clash(s, r);
-        this.response = null;
-        this.inspectArmed = false;
-        this.stats.turns++;
-        this.playClash(ev, attackId, r);
-    }
-
-    // This enemy's shadows and what answers them; several chops share one line.
-    fillLegend() {
-        const e = DUEL_ENEMIES[this.s.enemyId];
-        /** @type {Record<string, string[]>} */
-        const byShadow = {};
-        for (const c of e.cycle) {
-            for (const id of [c.a, c.b]) {
-                const sh = DUEL_ATTACKS[id].shadow;
-                (byShadow[sh] = byShadow[sh] || []).includes(id) || byShadow[sh].push(id);
-            }
-        }
-        const lines = Object.keys(byShadow).map((sh) => {
-            const ids = byShadow[sh], a = DUEL_ATTACKS[ids[0]];
-            if (ids.length > 1 && ids.every(id => DUEL_ATTACKS[id].type === 'chop')) {
-                return DUEL_SHADOW_NAMES[sh] + ' — рубящий: блок в сторону удара';
-            }
-            return DUEL_SHADOW_NAMES[sh] + ' — ' + ids.map(id => DUEL_ATTACKS[id].name).join(', ') + ': ' + a.hint;
-        });
-        this.text('legendTitle', e.name === 'Гнилец' ? 'Тени Гнильца' : 'Тени гоблина');
-        for (let i = 0; i < 4; i++) this.text('legend' + (i + 1), lines[i] || '');
     }
 
     restart(enemyId) {
@@ -106,6 +80,12 @@ class DuelGym {
         this.start(enemyId || this.s.enemyId);
     }
 
+    resetTimer() {
+        this.timeLeft = Duel.params().decisionSec;
+        this.shownSec = -1;
+    }
+
+    // A response can be picked and changed until the timer runs out (also during the pause).
     pick(r) {
         if (this.busy || this.s.phase !== 'choose') return;
         const can = Duel.canRespond(this.s, r);
@@ -114,36 +94,43 @@ class DuelGym {
         this.refresh();
     }
 
-    chooseStrike() {
-        if (this.busy || this.s.revealed) return;
-        this.inspectArmed = false;
-        this.refresh();
-    }
-
-    // «Присмотреться» has a separate price confirmation (GDD §3.2): the first click arms it.
+    // «Присмотреться»: one click, no confirmation (PT-03); the plate and the highlight follow.
     inspect() {
         const s = this.s;
         if (this.busy || s.phase !== 'choose') return;
         const can = Duel.canInspect(s);
         if (!can.ok) { if (!s.revealed && !s.exact) this.seal('Присмотреться нельзя: ' + can.reason + '.'); return; }
-        if (!this.inspectArmed) { this.inspectArmed = true; this.refresh(); return; }
-        this.inspectArmed = false;
         Duel.inspect(s);
         this.seal(DUEL_SEAL_LINES.inspect);
         this.refresh();
     }
 
-    clinch() {
+    // «Быстрое действие»: an active pause for now.
+    quick() {
+        if (this.s.phase === 'opportunity') { this.finish(); return; }
+        if (this.busy || this.s.phase !== 'choose') return;
+        this.paused = !this.paused;
+        this.seal(this.paused ? 'Пауза: время стоит, можно подумать.' : '');
+        this.refresh();
+    }
+
+    // The timer ran out: the picked response is resolved; none picked — no defence.
+    resolveTurn() {
         const s = this.s;
-        if (this.busy) return;
-        if (s.phase === 'opportunity') { this.finish(); return; }
-        if (s.phase !== 'choose') return;
-        if (!this.response) { this.seal('Сначала выберите ответ — каждый ход заново.'); return; }
-        const attackId = s.intent, r = this.response;
+        if (this.busy || s.phase !== 'choose') return;
+        const r = this.response || { kind: 'none' };
+        if (r.kind === 'none') {
+            this.stats.timeouts++;
+            this.seal(DUEL_SEAL_LINES.timeout);
+        }
+        const attackId = s.intent;
         const ev = Duel.clash(s, r);
-        if (ev.length && ev[0].type === 'rejected') { this.seal('Недоступно: ' + ev[0].reason + '.'); return; }
+        if (ev.length && ev[0].type === 'rejected') {   // e.g. charges spent after the pick
+            this.response = null;
+            this.resolveTurn();
+            return;
+        }
         this.response = null;
-        this.inspectArmed = false;
         this.stats.turns++;
         this.playClash(ev, attackId, r);
     }
@@ -176,7 +163,7 @@ class DuelGym {
             if (clash.heroHp > 0) this.view.impact(0.55, 8, 'hit');
             else if (r.kind === 'dodge') this.view.impact(0, 0, 'step');
             else this.view.impact(0.25, 2, 'clash');
-            this.text('poseHint', DUEL_ATTACKS[attackId].name + ' — ' + this.describe(clash, true));
+            this.text('poseHint', DUEL_ATTACKS[attackId].name + ' против «' + Duel.responseName(r) + '» — ' + this.describe(clash));
             this.refreshNumbers();
         });
         if (ev.some(e => e.type === 'strike')) this.at(0.5, () => { this.view.impact(0.12, 0, 'strike'); fig.hit(); this.refreshNumbers(); });
@@ -184,7 +171,7 @@ class DuelGym {
         if (ev.some(e => e.type === 'enemyStagger')) this.at(0.65, () => { this.view.setPose('stagger', 0.3); this.seal(DUEL_SEAL_LINES.opportunity); });
         if (ev.some(e => e.type === 'victory')) this.at(0.65, () => this.view.setPose('dead', 0.5));
         if (ev.some(e => e.type === 'death')) this.at(0.3, () => this.view.impact(1, 14, 'hit'));
-        this.at(1.1, () => this.endBeat());
+        this.at(1.2, () => this.endBeat());
     }
 
     endBeat() {
@@ -233,18 +220,23 @@ class DuelGym {
         this.seal('Серия из 4 гоблинов: HP и Стойкость не восстанавливаются, заряды — да.');
     }
 
+    // The answers that take the least HP, then the least Posture, of what is available now.
+    bestResponses() {
+        const s = this.s;
+        const ok = DUEL_GYM_RESPONSES.map(x => x[2]).filter(r => Duel.canRespond(s, r).ok);
+        const score = (r) => { const o = Duel.outcome(s, s.intent, r); return o.heroHp * 1000 + o.heroPosture; };
+        const min = Math.min(...ok.map(score));
+        return ok.filter(r => score(r) === min);
+    }
+
     // --- HUD (UILayout.js elements only) -------------------------------------------
 
     bindUI() {
         const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(fn); };
-        on('resBlockLeft', () => this.pick({ kind: 'block', sector: 'left' }));
-        on('resBlockTop', () => this.pick({ kind: 'block', sector: 'top' }));
-        on('resBlockRight', () => this.pick({ kind: 'block', sector: 'right' }));
-        on('resDodge', () => this.pick({ kind: 'dodge' }));
-        on('resShove', () => this.pick({ kind: 'shove' }));
-        on('actStrike', () => this.chooseStrike());
+        for (const [id, , r] of DUEL_GYM_RESPONSES) on(id, () => this.pick(r));
+        on('actStrike', () => {});
         on('actInspect', () => this.inspect());
-        on('clinch', () => this.clinch());
+        on('quick', () => this.quick());
         on('finisher', () => this.finish());
         on('resultRestart', () => this.onResultRestart());
         on('resultSwitch', () => this.restart(this.s.enemyId === 'goblin' ? 'rotter' : 'goblin'));
@@ -255,13 +247,11 @@ class DuelGym {
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
     seal(line) { this.text('sealLine', line ? 'Печать: ' + line : ''); }
 
-    // "−7 HP · −10 Ст. · враг −12 Ст." — an outcome in words, the response price included.
-    describe(o, past) {
-        const parts = [o.heroHp ? '−' + o.heroHp + ' HP' : (past ? 'без раны' : '0 HP')];
+    // "−7 HP · −10 Ст. · враг −12 Ст." — an outcome in words.
+    describe(o) {
+        const parts = [o.heroHp ? '−' + o.heroHp + ' HP' : 'без раны'];
         if (o.heroPosture - o.heroHp > 0) parts.push('−' + (o.heroPosture - o.heroHp) + ' Ст.');
         if (o.enemyPosture) parts.push('враг −' + o.enemyPosture + ' Ст.');
-        if (o.cost && o.cost.charges) parts.push('заряд −1');
-        if (o.cost && o.cost.posture) parts.push('цена −' + o.cost.posture + ' Ст.');
         return parts.join(' · ');
     }
 
@@ -285,12 +275,24 @@ class DuelGym {
         this.publish();
     }
 
+    // The pose line: what to do and how much time is left.
+    hintLine() {
+        const s = this.s, p = Duel.params();
+        const left = p.decisionSec > 0 ? ' · ' + Math.max(0, Math.ceil(this.timeLeft)) + ' с' : '';
+        if (this.paused) return 'Пауза — время стоит';
+        if (s.exact) return 'Учебный ход: Гнилец бьёт сверху' + left;
+        if (this.response) return 'Ответ: ' + Duel.responseName(this.response) + ' — сработает, когда выйдет время' + left;
+        return 'Прочитайте позу и выберите ответ' + left;
+    }
+
     refresh() {
         const s = this.s, p = Duel.params();
         this.refreshNumbers();
+        for (const [, hl] of DUEL_GYM_RESPONSES) this.show(hl, false);
         if (s.phase === 'opportunity') {
             this.show('choicePanel', false);
             this.show('oppPanel', true);
+            this.show('inspectPlate', false);
             this.text('poseName', 'Враг сбит с равновесия');
             this.text('poseHint', 'Ход возможности: атаки не будет');
             this.text('finisher', 'Добивание · ' + Math.floor(p.swordHp * p.finisherMult + 0.5) + ' HP');
@@ -301,35 +303,35 @@ class DuelGym {
         if (s.phase !== 'choose') return;
         this.show('oppPanel', false);
         this.show('choicePanel', true);
-        const pose = DUEL_POSES[s.poseId];
-        this.text('poseName', '«' + pose.name + '»');
-        const vars = Duel.variants(s);
-        const atk = DUEL_ATTACKS[s.intent];
-        this.text('poseHint', s.exact ? 'Учебный ход: Гнилец бьёт сверху'
-            : p.exactShadow ? 'Тень показывает удар — узнайте его'
-            : 'Две тени — одна из них настоящая');
+        this.text('poseName', '«' + DUEL_POSES[s.poseId].name + '»');
+        this.text('poseHint', this.hintLine());
         this.show('timerBar', p.decisionSec > 0);
-        // «Присмотреться» bought: the plate names the attack and where to defend (PT-02).
+        // «Присмотреться» bought: the plate names the attack, the right answers light up.
+        const atk = DUEL_ATTACKS[s.intent];
         this.show('inspectPlate', s.revealed && !this.busy);
         if (s.revealed) {
             this.text('inspectName', atk.name);
             this.text('inspectHint', 'Закрывайтесь: ' + atk.hint);
+            const best = this.bestResponses();
+            for (const [, hl, r] of DUEL_GYM_RESPONSES) {
+                if (best.some(b => b.kind === r.kind && b.sector === r.sector)) this.show(hl, true);
+            }
         }
         const sel = (r) => this.response && this.response.kind === r.kind && this.response.sector === r.sector ? '● ' : '';
-        const label = (id, r, base) => this.text(id, sel(r) + base);
-        label('resBlockLeft', { kind: 'block', sector: 'left' }, 'Блок ←');
-        label('resBlockTop', { kind: 'block', sector: 'top' }, 'Блок ↑');
-        label('resBlockRight', { kind: 'block', sector: 'right' }, 'Блок →');
-        label('resDodge', { kind: 'dodge' }, s.hero.charges > 0 ? 'Уклон · ' + s.hero.charges : 'Уклон · нет');
-        label('resShove', { kind: 'shove' }, s.hero.posture > p.shoveCost ? 'Толчок · −' + p.shoveCost : 'Толчок · нет Ст.');
-        const strikeKept = !p.inspectNoStrike;
-        this.text('actStrike', s.revealed && !strikeKept ? 'Удар — отменён' : (this.inspectArmed ? 'Удар' : '● Удар'));
+        for (const [id, , r, base] of DUEL_GYM_RESPONSES) {
+            let label = base;
+            if (r.kind === 'dodge') label = s.hero.charges > 0 ? 'Уклон · ' + s.hero.charges : 'Уклон · нет';
+            if (r.kind === 'shove') label = s.hero.posture > p.shoveCost ? 'Толчок · −' + p.shoveCost : 'Толчок · нет Ст.';
+            this.text(id, sel(r) + label);
+        }
+        this.text('actStrike', s.revealed && p.inspectNoStrike ? 'Удар — отменён' : '● Удар');
         const price = (p.inspectCharge ? 'заряд' : '') + (p.inspectNoStrike ? (p.inspectCharge ? ' и удар' : 'удар') : '');
         this.text('actInspect', s.exact ? 'Присмотреться: не нужно'
             : s.revealed ? '● Присмотрелся'
             : s.hero.charges < p.inspectCharge ? 'Присмотреться: нет зарядов'
-            : this.inspectArmed ? 'Точно? Цена: ' + price : 'Присмотреться · ' + price);
-        if (!this.busy) this.view.showShadows(vars);
+            : 'Присмотреться · ' + price);
+        this.text('quick', this.paused ? 'Продолжить ▶' : 'Быстрое действие');
+        if (!this.busy) this.view.showShadows(Duel.variants(s));
     }
 
     publish() {
@@ -338,7 +340,8 @@ class DuelGym {
             scene: 'duel', enemy: s.enemyId, phase: s.phase, turn: s.turn, pose: s.poseId,
             hero: { hp: s.hero.hp, posture: s.hero.posture, charges: s.hero.charges },
             foe: { hp: s.enemy.hp, posture: s.enemy.posture },
-            response: this.response, busy: this.busy, stats: this.stats, seed: this.seed
+            response: this.response, busy: this.busy, paused: this.paused, timeLeft: this.timeLeft,
+            stats: this.stats, seed: this.seed
         });
     }
 
@@ -349,13 +352,15 @@ class DuelGym {
     }
 
     update(dt) {
-        // The decision timer: real time; paused during the clash, with the tuning panel open,
-        // over the result screen and while the tab is hidden.
+        // The decision timer: real time; stopped by the pause, the clash, the tuning panel,
+        // the result screen and a hidden tab.
         const p = Duel.params(), s = this.s;
-        if (p.decisionSec > 0 && s.phase === 'choose' && !this.busy && !this.panel && !document.hidden) {
+        if (p.decisionSec > 0 && s.phase === 'choose' && !this.busy && !this.paused && !this.panel && !document.hidden) {
             this.timeLeft -= dt;
             this.bar('timerBar', Math.max(0, this.timeLeft / p.decisionSec));
-            if (this.timeLeft <= 0) this.timeout();
+            const sec = Math.ceil(this.timeLeft);
+            if (sec !== this.shownSec) { this.shownSec = sec; this.text('poseHint', this.hintLine()); }
+            if (this.timeLeft <= 0) this.resolveTurn();
         }
         const d = dt * this.timeScale;
         this.clock += d;
@@ -378,14 +383,13 @@ class DuelGym {
                 KeyS: () => this.pick({ kind: 'dodge' }),
                 KeyF: () => this.pick({ kind: 'shove' }),
                 KeyI: () => this.inspect(),
-                Space: () => this.clinch(),
+                Space: () => this.quick(),
                 Enter: () => this.finish(),
                 KeyR: () => this.restart(),
                 Digit1: () => this.restart('goblin'),
                 Digit2: () => this.restart('rotter'),
                 KeyG: () => this.startGauntlet(),
-                KeyH: () => { this.view.shadowsOn = !this.view.shadowsOn; this.seal('Тени удара: ' + (this.view.shadowsOn ? 'вкл' : 'выкл')); this.refresh(); },
-                KeyL: () => { this.legendOn = !this.legendOn; this.show('legendPanel', this.legendOn); },
+                KeyH: () => { this.view.shadowsOn = !this.view.shadowsOn; this.seal('Тени удара (отладка): ' + (this.view.shadowsOn ? 'вкл' : 'выкл')); this.refresh(); },
                 KeyT: () => { this.timeScale = this.timeScale === 1 ? 0.25 : 1; this.seal('Скорость анимации ×' + this.timeScale); },
                 Tab: () => this.togglePanel(),
                 KeyP: () => this.dumpTuning(),
@@ -399,24 +403,23 @@ class DuelGym {
     /** @returns {[string, string, number, number, number][]} key, label, min, max, step */
     static ranges() {
         return [
+            ['decisionSec', 'Таймер хода, с (0 — нет)', 0, 20, 0.5],
             ['heroHp', 'HP героя', 40, 200, 5], ['heroPosture', 'Стойкость героя', 20, 100, 5],
             ['charges', 'Заряды уклона', 0, 6, 1], ['swordHp', 'Меч: HP', 4, 30, 1],
             ['swordPosture', 'Меч: Стойкость', 0, 15, 1], ['shoveCost', 'Цена Толчка', 0, 25, 1],
             ['regenHero', 'Реген героя', 0, 15, 1], ['regenEnemy', 'Реген врага', 0, 15, 1],
             ['staggerRecover', 'Сбитый: +Ст.', 0, 50, 1], ['finisherMult', 'Добивание ×', 1, 5, 0.1],
             ['opportunityPosture', 'Ст. после возможности', 0.1, 1, 0.05],
-            ['decisionSec', 'Таймер решения, с (0 — нет)', 0, 15, 0.5],
             ['inspectCharge', 'Присмотреться: заряды', 0, 3, 1],
             ['inspectNoStrike', 'Присмотреться отменяет удар (1/0)', 0, 1, 1],
-            ['exactShadow', 'Тень только настоящей атаки (1/0)', 0, 1, 1],
             ['goblinHp', 'Гоблин: HP', 20, 120, 2], ['goblinPosture', 'Гоблин: Ст.', 10, 80, 2],
             ['goblinDmg', 'Гоблин: урон', 4, 24, 1], ['rotterHp', 'Гнилец: HP', 10, 80, 2],
             ['rotterPosture', 'Гнилец: Ст.', 8, 60, 2], ['rotterDmg', 'Гнилец: урон', 2, 20, 1]
         ];
     }
 
-    // Debug panel: live numbers for the NEXT duel (R). P copies them; the agent carries them
-    // into Constants.js after the playtest.
+    // Debug panel: live numbers (the timer at once, the rest — from the next duel, R). P copies
+    // them; the agent carries them into Constants.js after the playtest.
     togglePanel() {
         if (this.panel) { this.panel.remove(); this.panel = null; return; }
         if (!Duel.tuning) Duel.tuning = Object.assign({}, Duel.params());
@@ -465,7 +468,7 @@ class DuelGym {
     drawOverlay() {
         const s = this.s;
         this.overlay.textContent = 'seed ' + this.seed + '  turn ' + s.turn + '  phase ' + s.phase +
-            '\nhidden ' + (s.intent || '—') + '  ×' + this.timeScale + '  fps ' + Math.round(World3D.engine.getFps()) +
-            '\nduels ' + this.stats.duels + '  won ' + this.stats.won + '  lost ' + this.stats.lost;
+            '\nhidden ' + (s.intent || '—') + '  t ' + this.timeLeft.toFixed(1) + '  ×' + this.timeScale + '  fps ' + Math.round(World3D.engine.getFps()) +
+            '\nduels ' + this.stats.duels + '  won ' + this.stats.won + '  lost ' + this.stats.lost + '  timeouts ' + this.stats.timeouts;
     }
 }
