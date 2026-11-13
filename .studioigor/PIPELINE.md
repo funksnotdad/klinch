@@ -45,7 +45,7 @@ files: ENV.md
 
 ## Phase 5 — Assets and look-dev
 files: ASSETS.md
-- [ ] asset and pipeline research done — check: test -s .studioigor/research/assets.md
+- [x] asset and pipeline research done — check: test -s .studioigor/research/assets.md
 - [x] strategy by category agreed — check: user
 - [ ] look-dev scene built per the art bible and captured — check: ls .studioigor/captures/lookdev/*.png SKIP: по решению пользователя чистовой вид собирается после принятия грейбокса-прототипа из его ассетов и моделей Tripo; до этого стиль задают арт-библия и hello-уровень
 - [ ] user approved the look-dev: "this is how the game will look" — check: user SKIP: перенесено на момент после принятия прототипа (решение пользователя)

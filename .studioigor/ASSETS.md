@@ -57,3 +57,7 @@
 ## License registry
 | asset / pack | source (URL) | license | author | path | attribution |
 |---|---|---|---|---|---|
+| Sword Clash | https://freesound.org/people/loudernoises/sounds/334169 (через Openverse) | CC0 | loudernoises | assets/sounds/clash_sword.mp3 | не требуется (укажем в титрах) |
+| Sword Impact | https://freesound.org/people/TheBuilder15/sounds/434896 | CC0 | TheBuilder15 | assets/sounds/hit_sword.mp3 | не требуется (укажем в титрах) |
+| Hit Impact Sword 3 | https://freesound.org/people/CogFireStudios/sounds/547042 | CC0 | CogFireStudios | assets/sounds/strike_sword.mp3 | не требуется (укажем в титрах) |
+| Footstep on Stone | https://freesound.org/people/sgossner/sounds/197778 | CC0 | sgossner | assets/sounds/step_stone.mp3 | не требуется (укажем в титрах) |

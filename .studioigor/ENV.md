@@ -36,4 +36,4 @@ EDITOR: node _utils/editor/server.mjs --port=8090
 - `CAPTURE` без `--headed` уже идёт через настоящий GPU (ANGLE D3D11); `--headed` — только если понадобится видимое окно.
 - Шаблоны Blender в скилле рассчитаны на Blender 5: в 4.5 у нового материала нет узлов — в своих скриптах ставить `mat.use_nodes = True`.
 - envcheck скилла ждёт brew и Vite; на Windows с ArcEngine это не применимо (winget; tsc через npx и node --test).
-- Скрипты скилла печатают кириллицу — запускать с `PYTHONIOENCODING=utf-8`.
+- Скрипты скилла на Windows запускать с `PYTHONUTF8=1` и `PYTHONIOENCODING=utf-8`: иначе `status` падает на выводе проверок (cp1251), а кириллица ломается.

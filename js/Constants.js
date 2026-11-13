@@ -118,6 +118,27 @@ const FP_STEP_SEC = 0.35;               // s: one cell step (animation only, rul
 const FP_TURN_SEC = 0.25;               // s: a 90° turn
 const FP_BOB = 3;                       // px: head bob during a step (0 — none)
 
+// --- DUEL «Клинч» (Duel.js, GDD v0.4 §4–§5). Starting hypotheses, not measured balance.
+// Tables (poses, attacks, the response matrix) live in DuelData.js. ---
+const DUEL_HERO_HP = 100;               // hero HP
+const DUEL_HERO_POSTURE = 50;           // hero Posture (balance, not stamina per swing)
+const DUEL_CHARGES = 3;                 // dodge charges at the start of every duel
+const DUEL_SWORD_HP = 12;               // short sword: HP per clean strike
+const DUEL_SWORD_POSTURE = 4;           // short sword: enemy Posture per clean strike
+const DUEL_SHOVE_COST = 10;             // Shove costs this much own Posture; allowed only above it
+const DUEL_REGEN_HERO = 6;              // hero Posture back at the end of a turn without any Posture loss
+const DUEL_REGEN_ENEMY = 4;             // enemy Posture back at the end of a turn without any Posture loss
+const DUEL_STAGGER_RECOVER = 20;        // a knocked-off-balance hero gets this much Posture at the end of the turn
+const DUEL_FINISHER_MULT = 2.5;         // Finisher on an opportunity turn: sword HP × this (HP only)
+const DUEL_OPPORTUNITY_POSTURE = 0.4;   // enemy survives the opportunity turn with this share of max Posture (min 1)
+const DUEL_GOBLIN_HP = 60;              // goblin raider
+const DUEL_GOBLIN_POSTURE = 40;
+const DUEL_GOBLIN_DMG = 12;             // base damage: matrix shares are taken of it
+const DUEL_ROTTER_HP = 32;              // rotter
+const DUEL_ROTTER_POSTURE = 24;
+const DUEL_ROTTER_DMG = 8;
+const DUEL_CAMERA_ADVANCE = 200;        // px: in a duel the eye steps half a cell toward the enemy (~2 m apart)
+
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---
 // One sun for the whole world. Azimuth — WHERE the shadow falls on the map (0 — right, 90 — down).
