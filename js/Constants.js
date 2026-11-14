@@ -146,6 +146,7 @@ const SORTIE_WITHHOLD = 0.25;           // a live exit withholds min(debt, floor
 const SORTIE_CONTRACT_PAY = 80;         // «Железо для горна»: silver for the package, paid on a live exit
 const SORTIE_FORGE_SILVER = 60;         // «Первый огонь»: silver
 const SORTIE_FORGE_IRON = 1;            // «Первый огонь»: iron packs
+const SORTIE_BELT_MAX = 3;              // the belt holds up to this many of each consumable (bought from Ждан, #56)
 const EXPLORE_GNET_MAX = 6;             // Гнёт 0…max (GDD §8.4); at max — no Привал
 const EXPLORE_AUTOPATH_PAUSE = 0.05;     // s between autopath moves (M03): each step stays readable
 const DUNGEON_CLUSTER_FROM = 4;         // from this many candles a level puts them into one clustered light (one light slot)

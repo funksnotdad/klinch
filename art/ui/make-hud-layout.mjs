@@ -160,12 +160,10 @@ const explore = [
 
 // The sortie (M05–M06) on top of exploration: the hero, the bag that rings (M12), the room action.
 const sortie = [
-  p('sHero', '', 'bottom-left', 16, 16, 270, 86),
+  p('sHero', '', 'bottom-left', 16, 16, 270, 64),
   bar('sHpBar', 'sHero', 12, 12, 150, HP),
   t('sHpText', 'sHero', 'top-left', 170, 9, 'HP 100 / 100', 12, { color: '#c9b89a' }),
-  bar('sPostBar', 'sHero', 12, 34, 150, POSTURE),
-  t('sPostText', 'sHero', 'top-left', 170, 31, 'Ст. 50 / 50', 12, { color: '#aab6c0' }),
-  t('sPotions', 'sHero', 'top-left', 12, 56, 'Зелья: 2', 13, { color: '#d8c8a8' }),
+  t('sBelt', 'sHero', 'top-left', 12, 36, 'Пояс пуст — бинты у Ждана', 13, { color: '#d8c8a8' }),
   p('sBag', '', 'top-right', 16, 214, 190, 58, { border: '#e0a35a' }),
   t('sBagText', 'sBag', 'top-left', 10, 8, 'Мешок: пусто', 14, { color: '#f0dcb4' }),
   t('sBagText2', 'sBag', 'top-left', 10, 32, '', 11, { color: '#e0a35a' }),
@@ -174,7 +172,7 @@ const sortie = [
 ];
 
 // Кромка (M07): the square stands, two working cards; the rest are signs «закрыто».
-const card = (id, anchor) => p(id, '', anchor, 16, 16, 440, 262, { alpha: 0.95 });
+const card = (id, anchor, h) => p(id, '', anchor, 16, 16, 440, h || 262, { alpha: 0.95 });
 const hub = [
   t('hubTitle', '', 'top-center', 0, 14, 'Кромка', 32, { color: '#f0dcb4' }),
   t('hubSub', '', 'top-center', 0, 58, 'Луна I · 41 житель · ночь', 14, { color: '#bfae90' }),
@@ -183,11 +181,15 @@ const hub = [
   t('hubSilver', 'hubStatus', 'top-left', 12, 8, 'Серебро: 0', 16, { color: '#f0dcb4' }),
   t('hubDebt', 'hubStatus', 'top-left', 12, 34, 'Долг Печати: 0 / 120', 13, { color: '#c9a07a' }),
   t('hubIron', 'hubStatus', 'top-left', 12, 58, 'Железо: 0', 12, { color: '#bfae90' }),
-  card('cardZhdan', 'bottom-left'),
+  card('cardZhdan', 'bottom-left', 330),
   t('zTitle', 'cardZhdan', 'top-left', 16, 12, 'Подготовка · Ждан', 20, { color: '#f0dcb4' }),
   t('zQuote', 'cardZhdan', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
   t('zInfo1', 'cardZhdan', 'top-left', 16, 76, '', 12, { color: '#bfae90' }),
   t('zInfo2', 'cardZhdan', 'top-left', 16, 98, '', 12, { color: '#e0a35a' }),
+  // The belt (#56): bandages and draughts for silver, up to SORTIE_BELT_MAX of each
+  t('zBelt', 'cardZhdan', 'top-left', 16, 122, 'Пояс: пусто', 12, { color: '#d8c8a8' }),
+  b('zBuy0', 'cardZhdan', 'top-left', 16, 146, 200, 44, 'Бинт +15 · 3 сер.', { fontSize: 14 }),
+  b('zBuy1', 'cardZhdan', 'top-left', 224, 146, 200, 44, 'Настой +25 · 12 сер.', { fontSize: 14 }),
   b('zDescend', 'cardZhdan', 'bottom-center', 0, 70, 400, 52, 'Спуститься в Хранилище', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   b('zRepay', 'cardZhdan', 'bottom-center', 0, 14, 400, 44, 'Погасить 10 серебра долга', { fontSize: 15, visible: 0 }),
   card('cardRadim', 'bottom-right'),
@@ -196,7 +198,7 @@ const hub = [
   t('rContract', 'cardRadim', 'top-left', 16, 76, '', 12, { color: '#e0a35a' }),
   t('rProject', 'cardRadim', 'top-left', 16, 98, '', 12, { color: '#bfae90' }),
   b('rForge', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Разжечь горн', { fontSize: 16 }),
-  t('hubSeal', '', 'bottom-center', 0, 292, '', 15, { color: '#c9a07a' }),
+  t('hubSeal', '', 'bottom-center', 0, 360, '', 15, { color: '#c9a07a' }),
 ];
 
 // Reports over everything: a live exit's settlement or a death's consequences (GDD §9.3).
@@ -351,6 +353,8 @@ const brawl = [
   t('bOrder', 'bChoose', 'bottom-center', -110, 96, 'Бьёте: голова · закрываете: корпус', 15, { color: '#f0dcb4' }),
   t('bHover', 'bChoose', 'bottom-center', -110, 122, '', 13, { color: '#bfae90' }),
   b('bCommit', 'bChoose', 'bottom-center', -110, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  // The sortie (#56): step back out of the fight — this exchange without a blow, the enemy waits
+  b('bRetreat', 'bChoose', 'middle-left', 16, 100, 270, 44, 'Отступить · Backspace', { fontSize: 14, visible: 0 }),
   Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
   Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
   // Hero (bottom-left)

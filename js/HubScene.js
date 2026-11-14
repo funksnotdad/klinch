@@ -1,7 +1,7 @@
 // HubScene.js — Кромка between sorties (M07): the square at night, the camera stands. Two working
-// cards (GDD §12): «Подготовка · Ждан» — descend, the state of the sortie, after the forge the debt
-// can be paid by hand; «Горн · Радим» — the contract «Железо для горна» and the project «Первый
-// огонь». The rest are signs «закрыто» that do not pretend to be stations. The change is visible:
+// cards (GDD §12): «Подготовка · Ждан» — descend, the state of the sortie, the belt for silver
+// (#56: bandages and draughts), after the forge the debt can be paid by hand; «Горн · Радим» — the
+// contract «Железо для горна» and the project «Первый огонь» (lit — Радим gives his first sword). The rest are signs «закрыто» that do not pretend to be stations. The change is visible:
 // the forge fire and its warm light come on, Radim's cart packed to leave is gone.
 
 /** Lines of the town (GDD §11.1: Ждан is human, the Seal keeps the books, Радим is leaving). */
@@ -11,6 +11,8 @@ const HUB_LINES = {
     radim: '«Без железа горн — просто печь. Не будет железа — уеду.»',
     radimPack: '«Железо? Настоящее. Ну что, разжигаем?»',
     radimLit: '«Горит. Остаюсь. Город, оказывается, ещё стоит того.»',
+    radimGift: '«Держи. Старый, караульный, но рубит. Кулаками там долго не протянешь.»',
+    zhdanBelt: '«Бинт — затянуть, настой — выпить. Только не посреди размаха.»',
     sealHub: 'Кромка. 41 житель. Счёт открыт.',
     sealForge: 'Горн работает. Редкий случай полезного расхода.',
     sealDeath: 'Возврат принят. Расходы приложены.'
@@ -103,6 +105,26 @@ class HubScene {
         on('zDescend', () => this.game.descend());
         on('rForge', () => this.forge());
         on('zRepay', () => this.repay());
+        for (let k = 0; k < 2; k++) on('zBuy' + k, () => this.buy(k));
+    }
+
+    // Ждан sells the belt: the k-th consumable of ItemsData.js (bandage, draught) for its price.
+    buy(k) {
+        const p = this.profile, it = BRAWL_ITEM_DB[BRAWL_BELT[k]];
+        if (!it) return;
+        const can = Sortie.canBuy(p, it);
+        if (!can.ok) { this.seal(it.name + ': ' + can.reason + '.'); return; }
+        Sortie.buy(p, it);
+        try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
+        this.seal(it.name + ' — на пояс. Ждан: ' + HUB_LINES.zhdanBelt);
+        this.refresh();
+    }
+
+    // The hands in words: «кулаки», «Железный меч + пусто».
+    handsLine() {
+        const h = this.profile.hands;
+        if (h.r === 'fist' && h.l === 'fist') return 'кулаки';
+        return [h.r, h.l].map(id => (id === 'fist' ? 'пусто' : BRAWL_ITEMS[id] ? BRAWL_ITEMS[id].name : id)).join(' + ');
     }
 
     forge() {
@@ -113,7 +135,7 @@ class HubScene {
         this.applyForge();
         this.hero.shake(4, 0.3);
         try { Sound3D.play('assets/sounds/strike_sword.mp3', { volume: 0.7 }); } catch (e) { /* no audio */ }
-        this.seal(HUB_LINES.sealForge + ' Прототип пройден: город изменился от вашего риска.');
+        this.seal('Радим: ' + HUB_LINES.radimGift + ' В руке — ' + this.handsLine() + '. ' + HUB_LINES.sealForge);
         this.refresh();
     }
 
@@ -137,7 +159,16 @@ class HubScene {
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.deaths ? ' · смертей ' + p.deaths : ''));
         this.text('hubIron', 'Железо: ' + p.iron + ' · глубина 2: ' + (p.depthOpen ? 'открыта' : 'закрыта'));
         this.text('zQuote', p.deaths && !p.forgeLit ? HUB_LINES.zhdanDead : HUB_LINES.zhdan);
-        this.text('zInfo1', 'Спуск: ' + sp.potions + ' зелья, HP и Стойкость полны · Луна ' + Klinch.roman(p.moon) + ', планировка ' + p.layout);
+        this.text('zInfo1', 'Спуск: HP полны · в руках: ' + this.handsLine() + ' · Луна ' + Klinch.roman(p.moon) + ', планировка ' + p.layout);
+        const belt = BRAWL_BELT.filter(id => p.belt[id] > 0).map(id => (BRAWL_ITEM_DB[id].short || BRAWL_ITEM_DB[id].name) + ' ×' + p.belt[id]);
+        this.text('zBelt', 'Пояс: ' + (belt.length ? belt.join(' · ') : 'пусто') + ' · не больше ' + sp.beltMax + ' каждого');
+        for (let k = 0; k < 2; k++) {
+            const it = BRAWL_ITEM_DB[BRAWL_BELT[k]];
+            this.show('zBuy' + k, !!it);
+            if (!it) continue;
+            const can = Sortie.canBuy(p, it);
+            this.text('zBuy' + k, (it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it.name) + ' +' + it.heal + ' · ' + it.price + ' сер.' + (can.ok ? '' : (p.belt[it.id] || 0) >= sp.beltMax ? ' · полно' : ''));
+        }
         this.text('zInfo2', p.marauder ? '◉ Ваш мешок (' + p.marauder.coins + ' сер.) — у Мародёра внизу' : p.map ? 'Карта этой Луны с вами' : 'Карта Луны не нанесена');
         this.text('zDescend', 'Спуститься в Хранилище');
         this.show('zRepay', p.forgeLit && p.debt > 0);
@@ -145,7 +176,7 @@ class HubScene {
         this.text('rQuote', p.forgeLit ? HUB_LINES.radimLit : p.iron > 0 ? HUB_LINES.radimPack : HUB_LINES.radim);
         this.text('rContract', p.contract === 'done' ? 'Контракт «Железо для горна» — исполнен' : p.contract === 'carried'
             ? 'Контракт: пакет при вас — вынесите живым (80 серебра)' : 'Контракт «Железо для горна»: склад F, 80 серебра за живой выход');
-        this.text('rProject', p.forgeLit ? '«Первый огонь» — горит' : '«Первый огонь»: ' + sp.forgeSilver + ' серебра + пакет железа');
+        this.text('rProject', p.forgeLit ? '«Первый огонь» — горит · Радим отдал вам меч' : '«Первый огонь»: ' + sp.forgeSilver + ' серебра + пакет железа · награда — меч Радима');
         const can = Sortie.canBuildForge(p);
         this.show('rForge', !p.forgeLit);
         this.text('rForge', can.ok ? 'Разжечь горн' : 'Разжечь горн — ' + can.reason);

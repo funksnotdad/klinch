@@ -26,7 +26,7 @@ class KlinchGame {
         /** @type {(() => void) | null} */
         this.afterReport = null;
         this.bindUI();
-        for (const id of ['duelHud', 'exploreHud', 'sortieHud']) this.show(id, false);
+        for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         this.toHub();
         this.ready = this.dungeon.ready;
     }
@@ -43,7 +43,7 @@ class KlinchGame {
     }
 
     toHub(line) {
-        for (const id of ['duelHud', 'exploreHud', 'sortieHud']) this.show(id, false);
+        for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         const app = this.build(LEVEL_HUB);
         this.scene = new HubScene(app, this);
         if (line) this.scene.seal(line);
@@ -83,22 +83,22 @@ class KlinchGame {
             'Мешок: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
             'Вам: ' + r.paid + ' · кошелёк ' + p.silver + ' · долг ' + p.debt,
-            r.iron ? 'Пакет железа — для горна Радима' : 'Зелья сданы Ждану; карта этой Луны сохранена'
+            (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе осталось ' + r.belt + ' · ' : '') + 'карта этой Луны сохранена'
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.', () => this.toHub());
     }
 
     // Death: one atomic result, shown before the return (GDD §9.3).
-    onDeath(room, ds) {
+    onDeath(room, bs) {
         const carried = this.sortie.contract;
         const d = Sortie.die(this.profile, this.sortie);
-        const name = ds && ds.enemyId === 'rotter' ? 'Гнилец' : 'Гоблин-налётчик';
+        const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'marauder' ? 'Мародёр' : e.name) : 'враг';
         this.report('Гибель', [
-            'Причина: ' + name + ' — последний удар сшибки',
+            'Причина: ' + name + ' — последний размен',
             'Долг Печати +' + d.debtAdded + ' → ' + d.debt + ' / ' + Sortie.params().debtMax,
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.marauder ? '◉ Мешок (' + d.bagCoins + ' сер.) — у Мародёра в «Запасе налётчика»' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : '')
                 : 'Мешок пуст — Мародёра нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
-            carried ? 'Пакет контракта — с вами (привязан)' : 'Взятые награды не вернутся в Хранилище'
+            (carried ? 'Пакет контракта — с вами (привязан)' : 'Взятые награды не вернутся в Хранилище') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
         ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
     }
 
@@ -133,8 +133,8 @@ class KlinchGame {
             mode: this.scene instanceof HubScene ? 'hub' : 'sortie',
             profile: { silver: this.profile.silver, debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
-                marauder: this.profile.marauder ? this.profile.marauder.coins : 0 },
-            sortie: this.sortie ? { hp: this.sortie.hp, posture: this.sortie.posture, bag: Sortie.bagCoins(this.sortie), potions: this.sortie.potions } : null
+                marauder: this.profile.marauder ? this.profile.marauder.coins : 0, hands: Object.assign({}, this.profile.hands), belt: Object.assign({}, this.profile.belt) },
+            sortie: this.sortie ? { hp: this.sortie.hp, bag: Sortie.bagCoins(this.sortie), belt: Object.assign({}, this.sortie.belt) } : null
         });
     }
 }

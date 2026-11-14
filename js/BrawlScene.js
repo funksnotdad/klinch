@@ -14,6 +14,10 @@
 // The items and the stances — ItemsData.js, edited in the items editor (items.bat).
 // #52 — the belt (Q/W/E): a bandage or a draught instead of the blows this exchange; it heals
 // before his blows, the guards stay as the stance has them; the belt is not refilled in a series.
+// Embedded (the sortie, #56): sleeps until engage(enemy, at, opts) — the enemy steps in front of the
+// hero in the room; the hands and the belt come from the town; «Отступить» (Backspace) spends this
+// exchange without a blow, then the hero steps back and the fight waits; the end goes to onEnd(kind,
+// state) — 'won' | 'lost' | 'retreated' | 'fled'; the inventory only shows what the hands can do.
 // No timer by default (BRAWL_WINDOW_SEC = 0); the panel can turn a ≤10-s window back on — then the
 // clock is the wall clock and a window that runs out covers the body without a blow (BB-01 §5.2).
 // Keys (physical codes): A/S/D/F — strike head/arms/body/legs, J/K/L/; — cover (again — off),
@@ -41,10 +45,16 @@ class BrawlScene {
     /**
      * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
      * @param {LevelDef} level
-     * @param {{ seed?: number }} opts
+     * @param {{ seed?: number, embedded?: boolean, onEnd?: (kind: string, s: any) => void }} opts
      */
     constructor(app, level, opts) {
         const o = opts || {};
+        this.embedded = !!o.embedded;
+        this.onEnd = o.onEnd || null;
+        this.active = !this.embedded;    // an embedded fight sleeps between rooms
+        this.leaving = false;            // «Отступить»: this exchange, then a step back
+        /** @type {string[]} items the inventory shows (embedded: what the hero owns) */
+        this.owned = [];
         this.dungeon = app.dungeon;
         this.hero = app.hero;
         this.view = new BrawlView(this.dungeon, this.hero, level.start);
@@ -92,8 +102,62 @@ class BrawlScene {
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
+        this.show('brawlHud', !this.embedded);
+        if (!this.embedded) this.start('goblin');
+    }
+
+    // The sortie: a fight in front of the hero. at — his cell and facing; opts: { hero — { hp, belt },
+    // hands — { r, l }, resume — the state a step back left }.
+    engage(enemyId, at, opts) {
+        const o = opts || {};
+        this.view.setAt(at);
+        this.hands = { r: o.hands.r, l: o.hands.l };
+        this.owned = [...new Set(['fist', o.hands.r, o.hands.l])];
+        this.active = true;
+        this.leaving = false;
         this.show('brawlHud', true);
-        this.start('goblin');
+        this.show('bGymHint', false);
+        if (o.resume) {
+            const s = this.s = o.resume, h = s.hero;
+            h.hp = Math.min(o.hero.hp, h.hpMax);
+            h.belt = Object.assign({}, o.hero.belt);
+            h.kit = this.kitKey();
+            h.items = this.handItems(this.hands.r, this.hands.l);
+            h.skip = 0;
+            if (s.phase === 'retreated') { s.phase = 'choose'; if (s.limit) { s.limit = false; s.round = 1; } }
+            this.timeline = [];
+            this.entries = [];
+            this.times = [];
+            this.disp = null;
+            this.view.spawn(s.enemyId);
+            for (const id of ['bResultDim', 'bFoeHit', 'bHeroHit', 'bHurt']) this.show(id, false);
+            this.seal('Враг ждал: бой продолжается.');
+            this.openWindow();
+        } else this.start(enemyId, o.hero);
+    }
+
+    // The sortie takes over at the end of the fight; the scene sleeps until the next engage.
+    endEmbedded(kind) {
+        this.active = false;
+        this.leaving = false;
+        this.timeline = [];
+        this.mode = 'result';
+        this.view.aim([]);
+        this.show('brawlHud', false);
+        this.hero.setAdvance(0, 0);
+        if (this.onEnd) this.onEnd(kind, this.s);
+    }
+
+    // «Отступить» (the sortie): this exchange without a blow — the guards as marked — then a step
+    // back; the enemy keeps his HP and waits.
+    retreat() {
+        if (!this.embedded || !this.can() || this.skipping()) return;
+        const o = this.order;
+        this.leaving = true;
+        this.order = { stance: '', atk: [], block: o.block.slice(), use: '' };
+        this.order.stance = this.stanceNow().id;
+        this.seal('Отступаете: этот размен без удара, потом шаг назад.');
+        this.commit(true);
     }
 
     // --- Fight flow --------------------------------------------------------------------
@@ -236,7 +300,7 @@ class BrawlScene {
         if (this.mode !== 'window' || !this.s || this.s.phase !== 'choose') return;
         if (manual && (this.panel || this.inv)) return;
         const s = this.s, o = this.order, skip = this.skipping();
-        if (manual && !skip && !o.use && !o.atk.length && !o.block.length) { this.seal('Отметьте зоны: слева — куда бить, справа — что закрыть.'); return; }
+        if (manual && !skip && !this.leaving && !o.use && !o.atk.length && !o.block.length) { this.seal('Отметьте зоны: слева — куда бить, справа — что закрыть.'); return; }
         this.autoAt = 0;
         const used = (performance.now() - this.opened) / 1000;
         if (manual && !skip) { this.times.push(used); this.stats.decisions.push(used); } else if (!manual) this.stats.timeouts++;
@@ -332,7 +396,7 @@ class BrawlScene {
             if (end.phase === 'lost') this.later(0.75 * k, () => v.impact(1, 14, 'hit'));
             if (end.phase === 'fled') this.later(0.8 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); });
             this.later(1.6 * k + 0.2, () => this.finishFight());
-        } else this.later(p.revealSec, () => this.openWindow());
+        } else this.later(p.revealSec, () => (this.leaving ? this.endEmbedded('retreated') : this.openWindow()));
     }
 
     // The log's lines for one exchange: each of your blows (−N, a crit, into his guard, cut through)
@@ -381,6 +445,7 @@ class BrawlScene {
     }
 
     finishFight() {
+        if (this.embedded) { this.stats.fights++; this.endEmbedded(this.s.phase); return; }
         const s = this.s, h = s.hero, st = this.stats;
         this.mode = 'result';
         this.timeline = [];
@@ -434,12 +499,15 @@ class BrawlScene {
     }
 
     openInv() {
+        if (this.embedded && !this.active) return;
         if (this.mode === 'reveal') this.skip();
         if (this.mode === 'window' && this.deadline && !this.panel) this.pausedAt = performance.now();
         this.inv = { hand: 'r', r: this.hands.r, l: this.hands.l };
         this.invInfo = '';
         this.hover = '';
         this.show('bInvDim', true);
+        this.text('bInvHint', this.embedded ? 'Руки меняются в городе. Здесь — что можно с тем, что в руках, и сколько зон отмечать.'
+            : 'Выберите руку, потом вещь. Двуручное занимает обе руки. Новое снаряжение — бой заново. Числа — в редакторе предметов (items.bat).');
         this.refreshInv();
         this.refresh();
     }
@@ -467,6 +535,7 @@ class BrawlScene {
         const inv = this.inv, it = BRAWL_ITEMS[id], two = (x) => Brawl.handsOf(x) === 2;
         if (!inv || !it) return;
         this.invInfo = id;
+        if (this.embedded) { this.seal('Руки меняются в городе.'); this.refreshInv(); return; }
         if (two(id)) { inv.r = id; inv.l = id; inv.hand = 'r'; }
         else {
             const h = inv.hand, other = h === 'r' ? 'l' : 'r';
@@ -480,9 +549,9 @@ class BrawlScene {
         this.refreshInv();
     }
 
-    // The item tile k: the k-th item that goes into a hand (ItemsData.js order).
+    // The item tile k: the k-th item that goes into a hand (ItemsData.js order); embedded — the owned ones.
     invTile(k) {
-        return BRAWL_ITEM_ORDER[k] || '';
+        return (this.embedded ? BRAWL_ITEM_ORDER.filter(id => this.owned.includes(id)) : BRAWL_ITEM_ORDER)[k] || '';
     }
 
     refreshInv() {
@@ -595,6 +664,7 @@ class BrawlScene {
     describe(id) {
         const s = this.s, e = BRAWL_ENEMIES[s.enemyId], st = this.stanceNow(), z = id.slice(4);
         if (id === 'commit') return 'Размен: оба приказа откроются сразу';
+        if (id === 'retreat') return 'Отступить: в этот размен не бьёте, блок — как отмечен; потом шаг назад. Враг ждёт — войдёте снова, бой продолжится';
         if (id.startsWith('use:')) {
             const it = BRAWL_ITEM_DB[BRAWL_BELT[Number(id.slice(4))]], why = it ? Brawl.whyNoUse(s, it.id) : '';
             return it ? it.name + ': +' + it.heal + ' HP до его удара, вместо своего; блок — как в стойке' + (why ? ' · сейчас нельзя: ' + why : '') : '';
@@ -651,6 +721,8 @@ class BrawlScene {
         }
         on('bCommit', () => this.commit(true));
         hover('bCommit', 'commit');
+        on('bRetreat', () => this.retreat());
+        hover('bRetreat', 'retreat');
         on('bResultA', () => this.onResultA());
         on('bResultB', () => this.onResultB());
         on('bInvHandR', () => this.invHand('r'));
@@ -720,7 +792,7 @@ class BrawlScene {
         const o = played ? { stance: last.hero.stance, atk: last.hero.atk, block: last.hero.block } : skip ? { stance: this.order.stance, atk: [], block: [] }
             : useIt ? { stance: this.order.stance, atk: [], block: this.order.block } : this.order;
         const kit = Brawl.kit(s), st = played ? Brawl.stance(s, o.stance) : this.stanceNow();
-        this.text('bKitName', s.hero.items.map(x => (x === 'fist' ? 'пусто' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x)).join(' + ') || kit.name);
+        this.text('bKitName', s.hero.items.every(x => x === 'fist') ? kit.name : s.hero.items.map(x => (x === 'fist' ? 'пусто' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x)).join(' + '));
         const capA = this.caps('atk'), capB = this.caps('block');
         this.text('bAHead', skip ? 'БИТЬ — пропуск хода' : useIt ? 'БИТЬ — нет, лечитесь' : 'БИТЬ — ' + (capA || 'нечем'));
         this.text('bDHead', skip ? 'ЗАКРЫТЬ — пропуск хода' : 'ЗАКРЫТЬ — ' + (capB || 'нечем'));
@@ -751,6 +823,7 @@ class BrawlScene {
             if (it) this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + short + '\n' + (left ? '+' + it.heal + ' · ×' + left : 'кончился'));
         }
         this.show('bCommit', live);
+        this.show('bRetreat', live && this.embedded && !skip);
         this.show('bTimer', live && this.deadline > 0);
         if (!live || !this.deadline) { this.show('bTimerRed', false); this.text('bCommit', skip ? 'ПРОПУСК ХОДА…' : 'РАЗМЕН · Пробел'); }
         this.refreshHover();
@@ -773,7 +846,7 @@ class BrawlScene {
     bindPointer() {
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
         if (!canvas) return;
-        canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && this.mode === 'reveal' && !this.inv) this.skip(); });
+        canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && this.active && this.mode === 'reveal' && !this.inv) this.skip(); });
     }
 
     later(delay, fn) {
@@ -781,6 +854,7 @@ class BrawlScene {
     }
 
     update(dt) {
+        if (!this.active) { this.view.update(dt); return; }
         const d = dt * this.timeScale;
         this.clock += d;
         const due = this.timeline.filter(k => k.t <= this.clock);
@@ -817,13 +891,13 @@ class BrawlScene {
         window.addEventListener('keydown', (e) => {
             const t = /** @type {HTMLElement} */ (e.target);
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-            if (e.repeat) return;
+            if (e.repeat || !this.active) return;
             // The inventory takes the keyboard while it is open: I, Esc, Enter or Space close it.
             if (this.inv) {
                 if (['KeyI', 'Escape', 'Enter', 'NumpadEnter', 'Space'].includes(e.code)) { e.preventDefault(); this.closeInv(); }
                 return;
             }
-            const gym = {
+            const gym = this.embedded ? { KeyI: () => this.openInv(), Backspace: () => this.retreat() } : {
                 KeyR: () => this.restart(),
                 Digit1: () => this.restart('goblin'),
                 Digit2: () => this.restart('rotter'),

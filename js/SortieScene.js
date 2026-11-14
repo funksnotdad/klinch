@@ -1,9 +1,10 @@
-// SortieScene.js — one descent (M05–M06): ExploreScene walking layout A or B of this Moon, the duel
-// (DuelScene, embedded) right in the room — the enemy steps into the cell before the hero — the
-// loot of the rooms, Привал that heals, the exit at the entrance and the Marauder with your bag.
-// Money and death are Sortie.js; the flow between the town and the Vault is KlinchGame.
-// sortieHud: the hero's HP and Стойкость, potions, the bag (M12: it rings on every step), the room
-// action (take, mark the stairs, go up).
+// SortieScene.js — one descent (M05–M06): ExploreScene walking layout A or B of this Moon, the fight
+// «Зоны» (BrawlScene, embedded, #52/#56) right in the room — the enemy steps in front of the hero,
+// the hands and the belt come from the town — the loot of the rooms, Привал that heals, the exit at
+// the entrance and the Marauder with your bag. Money and death are Sortie.js; the flow between the
+// town and the Vault is KlinchGame.
+// sortieHud: the hero's HP, the belt, the bag (M12: it rings on every step), the room action (take,
+// mark the stairs, go up).
 
 class SortieScene extends ExploreScene {
     /**
@@ -16,7 +17,7 @@ class SortieScene extends ExploreScene {
         this.game = game;
         this.profile = game.profile;
         this.sortie = game.sortie;
-        this.duel = new DuelScene(app, level, { embedded: true, onEnd: (kind, ds) => this.onDuelEnd(kind, ds) });
+        this.fight = new BrawlScene(app, level, { embedded: true, onEnd: (kind, bs) => this.onFightEnd(kind, bs) });
         // Beaten enemies of this Moon lie where they fell; the Marauder carries your bag in G (M14).
         for (const room of Object.keys(this.enemies)) {
             if (this.profile.defeated[room]) this.enemies[room].setPose('dead', 0);
@@ -43,10 +44,10 @@ class SortieScene extends ExploreScene {
 
     dispose() {
         super.dispose();
-        this.duel.active = false;
+        this.fight.active = false;
     }
 
-    // --- The duel in the room --------------------------------------------------------
+    // --- The fight in the room -------------------------------------------------------
 
     showEncounter(room, enemy) {
         this.queue = [];
@@ -61,34 +62,32 @@ class SortieScene extends ExploreScene {
         }
         const dummy = this.enemies[room];
         if (dummy) dummy.root.setEnabled(false);
-        const so = this.sortie, carry = { hp: so.hp, posture: so.posture, potions: so.potions, courses: so.courses };
-        const resume = this.profile.duels[room] || null;
-        if (resume) Object.assign(resume.hero, { hp: so.hp, posture: so.posture, potions: so.potions, courses: so.courses.slice() });
-        const marauder = room === 'G' && !!this.profile.marauder;
+        const so = this.sortie, marauder = room === 'G' && !!this.profile.marauder;
         this.locked = true;
         this.setHover('');
         this.show('exploreHud', false);
         this.show('sortieHud', false);
-        this.show('duelHud', true);
-        this.duel.engage(enemy === 'rotter' ? 'rotter' : 'goblin', { i: s.i + dx, j: s.j + dy }, s.facing,
-            { carry, resume, chain: !!(w.rooms[room] && w.rooms[room].chain), look: marauder ? 'marauder' : '' });
-        if (marauder) this.duel.seal('Мародёр. На нём ваш мешок — тот самый ремень.');
+        this.fight.engage(marauder ? 'marauder' : enemy === 'rotter' ? 'rotter' : 'goblin', { i: s.i, j: s.j, facing: s.facing },
+            { hero: { hp: so.hp, belt: so.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null });
+        if (marauder) this.fight.seal('Мародёр. На нём ваш мешок — тот самый ремень.');
     }
 
-    onDuelEnd(kind, ds) {
-        const room = this.encounter, so = this.sortie, h = ds.hero;
-        so.hp = h.hp; so.posture = h.posture; so.potions = h.potions; so.courses = h.courses.slice();
-        this.show('duelHud', false);
+    // The fight is over: 'won' | 'lost' | 'retreated' (a step back, the enemy waits) | 'fled' (the
+    // Marauder ran with your bag: gone this descent, back in his room the next one).
+    onFightEnd(kind, bs) {
+        const room = this.encounter, so = this.sortie, h = bs.hero;
+        so.hp = h.hp;
+        so.belt = Object.assign({}, h.belt);
         this.show('exploreHud', true);
         this.show('sortieHud', true);
         this.encounter = '';
         this.locked = false;
-        if (kind === 'lost') { this.locked = true; this.game.onDeath(room, ds); return; }
+        if (kind === 'lost') { this.locked = true; this.game.onDeath(room, bs); return; }
         if (kind === 'won') {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
             delete this.profile.duels[room];
-            this.duel.view.detach();
+            this.fight.view.detach();
             let line = 'Победа. ' + (this.world.rooms[room] ? this.world.rooms[room].name : '') + ' свободен.';
             if (room === 'G' && this.profile.marauder) {
                 const coins = Sortie.recoverBag(this.profile, so);
@@ -98,8 +97,15 @@ class SortieScene extends ExploreScene {
             }
             this.seal(line);
         }
+        if (kind === 'fled') {
+            this.s.defeated[room] = true;          // this descent only: the profile does not count him beaten
+            delete this.profile.duels[room];
+            if (this.fight.view.figure) this.fight.view.figure.dispose();
+            this.fight.view.detach();
+            this.seal('Мародёр ушёл с вашим мешком. К следующему спуску он снова будет на своём месте.');
+        }
         if (kind === 'retreated') {
-            this.profile.duels[room] = ds;
+            this.profile.duels[room] = bs;
             const ev = Explore.step(this.world, this.s, true);
             if (ev[0].type === 'step') { this.hero.command('back'); this.afterStep(ev); }
             this.seal('Отступили. Враг ждёт — повторный вход продолжит бой.');
@@ -142,7 +148,7 @@ class SortieScene extends ExploreScene {
         super.rest();
         if (!before && this.s.rested) {
             Sortie.rest(this.profile, this.sortie);
-            this.seal('Привал: HP и Стойкость полны. Гнёт растёт. Кострище этой Луны погасло.');
+            this.seal('Привал: HP полны. Гнёт растёт. Кострище этой Луны погасло.');
             this.refresh();
         }
     }
@@ -163,11 +169,10 @@ class SortieScene extends ExploreScene {
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
         const so = this.sortie, p = this.profile;
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
-        this.text('sPostText', 'Ст. ' + so.posture + ' / ' + so.postureMax);
-        const hb = UI.get('sHpBar'), pb = UI.get('sPostBar');
+        const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
-        if (pb) pb.setValue(so.posture / so.postureMax);
-        this.text('sPotions', 'Зелья: ' + so.potions + (so.courses.length ? ' · лечит ещё' : ''));
+        const belt = BRAWL_BELT.filter(id => so.belt[id] > 0).map(id => (BRAWL_ITEM_DB[id].short || BRAWL_ITEM_DB[id].name) + ' ×' + so.belt[id]);
+        this.text('sBelt', belt.length ? 'Пояс: ' + belt.join(' · ') : 'Пояс пуст — бинты у Ждана');
         const coins = Sortie.bagCoins(so);
         this.text('sBagText', coins ? 'Мешок: ' + coins + ' серебра' : 'Мешок: пусто');
         this.text('sBagText2', so.contract ? '✉ пакет железа (контракт)' : p.marauder ? '◉ мешок ' + p.marauder.coins + ' — у Мародёра' : '');
@@ -185,6 +190,6 @@ class SortieScene extends ExploreScene {
 
     update(dt) {
         super.update(dt);
-        this.duel.update(dt);
+        this.fight.update(dt);
     }
 }

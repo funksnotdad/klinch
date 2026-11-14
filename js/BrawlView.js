@@ -32,11 +32,11 @@ class BrawlView {
         this.guardT = 0;              // s left of his shield on screen
         /** @type {string[]} */
         this.aimZones = [];
-        const c = dungeon.cellCenter(at.i, at.j), f = FirstPerson.dir(at.facing);
-        this.cx = c.x;
-        this.cy = c.y;
-        this.dx = f[0];
-        this.dy = f[1];
+        this.cx = 0;
+        this.cy = 0;
+        this.dx = 0;
+        this.dy = 1;
+        this.setAt(at);
         const mk = (name, hex, alpha) => {
             const m = new BABYLON.StandardMaterial(name, this.scene);
             m.disableLighting = true;
@@ -61,6 +61,27 @@ class BrawlView {
         this.guard.material = this.mats.guard;
         this.guard.isPickable = false;
         this.guard.setEnabled(false);
+    }
+
+    // The fight's axis: from the hero's cell along his facing (the sortie moves it to every room).
+    setAt(at) {
+        const c = this.dungeon.cellCenter(at.i, at.j), f = FirstPerson.dir(at.facing);
+        this.cx = c.x;
+        this.cy = c.y;
+        this.dx = f[0];
+        this.dy = f[1];
+    }
+
+    // A beaten enemy stays where he fell (the sortie); the next spawn makes a new figure.
+    detach() {
+        for (const z of BRAWL_ZONES) {
+            this.rings[z].parent = null;
+            this.rings[z].setEnabled(false);
+        }
+        this.guard.setEnabled(false);
+        this.pulse = {};
+        this.aimZones = [];
+        this.figure = null;
     }
 
     static cfg() {

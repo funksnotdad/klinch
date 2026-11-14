@@ -70,16 +70,35 @@ test('Привал один на Луну; горн — 60 серебра и п�
   const Sortie = load();
   const p = Sortie.newProfile();
   const s = Sortie.begin(p);
-  s.hp = 20; s.posture = 5;
+  s.hp = 20;
   assert.equal(Sortie.rest(p, s), true);
-  assert.deepEqual([s.hp, s.posture], [100, 50]);
+  assert.equal(s.hp, 100);
   assert.equal(Sortie.rest(p, Sortie.begin(p)), false, 'та же Луна — кострище использовано');
   p.silver = 80; p.debt = 40;
   assert.equal(Sortie.canRepay(p, 10).reason, 'Сначала исполним заказ Радима');
   assert.equal(Sortie.canBuildForge(p).ok, false, 'нет железа');
   p.iron = 1;
+  assert.deepEqual([p.hands.r, p.hands.l], ['fist', 'fist'], 'игра начинается без оружия');
   assert.equal(Sortie.buildForge(p), true);
-  assert.deepEqual([p.silver, p.iron, p.forgeLit], [20, 0, true]);
+  assert.deepEqual([p.silver, p.iron, p.forgeLit, p.hands.r, p.hands.l], [20, 0, true, 'iron_sword', 'fist'], 'горн горит — Радим отдал меч');
   assert.equal(Sortie.repay(p, 50), 20, 'погасить можно не больше кошелька');
   assert.deepEqual([p.debt, p.silver], [20, 0]);
+});
+
+test('пояс (#56): бинты и настои у Ждана за серебро, не больше трёх каждого; что осталось — домой с живым выходом, гибель — пояс потерян', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile();
+  const bandage = { id: 'bandage', heal: 15, price: 3 }, draught = { id: 'draught', heal: 25, price: 12 };
+  assert.equal(Sortie.canBuy(p, bandage).reason, 'нужно 3 серебра');
+  p.silver = 30;
+  for (let k = 0; k < 4; k++) Sortie.buy(p, bandage);
+  assert.deepEqual([p.belt.bandage, p.silver, Sortie.canBuy(p, bandage).reason], [3, 21, 'на поясе места нет']);
+  assert.equal(Sortie.buy(p, draught), true);
+  assert.equal(Sortie.buy(p, { id: 'coin', price: 1 }), false, 'ценности на пояс не идут');
+  const s = Sortie.begin(p);
+  s.belt.bandage = 1;
+  const r = Sortie.settle(p, s);
+  assert.deepEqual([p.belt.bandage, p.belt.draught, r.belt], [1, 1, 2]);
+  const d = Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual([d.beltLost, Sortie.beltCount(p.belt)], [2, 0]);
 });
