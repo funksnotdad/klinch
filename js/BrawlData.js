@@ -77,18 +77,18 @@ const BRAWL_SEAL_LINES = {
 
 // --- The hero's kit (PT-12): what is in the hands sets the stances of an exchange -----------
 
-/** Items in the gym's inventory. dmg / cleave — Brawl.params() keys: the blow's base damage and the
- *  share of it a blocked blow still cuts through (axes); count — how many lie in the inventory;
+/** Items in the gym's inventory. short — the blow's name on a stance; dmg / cleave — Brawl.params()
+ *  keys: the blow's base damage and the share of it a blocked blow still cuts through (axes); count — how many lie in the inventory;
  *  two — takes both hands; trait — one line about it (the inventory tile). 'fist' is an empty hand. */
 /** @type {Record<string, any>} */
 const BRAWL_ITEMS = {
-    fist: { name: 'Пусто', blow: 'кулак', dmg: 'fistDmg', count: 2, trait: 'кулак: слабый удар' },
-    sword: { name: 'Меч', blow: 'меч', dmg: 'weapon', count: 2, trait: 'ровный удар, блок полный' },
-    knife: { name: 'Нож', blow: 'нож', dmg: 'knifeDmg', count: 2, trait: 'слабый, но может критовать' },
-    axe: { name: 'Топор', blow: 'топор', dmg: 'axeDmg', cleave: 'axeCleavePct', count: 2, trait: 'рубит сквозь блок' },
-    shield: { name: 'Щит', blow: 'толчок щитом', dmg: 'bashDmg', count: 1, trait: 'лишний блок, толчок слабый' },
-    sword2h: { name: 'Двуручный меч', blow: 'двуручный меч', dmg: 'sword2hDmg', count: 1, two: true, trait: 'сильный удар, обе руки' },
-    axe2h: { name: 'Двуручный топор', blow: 'двуручный топор', dmg: 'axe2hDmg', cleave: 'axe2hCleavePct', count: 1, two: true, trait: 'страшный удар сквозь блок' }
+    fist: { name: 'Пусто', short: 'кулак', dmg: 'fistDmg', count: 2, trait: 'кулак: слабый удар' },
+    sword: { name: 'Меч', short: 'меч', dmg: 'weapon', count: 2, trait: 'ровный удар, блок полный' },
+    knife: { name: 'Нож', short: 'нож', dmg: 'knifeDmg', count: 2, trait: 'слабый, но может критовать' },
+    axe: { name: 'Топор', short: 'топор', dmg: 'axeDmg', cleave: 'axeCleavePct', count: 2, trait: 'рубит сквозь блок' },
+    shield: { name: 'Щит', short: 'щит', dmg: 'bashDmg', count: 1, trait: 'лишний блок, толчок слабый' },
+    sword2h: { name: 'Двуручный меч', short: 'меч', dmg: 'sword2hDmg', count: 1, two: true, trait: 'сильный удар, обе руки' },
+    axe2h: { name: 'Двуручный топор', short: 'топор', dmg: 'axe2hDmg', cleave: 'axe2hCleavePct', count: 1, two: true, trait: 'страшный удар сквозь блок' }
 };
 
 /** The inventory's tiles, in order. */

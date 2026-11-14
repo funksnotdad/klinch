@@ -284,7 +284,8 @@ const fight = [
 // like a body — «Бить» on its left, «Закрыть» on its right. Behind each zone — your choice (gold /
 // steel) and, during the reveal, his (brass guard / red blow). The log of exchanges says in words
 // where each side struck and covered and what came of it. The window's bar shows only with the
-// timer on (BRAWL_WINDOW_SEC > 0).
+// timer on (BRAWL_WINDOW_SEC > 0). PT-12: the kit panel (left) — what is in the hands and its
+// stances (Z/X/C/V); the inventory (I) — hands and items over the whole screen.
 const STEEL = '#7d93a6', BRASS2 = '#c79a4a';
 const ZROWS = [['H', 'Голова'], ['A', 'Руки'], ['B', 'Корпус'], ['L', 'Ноги']];
 const ZY = (k) => -110 + k * 54;
@@ -297,7 +298,29 @@ const zoneRow = (side, k) => {
     b('b' + side + Z, 'bChoose', 'middle-center', x, ZY(k), 160, 42, name, { fontSize: 15 }),
   ];
 };
-const logLine = (k) => t('bLog' + k, 'bLogPanel', 'top-left', 12, 26 + (k - 1) * 24, '', 12, { color: k > 4 ? '#f0dcb4' : '#9a8c78' });
+// The log's lines: a dim copy (older exchanges) and a bright one (the last) at each place.
+const LOG_N = 8, LOG_Y = (k) => 26 + (k - 1) * 22;
+const logLine = (k) => [t('bLog' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 12, { color: '#9a8c78' }),
+  t('bLogB' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 12, { color: '#f0dcb4', visible: 0 })];
+// A stance row on the kit panel: the gold frame of the chosen one behind its button.
+const ST_Y = (k) => 84 + k * 54;
+const stanceRow = (k) => [
+  p('bSt' + k + 'Sel', 'bKitPanel', 'top-left', 8, ST_Y(k) - 3, 254, 52, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+  b('bSt' + k, 'bKitPanel', 'top-left', 12, ST_Y(k), 246, 46, 'Удар и блок', { fontSize: 13 }),
+];
+// The inventory's item tiles: two columns; the frame behind — the item is in a hand.
+const INV_ITEMS = ['fist', 'sword', 'knife', 'axe', 'shield', 'sword2h', 'axe2h'];
+const itemTile = (id, k) => {
+  const x = 24 + (k % 2) * 228, y = 186 + Math.floor(k / 2) * 64;
+  return [
+    p('bInvI' + id + 'Use', 'bInvPanel', 'top-left', x - 4, y - 4, 222, 64, { fill: GOLD, border: '#f0dcb4', radius: 8, alpha: 0.95, visible: 0 }),
+    b('bInvI' + id, 'bInvPanel', 'top-left', x, y, 214, 56, id, { fontSize: 13 }),
+  ];
+};
+const handSlot = (H, x, label) => [
+  p('bInvHand' + H + 'Sel', 'bInvPanel', 'top-left', x - 4, 88, 222, 68, { fill: STEEL, border: '#f0dcb4', radius: 8, alpha: 0.95, visible: 0 }),
+  b('bInvHand' + H, 'bInvPanel', 'top-left', x, 92, 214, 60, label, { fontSize: 14 }),
+];
 const brawl = [
   p('bHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
   // Enemy (top-left): name, HP, how he attacks and how he defends
@@ -314,21 +337,28 @@ const brawl = [
   t('bRound', 'bTellPanel', 'top-center', 0, 6, 'РАЗМЕН 1 · ЧТО ВИДНО', 11, { color: '#8a7c6a' }),
   t('bTell', 'bTellPanel', 'top-center', 0, 24, 'Пригнулся, ножи держит низко', 19, { color: '#f0dcb4' }),
   t('bTell2', 'bTellPanel', 'top-center', 0, 54, '', 13, { color: '#e2483f' }),
-  // The log of exchanges (bottom-right): the last three, two lines each — you, then him
-  p('bLogPanel', '', 'bottom-right', 16, 16, 480, 178, { alpha: 0.88 }),
+  // The log of exchanges (bottom-right): the last lines — you, then him; the last exchange bright
+  p('bLogPanel', '', 'bottom-right', 16, 16, 500, 206, { alpha: 0.88 }),
   t('bLogTitle', 'bLogPanel', 'top-left', 12, 6, 'ЖУРНАЛ РАЗМЕНОВ · последний внизу', 11, { color: '#8a7c6a' }),
-  ...[1, 2, 3, 4, 5, 6].map(logLine),
+  ...Array.from({ length: LOG_N }, (_, i) => i + 1).flatMap(logLine),
+  // In the hands (middle-left): the kit, its trait, its stances (Z/X/C/V), the inventory (I)
+  p('bKitPanel', '', 'middle-left', 16, 14, 270, 346),
+  t('bKitTitle', 'bKitPanel', 'top-left', 12, 8, 'В РУКАХ · стойка Z X C V', 11, { color: '#8a7c6a' }),
+  t('bKitName', 'bKitPanel', 'top-left', 12, 24, 'Меч', 17, { color: '#f0dcb4' }),
+  t('bKitTrait', 'bKitPanel', 'top-left', 12, 48, 'одна рука свободна', 12, { color: '#bfae90' }),
+  ...[0, 1, 2, 3].flatMap(stanceRow),
+  b('bEquip', 'bKitPanel', 'top-left', 12, 302, 246, 34, 'Снаряжение · I', { fontSize: 14 }),
   // The choice: one container — the zones and «Размен» (inert during the reveal)
   p('bChoose', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
   t('bAHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'БИТЬ — куда', 15, { color: '#f0dcb4' }),
   t('bDHead', 'bChoose', 'middle-center', 250, ZY(0) - 40, 'ЗАКРЫТЬ — что', 15, { color: '#f0dcb4' }),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('A', k)),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('D', k)),
-  t('bOrder', 'bChoose', 'bottom-center', -70, 96, 'Бьёте в голову · закрываете корпус', 16, { color: '#f0dcb4' }),
-  t('bHover', 'bChoose', 'bottom-center', -70, 122, '', 13, { color: '#bfae90' }),
-  b('bCommit', 'bChoose', 'bottom-center', -70, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
-  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -70, y: 84, h: 6 }),
-  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -70, y: 84, h: 6 }),
+  t('bOrder', 'bChoose', 'bottom-center', -110, 96, 'Бьёте: голова · закрываете: корпус', 15, { color: '#f0dcb4' }),
+  t('bHover', 'bChoose', 'bottom-center', -110, 122, '', 13, { color: '#bfae90' }),
+  b('bCommit', 'bChoose', 'bottom-center', -110, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
+  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
   // Hero (bottom-left)
   p('bHeroPanel', '', 'bottom-left', 16, 16, 250, 70),
   t('bHeroTitle', 'bHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
@@ -336,7 +366,7 @@ const brawl = [
   t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 37, 'HP 100 / 100', 12, { color: '#c9b89a' }),
   t('bHeroHit', '', 'bottom-left', 280, 40, '−7', 30, { color: '#e2483f', visible: 0 }),
   t('bSeal', '', 'bottom-left', 16, 152, '', 14, { color: '#c9a07a' }),
-  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · I снаряжение · G следующий набор · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('bResultPanel', 'bResultDim', 'middle-center', 0, 0, 560, 262, { alpha: 1 }),
@@ -346,6 +376,23 @@ const brawl = [
   t('bResultSeal', 'bResultPanel', 'top-center', 0, 128, '', 14, { color: '#c9a07a' }),
   b('bResultA', 'bResultPanel', 'bottom-center', -130, 24, 240, 48, 'Ещё бой', { fontSize: 17, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
   b('bResultB', 'bResultPanel', 'bottom-center', 130, 24, 240, 48, 'Следующий враг'),
+  // The inventory (I): the hands, the items, what the kit can do; a new kit starts the fight again
+  // bInvDim is a clear container: the shade is its own child, so the panel stays opaque.
+  p('bInvDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('bInvShade', 'bInvDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.82 }),
+  p('bInvPanel', 'bInvDim', 'middle-center', 0, 0, 960, 540, { alpha: 1 }),
+  t('bInvTitle', 'bInvPanel', 'top-center', 0, 14, 'СНАРЯЖЕНИЕ', 22, { color: '#f0dcb4' }),
+  t('bInvHint', 'bInvPanel', 'top-center', 0, 46, 'Выберите руку, потом вещь. Двуручное занимает обе руки. Новое снаряжение — бой заново.', 12, { color: '#8a7c6a' }),
+  t('bInvHandsHead', 'bInvPanel', 'top-left', 24, 72, 'РУКИ', 11, { color: '#8a7c6a' }),
+  ...handSlot('R', 24, 'ПРАВАЯ РУКА'),
+  ...handSlot('L', 252, 'ЛЕВАЯ РУКА'),
+  t('bInvItemsHead', 'bInvPanel', 'top-left', 24, 166, 'ВЕЩИ', 11, { color: '#8a7c6a' }),
+  ...INV_ITEMS.flatMap(itemTile),
+  t('bInvKitHead', 'bInvPanel', 'top-left', 500, 72, 'ЧТО МОЖНО С ЭТИМ В РУКАХ', 11, { color: '#8a7c6a' }),
+  t('bInvKitName', 'bInvPanel', 'top-left', 500, 90, 'Меч', 22, { color: '#f0dcb4' }),
+  t('bInvKitTrait', 'bInvPanel', 'top-left', 500, 122, '', 13, { color: '#bfae90' }),
+  ...[0, 1, 2, 3].map(k => t('bInvSt' + k, 'bInvPanel', 'top-left', 500, 170 + k * 60, '', 14, { color: '#e6d5b8' })),
+  b('bInvDone', 'bInvPanel', 'bottom-center', 0, 22, 280, 52, 'Готово · I', { fontSize: 17, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
 ];
 
 // Every scene shows its own container: the fight — fightHud, the old duel (still in the sortie

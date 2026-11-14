@@ -1,5 +1,5 @@
 // BrawlView.js — the «Зоны» exchange on screen (M19), no rules here: the enemy stand-in in front of
-// the hero's eye, a gold ring on the zone you aim at, a brass shield on the zone he covered (shown
+// the hero's eye, a gold ring on each zone you aim at, a brass shield on the zone he covered (shown
 // in the reveal), his blows by zone (StandIn3D tracks), the hit response (flash, shake, a lunge of
 // the eye, sound). It reads the Brawl state and never changes it.
 
@@ -27,9 +27,11 @@ class BrawlView {
         this.enemyId = '';
         this.exposure = 0;
         this.lunge = 0;               // px the eye leans on the hero's blow (decays)
-        this.ringPulse = 0;           // 0..1: the aimed ring flares when the blow lands
+        /** @type {Record<string, number>} 0..1 per zone: its ring flares when the blow lands */
+        this.pulse = {};
         this.guardT = 0;              // s left of his shield on screen
-        this.aimZone = '';
+        /** @type {string[]} */
+        this.aimZones = [];
         const c = dungeon.cellCenter(at.i, at.j), f = FirstPerson.dir(at.facing);
         this.cx = c.x;
         this.cy = c.y;
@@ -45,10 +47,16 @@ class BrawlView {
             return m;
         };
         this.mats = { aim: mk('brawl-aim', 0xe0a35a, 0.85), hit: mk('brawl-hit', 0xfff0c8, 1), dull: mk('brawl-dull', 0x8a8f96, 0.8), guard: mk('brawl-guard', 0xc79a4a, 0.78) };
-        this.ring = BABYLON.MeshBuilder.CreateTorus('brawl-aim', { diameter: 1, thickness: 0.07, tessellation: 40 }, this.scene);
-        this.ring.material = this.mats.aim;
-        this.ring.isPickable = false;
-        this.ring.setEnabled(false);
+        // One ring per zone: a stance may strike up to four zones at once (PT-12).
+        /** @type {Record<string, BABYLON.Mesh>} */
+        this.rings = {};
+        for (const z of BRAWL_ZONES) {
+            const r = BABYLON.MeshBuilder.CreateTorus('brawl-aim-' + z, { diameter: 1, thickness: 0.07, tessellation: 40 }, this.scene);
+            r.material = this.mats.aim;
+            r.isPickable = false;
+            r.setEnabled(false);
+            this.rings[z] = r;
+        }
         this.guard = BABYLON.MeshBuilder.CreateDisc('brawl-guard', { radius: 17, tessellation: 28 }, this.scene);
         this.guard.material = this.mats.guard;
         this.guard.isPickable = false;
@@ -72,8 +80,12 @@ class BrawlView {
 
     // A fresh enemy facing the hero; the eye leans and crouches like in M18.
     spawn(enemyId) {
-        this.ring.parent = null;              // the ring rides the old figure's joints — free it first
-        this.ring.setEnabled(false);
+        for (const z of BRAWL_ZONES) {        // the rings ride the old figure's joints — free them first
+            this.rings[z].parent = null;
+            this.rings[z].setEnabled(false);
+        }
+        this.pulse = {};
+        this.aimZones = [];
         if (this.figure) this.figure.dispose();
         this.enemyId = enemyId;
         const e = BRAWL_ENEMIES[enemyId], c = BrawlView.cfg();
@@ -103,24 +115,27 @@ class BrawlView {
         return w;
     }
 
-    // The gold ring on the zone you aim at ('' — none: the action does not strike). The ring is
-    // parented to the joint, so it bends and moves with the pose and the blows.
-    aim(zone) {
-        this.aimZone = zone || '';
-        const m = zone && this.figure ? BRAWL_ZONE_MARKS[zone] : null;
-        this.ring.setEnabled(!!m);
-        if (!m) return;
-        this.ring.parent = m.node === 'torso' ? this.figure.torso : this.figure.root;
-        this.ring.position.set(m.x, m.y, 0);
-        this.ring.scaling.set(m.d, m.d, m.d);
-        this.ring.material = this.mats.aim;
+    // The gold rings on the zones you aim at (none — the stance does not strike). Each ring is
+    // parented to its joint, so it bends and moves with the pose and the blows.
+    aim(zones) {
+        this.aimZones = (zones || []).slice();
+        for (const z of BRAWL_ZONES) {
+            const r = this.rings[z], m = BRAWL_ZONE_MARKS[z], on = !!this.figure && this.aimZones.includes(z);
+            r.setEnabled(on);
+            if (!on) continue;
+            r.parent = m.node === 'torso' ? this.figure.torso : this.figure.root;
+            r.position.set(m.x, m.y, 0);
+            if (!this.pulse[z]) { r.scaling.set(m.d, m.d, m.d); r.material = this.mats.aim; }
+        }
     }
 
-    // The reveal on the figure: your blow landed (the ring flares) or hit his guard (the ring
-    // dulls, his brass shield stands on that zone).
-    blow(landed) {
-        this.ring.material = landed ? this.mats.hit : this.mats.dull;
-        this.ringPulse = 1;
+    // The reveal on the figure: a blow landed (its ring flares) or hit his guard (the ring dulls,
+    // his brass shield stands on that zone).
+    blow(zone, landed) {
+        const r = this.rings[zone];
+        if (!r) return;
+        r.material = landed ? this.mats.hit : this.mats.dull;
+        this.pulse[zone] = 1;
     }
 
     showGuard(zone, sec) {
@@ -172,12 +187,12 @@ class BrawlView {
             if (Math.abs(this.lunge) < 0.5) this.lunge = 0;
             this.eye();
         }
-        if (this.ringPulse > 0) {
-            this.ringPulse = Math.max(0, this.ringPulse - dt / 0.5);
-            const d = BRAWL_ZONE_MARKS[this.aimZone] ? BRAWL_ZONE_MARKS[this.aimZone].d : 1;
-            const k = d * (1 + 0.35 * this.ringPulse);
-            this.ring.scaling.set(k, k, k);
-            if (this.ringPulse === 0) this.ring.material = this.mats.aim;
+        for (const z of BRAWL_ZONES) {
+            if (!this.pulse[z]) continue;
+            this.pulse[z] = Math.max(0, this.pulse[z] - dt / 0.5);
+            const k = BRAWL_ZONE_MARKS[z].d * (1 + 0.35 * this.pulse[z]);
+            this.rings[z].scaling.set(k, k, k);
+            if (this.pulse[z] === 0) this.rings[z].material = this.mats.aim;
         }
         if (this.guardT > 0 && (this.guardT -= dt) <= 0) this.guard.setEnabled(false);
         this.exposure = Math.max(0, this.exposure - dt / 0.12);

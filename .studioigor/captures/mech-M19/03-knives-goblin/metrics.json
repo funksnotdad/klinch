@@ -1,0 +1,95 @@
+{
+  "url": "http://localhost:9379/?scene=brawl&seed=3",
+  "viewport": [
+    1280,
+    720
+  ],
+  "headed": false,
+  "ready": true,
+  "frames": [
+    "frame_000.png"
+  ],
+  "errors": [],
+  "console": [
+    "log: BJS - [11:37:28]: Babylon.js v9.26.0 - WebGL2 - Parallel shader compilation",
+    "log: Клинч: сцена «duel», 5×6 клеток."
+  ],
+  "gpu": {
+    "vendor": "Google Inc. (AMD)",
+    "renderer": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  "bench": null,
+  "game": {
+    "cell": [
+      2,
+      3
+    ],
+    "facing": 0,
+    "moving": false,
+    "steps": 0,
+    "turns": 0,
+    "bumps": 0,
+    "scene": "brawl",
+    "enemy": "goblin",
+    "phase": "choose",
+    "round": 3,
+    "mode": "window",
+    "kit": "knife+knife",
+    "inv": false,
+    "order": {
+      "stance": "a2b1",
+      "atk": [
+        "arms",
+        "head"
+      ],
+      "block": [
+        "body"
+      ]
+    },
+    "tell": {
+      "pose": "crouch",
+      "tell": "",
+      "act": "",
+      "half": "",
+      "flee": 0
+    },
+    "hero": {
+      "hp": 79
+    },
+    "foe": {
+      "hp": 10,
+      "flee": 0,
+      "caught": false
+    },
+    "history": 2,
+    "log": [
+      [
+        "1 · Вы: по ногам −5, в корпус −5, по рукам −5, в голову — в его блок ·",
+        "        без блока",
+        "     Гоблин: в корпус −7, по ногам −7 · закрыл голову"
+      ],
+      [
+        "2 · Вы: по рукам −10 крит, в голову −5 · закрыли корпус",
+        "     Гоблин: в корпус — в ваш блок, по рукам −7 · закрыл ноги"
+      ]
+    ],
+    "decisionMedian": 0.6022999999970198,
+    "stats": {
+      "fights": 0,
+      "won": 0,
+      "lost": 0,
+      "fled": 0,
+      "retreats": 0,
+      "clean": 0,
+      "exchanges": 2,
+      "timeouts": 0,
+      "taken": 0,
+      "decisions": [
+        0.3752000000029802,
+        0.6022999999970198
+      ]
+    },
+    "seed": 5
+  }
+}
