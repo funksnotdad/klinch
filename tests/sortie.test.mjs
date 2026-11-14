@@ -96,7 +96,7 @@ test('гибель: +40 долга до 120, новая Луна, всё неп�
 test('мешок Мародёра: побеждён — ваши вещи лежат в его мешке (контейнер), серебро — в доход при следующем живом выходе', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
-  loot(Sortie, p, 'cache_g');
+  pouch(Sortie, p, 40, 'cache_g');
   Sortie.Inventory.add(p, 'old_sword2h');
   Sortie.die(p, Sortie.begin(p));
   const s2 = Sortie.begin(p);
@@ -190,4 +190,19 @@ test('лавки (#65): Радим торгует, когда горит гор�
   assert.equal(goods.slice(-1).map(x => x.id + ':' + x.price + ':' + x.back).join(), 'axe:17:0', 'топор — к выкупу за 17');
   for (let k = 0; k < 8; k++) Sortie.sold(p, 'radim', 'knife');
   assert.equal(p.buyback.radim.length, 6, 'выкуп помнит последние 6');
+});
+
+test('редкая добыча (#56, #67): обычный сундук — оружие редко (~5%), тайник босса — его вещь чаще (~35%); та же Луна — то же содержимое', () => {
+  const Sortie = load();
+  let rare = 0, boss = 0;
+  const N = 400;
+  for (let moon = 1; moon <= N; moon++) {
+    const p = Object.assign(Sortie.newProfile(), { moon });
+    if (Sortie.box(p, 'chest_a').items.length > 1) rare++;
+    if (Sortie.box(p, 'cache_g').items.some(x => x.id === 'axe')) boss++;
+  }
+  assert.ok(rare / N > 0.02 && rare / N < 0.09, 'обычный сундук: ' + rare + ' из ' + N);
+  assert.ok(boss / N > 0.27 && boss / N < 0.43, 'тайник Мародёра: ' + boss + ' из ' + N);
+  const a = Object.assign(Sortie.newProfile(), { moon: 7 }), b = Object.assign(Sortie.newProfile(), { moon: 7 });
+  assert.equal(Sortie.box(a, 'cache_g').items.map(x => x.id).join(), Sortie.box(b, 'cache_g').items.map(x => x.id).join(), 'бросок привязан к Луне');
 });

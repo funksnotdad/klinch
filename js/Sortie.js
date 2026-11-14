@@ -22,7 +22,7 @@
 /** Containers of P0 (Материалы/04): what lies in each and its grid (w × h cells). */
 const SORTIE_SOURCES = {
     cache_e: { room: 'E', name: 'Тайник', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 20 }, { id: 'bandage' }] },
-    cache_g: { room: 'G', name: 'Запас налётчика', look: 'sack', w: 4, h: 3, items: [{ id: 'silver_pouch', coins: 40 }] },
+    cache_g: { room: 'G', name: 'Запас налётчика', look: 'sack', w: 4, h: 3, boss: 'axe', items: [{ id: 'silver_pouch', coins: 40 }] },   // the Marauder's: his axe
     contract_f: { room: 'F', name: 'Ящик с контрактом', look: 'crate', w: 4, h: 4, item: 'contract', items: [{ id: 'iron_pack', bound: true }] },
     chest_a: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }] },         // #59: in the corridors
     chest_b: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 12 }, { id: 'draught' }] }
@@ -35,6 +35,9 @@ const SORTIE_SHOPS = {
         open: (p) => p.forgeLit, closed: 'горн холодный — кузня не работает' },
     zhdan: { name: 'Лавка Ждана', sells: ['bandage', 'draught'], buys: ['consumable'], open: () => true, closed: '' }
 };
+
+/** What a chest may rarely hold (#56): the base weapons and shields. */
+const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h', 'axe2h'];
 
 /** The Marauder's sack, when he is beaten: your bag's things lie in it (6 wide, as tall as needed). */
 const SORTIE_SACK = { name: 'Мешок Мародёра', look: 'sack', w: 6, h: 7 };
@@ -190,9 +193,25 @@ const Sortie = {
         const g = Inventory.boxGrid(box);
         if (!(src.item === 'contract' && profile.contract !== 'open')) {
             for (const x of src.items) Inventory.addIn(profile, g, x.id, Object.assign({ source }, x.coins ? { coins: x.coins } : {}, x.bound ? { bound: true } : {}));
+            // #56: a boss's stash — his own item, more often; any other chest — rarely a base weapon or shield
+            const U = 'undefined', r = this.roll(profile, source, 1);
+            const bossChance = typeof SORTIE_BOSS_CHANCE !== U ? SORTIE_BOSS_CHANCE : 0.35, rare = typeof SORTIE_RARE_CHANCE !== U ? SORTIE_RARE_CHANCE : 0.05;
+            if (src.boss && r < bossChance) Inventory.addIn(profile, g, src.boss, { source });
+            else if (!src.boss && !src.item && r < rare) Inventory.addIn(profile, g, SORTIE_RARE_POOL[Math.floor(this.roll(profile, source, 2) * SORTIE_RARE_POOL.length)], { source });
         }
         profile.containers[source] = box;
         return box;
+    },
+
+    // A container's dice (#56): seeded by the Moon and the source — the same Moon, the same chest, the
+    // same roll; 0..1. salt — another throw of the same chest.
+    roll(profile, source, salt) {
+        let h = (2166136261 ^ (profile.moon * 73856093) ^ (salt * 19349663)) >>> 0;
+        for (let k = 0; k < source.length; k++) h = Math.imul(h ^ source.charCodeAt(k), 16777619) >>> 0;
+        h = (h + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(h ^ (h >>> 15), h | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     },
 
     // After the gear moved (the window): the iron pack in the bag means the contract is carried.
