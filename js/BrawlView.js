@@ -76,7 +76,9 @@ class BrawlView {
         this.ring.setEnabled(false);
         if (this.figure) this.figure.dispose();
         this.enemyId = enemyId;
-        const e = BRAWL_ENEMIES[enemyId], c = BrawlView.cfg(), p = this.point(c.advance + c.dist);
+        const e = BRAWL_ENEMIES[enemyId], c = BrawlView.cfg();
+        // A taller enemy stands a little further back, so its raised arms stay under the top HUD.
+        const tall = e.kind === 'rotter' ? 1.3 : 1, p = this.point(c.advance + c.dist * (1 + (tall - 1) * 0.6));
         this.figure = new StandIn3D(this.dungeon.view, e.kind, p.x, p.y, Math.atan2(-this.dy, -this.dx), e.look);
         this.figure.setPose(e.pose, 0);
         this.guardT = 0;

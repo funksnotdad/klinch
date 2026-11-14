@@ -231,7 +231,7 @@ const Brawl = {
             const high = this.rand(s) < 0.5;
             f.buff = 'windup'; f.buffLeft = 0; f.half = high ? 'high' : 'low';
             return { act: 'windup', strikes: [], block: '', half: f.half, pose: high ? 'overhead' : 'crouch', open: true,
-                tell: 'Замах ' + (high ? 'вверх' : 'вниз') + ': сейчас не бьёт и не закрывается — следующим разменом Размах' };
+                tell: 'Замах ' + (high ? 'вверх' : 'вниз') + ': не бьёт, не закрывается · дальше Размах' };
         }
         return { act: 'spit', strikes: [{ zone: this.pick(s, BRAWL_ZONES), dmg: p.rotterSpit, rot: true }],
             block: this.pick(s, BRAWL_ZONES), pose: 'hunch', tell: '', open: false };
