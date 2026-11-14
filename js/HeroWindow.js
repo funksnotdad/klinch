@@ -659,12 +659,13 @@ class HeroWindow {
     showTip(tip) {
         this.hideTip();
         if (!tip || !this.isOpen) return;
-        const t = UI.def('hwTip'), lines = tip.body.split('\n').length;
+        const body = tip.body.split('\n').map(l => Talk.wrap(l, 52)).join('\n');   // nothing runs past the edge
+        const t = UI.def('hwTip'), lines = body.split('\n').length;
         const e = this.add('hwTip', 'hwTipNow', { h: 44 + lines * 15 });
         const a = this.add('hwTipName', 'hwTipNowName', { parent: 'hwTipNow' }), b = this.add('hwTipBody', 'hwTipNowBody', { parent: 'hwTipNow' });
         if (!e || !t) return;
         if (a) a.setText(tip.name);
-        if (b) b.setText(tip.body);
+        if (b) b.setText(body);
         this.tipOn = true;
         this.placeTip();
     }
