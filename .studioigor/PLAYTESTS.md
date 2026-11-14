@@ -10,6 +10,13 @@ One session — one section. The user's feedback — verbatim. The first questio
 - conclusions → actions: …
 -->
 
+## PT-13 — 2026-11-14 — M19 Размен «Зоны», итерация 3 (снаряжение, группы оружия, редактор предметов)
+- build: a506b8c · launch: `gym-brawl.bat` (`?scene=brawl`), `items.bat`
+- is it fun? «Отлично, всё весело»
+- feedback (verbatim): «Отлично, всё весело, что дальше?»
+- self-check: OBSERVED, captures/mech-M19/03-*; бот по наборам — все побеждают 88–100%
+- findings → actions: «Зоны» нравятся со снаряжением; открыто — какая боёвка идёт в вылазку (M18 или M19) и что строить дальше; риск — выбор оружия пока ничего не стоит: любой набор бьёт всех трёх врагов
+
 ## PT-12 — 2026-11-14 — M19 Размен «Зоны», итерация 2 (только 4 зоны, черты врагов)
 - build: 80cf1eb · launch: `gym-brawl.bat` (`?scene=brawl`)
 - is it fun? «Очень хорошо, развиваем механику»
