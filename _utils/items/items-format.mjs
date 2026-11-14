@@ -143,6 +143,13 @@ export function validateItems(db) {
                 }
             }
         }
+        // In a fight the marked zones pick the stance (#54): two with the same counts can't both be picked.
+        const counts = new Map();
+        for (const st of k.stances) {
+            const c = st.a + ':' + st.b;
+            if (counts.has(c)) return bad(w, 'стойки ' + counts.get(c) + ' и ' + st.id + ': одинаково ударов и блоков — в бою стойку выбирают зоны, вторую не выбрать');
+            counts.set(c, st.id);
+        }
         kits.add(k.id);
     }
     return { ok: true };

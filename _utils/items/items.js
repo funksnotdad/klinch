@@ -522,7 +522,7 @@ function renderKits(main) {
             examples.length ? field('Пример в руках', h('div', { class: 'chips' }, examples), 'чьи числа показывают стойки ниже и с чем бьётся бот') : null,
             field('Название', textField(k, 'name', 60), 'видно на панели «В руках»'),
             field('Черта', textField(k, 'trait', 200, true), 'одна строка под названием: чем набор особенный'),
-            h('h3', { style: 'margin-top:12px' }, 'Стойки — клавиши Z X C V в гиме, первая — по умолчанию'),
+            h('h3', { style: 'margin-top:12px' }, 'Стойки — в бою стойку выбирают зоны: сколько отмечено бить и закрывать; у каждой стойки своё число ударов и блоков'),
             k.stances.map((st, i) => renderStance(k, st, i)),
             h('div', { class: 'toolbar' },
                 h('button', { disabled: k.stances.length >= 4, onclick: () => { k.stances.push({ id: newId('st', (x) => k.stances.some(o => o.id === x)), label: 'Новая стойка', a: 1, b: 1, blows: [{ w: k.hands[0] }] }); touch(); render(); } }, '+ Стойка'),

@@ -44,6 +44,7 @@ test('проверка отклоняет кривые записи до тог�
     'смежные зоны из одного удара': (db) => { db.kits[0].stances[0].span = 1; },
     'блок больше 100%': (db) => { db.kits[0].stances[0].guard = 150; },
     'те же руки в двух наборах': (db) => { db.kits[1].hands = db.kits[0].hands.slice().reverse(); },
+    'две стойки с одним числом зон': (db) => { Object.assign(db.kits[0].stances[1], { a: db.kits[0].stances[0].a, b: db.kits[0].stances[0].b }); },
     'пять стоек': (db) => { const k = db.kits[0]; while (k.stances.length < 5) k.stances.push(Object.assign({}, k.stances[0], { id: 's' + k.stances.length })); },
     'обратная кавычка в тексте': (db) => { db.items[0].desc = 'a`b'; }
   };

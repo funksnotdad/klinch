@@ -7,7 +7,8 @@
 // stops only part; #50 — blows into adjacent zones (a sweep), a stance that needs a rest, a stance
 // after which the hero sits out an exchange, a crit only when no blow was blocked. #52 — the belt
 // (BB-01 §6.1): a bandage or a draught instead of the blows — it heals before his blows land, the
-// guards stay as the stance has them, an overheal is cut, at full HP it is not spent.
+// guards stay as the stance has them, an overheal is cut, at full HP it is not spent. #54 — no
+// stance buttons: the zones the hero marks pick the stance (fit, toggle).
 //
 // An exchange: the enemy's order is fixed before the hero chooses (its habit, seeded) and never
 // reads the hero's current clicks; the hero picks a stance, the zones to strike and to cover; both
@@ -174,6 +175,65 @@ const Brawl = {
         return BRAWL_ZONES.slice(start, start + n);
     },
 
+    // --- Picking by zones (#54): the zones the hero marks choose the stance --------------
+
+    // The kit's stances that are ready now.
+    readyStances(s) {
+        return this.kit(s).stances.filter(x => this.ready(s, x.id));
+    },
+
+    // The stance these zones make (atk, block — lists): a ready one with exactly as many blows and
+    // guards, else the closest one that still has room for them (fewest slots left empty, the kit's
+    // order breaks a tie); null — no ready stance holds that many.
+    fit(s, atk, block) {
+        const A = atk.length, B = block.length;
+        let best = null, gap = Infinity;
+        for (const st of this.readyStances(s)) {
+            const g = st.a - A + st.b - B;
+            if (st.a >= A && st.b >= B && g < gap) { best = st; gap = g; }
+        }
+        return best;
+    },
+
+    // n adjacent zones with the clicked one and as many of the others as fit (a sweep moved by a
+    // click); a tie — centred on the click.
+    spanWith(zone, n, others) {
+        const k = BRAWL_ZONES.indexOf(zone), has = (w) => others.filter(z => w.includes(z)).length;
+        let best = this.spanFrom(zone, n);
+        for (let i = Math.max(0, k - n + 1); i <= Math.min(k, BRAWL_ZONES.length - n); i++) {
+            const w = BRAWL_ZONES.slice(i, i + n);
+            if (has(w) > has(best)) best = w;
+        }
+        return best;
+    },
+
+    // A click on a zone — side 'atk' (strike) or 'block' (cover): the order's zones after it, newest
+    // last, { atk, block }; the stance is fit() of them. A marked zone is taken off (a sweep's — the
+    // whole sweep). A new one is added: when no ready stance holds that many of this side, its oldest
+    // zone gives way; when the stances that hold them take fewer of the other side, the other side's
+    // oldest zones give way down to that (a third knife blow drops the guard, a guard drops the third
+    // blow). A stance into adjacent zones takes them around the newest blow.
+    toggle(s, order, side, zone) {
+        const atkSide = side === 'atk', sts = this.readyStances(s);
+        const n = (st) => (atkSide ? st.a : st.b), m = (st) => (atkSide ? st.b : st.a);
+        let own = (atkSide ? order.atk : order.block).slice(), other = (atkSide ? order.block : order.atk).slice();
+        if (own.includes(zone)) {
+            const cur = this.fit(s, order.atk, order.block);
+            own = atkSide && cur && cur.span && own.length > 1 ? [] : own.filter(z => z !== zone);
+        } else {
+            const most = Math.max(0, ...sts.map(n));
+            if (!most) return { atk: order.atk.slice(), block: order.block.slice() };
+            own = own.concat(zone).slice(-most);
+            const holds = sts.filter(st => n(st) >= own.length);
+            if (!holds.some(st => m(st) >= other.length)) other = other.slice(other.length - Math.max(...holds.map(m)));
+        }
+        let atk = atkSide ? own : other;
+        const block = atkSide ? other : own;
+        const st = this.fit(s, atk, block);
+        if (st && st.span && atk.length) atk = this.spanWith(atkSide && atk.includes(zone) ? zone : atk[atk.length - 1], st.a, atk);
+        return { atk, block };
+    },
+
     // The item that strikes the i-th blow: its ref is an item (that one) or a group — the item of
     // that group in the hands; two of one group (two swords) take turns, the right hand first.
     // items — what is in the hands (none — each group's first item).
@@ -210,11 +270,11 @@ const Brawl = {
 
     // The hero's order made legal for the kit: { st, atk: [], block: [] } — a ready stance, zones
     // unique, cut to the stance's counts; a sweep's zones adjacent (or rebuilt around the first).
-    // A plain { atk: 'head', block: 'body' } is the default stance.
+    // No stance named — the one its zones make (fit), like { atk: 'head', block: 'body' } — a1b1.
     normalize(s, order) {
-        const st = this.readyStance(s, order.stance);
         const use = order.use && !this.whyNoUse(s, order.use) ? order.use : '';
         const list = (v) => [...new Set((Array.isArray(v) ? v : [v]).filter(z => BRAWL_ZONES.includes(z)))];
+        const st = order.stance ? this.readyStance(s, order.stance) : this.fit(s, use ? [] : list(order.atk), list(order.block)) || this.readyStance(s, '');
         let atk = list(order.atk).slice(0, st.a);
         if (st.span && st.a) {
             const idx = atk.map(z => BRAWL_ZONES.indexOf(z)).sort((x, y) => x - y);

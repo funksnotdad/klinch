@@ -292,3 +292,47 @@ test('пояс: в серии не пополняется; пустой слот
   Brawl.resolve(s, { stance: 'a2b1', atk: ['head'], block: 'head', use: 'bandage' });
   assert.deepEqual([s.history[1].hero.skip, s.history[1].hero.use, s.hero.belt.bandage], [true, '', 2], 'пропуск хода: и бинт не наложить');
 });
+
+// --- #54: no stance buttons — the marked zones pick the stance -------------------------------
+
+// Clicks one by one from nothing marked: ['a:head', 'b:body', …] → each step's { atk, block, stance }.
+const clicks = (Brawl, s, list) => {
+  let o = { atk: [], block: [] };
+  return list.map(c => {
+    const [side, zone] = c.split(':');
+    o = Brawl.toggle(s, o, side === 'a' ? 'atk' : 'block', zone);
+    const st = Brawl.fit(s, o.atk, o.block);
+    return o.atk.join(',') + '|' + o.block.join(',') + '|' + (st ? st.id : '-');
+  });
+};
+
+test('зоны выбирают стойку: нож — третий удар снимает блок, блок снимает старый удар; снова нажать — снять', () => {
+  const { Brawl } = load();
+  const s = Brawl.start('marauder', { kit: 'knives+fists' });
+  assert.deepEqual(clicks(Brawl, s, ['a:head', 'a:arms', 'b:body', 'a:legs', 'b:body', 'a:legs', 'b:head']),
+    ['head||a1b1', 'head,arms||a2b1', 'head,arms|body|a2b1', 'head,arms,legs||a3', 'arms,legs|body|a2b1', 'arms|body|a1b1', 'arms|head|a1b1']);
+  const two = Brawl.start('marauder', { kit: 'knives+knives' });
+  assert.deepEqual(clicks(Brawl, two, ['a:head', 'a:arms', 'a:body', 'a:legs', 'b:head']).slice(-2), ['head,arms,body,legs||a4', 'body,legs|head|a2b1']);
+});
+
+test('зоны выбирают стойку: меч — два удара, два блока, удар и блок; лишняя зона вытесняет старую', () => {
+  const { Brawl } = load();
+  const s = Brawl.start('marauder', { kit: 'swords+fists' });
+  assert.deepEqual(clicks(Brawl, s, ['a:head', 'a:arms', 'a:body', 'b:legs', 'b:head', 'a:body', 'b:arms']),
+    ['head||a1b1', 'head,arms||a2', 'arms,body||a2', 'body|legs|a1b1', '|legs,head|b2', 'body|head|a1b1', '|head,arms|b2']);
+  const sh = Brawl.start('marauder', { kit: 'swords+shields' });
+  assert.deepEqual(clicks(Brawl, sh, ['b:head', 'b:body', 'a:legs', 'a:arms']), ['|head|a1b2', '|head,body|a1b2', 'legs|head,body|a1b2', 'legs,arms|body|a2b1']);
+});
+
+test('зоны выбирают стойку: двуручные — соседние зоны вокруг клика; «Всем весом» — без блока; отдыхающий размах не набрать', () => {
+  const { Brawl } = load();
+  const ax = Brawl.start('marauder', { kit: 'axes2h' });
+  assert.deepEqual(clicks(Brawl, ax, ['a:arms', 'b:head', 'a:legs', 'b:head', 'a:body']),
+    ['arms,body||heavy', 'arms,body|head|a2b1', 'body,legs|head|a2b1', 'body,legs||heavy', '||heavy']);
+  const sw = Brawl.start('marauder', { kit: 'swords2h', script: [{ act: 'strike', strikes: [], block: '' }, { act: 'strike', strikes: [], block: '' }] });
+  assert.deepEqual(clicks(Brawl, sw, ['a:head', 'a:body', 'b:legs', 'a:legs', 'a:arms']),
+    ['head||a1b1', 'head,arms,body||sweep', 'head,arms,body|legs|sweep', 'arms,body,legs|legs|sweep', '|legs|a1b1']);
+  Brawl.resolve(sw, { atk: ['head', 'arms', 'body'], block: ['legs'] });
+  assert.equal(sw.history[0].hero.stance, 'sweep', 'без имени стойки её берут по зонам');
+  assert.deepEqual(clicks(Brawl, sw, ['a:head', 'a:body']), ['head||a1b1', 'body||a1b1'], 'размах отдыхает — второй удар вытесняет первый');
+});

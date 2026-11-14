@@ -284,8 +284,9 @@ const fight = [
 // like a body — «Бить» on its left, «Закрыть» on its right. Behind each zone — your choice (gold /
 // steel) and, during the reveal, his (brass guard / red blow). The log of exchanges says in words
 // where each side struck and covered and what came of it. The window's bar shows only with the
-// timer on (BRAWL_WINDOW_SEC > 0). PT-12: the kit panel (left) — what is in the hands and its
-// stances (Z/X/C/V); the inventory (I) — hands and items over the whole screen.
+// timer on (BRAWL_WINDOW_SEC > 0). PT-12: the inventory (I) — hands, items and what the kit can do
+// over the whole screen; #54 — no stance buttons (the marked zones pick the stance), only a small
+// «в руках» panel with the inventory button.
 const STEEL = '#7d93a6', BRASS2 = '#c79a4a';
 const ZROWS = [['H', 'Голова'], ['A', 'Руки'], ['B', 'Корпус'], ['L', 'Ноги']];
 const ZY = (k) => -110 + k * 54;
@@ -302,12 +303,6 @@ const zoneRow = (side, k) => {
 const LOG_N = 8, LOG_Y = (k) => 26 + (k - 1) * 22;
 const logLine = (k) => [t('bLog' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 12, { color: '#9a8c78' }),
   t('bLogB' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 12, { color: '#f0dcb4', visible: 0 })];
-// A stance row on the kit panel: the gold frame of the chosen one behind its button.
-const ST_Y = (k) => 84 + k * 54;
-const stanceRow = (k) => [
-  p('bSt' + k + 'Sel', 'bKitPanel', 'top-left', 8, ST_Y(k) - 3, 254, 52, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
-  b('bSt' + k, 'bKitPanel', 'top-left', 12, ST_Y(k), 246, 46, 'Удар и блок', { fontSize: 13 }),
-];
 // The inventory's item tiles: twelve places in three columns, filled at run time from ItemsData.js
 // (the items that go into a hand); the frame behind — the item is in a hand.
 const INV_TILES = 12;
@@ -342,13 +337,11 @@ const brawl = [
   p('bLogPanel', '', 'bottom-right', 16, 16, 500, 206, { alpha: 0.88 }),
   t('bLogTitle', 'bLogPanel', 'top-left', 12, 6, 'ЖУРНАЛ РАЗМЕНОВ · последний внизу', 11, { color: '#8a7c6a' }),
   ...Array.from({ length: LOG_N }, (_, i) => i + 1).flatMap(logLine),
-  // In the hands (middle-left): the kit, its trait, its stances (Z/X/C/V), the inventory (I)
-  p('bKitPanel', '', 'middle-left', 16, 14, 270, 346),
-  t('bKitTitle', 'bKitPanel', 'top-left', 12, 8, 'В РУКАХ · стойка Z X C V', 11, { color: '#8a7c6a' }),
-  t('bKitName', 'bKitPanel', 'top-left', 12, 24, 'Меч', 17, { color: '#f0dcb4' }),
-  t('bKitTrait', 'bKitPanel', 'top-left', 12, 48, 'одна рука свободна', 12, { color: '#bfae90' }),
-  ...[0, 1, 2, 3].flatMap(stanceRow),
-  b('bEquip', 'bKitPanel', 'top-left', 12, 302, 246, 34, 'Снаряжение · I', { fontSize: 14 }),
+  // In the hands (middle-left): the kit and the inventory button (I) — its combinations are there
+  p('bKitPanel', '', 'middle-left', 16, 14, 270, 96),
+  t('bKitTitle', 'bKitPanel', 'top-left', 12, 8, 'В РУКАХ', 11, { color: '#8a7c6a' }),
+  t('bKitName', 'bKitPanel', 'top-left', 12, 24, 'Железный меч + пусто', 13, { color: '#f0dcb4' }),
+  b('bEquip', 'bKitPanel', 'top-left', 12, 52, 246, 34, 'Снаряжение и сочетания · I', { fontSize: 14 }),
   // The choice: one container — the zones and «Размен» (inert during the reveal)
   p('bChoose', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
   t('bAHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'БИТЬ — куда', 15, { color: '#f0dcb4' }),
@@ -396,7 +389,7 @@ const brawl = [
   t('bInvItemsHead', 'bInvPanel', 'top-left', 24, 166, 'ВЕЩИ', 11, { color: '#8a7c6a' }),
   ...Array.from({ length: INV_TILES }, (_, k) => k).flatMap(itemTile),
   t('bInvDesc', 'bInvPanel', 'top-left', 24, 430, '', 12, { color: '#bfae90' }),
-  t('bInvKitHead', 'bInvPanel', 'top-left', 500, 72, 'ЧТО МОЖНО С ЭТИМ В РУКАХ', 11, { color: '#8a7c6a' }),
+  t('bInvKitHead', 'bInvPanel', 'top-left', 500, 72, 'ЧТО МОЖНО С ЭТИМ В РУКАХ · стойку выбирают отмеченные зоны', 11, { color: '#8a7c6a' }),
   t('bInvKitName', 'bInvPanel', 'top-left', 500, 90, 'Меч', 22, { color: '#f0dcb4' }),
   t('bInvKitTrait', 'bInvPanel', 'top-left', 500, 122, '', 13, { color: '#bfae90' }),
   ...[0, 1, 2, 3].map(k => t('bInvSt' + k, 'bInvPanel', 'top-left', 500, 170 + k * 60, '', 14, { color: '#e6d5b8' })),
