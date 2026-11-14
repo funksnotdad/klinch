@@ -203,6 +203,61 @@ const FIGHT_PITCH_CLINCH_DEG = 18;      // °: the eye looks down at a close ene
 const FIGHT_PITCH_NEAR_DEG = 20;
 const FIGHT_PITCH_FAR_DEG = 18;
 
+// --- BRAWL «Зоны» (Brawl.js, M19): the BB-01 exchange from brows-battles.md, a second fight to
+// compare with FIGHT_* «Дистанция». Zones: head, arms, body, legs. Habits, poses and texts —
+// BrawlData.js. Balance: a bot sim (DESIGN.md M19), not a playtest yet. ---
+const BRAWL_WINDOW_SEC = 10;            // s: one decision window (BB-01: never longer; the panel can only shorten it)
+const BRAWL_REVEAL_SEC = 1.4;           // s: the exchange plays out before the next window opens (a click skips)
+const BRAWL_URGENT_SEC = 3;             // s: the last seconds of a window — the bar turns red and ticks
+const BRAWL_HERO_HP = 100;              // hero HP (does not grow: no levels)
+const BRAWL_HERO_ST = 50;               // hero Стойкость: every block and every wound costs it
+const BRAWL_WEAPON_DMG = 12;            // one-handed sword: a plain blow
+const BRAWL_BLOCK_ST = 4;               // Стойкость lost by a blocked blow
+const BRAWL_REGEN_ST = 6;               // Стойкость back after a manual exchange in which none was lost or spent
+const BRAWL_BREATHE_ST = 12;            // «Перевести дух»: Стойкость at the end of the exchange instead of the regen
+const BRAWL_BREAK_FLOOR = 20;           // Стойкость 0 — no guard next exchange, then at least this
+const BRAWL_TACTIC_MAX = 3;             // tactics A (a plain blow landed) and Z (a blow blocked), each 0..3
+const BRAWL_TECH_CD = 3;                // exchanges before a technique can be used again
+const BRAWL_HEAVY_DMG = 18;             // «Тяжёлый удар»
+const BRAWL_HEAVY_A = 2;                // its price in A
+const BRAWL_HEAVY_ST = 10;              // and in Стойкость
+const BRAWL_HEAVY_BLOCK_ST = 10;        // Стойкость a blocked heavy blow (or the Rotter's swing) costs the defender
+const BRAWL_UNSETTLE_A = 1;             // «Сбить настрой»: price in A
+const BRAWL_UNSETTLE_Z = 1;             // and in Z
+const BRAWL_COVER_Z = 2;                // «Прикрыться»: price in Z
+const BRAWL_COVER_PCT = 50;             // %: HP damage taken this exchange
+const BRAWL_RALLY_Z = 2;                // «Собраться» (once per fight): price in Z
+const BRAWL_RALLY_HP = 10;              // its HP
+const BRAWL_RALLY_ST = 6;               // its Стойкость
+const BRAWL_BANDAGES = 2;               // bandages per fight in the gym (a series carries them)
+const BRAWL_BANDAGE_HP = 15;            // HP of a bandage
+const BRAWL_ANTIDOTES = 1;              // antidotes: remove Гниль
+const BRAWL_ROUND_LIMIT = 24;           // exchanges: then the fight ends in a retreat without reward
+const BRAWL_GOBLIN_HP = 40;             // goblin raider
+const BRAWL_GOBLIN_ST = 36;
+const BRAWL_GOBLIN_KNIFE = 6;           // each of his two knives (two different zones, the first mostly low)
+const BRAWL_GOBLIN_FURY_PCT = 25;       // %: «Азарт» after both knives landed — knives stronger
+const BRAWL_GOBLIN_FURY_ROUNDS = 2;     // exchanges of «Азарт»
+const BRAWL_GOBLIN_HOP_PCT = 85;        // %: his guard leaves the zone he covered last exchange
+const BRAWL_ROTTER_HP = 64;             // Гнилец
+const BRAWL_ROTTER_ST = 60;
+const BRAWL_ROTTER_ARMOR_BODY = 6;      // the slimy belly: a blow to the body loses this much
+const BRAWL_ROTTER_SPIT = 5;            // «Плевок» into a random zone, with Гниль
+const BRAWL_ROTTER_ROT_DMG = 2;         // Гниль: HP at the end of each exchange
+const BRAWL_ROTTER_ROT_ROUNDS = 3;      // exchanges of Гниль, this one included
+const BRAWL_ROTTER_SWING = 24;          // «Размах» after «Замах»: one of the two zones of the half the pose tells
+const BRAWL_ROTTER_WINDUP_PCT = 60;     // %: chance of «Замах» (half of it on the first exchange and after a swing)
+const BRAWL_MARAUDER_HP = 66;           // Мародёр (your bag)
+const BRAWL_MARAUDER_ST = 50;
+const BRAWL_MARAUDER_SWORD = 12;        // his sword — the hero's mirror
+const BRAWL_MARAUDER_READ_PCT = 85;     // %: covers your last blow's zone, strikes your least-covered zone
+const BRAWL_MARAUDER_STANCE_AT = 33;    // HP: «Стойка» once — your damage halved
+const BRAWL_MARAUDER_STANCE_PCT = 50;   // %: damage he takes in «Стойка»
+const BRAWL_MARAUDER_STANCE_ROUNDS = 2; // exchanges of «Стойка»
+const BRAWL_MARAUDER_FLEE_AT = 18;      // HP: he backs away once — a blow to the legs stops him, otherwise he leaves with the bag
+const BRAWL_DIST_PX = 175;              // px from the eye to the enemy
+const BRAWL_PITCH_DEG = 16;             // °: the eye looks down at the enemy
+
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---
 // One sun for the whole world. Azimuth — WHERE the shadow falls on the map (0 — right, 90 — down).
