@@ -2,8 +2,10 @@
 // built to compare with M18 «Дистанция». Pure logic, no 3D: the state is plain data, the view plays
 // the events. After PT-11 — the four zones only: where to strike and what to cover; tactics,
 // techniques, healing and Стойкость come back in later iterations. PT-12 — the hero's kit (the
-// hands, BRAWL_KITS) sets the stances: how many blows and guards an exchange takes, their
-// multipliers, a knife's crit chance, an axe cutting through a guard, a guard that stops only part.
+// hands, BRAWL_KITS from ItemsData.js) sets the stances: how many blows and guards an exchange
+// takes, their multipliers, a knife's crit chance, an axe cutting through a guard, a guard that
+// stops only part; #50 — blows into adjacent zones (a sweep), a stance that needs a rest, a stance
+// after which the hero sits out an exchange, a crit only when no blow was blocked.
 //
 // An exchange: the enemy's order is fixed before the hero chooses (its habit, seeded) and never
 // reads the hero's current clicks; the hero picks a stance, the zones to strike and to cover; both
@@ -28,16 +30,6 @@ const Brawl = {
             windowSec: typeof BRAWL_WINDOW_SEC !== U ? BRAWL_WINDOW_SEC : 0,
             revealSec: typeof BRAWL_REVEAL_SEC !== U ? BRAWL_REVEAL_SEC : 1.4,
             heroHp: typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100,
-            weapon: typeof BRAWL_WEAPON_DMG !== U ? BRAWL_WEAPON_DMG : 12,
-            fistDmg: typeof BRAWL_FIST_DMG !== U ? BRAWL_FIST_DMG : 4,
-            knifeDmg: typeof BRAWL_KNIFE_DMG !== U ? BRAWL_KNIFE_DMG : 5,
-            axeDmg: typeof BRAWL_AXE_DMG !== U ? BRAWL_AXE_DMG : 14,
-            bashDmg: typeof BRAWL_BASH_DMG !== U ? BRAWL_BASH_DMG : 4,
-            sword2hDmg: typeof BRAWL_SWORD2H_DMG !== U ? BRAWL_SWORD2H_DMG : 18,
-            axe2hDmg: typeof BRAWL_AXE2H_DMG !== U ? BRAWL_AXE2H_DMG : 22,
-            critPct: typeof BRAWL_CRIT_PCT !== U ? BRAWL_CRIT_PCT : 200,
-            axeCleavePct: typeof BRAWL_AXE_CLEAVE_PCT !== U ? BRAWL_AXE_CLEAVE_PCT : 35,
-            axe2hCleavePct: typeof BRAWL_AXE2H_CLEAVE_PCT !== U ? BRAWL_AXE2H_CLEAVE_PCT : 50,
             roundLimit: typeof BRAWL_ROUND_LIMIT !== U ? BRAWL_ROUND_LIMIT : 24,
             goblinHp: typeof BRAWL_GOBLIN_HP !== U ? BRAWL_GOBLIN_HP : 40,
             goblinKnife: typeof BRAWL_GOBLIN_KNIFE !== U ? BRAWL_GOBLIN_KNIFE : 7,
@@ -54,7 +46,7 @@ const Brawl = {
         };
     },
 
-    // A fresh fight. opts: { seed?, hero? — carried over from a series { hp }, kit? — BRAWL_KITS key
+    // A fresh fight. opts: { seed?, hero? — carried over from a series { hp }, kit? — BRAWL_KITS id
     // (default: a sword, the other hand free), script? — forced enemy orders (tests):
     // [{ act, strikes: [{ zone, dmg, heavy? }], block, half?, windup? }] }.
     start(enemyId, opts) {
@@ -63,7 +55,13 @@ const Brawl = {
         const c = o.hero || null;
         const s = {
             enemyId, phase: 'choose', round: 1, rng: (o.seed >>> 0) || 1,
-            hero: { hp: c ? Math.min(c.hp, p.heroHp) : p.heroHp, hpMax: p.heroHp, timeouts: 0, kit: BRAWL_KITS[o.kit] ? o.kit : 'sword+fist' },
+            hero: {
+                hp: c ? Math.min(c.hp, p.heroHp) : p.heroHp, hpMax: p.heroHp, timeouts: 0,
+                kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['sword+fist'] ? 'sword+fist' : Object.keys(BRAWL_KITS)[0],
+                /** @type {Record<string, number>} stance id → exchanges before it is ready again */
+                cool: {},
+                skip: 0                    // exchanges the hero sits out (after «Всем весом»)
+            },
             foe: {
                 hp: p[e.hp], hpMax: p[e.hp], lastBlock: '', windup: '', flee: 0, fleeing: false, caught: false,
                 /** @type {any} the order fixed for this exchange: hidden from the hero except its tell */
@@ -99,13 +97,19 @@ const Brawl = {
 
     // --- The hero's kit -----------------------------------------------------------------
 
-    // The kit's key for two hands (BRAWL_ITEMS ids; '' — empty): a two-handed item alone, otherwise
-    // both hands sorted by BRAWL_HAND_RANK ('shield' + 'sword' -> 'sword+shield').
+    // The kit for two hands (BRAWL_ITEMS ids; '' — empty, 'fist'): a two-handed item alone,
+    // otherwise the kit whose two hands are these (in any order). A pair the editor has no kit for
+    // gets a plain one — a blow of the stronger item and a guard — made here and kept.
     kitKey(right, left) {
-        const r = right || 'fist', l = left || 'fist';
-        if (BRAWL_ITEMS[r] && BRAWL_ITEMS[r].two) return r;
-        if (BRAWL_ITEMS[l] && BRAWL_ITEMS[l].two) return l;
-        return [r, l].sort((a, b) => BRAWL_HAND_RANK.indexOf(a) - BRAWL_HAND_RANK.indexOf(b)).join('+');
+        const r = right || 'fist', l = left || 'fist', two = (id) => BRAWL_ITEMS[id] && BRAWL_ITEMS[id].hands === 2;
+        const want = two(r) ? [r] : two(l) ? [l] : [r, l].sort();
+        const same = (h) => h.length === want.length && h.slice().sort().every((x, i) => x === want[i]);
+        for (const k of Object.values(BRAWL_KITS)) if (same(k.hands)) return k.id;
+        const id = want.join('+'), name = (x) => (BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x);
+        const main = want.slice().sort((a, b) => ((BRAWL_ITEMS[b] || {}).dmg || 0) - ((BRAWL_ITEMS[a] || {}).dmg || 0))[0];
+        BRAWL_KITS[id] = { id, hands: want, name: want.map(name).join(' и '), trait: 'набора нет в редакторе: удар и блок',
+            stances: [{ id: 'a1b1', label: 'Удар и блок', a: 1, b: 1, blows: [{ w: main }] }] };
+        return id;
     },
 
     kit(s) {
@@ -118,11 +122,32 @@ const Brawl = {
         return k.stances.find(x => x.id === id) || k.stances[0];
     },
 
+    // Is the stance ready (its rest is over)?
+    ready(s, id) {
+        return !(s.hero.cool && s.hero.cool[id] > 0);
+    },
+
+    // The stance asked for, or the first ready one when it rests.
+    readyStance(s, id) {
+        const st = this.stance(s, id);
+        return this.ready(s, st.id) ? st : this.kit(s).stances.find(x => this.ready(s, x.id)) || st;
+    },
+
+    // n adjacent zones around a clicked one: head..legs, centred on it, kept inside the body
+    // (3: head or arms -> head-arms-body; body or legs -> arms-body-legs; 2: the clicked one and
+    // the one below, legs -> body-legs).
+    spanFrom(zone, n) {
+        const k = Math.max(0, BRAWL_ZONES.indexOf(zone));
+        const start = Math.min(Math.max(0, k - Math.floor((n - 1) / 2)), BRAWL_ZONES.length - n);
+        return BRAWL_ZONES.slice(start, start + n);
+    },
+
     // The i-th blow of a stance: { w — item, dmg — base after the stance's multiplier (unrounded),
-    // crit — % chance, cleave — % through a guard }.
+    // crit — % chance, critMul — ×, cleave — % through a guard (the blow's own pierce, or the item's) }.
     blow(st, i) {
-        const p = this.params(), b = st.blows[Math.min(i, st.blows.length - 1)], it = BRAWL_ITEMS[b.w];
-        return { w: b.w, dmg: p[it.dmg] * (b.mul || 1), crit: b.crit || 0, cleave: it.cleave ? p[it.cleave] : 0 };
+        const b = st.blows[Math.min(i, st.blows.length - 1)], it = BRAWL_ITEMS[b.w] || {};
+        return { w: b.w, dmg: (it.dmg || 0) * (b.mul == null ? 1 : b.mul), crit: b.crit || 0, critMul: it.critMul || 2,
+            cleave: b.pierce != null ? b.pierce : it.cleave || 0 };
     },
 
     // % of a blow this enemy's zone takes (the Rotter's slimy belly — 50).
@@ -137,12 +162,19 @@ const Brawl = {
         return Math.round(x.dmg * this.zonePct(s, zone) / 100);
     },
 
-    // The hero's order made legal for the kit: { st, atk: [], block: [] } — zones unique, cut to the
-    // stance's counts. A plain { atk: 'head', block: 'body' } is the default stance.
+    // The hero's order made legal for the kit: { st, atk: [], block: [] } — a ready stance, zones
+    // unique, cut to the stance's counts; a sweep's zones adjacent (or rebuilt around the first).
+    // A plain { atk: 'head', block: 'body' } is the default stance.
     normalize(s, order) {
-        const st = this.stance(s, order.stance);
+        const st = this.readyStance(s, order.stance);
         const list = (v) => [...new Set((Array.isArray(v) ? v : [v]).filter(z => BRAWL_ZONES.includes(z)))];
-        return { st, atk: list(order.atk).slice(0, st.a), block: list(order.block).slice(0, st.b) };
+        let atk = list(order.atk).slice(0, st.a);
+        if (st.span && st.a) {
+            const idx = atk.map(z => BRAWL_ZONES.indexOf(z)).sort((x, y) => x - y);
+            const adjacent = idx.length === st.a && idx.every((x, i) => i === 0 || x === idx[i - 1] + 1);
+            atk = adjacent ? idx.map(x => BRAWL_ZONES[x]) : this.spanFrom(atk[0] || 'arms', st.a);
+        }
+        return { st, atk, block: list(order.block).slice(0, st.b) };
     },
 
     // Can this enemy's weapon reach the zone at all (a short goblin never reaches the head)?
@@ -236,21 +268,26 @@ const Brawl = {
     resolve(s, order) {
         if (s.phase !== 'choose') return [];
         const p = this.params(), h = s.hero, f = s.foe, e = BRAWL_ENEMIES[s.enemyId], pl = f.plan, ev = [];
-        const timeout = !order;
-        const o = order ? this.normalize(s, order) : null, st = o ? o.st : null;
+        // Sitting out an exchange (after «Всем весом»): no blow, no guard, whatever was ordered.
+        const skipped = h.skip > 0;
+        const timeout = !order && !skipped;
+        const o = skipped ? { st: null, atk: [], block: [] } : order ? this.normalize(s, order) : null, st = o ? o.st : null;
         const atk = o ? o.atk : [], heroGuard = o ? o.block : ['body'];
-        const guardQ = st && st.guard != null ? st.guard : 1;
-        if (timeout) { h.timeouts++; ev.push({ type: 'timeout', n: h.timeouts }); } else h.timeouts = 0;
+        const guardQ = st && st.guard != null ? st.guard / 100 : 1;
+        if (skipped) { h.skip--; h.timeouts = 0; ev.push({ type: 'skip' }); }
+        else if (timeout) { h.timeouts++; ev.push({ type: 'timeout', n: h.timeouts }); } else h.timeouts = 0;
         const foeGuard = pl.block;
 
         // Both orders on one snapshot. The hero's blows: into his guard — stopped (an axe cuts its
-        // share through), elsewhere — the blow times the zone's %, a knife may crit; all of them
-        // landed — the stance's bonus.
+        // share through; a sure crit cuts through crit-strong), elsewhere — the blow times the
+        // zone's %, a knife may crit (critAll: only when no blow was blocked); all of them landed —
+        // the stance's bonus.
+        const allIn = atk.length > 0 && atk.every(z => z !== foeGuard);
         const blows = atk.map((zone, i) => {
-            const b = this.blow(st, i), blocked = foeGuard === zone;
+            const b = this.blow(st, i), blocked = foeGuard === zone, sure = b.crit >= 100;
             let raw = b.dmg * this.zonePct(s, zone) / 100, crit = false;
-            if (blocked) raw *= b.cleave / 100;
-            else if (b.crit >= 100 || (b.crit > 0 && this.rand(s) * 100 < b.crit)) { crit = true; raw *= p.critPct / 100; }
+            if (blocked) raw *= (sure ? b.critMul : 1) * b.cleave / 100;
+            else if ((!st.critAll || allIn) && (sure || (b.crit > 0 && this.rand(s) * 100 < b.crit))) { crit = true; raw *= b.critMul; }
             return { zone, w: b.w, blocked, raw, crit, cleave: blocked && b.cleave > 0, bonus: false, dmg: 0 };
         });
         const all = !!(st && st.all && blows.length >= 2 && blows.every(x => !x.blocked));
@@ -285,10 +322,15 @@ const Brawl = {
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({
             round: s.round, timeout,
-            hero: { kit: h.kit, stance: st ? st.id : '', atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
+            hero: { kit: h.kit, stance: st ? st.id : '', skip: skipped, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, blows: foeBlows }
         });
+
+        // A stance's rest and the exchange the hero sits out after it.
+        for (const id of Object.keys(h.cool)) if (--h.cool[id] <= 0) delete h.cool[id];
+        if (st && st.rest) h.cool[st.id] = st.rest;
+        if (st && st.skip) h.skip = st.skip;
 
         // The outcome: a mutual knockout is a loss without reward in PvE (BB-01 §5.5 p.6).
         const heroDead = h.hp <= 0, foeDead = f.hp <= 0;

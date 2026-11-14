@@ -308,13 +308,14 @@ const stanceRow = (k) => [
   p('bSt' + k + 'Sel', 'bKitPanel', 'top-left', 8, ST_Y(k) - 3, 254, 52, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
   b('bSt' + k, 'bKitPanel', 'top-left', 12, ST_Y(k), 246, 46, 'Удар и блок', { fontSize: 13 }),
 ];
-// The inventory's item tiles: two columns; the frame behind — the item is in a hand.
-const INV_ITEMS = ['fist', 'sword', 'knife', 'axe', 'shield', 'sword2h', 'axe2h'];
-const itemTile = (id, k) => {
-  const x = 24 + (k % 2) * 228, y = 186 + Math.floor(k / 2) * 64;
+// The inventory's item tiles: twelve places in three columns, filled at run time from ItemsData.js
+// (the items that go into a hand); the frame behind — the item is in a hand.
+const INV_TILES = 12;
+const itemTile = (k) => {
+  const x = 24 + (k % 3) * 148, y = 186 + Math.floor(k / 3) * 60;
   return [
-    p('bInvI' + id + 'Use', 'bInvPanel', 'top-left', x - 4, y - 4, 222, 64, { fill: GOLD, border: '#f0dcb4', radius: 8, alpha: 0.95, visible: 0 }),
-    b('bInvI' + id, 'bInvPanel', 'top-left', x, y, 214, 56, id, { fontSize: 13 }),
+    p('bInvItem' + k + 'Use', 'bInvPanel', 'top-left', x - 4, y - 4, 148, 60, { fill: GOLD, border: '#f0dcb4', radius: 8, alpha: 0.95, visible: 0 }),
+    b('bInvItem' + k, 'bInvPanel', 'top-left', x, y, 140, 52, '', { fontSize: 12 }),
   ];
 };
 const handSlot = (H, x, label) => [
@@ -382,12 +383,13 @@ const brawl = [
   p('bInvShade', 'bInvDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.82 }),
   p('bInvPanel', 'bInvDim', 'middle-center', 0, 0, 960, 540, { alpha: 1 }),
   t('bInvTitle', 'bInvPanel', 'top-center', 0, 14, 'СНАРЯЖЕНИЕ', 22, { color: '#f0dcb4' }),
-  t('bInvHint', 'bInvPanel', 'top-center', 0, 46, 'Выберите руку, потом вещь. Двуручное занимает обе руки. Новое снаряжение — бой заново.', 12, { color: '#8a7c6a' }),
+  t('bInvHint', 'bInvPanel', 'top-center', 0, 46, 'Выберите руку, потом вещь. Двуручное занимает обе руки. Новое снаряжение — бой заново. Числа — в редакторе предметов (items.bat).', 12, { color: '#8a7c6a' }),
   t('bInvHandsHead', 'bInvPanel', 'top-left', 24, 72, 'РУКИ', 11, { color: '#8a7c6a' }),
   ...handSlot('R', 24, 'ПРАВАЯ РУКА'),
   ...handSlot('L', 252, 'ЛЕВАЯ РУКА'),
   t('bInvItemsHead', 'bInvPanel', 'top-left', 24, 166, 'ВЕЩИ', 11, { color: '#8a7c6a' }),
-  ...INV_ITEMS.flatMap(itemTile),
+  ...Array.from({ length: INV_TILES }, (_, k) => k).flatMap(itemTile),
+  t('bInvDesc', 'bInvPanel', 'top-left', 24, 430, '', 12, { color: '#bfae90' }),
   t('bInvKitHead', 'bInvPanel', 'top-left', 500, 72, 'ЧТО МОЖНО С ЭТИМ В РУКАХ', 11, { color: '#8a7c6a' }),
   t('bInvKitName', 'bInvPanel', 'top-left', 500, 90, 'Меч', 22, { color: '#f0dcb4' }),
   t('bInvKitTrait', 'bInvPanel', 'top-left', 500, 122, '', 13, { color: '#bfae90' }),

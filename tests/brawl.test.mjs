@@ -1,7 +1,8 @@
 // Brawl.js — the «Зоны» exchange rules (M19, BB-01, after PT-11: the four zones only). A blow into
 // the covered zone is stopped, any other lands minus the zone's armor, both at once; each enemy's
 // way to attack and defend; bots: standing still and random zones lose more than reading, and each
-// enemy has its own key. PT-12: the kits — stances, multipliers, crits, an axe through a guard.
+// enemy has its own key. PT-12: the kits — stances, multipliers, crits, an axe through a guard;
+// #50: weapons with a shield at half, crits only when all blows land, one knife, sweeps, a rest, a skipped turn.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { load, sim } from './brawl-bots.mjs';
@@ -115,25 +116,29 @@ const once = (Brawl, kit, ord, foe, enemy) => {
 };
 const dmgs = (x) => JSON.stringify(x.hero.blows.map(b => b.dmg));
 
-test('снаряжение: у любых двух рук есть набор, у стоек верные числа ударов и блоков, G перебирает все', () => {
+test('снаряжение: у любых двух рук есть набор, у стоек верные числа, G перебирает все; пары без набора — удар и блок', () => {
   const { Brawl, KITS, CYCLE } = load();
   const items = ['fist', 'sword', 'knife', 'axe', 'shield'];
   for (const r of items) for (const l of items) {
     if (r === 'shield' && l === 'shield') continue;
-    assert.ok(KITS[Brawl.kitKey(r, l)], r + ' + ' + l + ' → ' + Brawl.kitKey(r, l));
+    const key = Brawl.kitKey(r, l);
+    assert.ok(KITS[key] && KITS[key].stances.length >= 2, r + ' + ' + l + ' → ' + key);
   }
   assert.equal(Brawl.kitKey('shield', 'sword'), 'sword+shield');
   assert.equal(Brawl.kitKey('', ''), 'fist+fist');
   assert.equal(Brawl.kitKey('knife', 'axe2h'), 'axe2h');
-  assert.equal(new Set(CYCLE.map(([r, l]) => Brawl.kitKey(r, l))).size, Object.keys(KITS).length);
+  const n = Object.keys(KITS).length;
+  assert.equal(new Set(CYCLE.map(([r, l]) => Brawl.kitKey(r, l))).size, n);
   for (const [key, k] of Object.entries(KITS)) {
     assert.equal(new Set(k.stances.map(x => x.id)).size, k.stances.length, key);
     for (const st of k.stances) {
       assert.ok(st.a + st.b >= 1 && st.a <= 4 && st.b <= 2, key + ' ' + st.id);
       assert.ok(st.a === 0 || st.blows.length >= 1, key + ' ' + st.id);
-      assert.ok(st.guard == null || (st.guard > 0 && st.guard <= 1), key + ' ' + st.id);
+      assert.ok(st.guard == null || (st.guard > 0 && st.guard <= 100), key + ' ' + st.id);
     }
   }
+  const odd = Brawl.kitKey('shield', 'shield');
+  assert.deepEqual([odd, KITS[odd].stances.length, KITS[odd].stances[0].a, KITS[odd].stances[0].b], ['shield+shield', 1, 1, 1]);
 });
 
 test('меч: два удара по ½, два блока без штрафа; лишняя зона сверх стойки не бьёт', () => {
@@ -145,53 +150,74 @@ test('меч: два удара по ½, два блока без штрафа; 
   assert.equal(JSON.stringify([x.hero.atk, x.hero.dmg, x.foe.dmg]), JSON.stringify([['head'], 12, 10]));
 });
 
-test('меч и щит: удар и два полных блока; один блок — удар ×1,2', () => {
+test('оружие со щитом (#50): удар вполсилы и два блока; два удара вполсилы и блок', () => {
   const { Brawl } = load();
   const x = once(Brawl, 'sword+shield', { stance: 'a1b2', atk: 'arms', block: ['head', 'body'] }, order({ head: 10 }, 'legs'));
-  assert.deepEqual([x.hero.dmg, x.foe.dmg], [12, 0]);
-  assert.equal(once(Brawl, 'sword+shield', { stance: 'a1b1', atk: 'arms', block: 'legs' }, order({ head: 10 }, 'legs')).hero.dmg, 14);
+  assert.deepEqual([x.hero.dmg, x.foe.dmg], [6, 0]);
+  assert.equal(dmgs(once(Brawl, 'sword+shield', { stance: 'a2b1', atk: ['head', 'arms'], block: 'legs' }, order({ head: 10 }, 'legs'))), '[6,6]');
+  assert.equal(once(Brawl, 'axe+shield', { stance: 'a1b2', atk: 'legs', block: ['head', 'body'] }, order({}, 'legs')).hero.dmg, 2, 'топор вполсилы, сквозь блок 35%: 7 × 0,35');
 });
 
-test('кулаки: удар 4, блок держит половину; два удара по 6; два блока держат 80%', () => {
-  const { Brawl } = load();
-  const foe = order({ head: 10 }, 'legs');
-  const x = once(Brawl, 'fist+fist', { stance: 'a1b1', atk: 'arms', block: 'head' }, foe);
-  assert.deepEqual([x.hero.dmg, x.foe.dmg, x.foe.blows[0].blocked], [4, 5, true]);
-  assert.equal(dmgs(once(Brawl, 'fist+fist', { stance: 'a2', atk: ['head', 'arms'] }, foe)), '[6,6]');
-  assert.equal(once(Brawl, 'fist+fist', { stance: 'b2', block: ['head', 'arms'] }, foe).foe.dmg, 2);
-});
-
-test('два меча: оба удара прошли — ×1,2 каждому; один в блок — без бонуса', () => {
-  const { Brawl } = load();
-  const both = once(Brawl, 'sword+sword', { stance: 'a2', atk: ['head', 'arms'] }, order({ body: 10 }, 'legs'));
-  assert.equal(dmgs(both), '[14,14]');
-  assert.ok(both.hero.all);
-  assert.equal(dmgs(once(Brawl, 'sword+sword', { stance: 'a2', atk: ['head', 'legs'] }, order({ body: 10 }, 'legs'))), '[12,0]');
-});
-
-test('ножи: один удар — всегда крит ×2; четыре — без крита; два — крит примерно в половине; один нож слабее', () => {
+test('два ножа (#50): крит только если ни один удар не ушёл в блок; один удар — всегда крит; четыре — без крита', () => {
   const { Brawl } = load();
   const open = { act: 'strike', strikes: [], block: '' };
   const one = once(Brawl, 'knife+knife', { stance: 'a1b1', atk: 'head', block: 'body' }, open);
   assert.deepEqual([one.hero.dmg, one.hero.blows[0].crit], [10, true]);
-  const four = once(Brawl, 'knife+knife', { stance: 'a4', atk: ['head', 'arms', 'body', 'legs'] }, order({}, 'body'));
-  assert.equal(dmgs(four), '[5,5,0,5]');
-  assert.equal(dmgs(once(Brawl, 'knife+fist', { stance: 'a4', atk: ['head', 'arms', 'body', 'legs'] }, order({}, 'body'))), '[4,4,0,4]');
-  let crits = 0;
+  assert.equal(dmgs(once(Brawl, 'knife+knife', { stance: 'a4', atk: ['head', 'arms', 'body', 'legs'] }, order({}, 'body'))), '[5,5,0,5]');
+  let both = 0, half = 0;
   for (let seed = 1; seed <= 300; seed++) {
-    const s = Brawl.start('marauder', { seed, kit: 'knife+knife', script: [open] });
+    const s = Brawl.start('marauder', { seed, kit: 'knife+knife', script: [open, order({}, 'legs')] });
     Brawl.resolve(s, { stance: 'a2b1', atk: ['head', 'arms'], block: 'body' });
-    crits += s.history[0].hero.blows.filter(b => b.crit).length;
+    both += s.history[0].hero.blows.filter(b => b.crit).length;
+    Brawl.resolve(s, { stance: 'a2b1', atk: ['head', 'legs'], block: 'body' });
+    half += s.history[1].hero.blows.filter(b => b.crit).length;
   }
-  assert.ok(crits / 600 > 0.42 && crits / 600 < 0.58, 'крит ' + crits + ' из 600');
+  assert.ok(both / 600 > 0.42 && both / 600 < 0.58, 'оба прошли — крит ' + both + ' из 600');
+  assert.equal(half, 0, 'один ушёл в блок — крита нет');
 });
 
-test('топор рубит сквозь блок 35% и сам держит 75%; двуручный «всем весом» ×1,3, сквозь блок 50%', () => {
+test('один нож (#50): три удара по трети без блока; два — крит, если оба прошли, блок 75%; один — всегда крит и сквозь блок 30%', () => {
+  const { Brawl, KITS } = load();
+  assert.equal(KITS['knife+fist'].stances.map(x => x.a + '+' + x.b).sort().join(' '), '1+1 2+1 3+0');
+  const open = { act: 'strike', strikes: [], block: '' };
+  const three = once(Brawl, 'knife+fist', { stance: 'a3', atk: ['head', 'arms', 'body'], block: 'legs' }, open);
+  assert.deepEqual([dmgs(three), three.hero.block.length, three.hero.blows.some(b => b.crit)], ['[2,2,2]', 0, false]);
+  const cut1 = once(Brawl, 'knife+fist', { stance: 'a1b1', atk: 'legs', block: 'head' }, order({ head: 10 }, 'legs'));
+  assert.deepEqual([cut1.hero.dmg, cut1.hero.blows[0].cleave, cut1.foe.dmg], [3, true, 3], 'крит 10 × 30% сквозь блок; блок 75%: 10 → 3');
+  assert.equal(once(Brawl, 'knife+fist', { stance: 'a1b1', atk: 'head', block: 'body' }, open).hero.dmg, 10);
+});
+
+test('двуручный меч (#50): удар 15 и блок; размах по трём соседним зонам по 5 — через ход', () => {
   const { Brawl } = load();
-  const x = once(Brawl, 'axe+fist', { stance: 'a1b1', atk: 'legs', block: 'head' }, order({ head: 10 }, 'legs'));
-  assert.deepEqual([x.hero.dmg, x.hero.blows[0].cleave, x.foe.dmg], [5, true, 3]);
-  assert.equal(once(Brawl, 'axe2h', { stance: 'a1', atk: 'head' }, order({}, 'legs')).hero.dmg, 29);
-  assert.equal(once(Brawl, 'axe2h', { stance: 'a1', atk: 'legs' }, order({}, 'legs')).hero.dmg, 14);
+  assert.deepEqual([Brawl.spanFrom('head', 3), Brawl.spanFrom('arms', 3), Brawl.spanFrom('body', 3), Brawl.spanFrom('legs', 3)].map(x => x.join(' ')),
+    ['head arms body', 'head arms body', 'arms body legs', 'arms body legs']);
+  assert.deepEqual(['head', 'arms', 'body', 'legs'].map(z => Brawl.spanFrom(z, 2).join(' ')), ['head arms', 'arms body', 'body legs', 'body legs']);
+  const open = { act: 'strike', strikes: [], block: '' };
+  assert.equal(once(Brawl, 'sword2h', { stance: 'a1b1', atk: 'head', block: 'body' }, open).hero.dmg, 15);
+  const s = Brawl.start('marauder', { seed: 2, kit: 'sword2h', script: [open, open, open] });
+  Brawl.resolve(s, { stance: 'sweep', atk: ['legs'], block: 'head' });
+  assert.equal(JSON.stringify([s.history[0].hero.atk, s.history[0].hero.blows.map(b => b.dmg)]), JSON.stringify([['arms', 'body', 'legs'], [5, 5, 5]]));
+  assert.equal(Brawl.ready(s, 'sweep'), false, 'следующий размен — размах отдыхает');
+  Brawl.resolve(s, { stance: 'sweep', atk: ['legs'], block: 'head' });
+  assert.equal(s.history[1].hero.stance, 'a1b1', 'просил размах — получил обычный удар');
+  assert.equal(Brawl.ready(s, 'sweep'), true, 'через ход размах снова готов');
+  Brawl.resolve(s, { stance: 'sweep', atk: ['head'], block: 'head' });
+  assert.equal(s.history[2].hero.stance, 'sweep');
+});
+
+test('двуручный топор (#50): две соседние зоны по 9, блок врага не пробивает; «Всем весом» по 10, сквозь блок 30%, потом пропуск хода', () => {
+  const { Brawl } = load();
+  const x = once(Brawl, 'axe2h', { stance: 'a2b1', atk: ['arms'], block: 'head' }, order({}, 'body'));
+  assert.equal(JSON.stringify([x.hero.atk, x.hero.blows.map(b => b.dmg)]), JSON.stringify([['arms', 'body'], [9, 0]]));
+  const s = Brawl.start('marauder', { seed: 2, kit: 'axe2h', script: [order({}, 'legs'), order({ head: 10 }, 'arms'), order({ head: 10 }, 'arms')] });
+  Brawl.resolve(s, { stance: 'heavy', atk: ['body'], block: 'head' });
+  assert.equal(JSON.stringify(s.history[0].hero.blows.map(b => b.zone + ':' + b.dmg)), JSON.stringify(['body:10', 'legs:3']));
+  assert.equal(s.hero.skip, 1);
+  Brawl.resolve(s, { stance: 'a2b1', atk: ['head'], block: 'head' });
+  const h = s.history[1];
+  assert.deepEqual([h.hero.skip, h.hero.atk.length, h.hero.block.length, h.foe.dmg], [true, 0, 0, 10], 'пропуск: ни удара, ни блока — его удар в голову прошёл');
+  Brawl.resolve(s, { stance: 'a2b1', atk: ['head'], block: 'head' });
+  assert.deepEqual([s.history[2].hero.skip, s.history[2].foe.dmg, s.history[2].hero.atk.length], [false, 0, 2], 'дальше — снова в бою');
 });
 
 test('Гнилец: брюхо берёт половину любого удара; Мародёр закрывает одну из зон прошлых ударов', () => {

@@ -210,16 +210,7 @@ const BRAWL_WINDOW_SEC = 0;             // s: the decision window; 0 — no time
 const BRAWL_REVEAL_SEC = 1.4;           // s: the exchange plays out before the next choice (a click skips)
 const BRAWL_URGENT_SEC = 3;             // s: with the timer on — its last seconds turn red and tick
 const BRAWL_HERO_HP = 100;              // hero HP (does not grow: no levels)
-const BRAWL_WEAPON_DMG = 12;            // one-handed sword: a blow that is not blocked
-const BRAWL_FIST_DMG = 4;               // a fist: a third of the sword (PT-12); the fists' two blows are ×1.5 each
-const BRAWL_KNIFE_DMG = 5;              // a knife: weak blows, up to four an exchange; a crit doubles one
-const BRAWL_AXE_DMG = 14;               // a one-handed axe
-const BRAWL_BASH_DMG = 4;               // a shove with the shield (the shield without a weapon)
-const BRAWL_SWORD2H_DMG = 18;           // a two-handed sword
-const BRAWL_AXE2H_DMG = 22;             // a two-handed axe
-const BRAWL_CRIT_PCT = 200;             // %: a knife's crit — the blow's damage times this
-const BRAWL_AXE_CLEAVE_PCT = 35;        // %: an axe blow into his guard still cuts through this much
-const BRAWL_AXE2H_CLEAVE_PCT = 50;      // %: the same for the two-handed axe
+// The hero's weapons, stances and their numbers — js/ItemsData.js (the items editor, items.bat).
 const BRAWL_ROUND_LIMIT = 24;           // exchanges: then the fight ends in a retreat without reward
 const BRAWL_GOBLIN_HP = 40;             // goblin raider
 const BRAWL_GOBLIN_KNIFE = 7;           // each of his two knives (two different zones; short — never the head)

@@ -1,0 +1,171 @@
+// items-format.mjs — the item database's shape, checks and file format (js/ItemsData.js). Pure:
+// no Node imports, so the items editor page (_utils/items) and the server's save
+// (save-items.mjs) and the tests share it.
+//
+// ITEM_DB = { categories, items, kits }:
+//   category — { id, name, desc, fields: [item field keys shown for its items] }
+//   item     — { id, name, category, desc, ...fields } (FIELDS below: hands, dmg, critMul,
+//              cleave, short, count, price, weight; unknown keys are kept as they are)
+//   kit      — { id, hands: [item, item] | [two-handed item], name, trait, stances: [...] }
+//   stance   — { id, label, a, b, span, blows: [{ w, mul, crit, pierce }], guard, all, critAll,
+//              rest, skip } (STANCE_FIELDS below)
+
+/** Item fields the editor knows: key → label, kind, range, hint. A category picks which it shows. */
+export const FIELDS = {
+    hands: { label: 'Руки', kind: 'select', options: [[0, 'не берётся в руку'], [1, 'одна рука'], [2, 'обе руки']], def: 0, hint: 'в чём держат: 1 — одноручное (или щит), 2 — двуручное; 0 — не оружие' },
+    dmg: { label: 'Урон', kind: 'number', min: 0, max: 99, step: 1, def: 0, hint: 'базовый урон одного удара; стойка умножает его' },
+    critMul: { label: 'Крит ×', kind: 'number', min: 1, max: 5, step: 0.1, def: 2, hint: 'во сколько раз крит сильнее обычного удара (шанс — на стойке)' },
+    cleave: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'сколько удара проходит, если враг закрыл эту зону (топор)' },
+    short: { label: 'Короткое имя', kind: 'text', def: '', hint: 'как удар называется на кнопке стойки: «меч 12»' },
+    count: { label: 'В инвентаре, шт.', kind: 'number', min: 0, max: 9, step: 1, def: 1, hint: 'сколько штук лежит в инвентаре гима' },
+    price: { label: 'Цена', kind: 'number', min: 0, max: 99999, step: 1, def: 0, hint: 'цена в монетах (пока нигде не используется)' },
+    weight: { label: 'Вес', kind: 'number', min: 0, max: 999, step: 0.1, def: 0, hint: 'вес (пока нигде не используется)' }
+};
+
+/** Stance fields: key → label, kind, range, default (a default is not written to the file). */
+export const STANCE_FIELDS = {
+    a: { label: 'Ударов', kind: 'number', min: 0, max: 4, step: 1, def: 1, hint: 'сколько зон бить (разных)' },
+    b: { label: 'Блоков', kind: 'number', min: 0, max: 2, step: 1, def: 1, hint: 'сколько зон закрыть' },
+    span: { label: 'Смежные зоны', kind: 'check', def: 0, hint: 'удары идут в соседние зоны подряд (размах): игрок выбирает одну зону, остальные рядом' },
+    guard: { label: 'Блок держит, %', kind: 'number', min: 0, max: 100, step: 5, def: 100, hint: 'сколько удара врага останавливает закрытая зона' },
+    all: { label: 'Все прошли ×', kind: 'number', min: 0, max: 3, step: 0.1, def: 0, hint: 'множитель каждому удару, если ни один не ушёл в блок; 0 — нет' },
+    critAll: { label: 'Крит, только если все прошли', kind: 'check', def: 0, hint: 'шанс крита работает, только когда ни один удар не попал в блок' },
+    rest: { label: 'Перезарядка, ходов', kind: 'number', min: 0, max: 5, step: 1, def: 0, hint: 'после стойки она недоступна столько разменов («через ход» — 1)' },
+    skip: { label: 'Пропуск хода после', kind: 'number', min: 0, max: 3, step: 1, def: 0, hint: 'после стойки герой пропускает столько разменов: ни удара, ни блока' }
+};
+
+/** Blow fields: the item that strikes, its multiplier, crit chance, share through a guard. */
+export const BLOW_FIELDS = {
+    mul: { label: '×', kind: 'number', min: 0, max: 5, step: 0.05, def: 1, hint: 'множитель урона предмета' },
+    crit: { label: 'Крит, %', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'шанс крита при попадании; 100 — всегда (и сквозь блок)' },
+    pierce: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: null, hint: 'пусто — как у предмета' }
+};
+
+export const ITEMS_HEADER = `// ItemsData.js — the item database: categories, items (weapons, shields, valuables, ingredients,
+// materials…) and the hand kits with their stances for the «Зоны» exchange (M19, BrawlData.js).
+// Written by the items editor (items.bat -> /_utils/items/): edit it there — this file is
+// rewritten whole on save, a backup goes to _utils/.backups/. Numbers: dmg — a blow's damage,
+// mul — a stance's multiplier, crit / pierce / guard / cleave — percent.
+`;
+
+const ID = /^[a-z][a-z0-9_]*$/;
+const KIT_ID = /^[a-z][a-z0-9_+]*$/;
+const CTRL = /[\u0000-\u001f\u007f`\\]/;
+const num = (v) => typeof v === 'number' && isFinite(v);
+const text = (v, max) => typeof v === 'string' && v.length <= max && !CTRL.test(v);
+
+// A problem found: { ok: false, code, error, where } — `where` names the record for the editor.
+const bad = (where, error) => ({ ok: false, code: 'bad_items', error, where });
+
+/** Checks the database; { ok: true } or the first problem. */
+export function validateItems(db) {
+    if (!db || !Array.isArray(db.categories) || !Array.isArray(db.items) || !Array.isArray(db.kits)) return bad('', 'нет списков categories / items / kits');
+    const cats = new Set(), items = new Map(), kits = new Set();
+    for (const c of db.categories) {
+        const w = 'категория ' + (c && c.id);
+        if (!c || !ID.test(c.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
+        if (cats.has(c.id)) return bad(w, 'идентификатор повторяется');
+        if (!text(c.name, 60) || !c.name.trim()) return bad(w, 'нет названия');
+        if (c.desc != null && !text(c.desc, 400)) return bad(w, 'описание слишком длинное или с запретными символами');
+        if (!Array.isArray(c.fields) || c.fields.some(f => !FIELDS[f])) return bad(w, 'неизвестное поле');
+        cats.add(c.id);
+    }
+    for (const it of db.items) {
+        const w = 'предмет ' + (it && it.id);
+        if (!it || !ID.test(it.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
+        if (items.has(it.id)) return bad(w, 'идентификатор повторяется');
+        if (!text(it.name, 60) || !it.name.trim()) return bad(w, 'нет названия');
+        if (!cats.has(it.category)) return bad(w, 'нет такой категории: ' + it.category);
+        if (it.desc != null && !text(it.desc, 400)) return bad(w, 'описание слишком длинное или с запретными символами');
+        for (const [k, f] of Object.entries(FIELDS)) {
+            if (it[k] == null) continue;
+            if (f.kind === 'text' && !text(it[k], 40)) return bad(w, f.label + ': текст до 40 знаков');
+            if (f.kind === 'number' && (!num(it[k]) || it[k] < f.min || it[k] > f.max)) return bad(w, f.label + ': число от ' + f.min + ' до ' + f.max);
+            if (f.kind === 'select' && !f.options.some(([v]) => v === it[k])) return bad(w, f.label + ': нет такого значения');
+        }
+        items.set(it.id, it);
+    }
+    const hold = (id) => items.has(id) && (items.get(id).hands || 0) > 0;
+    for (const k of db.kits) {
+        const w = 'набор ' + (k && k.id);
+        if (!k || !KIT_ID.test(k.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ и +');
+        if (kits.has(k.id)) return bad(w, 'идентификатор повторяется');
+        if (!text(k.name, 60) || !k.name.trim()) return bad(w, 'нет названия');
+        if (k.trait != null && !text(k.trait, 200)) return bad(w, 'черта слишком длинная или с запретными символами');
+        if (!Array.isArray(k.hands) || k.hands.length < 1 || k.hands.length > 2 || !k.hands.every(hold)) return bad(w, 'руки — один двуручный или два предмета, которые берутся в руку');
+        const two = k.hands.length === 1;
+        if (two !== (items.get(k.hands[0]).hands === 2) || (!two && k.hands.some(h => items.get(h).hands === 2))) return bad(w, 'двуручный предмет — один в наборе, одноручных — два');
+        if (!Array.isArray(k.stances) || !k.stances.length || k.stances.length > 4) return bad(w, 'стоек от 1 до 4');
+        const ids = new Set();
+        for (const st of k.stances) {
+            const ws = w + ', стойка ' + (st && st.id);
+            if (!st || !ID.test(st.id || '')) return bad(ws, 'идентификатор стойки — латиница, цифры, _');
+            if (ids.has(st.id)) return bad(ws, 'идентификатор стойки повторяется');
+            ids.add(st.id);
+            if (!text(st.label, 40) || !st.label.trim()) return bad(ws, 'нет надписи на кнопке');
+            for (const [key, f] of Object.entries(STANCE_FIELDS)) {
+                const v = st[key];
+                if (v == null) continue;
+                if (f.kind === 'check' ? !(v === true || v === false || v === 0 || v === 1) : (!num(v) || v < f.min || v > f.max)) return bad(ws, f.label + ': ' + (f.kind === 'check' ? 'да или нет' : 'от ' + f.min + ' до ' + f.max));
+            }
+            const a = st.a == null ? 1 : st.a, b = st.b == null ? 1 : st.b;
+            if (a + b < 1) return bad(ws, 'нужен хотя бы удар или блок');
+            if (st.span && a < 2) return bad(ws, 'смежные зоны — от двух ударов');
+            if (!Array.isArray(st.blows) || (a > 0 && !st.blows.length)) return bad(ws, 'у стойки с ударами нужен хотя бы один удар в списке');
+            for (const bl of st.blows) {
+                if (!bl || !k.hands.includes(bl.w)) return bad(ws, 'удар — предметом из рук набора');
+                for (const [key, f] of Object.entries(BLOW_FIELDS)) {
+                    const v = bl[key];
+                    if (v == null) continue;
+                    if (!num(v) || v < f.min || v > f.max) return bad(ws, 'удар ' + f.label + ': от ' + f.min + ' до ' + f.max);
+                }
+            }
+        }
+        kits.add(k.id);
+    }
+    return { ok: true };
+}
+
+// One record as a line of JSON with the keys in a fixed order (known first, then the rest);
+// defaults and empty values are dropped, so the file stays short and diffs stay small.
+function line(obj, order, defaults) {
+    const out = {};
+    const keys = [...order.filter(k => k in obj), ...Object.keys(obj).filter(k => !order.includes(k)).sort()];
+    for (const k of keys) {
+        const v = obj[k];
+        if (v === undefined || v === null || v === '') continue;
+        if (defaults && k in defaults && defaults[k] === v) continue;
+        out[k] = v;
+    }
+    return JSON.stringify(out);
+}
+
+// a and b are always written (a stance reads at a glance); the rest — only when not the default.
+const stanceDefaults = Object.fromEntries(Object.entries(STANCE_FIELDS).filter(([k]) => k !== 'a' && k !== 'b').map(([k, f]) => [k, f.def]));
+const blowDefaults = { mul: 1, crit: 0 };
+
+// A blow inside a stance line: { w, mul, crit, pierce } without defaults.
+const blowObj = (bl) => JSON.parse(line(bl, ['w', 'mul', 'crit', 'pierce'], blowDefaults));
+
+/** The whole ItemsData.js text for a database (validated first by the caller). */
+export function formatItems(db) {
+    const ind = '    ';
+    const out = [ITEMS_HEADER, '/** @type {any} */', 'const ITEM_DB = {', ind + 'categories: ['];
+    db.categories.forEach((c, i) => out.push(ind + ind + line(c, ['id', 'name', 'desc', 'fields']) + (i < db.categories.length - 1 ? ',' : '')));
+    out.push(ind + '],', ind + 'items: [');
+    db.items.forEach((it, i) => out.push(ind + ind + line(it, ['id', 'name', 'category', 'desc', ...Object.keys(FIELDS)]) + (i < db.items.length - 1 ? ',' : '')));
+    out.push(ind + '],', ind + 'kits: [');
+    db.kits.forEach((k, i) => {
+        const head = line({ id: k.id, hands: k.hands, name: k.name, trait: k.trait }, ['id', 'hands', 'name', 'trait']);
+        out.push(ind + ind + head.slice(0, -1) + ', "stances": [');
+        k.stances.forEach((st, j) => {
+            const s = Object.assign({}, st, { blows: (st.blows || []).map(blowObj) });
+            if (s.span) s.span = 1;
+            if (s.critAll) s.critAll = 1;
+            out.push(ind + ind + ind + line(s, ['id', 'label', 'a', 'b', 'span', 'blows', ...Object.keys(STANCE_FIELDS)], Object.assign({ blows: undefined }, stanceDefaults)) + (j < k.stances.length - 1 ? ',' : ''));
+        });
+        out.push(ind + ind + ']}' + (i < db.kits.length - 1 ? ',' : ''));
+    });
+    out.push(ind + ']', '};', '');
+    return out.join('\n');
+}
