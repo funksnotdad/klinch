@@ -43,7 +43,7 @@ class HeroWindow {
     // --- Open and close ------------------------------------------------------------------------
 
     open(tab) {
-        if (!this.game.canOpenWindow()) return;
+        if (!this.game.canOpenWindow() || this.game.inMenu) return;
         this.isOpen = true;
         this.tab = tab || this.tab;
         this.game.onWindow(true);

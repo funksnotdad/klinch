@@ -5,6 +5,12 @@
 // shown before the return). No saves yet (M08): a page reload starts a fresh profile. The hero
 // window and the journal (HeroWindow, M20/M21) open over the town or the Vault, never over a fight,
 // a talk or a report. ?scene=hero — the gym of M20: the town with a bag full of the base weapons.
+// M08 (#64): the game saves itself — on every entry to the town, after every deed there and at the
+// start of a descent (Store, one key); a reload in the middle of a sortie wakes the hero in the town
+// with what he took down. A start menu: «Продолжить» / «Новая игра» (the gym neither saves nor loads).
+
+/** The save's key in Store (M08). */
+const KLINCH_SAVE_KEY = 'klinch.save.v1';
 
 /** Small helpers of the game's texts. */
 const Klinch = {
@@ -30,13 +36,83 @@ class KlinchGame {
         /** @type {(() => void) | null} */
         this.afterReport = null;
         this.greeted = false;              // the first talk with Ждан has opened (#58)
-        if (o.gym === 'hero') this.gymHero();
+        this.gym = o.gym === 'hero';
+        this.inMenu = !this.gym;           // the start menu holds the town until a choice (M08)
+        this.newConfirm = false;
+        if (this.gym) this.gymHero();
         this.bindUI();
         this.heroWin = new HeroWindow(this);
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         this.toHub();
         this.ready = this.dungeon.ready;
-        if (o.gym === 'hero') this.heroWin.open('hero');
+        if (this.gym) this.heroWin.open('hero');
+        else this.showMenu();
+    }
+
+    // --- Saves (M08, #64) ---------------------------------------------------------------------
+
+    // where: 'town' | 'sortie' (written at the start of a descent: a reload mid-sortie returns to it).
+    save(where) {
+        if (this.gym || this.inMenu) return;
+        Store.set(KLINCH_SAVE_KEY, JSON.stringify({ v: 1, at: where || 'town', when: Date.now(), profile: this.profile }));
+    }
+
+    static loadSave() {
+        const d = Store.getJSON(KLINCH_SAVE_KEY);
+        return d && d.v === 1 && d.profile ? d : null;
+    }
+
+    // A saved profile over a fresh one: fields added since the save get their defaults.
+    static profileFrom(saved) {
+        const p = Object.assign(Sortie.newProfile(), saved);
+        if (!p.stash || !Array.isArray(p.stash.pages)) p.stash = Sortie.newStash();
+        const slots = Inventory.params().belt;
+        if (!Array.isArray(p.belt)) p.belt = new Array(slots).fill('');
+        while (p.belt.length < slots) p.belt.push('');
+        return p;
+    }
+
+    // --- The start menu -------------------------------------------------------------------------
+
+    showMenu() {
+        const d = KlinchGame.loadSave();
+        this.inMenu = true;
+        this.newConfirm = false;
+        this.show('hubHud', false);
+        this.show('menuDim', true);
+        this.show('menuContinue', !!d);
+        if (d) {
+            const p = KlinchGame.profileFrom(d.profile);
+            this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt + ' · смертей ' + p.deaths
+                + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.' : ''));
+        } else this.text('menuInfo', 'Сохранения нет. Игра записывает себя сама: в Кромке и на каждом спуске.');
+        this.text('menuNew', 'Новая игра');
+    }
+
+    menuContinue() {
+        const d = KlinchGame.loadSave();
+        if (!d) return;
+        this.profile = KlinchGame.profileFrom(d.profile);
+        this.greeted = true;
+        this.closeMenu(d.at === 'sortie' ? 'Вылазка прервана: вы в Кромке, с тем, что брали вниз.' : '');
+    }
+
+    menuNew() {
+        if (KlinchGame.loadSave() && !this.newConfirm) {
+            this.newConfirm = true;
+            this.text('menuNew', 'Точно? Сохранение будет стёрто');
+            return;
+        }
+        Store.remove(KLINCH_SAVE_KEY);
+        this.profile = Sortie.newProfile();
+        this.greeted = false;
+        this.closeMenu('');
+    }
+
+    closeMenu(line) {
+        this.inMenu = false;
+        this.show('menuDim', false);
+        this.toHub(line);
     }
 
     // The M20 gym: Ждан met, the shovel in the hands, the base weapons, a pouch and a draught in the
@@ -87,13 +163,17 @@ class KlinchGame {
     toHub(line) {
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         const app = this.build(LEVEL_HUB);
+        this.sortie = null;
         this.scene = new HubScene(app, this);
         if (line) this.scene.seal(line);
         else this.scene.seal(HUB_LINES.sealHub);
+        if (this.inMenu) this.show('hubHud', false);
+        this.save('town');
     }
 
     descend() {
         this.show('hubHud', false);
+        this.save('sortie');
         this.sortie = Sortie.begin(this.profile);
         const level = this.profile.layout === 'A' ? LEVEL_EXPLORE : LEVEL_LAYOUT_B;
         const app = this.build(level);
@@ -120,6 +200,7 @@ class KlinchGame {
         this.saveMap(sc.s);
         sc.locked = true;
         const r = Sortie.settle(this.profile, this.sortie);
+        this.save('town');                  // the outcome is written before the report (a reload keeps it)
         const p = this.profile;
         this.report('Вы вышли живым', [
             'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
@@ -133,6 +214,7 @@ class KlinchGame {
     onDeath(room, bs) {
         const carried = Sortie.carried(this.profile);
         const d = Sortie.die(this.profile, this.sortie);
+        this.save('town');                  // a death is final: a reload under the report does not undo it
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'marauder' ? 'Мародёр' : e.name) : 'враг';
         this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
@@ -154,6 +236,12 @@ class KlinchGame {
     }
 
     bindUI() {
+        const m = (id, fn) => { const b = UI.get(id); if (b) b.onClick(fn); };
+        m('menuContinue', () => this.menuContinue());
+        m('menuNew', () => this.menuNew());
+        window.addEventListener('keydown', (ev) => {
+            if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave()) this.menuContinue(); else this.menuNew(); }
+        });
         const e = UI.get('reportBtn');
         if (e) e.onClick(() => {
             this.show('reportDim', false);

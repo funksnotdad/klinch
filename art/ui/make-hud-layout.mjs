@@ -235,6 +235,20 @@ const talk = [
   t('talkHint', 'talkBox', 'bottom-right', 16, 8, '', 11, { color: '#8a7c6a' }),
 ];
 
+// The start menu (M08, #64): over the town at launch — continue the save or begin anew.
+const menu = [
+  p('menuDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('menuShade', 'menuDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72 }),
+  b('menuBlock', 'menuDim', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
+  p('menuPanel', 'menuDim', 'middle-center', 0, 0, 580, 380, { alpha: 0.97 }),
+  t('menuTitle', 'menuPanel', 'top-center', 0, 30, 'Клинч Подземелья', 40, { color: '#e0a35a' }),
+  t('menuSub', 'menuPanel', 'top-center', 0, 88, 'Кромка. Сорок один житель и спуск в Хранилище.', 14, { color: '#8a7c6a' }),
+  t('menuInfo', 'menuPanel', 'top-center', 0, 128, '', 14, { color: '#d8c8a8' }),
+  b('menuContinue', 'menuPanel', 'bottom-center', 0, 132, 340, 56, 'Продолжить · Enter', { fontSize: 19, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  b('menuNew', 'menuPanel', 'bottom-center', 0, 70, 340, 46, 'Новая игра', { fontSize: 16 }),
+  t('menuNote', 'menuPanel', 'bottom-center', 0, 24, 'Игра записывает себя сама — в Кромке и на каждом спуске', 11, { color: '#8a7c6a' }),
+];
+
 // Reports over everything: a live exit's settlement or a death's consequences (GDD §9.3).
 const report = [
   p('reportDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
@@ -534,7 +548,7 @@ const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'bot
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud')];
+  scene('gameHud', 1), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

@@ -38,7 +38,7 @@ class HubScene {
         this.bindUI();
         this.refresh();
         // The game starts with Ждан (#58): the first talk opens once, by itself.
-        if (!game.greeted) { game.greeted = true; if (!this.profile.met.zhdan) this.talkTo('zhdan'); }
+        if (!game.greeted && !game.inMenu) { game.greeted = true; if (!this.profile.met.zhdan) this.talkTo('zhdan'); }
     }
 
     // Greybox of the square: the forge, the cart, the stair to the Crypt, facades with warm windows.
@@ -190,6 +190,7 @@ class HubScene {
     seal(line) { this.text('hubSeal', line ? 'Печать: ' + line : ''); }
 
     refresh() {
+        this.game.save('town');             // M08: every deed in the town is written
         const p = this.profile, sp = Sortie.params();
         this.text('hubSub', 'Луна ' + Klinch.roman(p.moon) + ' · 41 житель · ' + (p.forgeLit ? 'горн горит' : 'ночь'));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
