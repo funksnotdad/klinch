@@ -170,22 +170,22 @@ claude/           для Claude Code, едет пользователям (в б
 слышимости — шар), панорама — по стороне экрана.
 
 
-# Клинч Подземелья — project rules (studioigor)
+# Клинч Подземелья — project rules (gemdeff)
 
-The game "Клинч Подземелья" is built with the studioigor pipeline. The agent leads the user step by step
+The game "Клинч Подземелья" is built with the gemdeff pipeline. The agent leads the user step by step
 from idea to release; the user decides taste and direction and plays often. Run the
-pipeline work through the studioigor skill (`C:\Users\lawcr\.claude\skills\studioigor/SKILL.md`, phase rules in
-`C:\Users\lawcr\.claude\skills\studioigor/references/`).
+pipeline work through the gemdeff skill (`C:\Users\lawcr\.claude\skills\gemdeff/SKILL.md`, phase rules in
+`C:\Users\lawcr\.claude\skills\gemdeff/references/`).
 
 ## Start of every session
-1. `python3 C:\Users\lawcr\.claude\skills\studioigor/scripts/studio.py status` — shows the phase, open gates, what's
+1. `python3 C:\Users\lawcr\.claude\skills\gemdeff/scripts/studio.py status` — shows the phase, open gates, what's
    next, learned items for this phase (accepted improvements and user preferences) and
    warnings. Do what it says.
-2. Read `.studioigor/STATE.md`: "Now", open questions, session log.
-3. What is recorded in `.studioigor/` (especially DECISIONS.md) is already decided: do not
+2. Read `.gemdeff/STATE.md`: "Now", open questions, session log.
+3. What is recorded in `.gemdeff/` (especially DECISIONS.md) is already decided: do not
    ask again and do not rebuild it. Trust the disk more than context memory.
 4. `status` says "AUTOPILOT ACTIVE" and you are not an autopilot tick — do not edit the
-   project: independent development is running. To intervene — `C:\Users\lawcr\.claude\skills\studioigor/scripts/autopilot.py stop`.
+   project: independent development is running. To intervene — `C:\Users\lawcr\.claude\skills\gemdeff/scripts/autopilot.py stop`.
 
 If you are a subagent with a task from the lead — do not run `status`: it ticks gates and
 changes files. Work on the task and return the contract from your role.
@@ -208,47 +208,47 @@ changes files. Work on the task and return the contract from your role.
 - Record the decision: `studio.py decide "…" --by user|agent --why "…"`. The user
   stepped away (`/loop`) — don't ask, decide yourself `--by agent`. Autopilot (independent
   development) — taste decisions `--by proxy`, user gates `tick "…" --proxy`, rules in
-  `C:\Users\lawcr\.claude\skills\studioigor/references/autopilot.md`.
+  `C:\Users\lawcr\.claude\skills\gemdeff/references/autopilot.md`.
 - "Always do it this way" / "I don't like X" — right away
-  `python3 C:\Users\lawcr\.claude\skills\studioigor/scripts/learn.py prefer "…"`: it stays in this game
-  (`.studioigor/PREFERENCES.md`). `--global` only for a rule about how to work with the user
+  `python3 C:\Users\lawcr\.claude\skills\gemdeff/scripts/learn.py prefer "…"`: it stays in this game
+  (`.gemdeff/PREFERENCES.md`). `--global` only for a rule about how to work with the user
   in any game, never for this game's taste.
 
 ## Git
 - Commit at every step (a decision, closed gates, a locked mechanic):
-  `python3 C:\Users\lawcr\.claude\skills\studioigor/scripts/studio.py commit "…"`.
+  `python3 C:\Users\lawcr\.claude\skills\gemdeff/scripts/studio.py commit "…"`.
 - Never push or publish unless the user asked for it.
 - Subagents that change files work in a git worktree (`isolation: "worktree"`).
   The lead reviews the diff, merges one at a time and checks the game after each merge.
-  `.claude/worktrees/` must be in .gitignore. The procedure is in `C:\Users\lawcr\.claude\skills\studioigor/references/team.md`.
+  `.claude/worktrees/` must be in .gitignore. The procedure is in `C:\Users\lawcr\.claude\skills\gemdeff/references/team.md`.
 - Live Blender (blender-mcp) and the engine editor via MCP — main session only.
   Subagents work headless.
 
 ## Commands and code
-- Verified commands live in `.studioigor/ENV.md`: RUN (the user sees the game), TEST,
-  BUILD, CAPTURE (frames in `.studioigor/captures/`), EDITOR. Take them from there, don't make them up.
+- Verified commands live in `.gemdeff/ENV.md`: RUN (the user sees the game), TEST,
+  BUILD, CAPTURE (frames in `.gemdeff/captures/`), EDITOR. Take them from there, don't make them up.
   A command changed — update ENV.md and run `studio.py verify`.
-- The code standard is `C:\Users\lawcr\.claude\skills\studioigor/references/code.md`: tuning parameters in data files, simple
+- The code standard is `C:\Users\lawcr\.claude\skills\gemdeff/references/code.md`: tuning parameters in data files, simple
   architecture with nothing "for the future".
 - Studio roles live in `.claude/agents/`: game-designer, art-director, tech-artist,
   gameplay-programmer, level-designer, sound-designer, narrative-designer, qa-tester.
 
 ## This machine (Windows 11) — read before running anything
-- studioigor scripts need Python UTF-8 mode, otherwise `status` crashes on cp1251:
+- gemdeff scripts need Python UTF-8 mode, otherwise `status` crashes on cp1251:
   PowerShell `$env:PYTHONUTF8 = '1'; python3 <skill>/scripts/studio.py status`.
-  `refs.py` and `autopilot.py` also need the fcntl stand-in: `$env:PYTHONPATH = 'C:\Users\lawcr\.studioigor-winshim'`.
+  `refs.py` and `autopilot.py` also need the fcntl stand-in: `$env:PYTHONPATH = 'C:\Users\lawcr\.gemdeff-winshim'`.
 - A shell started before an install may miss Node/Git/Python/gh in PATH:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
 - `board.py serve` — without `--open` (it calls macOS `open`); open the printed URL yourself.
 - The game: `run.bat` (hello level), `gym-duel.bat` or `?scene=duel` (M18 fight gym «Дистанция»: FightScene + Fight.js; the old DuelScene lives only inside ?scene=game until M18 is embedded), `gym-brawl.bat` or `?scene=brawl` (M19 exchange gym «Зоны», BB-01 from `../brows-battles.md` — a second fight compared with M18: BrawlScene + Brawl.js, HUD container `brawlHud`; the Browser pane entry `brawl` serves it on 9379), `gym-explore.bat` or `?scene=explore` (M03–M04 exploration, layout A), `game.bat` or `?scene=game` (the P0 loop: Кромка ↔ sorties, M05–M07); the Browser pane reads
-  `.claude/launch.json` (game 9378, editor 9377). Eyes without a pane: `node tools/capture.mjs` (`.studioigor/ENV.md`).
+  `.claude/launch.json` (game 9378, editor 9377). Eyes without a pane: `node tools/capture.mjs` (`.gemdeff/ENV.md`).
 - Items, weapon groups, hand kits and their stances (the «Зоны» weapons) live in `js/ItemsData.js` — a kit names groups (any sword with any shield) or a very item, the game takes the most exact one; written by the items editor: `items.bat` -> `/_utils/items/` (the editor server with `--open=/_utils/items/`; Browser pane entry `items` on 9381). Balance by bot fights — its «Баланс» tab or `tools/brawl-sim.mjs`. Do not hand-edit ItemsData.js formatting: the editor rewrites it whole.
 - The HUD is generated by `node art/ui/make-hud-layout.mjs` (writes `js/UILayout.js` through the editor's saveUI): containers `duelHud` and `exploreHud`, each scene shows its own.
-- Where we are: `.studioigor/STATE.md` and `studio.py status`. Remote: GitHub `klinch` (private); push with
+- Where we are: `.gemdeff/STATE.md` and `studio.py status`. Remote: GitHub `klinch` (private); push with
   `git push origin main --tags` only when the user asks.
 
 ## Do not touch
-- Never edit the skill's files (`C:\Users\lawcr\.claude\skills\studioigor/SKILL.md`, `references/`, `scripts/`).
+- Never edit the skill's files (`C:\Users\lawcr\.claude\skills\gemdeff/SKILL.md`, `references/`, `scripts/`).
   Found a better way — `learn.py propose`; `status` will show what was accepted.
-- Change the `.studioigor/` state through `studio.py` (decide, tick, note, commit) when
+- Change the `.gemdeff/` state through `studio.py` (decide, tick, note, commit) when
   there is a command for it.

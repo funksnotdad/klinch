@@ -14,7 +14,7 @@
 
 ## Расхождения скилла и Windows
 - envcheck требует brew и Vite/vitest/eslint — не применимо: winget; проверки ArcEngine свои.
-- `refs.py`/`autopilot.py` импортируют `fcntl` — заглушка на msvcrt в `C:\Users\lawcr\.studioigor-winshim` через PYTHONPATH.
+- `refs.py`/`autopilot.py` импортируют `fcntl` — заглушка на msvcrt в `C:\Users\lawcr\.gemdeff-winshim` через PYTHONPATH.
 - `board.py serve --open` вызывает macOS `open` — открывать браузер вручную (`Start-Process`).
 - `python3` — копия `python.exe`; Unix `test`/`grep` — из `Git\usr\bin` в PATH пользователя.
 

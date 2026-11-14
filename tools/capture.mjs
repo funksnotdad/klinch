@@ -4,14 +4,14 @@
 // Node's built-in WebSocket (Node 22+). Writes PNG frames, metrics.json (console errors,
 // GPU, optional Debug3D.bench) and, when ImageMagick is installed, sheet.png.
 //
-//   node tools/capture.mjs --serve --out .studioigor/captures/hello
+//   node tools/capture.mjs --serve --out .gemdeff/captures/hello
 //   node tools/capture.mjs --url http://localhost:9378/ --frames 4 --every 1 --bench --headed
 //   node tools/capture.mjs --eval "Debug3D.hold({ eye: [0, 0, 165], yaw: 0, pitch: 0 })"
 //
 // Options:
 //   --url U          page (default http://localhost:9378/)
 //   --serve          start tools/dev-server.mjs on the URL's port if nothing answers there
-//   --out D          output folder (default .studioigor/captures/capture)
+//   --out D          output folder (default .gemdeff/captures/capture)
 //   --width W --height H   viewport (1280 x 720)
 //   --wait "JS"      readiness expression (default: window.app exists and the loader is hidden)
 //   --eval "JS"      evaluated (and awaited) after ready, before the first frame
@@ -31,7 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const argv = process.argv.slice(2);
-const opt = { url: 'http://localhost:9378/', out: '.studioigor/captures/capture', width: 1280, height: 720,
+const opt = { url: 'http://localhost:9378/', out: '.gemdeff/captures/capture', width: 1280, height: 720,
     wait: "!!window.app && (document.getElementById('loading-screen') || {}).style?.display === 'none'",
     eval: '', start: 1, frames: 1, every: 1, click: [], bench: false, headed: false, serve: false,
     allowErrors: false, timeout: 90 };

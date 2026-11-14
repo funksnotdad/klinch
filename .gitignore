@@ -6,32 +6,32 @@
 /build/
 /dist/
 
-# >>> studioigor:base
+# >>> gemdeff:base
 .DS_Store
 .claude/worktrees/
-.studioigor/captures/
-.studioigor/refs/**/*.jpg
-.studioigor/refs/**/*.jpeg
-.studioigor/refs/**/*.png
-.studioigor/refs/**/*.webp
-.studioigor/refs/**/*.gif
-.studioigor/refs/**/*.mp4
-.studioigor/refs/**/*.webm
-.studioigor/boards/**/*.png
-.studioigor/boards/**/*.jpg
-.studioigor/boards/**/*.mp4
-.studioigor/gauntlet/**/*.png
-.studioigor/gauntlet/**/*.jpg
-.studioigor/gauntlet/**/*.webp
-.studioigor/autopilot/state.json
-.studioigor/autopilot/lock
-.studioigor/autopilot/lock.json
-.studioigor/autopilot/logs/
-.studioigor/autopilot/runner.log
-.studioigor/autopilot/LOG.md
-# <<< studioigor:base
+.gemdeff/captures/
+.gemdeff/refs/**/*.jpg
+.gemdeff/refs/**/*.jpeg
+.gemdeff/refs/**/*.png
+.gemdeff/refs/**/*.webp
+.gemdeff/refs/**/*.gif
+.gemdeff/refs/**/*.mp4
+.gemdeff/refs/**/*.webm
+.gemdeff/boards/**/*.png
+.gemdeff/boards/**/*.jpg
+.gemdeff/boards/**/*.mp4
+.gemdeff/gauntlet/**/*.png
+.gemdeff/gauntlet/**/*.jpg
+.gemdeff/gauntlet/**/*.webp
+.gemdeff/autopilot/state.json
+.gemdeff/autopilot/lock
+.gemdeff/autopilot/lock.json
+.gemdeff/autopilot/logs/
+.gemdeff/autopilot/runner.log
+.gemdeff/autopilot/LOG.md
+# <<< gemdeff:base
 
-# >>> studioigor:web
+# >>> gemdeff:web
 node_modules/
 dist/
 .vite/
@@ -39,4 +39,4 @@ coverage/
 test-results/
 playwright-report/
 *.log
-# <<< studioigor:web
+# <<< gemdeff:web

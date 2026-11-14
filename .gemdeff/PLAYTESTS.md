@@ -10,6 +10,12 @@ One session — one section. The user's feedback — verbatim. The first questio
 - conclusions → actions: …
 -->
 
+## PT-15 — 2026-11-14 — M19 Размен «Зоны», итерация 5 (стойки выбирают зоны, «Всем весом» без блока)
+- build: ac996d3 · launch: `gym-brawl.bat` (`?scene=brawl`)
+- is it fun? «Весело»
+- feedback (verbatim): «Весело. … едем дальше.»
+- findings → actions: M19 → locked (tag mech/M19); дальше — «Зоны» в вылазку (решение #52)
+
 ## PT-14 — 2026-11-14 — M19 Размен «Зоны», итерация 4 (пояс; стойки кнопками)
 - build: 6454429 · launch: `gym-brawl.bat` (`?scene=brawl`)
 - is it fun? вердикт не выбран — сразу правки управления

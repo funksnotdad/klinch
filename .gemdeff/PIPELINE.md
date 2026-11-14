@@ -31,23 +31,23 @@ files: ART_BIBLE.md
 
 ## Phase 3 — Platform and engine
 files: TECH.md
-- [x] stack research done — check: test -s .studioigor/research/stack.md
+- [x] stack research done — check: test -s .gemdeff/research/stack.md
 - [x] user chose the platforms — check: user
 - [x] user chose the engine; alternatives and reasons in TECH.md — check: user
 
 ## Phase 4 — Environment
 files: ENV.md
-- [x] research of the best engine setup done — check: test -s .studioigor/research/environment.md
+- [x] research of the best engine setup done — check: test -s .gemdeff/research/environment.md
 - [ ] full setup installed: engine, CLI, plugin/skills, MCP, tests, linter, export — check: python3 {skill}/scripts/envcheck.py --engine {engine} SKIP: Windows + ArcEngine: brew и Vite/vitest/eslint из envcheck не применимы; установлены Node, Git, Python, ImageMagick, Blender 4.5; Playwright/MCP/FFmpeg пользователь не выбрал; TEST/BUILD/CAPTURE проверены
 - [ ] editor MCP connected: `claude mcp list` ✔ and a real tool call succeeded — check: manual SKIP: у ArcEngine нет MCP редактора; Playwright MCP пользователь не выбрал; глаза агента — tools/capture.mjs
-- [x] hello project: TEST and CAPTURE pass (studio.py verify) — check: grep -q "^VERIFIED: yes" .studioigor/ENV.md
+- [x] hello project: TEST and CAPTURE pass (studio.py verify) — check: grep -q "^VERIFIED: yes" .gemdeff/ENV.md
 - [x] user saw the project running on their machine — check: user
 
 ## Phase 5 — Assets and look-dev
 files: ASSETS.md
-- [x] asset and pipeline research done — check: test -s .studioigor/research/assets.md
+- [x] asset and pipeline research done — check: test -s .gemdeff/research/assets.md
 - [x] strategy by category agreed — check: user
-- [ ] look-dev scene built per the art bible and captured — check: ls .studioigor/captures/lookdev/*.png SKIP: по решению пользователя чистовой вид собирается после принятия грейбокса-прототипа из его ассетов и моделей Tripo; до этого стиль задают арт-библия и hello-уровень
+- [ ] look-dev scene built per the art bible and captured — check: ls .gemdeff/captures/lookdev/*.png SKIP: по решению пользователя чистовой вид собирается после принятия грейбокса-прототипа из его ассетов и моделей Tripo; до этого стиль задают арт-библия и hello-уровень
 - [ ] user approved the look-dev: "this is how the game will look" — check: user SKIP: перенесено на момент после принятия прототипа (решение пользователя)
 - [x] everything third-party is in the license registry — check: manual
 
@@ -80,7 +80,7 @@ files:
 
 ## Phase 10 — Release
 files:
-- [ ] platform requirements research — check: ls .studioigor/research/release-*.md
+- [ ] platform requirements research — check: ls .gemdeff/research/release-*.md
 - [ ] no stubs, debug, cheat keys, console.log — check: manual
 - [ ] soak session with no leaks or degradation; saves compatible — check: manual
 - [ ] end credits/CREDITS built from the license registry — check: manual

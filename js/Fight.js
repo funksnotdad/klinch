@@ -1,5 +1,5 @@
 // Fight.js — the rules of the «Дистанция» fight (M18, replaces the M01–M02 duel; pitch —
-// .studioigor/research/combat-v2-pitch.md). Pure logic, no 3D: the state is plain data (cloned
+// .gemdeff/research/combat-v2-pitch.md). Pure logic, no 3D: the state is plain data (cloned
 // for undo and for previews), the view plays the events.
 //
 // The turn: the enemy's intent is on show (what, how much, where it reaches); the hero spends 2

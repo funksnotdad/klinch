@@ -2,7 +2,7 @@
 
 <!-- Phase 4 (references/environment.md). Commands verified by a real run.
 VERIFIED is switched only by `studio.py verify`. CAPTURE writes images to
-.studioigor/captures/. -->
+.gemdeff/captures/. -->
 VERIFIED: yes
 
 ## Installed
@@ -11,7 +11,7 @@ VERIFIED: yes
 | ArcEngine (копия main) | Babylon.js 9.26 UMD, локально | движок игры, ноль npm-зависимостей |
 | Node.js | 26.13.1 (winget OpenJS.NodeJS.LTS) | dev-сервер, редактор, проверки, сборка, захват кадров |
 | Git (+ git-lfs, Unix-утилиты в PATH) | 2.56.0 | репозиторий; `test`/`grep` для проверок скилла |
-| Python | 3.12.10 (+ копия `python3.exe`) | скрипты studioigor |
+| Python | 3.12.10 (+ копия `python3.exe`) | скрипты gemdeff |
 | ImageMagick | 7.1.2 | палитры, контактные листы |
 | Blender | 4.5.10 LTS (`C:\Program Files\Blender Foundation\Blender 4.5\blender.exe`) | модели скриптами → GLB |
 | Google Chrome | установлен в системе | захват кадров через DevTools (`tools/capture.mjs`) |
@@ -21,13 +21,13 @@ VERIFIED: yes
 - MCP редактора нет: у ArcEngine его не существует; Playwright MCP пользователь не выбрал.
 - Глаза агента — `tools/capture.mjs`: Chrome без окна по протоколу DevTools через встроенный WebSocket Node, рисует на Radeon 780M (D3D11); проверено кадрами `captures/hello-*` и `Debug3D.bench()`.
 - Скиллы движка: `claude/skills/*/SKILL.md` (читать через Read перед правкой), правила — `CLAUDE.md`.
-- Скилл studioigor на Windows: `PYTHONPATH=C:\Users\lawcr\.studioigor-winshim` для `refs.py` и `autopilot.py` (заглушка `fcntl`).
+- Скилл gemdeff на Windows: `PYTHONPATH=C:\Users\lawcr\.gemdeff-winshim` для `refs.py` и `autopilot.py` (заглушка `fcntl`).
 
 ## Commands
 RUN: node tools/dev-server.mjs --port=8080
 TEST: node tools/check.mjs
 BUILD: node tools/build.mjs
-CAPTURE: node tools/capture.mjs --serve --url http://localhost:9378/ --wait "window.__GAME__ && window.__GAME__.ready" --out .studioigor/captures/hello --frames 3 --every 1 --bench
+CAPTURE: node tools/capture.mjs --serve --url http://localhost:9378/ --wait "window.__GAME__ && window.__GAME__.ready" --out .gemdeff/captures/hello --frames 3 --every 1 --bench
 EDITOR: node _utils/editor/server.mjs --port=8090
 
 ## Pitfalls
