@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Клинч — предметы и бой</title>
+<link rel="stylesheet" href="items.css">
+</head>
+<body>
+<!-- The items editor (Клинч): categories, items, hand kits and their stances, a balance table by
+     bot fights. Saves js/ItemsData.js through the editor server (POST /api/save-items); start it
+     with items.bat. The game's scripts below give the rules for the stance previews and the sim. -->
+<header>
+  <div class="brand">Клинч · предметы и бой</div>
+  <nav id="tabs">
+    <button data-tab="items">Предметы</button>
+    <button data-tab="kits">Наборы и стойки</button>
+    <button data-tab="cats">Категории</button>
+    <button data-tab="balance">Баланс</button>
+  </nav>
+  <div id="status"></div>
+  <button id="btn-revert">Отменить правки</button>
+  <button id="btn-save" class="primary">Сохранить · Ctrl+S</button>
+</header>
+<main id="main"></main>
+<div id="toast"></div>
+<script src="/js/Constants.js"></script>
+<script src="/js/ItemsData.js"></script>
+<script src="/js/BrawlData.js"></script>
+<script src="/js/Brawl.js"></script>
+<script type="module" src="items.js"></script>
+</body>
+</html>

@@ -18,6 +18,10 @@
 //     assets/models (Windows: PowerShell + WinForms); a file from outside assets/
 //     is copied to assets/models. Other OSes — code 'unsupported', the client sends
 //     the file itself: POST /api/import-model?name=<name> with the file bytes.
+//
+//  The game's item database (Клинч, the items editor /_utils/items/, items.bat):
+//   - POST /api/save-items — js/ItemsData.js from a checked { categories, items, kits }
+//     (_utils/items/save-items.mjs); --open=/_utils/items/ opens that page instead.
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,18 +30,22 @@ import path from 'node:path';
 import url from 'node:url';
 import { execFile } from 'node:child_process';
 import { failure, isModelPath, isSoundPath, saveConstants, saveObjects, saveUI } from './save.mjs';
+import { saveItems } from '../items/save-items.mjs';
 
 // Server contract version. Bump on EVERY change of the endpoints or the
 // response format — the client checks it against EDITOR_API_VERSION in schema.js.
-const EDITOR_API_VERSION = 20;
+const EDITOR_API_VERSION = 21;
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..', '..');
 const MODELS_DIR = path.join(ROOT, 'assets', 'models');
 const EDITOR_URL_PATH = '/_utils/editor/';
+const ITEMS_URL_PATH = '/_utils/items/';
 
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : 8090;
 const NO_OPEN = process.argv.includes('--no-open');
+const argOpen = process.argv.find(a => /^--open=\/[\w\/.-]*$/.test(a));
+const OPEN_PATH = argOpen ? argOpen.split('=')[1] : EDITOR_URL_PATH;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -212,6 +220,19 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 500, { ok: false, error: e.message });
     }
   }
+  if (pathname === '/api/save-items') {
+    if (req.method !== 'POST') return send(res, 405, { 'Content-Type': 'text/plain' }, 'Method Not Allowed');
+    try {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const result = await saveItems(ROOT, body.db);
+      if (result.ok) console.log(`  ${C.grn}save${C.r} ${result.items} item(s), ${result.kits} kit(s) -> ItemsData.js ${C.dim}(backup: ${result.backup || 'unchanged'})${C.r}`);
+      else console.log(`  ${C.ylw}skip${C.r} ItemsData.js: ${result.where} — ${result.error}`);
+      return sendJson(res, 200, result);
+    } catch (e) {
+      console.log(`  ${C.red}save FAILED${C.r} ${e.message}`);
+      return sendJson(res, 500, { ok: false, error: e.message });
+    }
+  }
   // The sound files an object can play: assets/sounds/*.wav|mp3|ogg (the folder may be absent).
   if (pathname === '/api/sounds') {
     const names = await fsp.readdir(path.join(ROOT, 'assets', 'sounds')).catch(() => []);
@@ -243,6 +264,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === EDITOR_URL_PATH || pathname === EDITOR_URL_PATH.slice(0, -1)) {
     pathname = EDITOR_URL_PATH + 'index.html';
+  }
+  if (pathname === ITEMS_URL_PATH || pathname === ITEMS_URL_PATH.slice(0, -1)) {
+    pathname = ITEMS_URL_PATH + 'index.html';
   }
 
   const filePath = path.join(ROOT, pathname);
@@ -282,7 +306,7 @@ function listen(port, attempt = 0) {
     process.exit(1);
   });
   server.listen(port, '127.0.0.1', () => {
-    const addr = `http://localhost:${port}${EDITOR_URL_PATH}`;
+    const addr = `http://localhost:${port}${OPEN_PATH}`;
     console.log(`\n${C.cyn}${C.b}  ArcEngine${C.r} ${C.dim}— editor: location, camera, render${C.r}`);
     console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);
     console.log(`  ${C.grn}${C.b}${addr}${C.r}`);

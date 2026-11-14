@@ -60,7 +60,7 @@ const bad = (where, error) => ({ ok: false, code: 'bad_items', error, where });
 /** Checks the database; { ok: true } or the first problem. */
 export function validateItems(db) {
     if (!db || !Array.isArray(db.categories) || !Array.isArray(db.items) || !Array.isArray(db.kits)) return bad('', 'нет списков categories / items / kits');
-    const cats = new Set(), items = new Map(), kits = new Set();
+    const cats = new Set(), items = new Map(), kits = new Set(), pairs = new Map();
     for (const c of db.categories) {
         const w = 'категория ' + (c && c.id);
         if (!c || !ID.test(c.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
@@ -95,6 +95,9 @@ export function validateItems(db) {
         if (!Array.isArray(k.hands) || k.hands.length < 1 || k.hands.length > 2 || !k.hands.every(hold)) return bad(w, 'руки — один двуручный или два предмета, которые берутся в руку');
         const two = k.hands.length === 1;
         if (two !== (items.get(k.hands[0]).hands === 2) || (!two && k.hands.some(h => items.get(h).hands === 2))) return bad(w, 'двуручный предмет — один в наборе, одноручных — два');
+        const pair = k.hands.slice().sort().join('+');
+        if (pairs.has(pair)) return bad(w, 'такие руки уже есть в наборе ' + pairs.get(pair));
+        pairs.set(pair, k.id);
         if (!Array.isArray(k.stances) || !k.stances.length || k.stances.length > 4) return bad(w, 'стоек от 1 до 4');
         const ids = new Set();
         for (const st of k.stances) {
@@ -108,7 +111,8 @@ export function validateItems(db) {
                 if (v == null) continue;
                 if (f.kind === 'check' ? !(v === true || v === false || v === 0 || v === 1) : (!num(v) || v < f.min || v > f.max)) return bad(ws, f.label + ': ' + (f.kind === 'check' ? 'да или нет' : 'от ' + f.min + ' до ' + f.max));
             }
-            const a = st.a == null ? 1 : st.a, b = st.b == null ? 1 : st.b;
+            if (!num(st.a) || !num(st.b)) return bad(ws, '«Ударов» и «Блоков» — числа');
+            const a = st.a, b = st.b;
             if (a + b < 1) return bad(ws, 'нужен хотя бы удар или блок');
             if (st.span && a < 2) return bad(ws, 'смежные зоны — от двух ударов');
             if (!Array.isArray(st.blows) || (a > 0 && !st.blows.length)) return bad(ws, 'у стойки с ударами нужен хотя бы один удар в списке');

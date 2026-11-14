@@ -17,7 +17,7 @@ game: it does not go into the build (`BUILD_EXCLUDE`), and the game knows nothin
 
 | File | What |
 |---|---|
-| `server.mjs` | static files from the project ROOT (no-store) + `GET /api/status`, `POST /api/save-constants`, `/api/save-objects`, `/api/save-ui`, `/api/pick-model`, `/api/import-model`. `EDITOR_API_VERSION` |
+| `server.mjs` | static files from the project ROOT (no-store) + `GET /api/status`, `POST /api/save-constants`, `/api/save-objects`, `/api/save-ui`, `/api/pick-model`, `/api/import-model`, `/api/save-items` (the game's item database — `_utils/items/save-items.mjs`; `--open=<path>` opens another page, `items.bat` — `/_utils/items/`). `EDITOR_API_VERSION` |
 | `save.mjs` | writing without HTTP: `patchScalar`, `saveConstants(root, changes)`, `formatObjects`, `saveObjects(root, objects)`, `formatUI`, `saveUI(root, elements)` (skill `ui`), backups, `ERRORS`/`failure`, `isModelPath`; covered by `tests/editor-save.test.mjs` and `tests/ui.test.mjs` |
 | `index.html` | header with the language switch `#lang-switch`, view toolbar, canvas `#view-canvas` with the floating chips over it (`#view-info`, `#view-hints`, `#view-speed` — the camera speed slider, bottom right), right pane with tabs `#pane-tabs` (`.pane-panel[data-tab]`: settings, objects, ui); script order: `i18n.js`, `schema.js`, `loader.js`, kit modules (`/libs/babylonjs.loaders.min.js`, `/js/Objects.js`, `/js/UILayout.js`, `/js/World3D.js` … `/js/Model3D.js`, `/js/Gltf3D.js`, `/js/Location3D.js`, `/js/UI.js`; no `Game.js` — the editor does not run the game), `inspector.js`, `objects-panel.js`, `sound-panel.js`, `ui-panel.js`, `lab.js`, `debug-tools.js`, `onboarding.js`, `main.js`. At the end of the body — the tour card `#onboarding` |
 | `i18n.js` | `I18N`: language (EN by default, choice in `localStorage` `arcengine.editor.lang`), dictionaries `STRINGS.en/ru`, `t(key, params)`, `pick({ en, ru })`, markup via `data-i18n*`, `lang-changed` event |
@@ -66,7 +66,7 @@ Checks: `model` — `assets/….fbx` or `….glb` in Latin characters without sp
 `falloffMin` and `falloffMax` ≥ 0 (0 — the common AUDIO_FALLOFF_* value, not written),
 numbers finite, scale > 0, `anim.axis` from `x -x y -y z -z`, `anim.speed` ≥ 0 (`bad_value`);
 object name, `anim.part`, `clip` and `tag` without quotes and control characters (`cleanName`); precision:
-position, angles and speed 0.1, scale 0.001, sound volume 0.01. An old server process silently drops new fields and rejects `.glb` with the old "must be ….fbx" text — restart `editor.bat` (the client warns when `api` < `EDITOR_API_VERSION`, now 20).
+position, angles and speed 0.1, scale 0.001, sound volume 0.01. An old server process silently drops new fields and rejects `.glb` with the old "must be ….fbx" text — restart `editor.bat` (the client warns when `api` < `EDITOR_API_VERSION`, now 21).
 
 ## Objects tab
 
