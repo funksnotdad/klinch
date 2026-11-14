@@ -1,17 +1,19 @@
-// items.js — the items editor (Клинч, /_utils/items/): categories, items, hand kits and their
-// stances, and a balance table by bot fights (tools/brawl-sim.mjs) on the numbers being edited.
+// items.js — the items editor (Клинч, /_utils/items/): categories, weapon groups, items, hand kits
+// and their stances, and bot fights (tools/brawl-sim.mjs) on the numbers being edited.
 // The page works on a copy of ITEM_DB (js/ItemsData.js); «Сохранить» sends it to the editor
 // server (POST /api/save-items), which checks it again and rewrites the file with a backup.
 // The game's rules (Brawl.js, BrawlData.js) are loaded too: brawlIndex() re-reads the copy after
 // every edit, so the stance previews and the fights use what is on the screen, saved or not.
+// A kit names weapon groups (any sword with any shield) or a very item (its own kit, which wins
+// over the group's): a new sword joins every sword kit at once and strikes with its own numbers.
 import { FIELDS, STANCE_FIELDS, BLOW_FIELDS, validateItems } from './items-format.mjs';
 import { simKit, ENEMIES } from '/tools/brawl-sim.mjs';
 
 // The game's classic scripts declare these with top-level const: they live in the global lexical
 // scope (a module sees the bare names), not on globalThis.
-/* global ITEM_DB, Brawl, BRAWL_ITEMS, brawlIndex */
+/* global ITEM_DB, Brawl, BRAWL_ITEMS, BRAWL_KITS, brawlIndex */
 // @ts-ignore — classic-script globals
-const G = { ITEM_DB, Brawl, BRAWL_ITEMS, brawlIndex, __toastT: 0 };
+const G = { ITEM_DB, Brawl, BRAWL_ITEMS, BRAWL_KITS, brawlIndex, toastT: 0 };
 const API_NEEDED = 21;
 const LETTERS = ['Z', 'X', 'C', 'V'];
 const ENEMY_NAMES = { goblin: 'Гоблин', rotter: 'Гнилец', marauder: 'Мародёр' };
@@ -25,10 +27,13 @@ const store = {
 };
 
 let db = clone(G.ITEM_DB);
+if (!db.groups) db.groups = [];
 let saved = JSON.stringify(db);
 const ui = {
     tab: store.get('tab', 'items'), cat: '*', item: db.items.length ? db.items[0].id : '', kit: db.kits.length ? db.kits[0].id : '',
-    search: '', simN: 200, sim: null, simBusy: false, kitSim: null, serverOk: true
+    search: '', simN: 200, sim: null, simBusy: false, kitSim: null, itemSim: null, serverOk: true,
+    /** @type {Record<string, string>} group id → the item the kit previews and fights with */
+    example: {}
 };
 /** @type {{ el: HTMLElement, fn: () => string }[]} texts recomputed on every edit (stance previews) */
 let previews = [];
@@ -53,16 +58,26 @@ function toast(text, bad) {
     const t = document.getElementById('toast');
     t.textContent = text;
     t.className = 'show' + (bad ? ' bad' : '');
-    clearTimeout(G.__toastT);
-    G.__toastT = setTimeout(() => { t.className = ''; }, bad ? 4500 : 2500);
+    clearTimeout(G.toastT);
+    G.toastT = setTimeout(() => { t.className = ''; }, bad ? 4500 : 2500);
 }
 
 const itemById = (id) => db.items.find(x => x.id === id);
 const kitById = (id) => db.kits.find(x => x.id === id);
 const catById = (id) => db.categories.find(x => x.id === id);
-const holdable = () => db.items.filter(x => (x.hands || 0) > 0);
-const itemName = (id) => (itemById(id) ? itemById(id).name : id);
+const groupById = (id) => db.groups.find(x => x.id === id);
+const holdable = () => db.items.filter(x => groupById(x.group));
 const kitAutoId = (k) => k.hands.join('+');
+// A kit ref (group or item): its name, its hands, its group.
+const refName = (ref) => (groupById(ref) ? groupById(ref).name : itemById(ref) ? itemById(ref).name : ref);
+const refGroup = (ref) => (groupById(ref) ? ref : itemById(ref) ? itemById(ref).group : '');
+const handsOf = (ref) => (groupById(refGroup(ref)) ? groupById(refGroup(ref)).hands : 0);
+const isSpecial = (k) => k.hands.some(r => !!itemById(r));
+const groupItems = (g) => db.items.filter(x => x.group === g);
+// The item a kit's ref stands for in the previews and fights: the item itself, or the example
+// chosen for the group (its first item by default).
+const exampleOf = (ref) => (itemById(ref) ? ref : ui.example[ref] && itemById(ui.example[ref]) && itemById(ui.example[ref]).group === ref ? ui.example[ref] : (groupItems(ref)[0] || {}).id || '');
+const kitItems = (k) => k.hands.map(exampleOf);
 
 // --- Edits, dirty state, validation -----------------------------------------------------
 
@@ -127,10 +142,20 @@ function checkField(obj, key, after) {
     return h('input', { type: 'checkbox', checked: !!obj[key], onchange: (e) => { if (e.target.checked) obj[key] = true; else delete obj[key]; touch(); if (after) after(); } });
 }
 
+// A select; options: [[value, label]] or { 'Optgroup': [[value, label]] }. An empty value removes the key.
 function selectField(obj, key, options, after, numeric) {
-    const sel = h('select', { onchange: (e) => { obj[key] = numeric ? Number(e.target.value) : e.target.value; touch(); if (after) after(); } },
-        options.map(([v, label]) => h('option', { value: v }, label)));
-    sel.value = String(obj[key] == null ? options[0][0] : obj[key]);
+    const opt = ([v, label]) => h('option', { value: v }, label);
+    const kids = Array.isArray(options) ? options.map(opt) : Object.entries(options).map(([g, list]) => h('optgroup', { label: g }, list.map(opt)));
+    const sel = h('select', {
+        onchange: (e) => {
+            const v = e.target.value;
+            if (v === '') delete obj[key]; else obj[key] = numeric ? Number(v) : v;
+            touch();
+            if (after) after();
+        }
+    }, kids);
+    sel.value = String(obj[key] == null ? '' : obj[key]);
+    if (sel.selectedIndex < 0 && sel.options.length) sel.selectedIndex = 0;
     return sel;
 }
 
@@ -143,7 +168,7 @@ function idField(current, re, taken, apply) {
             const v = e.target.value.trim();
             if (v === current) return;
             if (!re.test(v)) { toast('Идентификатор: латиница в нижнем регистре, цифры, _' + (re === KIT_ID ? ' и +' : '') + '; с буквы', true); e.target.value = current; return; }
-            if (taken(v)) { toast('Такой идентификатор уже есть', true); e.target.value = current; return; }
+            if (taken(v)) { toast('Такой идентификатор уже есть (среди предметов, групп или наборов)', true); e.target.value = current; return; }
             apply(current, v);
             touch();
             render();
@@ -152,22 +177,16 @@ function idField(current, re, taken, apply) {
 }
 
 const field = (label, input, hint) => h('label', { class: 'f' }, h('span', {}, label), input, hint ? h('div', { class: 'hint' }, hint) : null);
+const takenRef = (x) => !!itemById(x) || !!groupById(x);
 
-// --- Items ------------------------------------------------------------------------------
-
-function renameItem(old, nu) {
-    itemById(old).id = nu;
+// Renames a kit ref (an item or a group) in every kit: hands, blows, an automatic kit id.
+function renameRef(old, nu) {
     for (const k of db.kits) {
         const auto = k.id === kitAutoId(k);
         k.hands = k.hands.map(x => (x === old ? nu : x));
         for (const st of k.stances) for (const b of st.blows) if (b.w === old) b.w = nu;
-        if (auto) k.id = kitAutoId(k);
+        if (auto && !kitById(kitAutoId(k))) { if (ui.kit === k.id) ui.kit = kitAutoId(k); k.id = kitAutoId(k); }
     }
-    if (ui.item === old) ui.item = nu;
-}
-
-function kitsUsing(id) {
-    return db.kits.filter(k => k.hands.includes(id) || k.stances.some(st => st.blows.some(b => b.w === id)));
 }
 
 function newId(base, taken) {
@@ -176,12 +195,25 @@ function newId(base, taken) {
     return id;
 }
 
+// --- Items ------------------------------------------------------------------------------
+
+function renameItem(old, nu) {
+    itemById(old).id = nu;
+    renameRef(old, nu);
+    if (ui.item === old) ui.item = nu;
+}
+
+// Kits that name this very item (its own kits).
+function ownKits(id) {
+    return db.kits.filter(k => k.hands.includes(id) || k.stances.some(st => st.blows.some(b => b.w === id)));
+}
+
 function addItem() {
     const cat = ui.cat !== '*' ? ui.cat : db.categories.length ? db.categories[0].id : '';
     if (!cat) { toast('Сначала заведите категорию', true); return; }
-    const id = newId('item', (x) => !!itemById(x));
+    const id = newId('item', takenRef);
     const it = { id, name: 'Новый предмет', category: cat, desc: '' };
-    for (const f of catById(cat).fields) if (FIELDS[f].def != null && FIELDS[f].kind !== 'text') it[f] = FIELDS[f].def;
+    for (const f of catById(cat).fields) if (FIELDS[f].def != null && FIELDS[f].kind === 'number') it[f] = FIELDS[f].def;
     db.items.push(it);
     ui.item = id;
     touch();
@@ -190,7 +222,7 @@ function addItem() {
 
 function dupItem(it) {
     const copy = clone(it);
-    copy.id = newId(it.id + '_copy', (x) => !!itemById(x));
+    copy.id = newId(it.id + '_copy', takenRef);
     copy.name = it.name + ' (копия)';
     db.items.splice(db.items.indexOf(it) + 1, 0, copy);
     ui.item = copy.id;
@@ -199,8 +231,8 @@ function dupItem(it) {
 }
 
 function delItem(it) {
-    const used = kitsUsing(it.id);
-    if (used.length) { toast('Предмет в наборах: ' + used.map(k => k.name).join(', ') + ' — сначала уберите его оттуда', true); return; }
+    const used = ownKits(it.id);
+    if (used.length) { toast('У предмета свои наборы: ' + used.map(k => k.name).join(', ') + ' — сначала удалите их', true); return; }
     if (!confirm('Удалить «' + it.name + '»?')) return;
     db.items.splice(db.items.indexOf(it), 1);
     ui.item = db.items.length ? db.items[0].id : '';
@@ -210,11 +242,57 @@ function delItem(it) {
 
 function itemStats(it) {
     const out = [];
-    if (it.hands) out.push(it.hands === 2 ? '2 руки' : '1 рука');
+    if (groupById(it.group)) out.push(groupById(it.group).name + (handsOf(it.id) === 2 ? ' · 2 руки' : ''));
     if (it.dmg != null) out.push('урон ' + it.dmg);
     if (it.cleave) out.push('сквозь ' + it.cleave + '%');
     if (it.price) out.push(it.price + ' мон.');
     return out.join(' · ');
+}
+
+// What this item fights with: for each other hand (a one-handed group's first item, the empty
+// hand among them) — the kit the game takes and whether it is a group's or the item's own.
+function itemPairs(it) {
+    if (!groupById(it.group)) return [];
+    if (handsOf(it.id) === 2) return [{ with: '', hands: [it.id] }];
+    return db.groups.filter(g => g.hands === 1 && groupItems(g.id).length).map(g => ({ with: g.id, hands: [it.id, groupItems(g.id)[0].id] }));
+}
+
+async function checkItem(it) {
+    if (!validateItems(db).ok) { toast('Сначала исправьте ошибку в шапке', true); return; }
+    G.brawlIndex(db);
+    const pairs = itemPairs(it);
+    ui.itemSim = { item: it.id, rows: [], total: pairs.length * ENEMIES.length, done: 0 };
+    render();
+    for (const p of pairs) {
+        const kit = G.Brawl.kitKey(p.hands[0], p.hands[1] || p.hands[0]), row = { with: p.with, kit, res: {} };
+        ui.itemSim.rows.push(row);
+        for (const enemy of ENEMIES) {
+            await new Promise(r => setTimeout(r));
+            row.res[enemy] = simKit(G.Brawl, enemy, kit, ui.simN, p.hands);
+            ui.itemSim.done++;
+        }
+        if (ui.tab === 'items' && ui.item === it.id) render();
+    }
+}
+
+function renderItemPairs(it) {
+    const pairs = itemPairs(it);
+    if (!pairs.length) return null;
+    G.brawlIndex(db);
+    const sim = ui.itemSim && ui.itemSim.item === it.id ? ui.itemSim : null;
+    const rows = pairs.map(p => {
+        const key = G.Brawl.kitKey(p.hands[0], p.hands[1] || p.hands[0]), k = kitById(key), r = sim && sim.rows.find(x => x.with === p.with);
+        const kind = !k ? 'нет набора — только «удар и блок»' : isSpecial(k) ? 'свой набор предмета' : 'набор группы';
+        return h('tr', {},
+            h('td', {}, p.with ? 'с: ' + refName(p.with) : 'обе руки'),
+            h('td', {}, k ? h('a', { class: 'links', onclick: () => { ui.kit = k.id; ui.example[refGroup(it.id)] = it.id; setTab('kits'); } }, k.name) : '—', h('div', { class: 'note' }, kind)),
+            ...ENEMIES.map(e => h('td', {}, r && r.res[e] ? [heat(r.res[e].hpLost), ' ', Math.round(r.res[e].win * 100) + '%'] : '')));
+    });
+    return h('div', { class: 'stance' }, h('h3', {}, 'В бою: какой набор берёт игра'),
+        h('table', {}, h('tr', {}, h('th', {}, 'Другая рука'), h('th', {}, 'Набор'), ...ENEMIES.map(e => h('th', {}, ENEMY_NAMES[e]))), rows),
+        h('div', { class: 'toolbar' },
+            h('button', { onclick: () => checkItem(it) }, sim && sim.done < sim.total ? 'Считаю… ' + sim.done + ' / ' + sim.total : 'Проверить в бою'),
+            h('span', { class: 'note' }, 'бот: −HP за бой и доля побед, лучшая стойка; другая рука — первый предмет своей группы')));
 }
 
 function renderItems(main) {
@@ -237,55 +315,73 @@ function renderItems(main) {
     else {
         const cat = catById(it.category);
         form.append(h('h3', {}, 'Предмет'),
-            field('Идентификатор', idField(it.id, ID, (x) => !!itemById(x), renameItem), 'латиница: так предмет называется в наборах и в коде'),
+            field('Идентификатор', idField(it.id, ID, takenRef, renameItem), 'латиница: так предмет называется в наборах и в коде'),
             field('Название', textField(it, 'name', 60)),
             field('Категория', selectField(it, 'category', db.categories.map(c => [c.id, c.name]), () => render())),
             field('Описание', textField(it, 'desc', 400, true), 'видно в инвентаре гима'),
             ...(cat ? cat.fields : []).map(f => {
                 const F = FIELDS[f];
-                const input = F.kind === 'select' ? selectField(it, f, F.options, () => render(), true) : F.kind === 'text' ? textField(it, f, 40) : numField(it, f, F);
+                const input = F.kind === 'group' ? selectField(it, f, [['', '— не оружие —'], ...db.groups.map(g => [g.id, g.name + (g.hands === 2 ? ' (обе руки)' : '')])], () => render())
+                    : F.kind === 'text' ? textField(it, f, 40) : numField(it, f, F);
                 return field(F.label, input, F.hint);
-            }));
-        const used = kitsUsing(it.id);
-        if (used.length) form.append(h('div', { class: 'note links' }, 'В наборах: ', used.map(k => h('a', { onclick: () => { ui.kit = k.id; setTab('kits'); } }, k.name))));
-        form.append(h('div', { class: 'toolbar' }, h('button', { onclick: () => dupItem(it) }, 'Дублировать'), h('button', { class: 'danger', onclick: () => delItem(it) }, 'Удалить')));
+            }),
+            renderItemPairs(it));
+        const own = ownKits(it.id);
+        form.append(h('div', { class: 'note links' }, own.length ? ['Свои наборы: ', own.map(k => h('a', { onclick: () => { ui.kit = k.id; setTab('kits'); } }, k.name))] : null),
+            h('div', { class: 'toolbar' },
+                h('button', { onclick: () => dupItem(it) }, 'Дублировать'),
+                groupById(it.group) ? h('button', { onclick: () => newSpecialKit(it) }, '+ Свой набор предмета') : null,
+                h('button', { class: 'danger', onclick: () => delItem(it) }, 'Удалить')));
     }
     main.append(h('div', { class: 'cols items' }, cats, items, form));
 }
 
 // --- Kits and stances -------------------------------------------------------------------
 
-// Which kit holds these hands (any order; a two-handed item alone).
+// Which kit has exactly these refs (any order).
 function kitFor(hands) {
     const want = hands.slice().sort().join('+');
     return db.kits.find(k => k.hands.slice().sort().join('+') === want);
 }
 
-function newKit(hands) {
-    const id = newId(hands.join('+'), (x) => !!kitById(x));
-    const k = { id, hands, name: hands.map(itemName).join(' и '), trait: '', stances: [{ id: 'a1b1', label: 'Удар и блок', a: 1, b: 1, blows: [{ w: hands[0] }] }] };
+function newKit(hands, copyFrom) {
+    const id = newId(hands.join('+'), (x) => !!kitById(x) || takenRef(x));
+    const k = copyFrom ? Object.assign(clone(copyFrom), { id, hands, name: hands.map(refName).join(' и ') })
+        : { id, hands, name: hands.map(refName).join(' и '), trait: '', stances: [{ id: 'a1b1', label: 'Удар и блок', a: 1, b: 1, blows: [{ w: hands[0] }] }] };
+    if (copyFrom) for (const st of k.stances) for (const b of st.blows) if (!hands.includes(b.w)) b.w = hands.find(r => refGroup(r) === refGroup(b.w)) || hands[0];
     db.kits.push(k);
     ui.kit = id;
     touch();
-    render();
+    setTab('kits');
+}
+
+// The item's own kit: the item with the empty hand (or alone, two-handed), starting from the
+// stances the game takes for it now.
+function newSpecialKit(it) {
+    G.brawlIndex(db);
+    const two = handsOf(it.id) === 2, fist = db.groups.find(g => g.id === 'fists') ? 'fists' : (db.groups.find(g => g.hands === 1) || {}).id;
+    const hands = two ? [it.id] : [it.id, fist];
+    if (kitFor(hands)) { ui.kit = kitFor(hands).id; setTab('kits'); return; }
+    const base = kitById(G.Brawl.kitKey(it.id, two ? it.id : (groupItems(fist)[0] || {}).id));
+    newKit(hands, base && !isSpecial(base) ? base : null);
 }
 
 function setHands(k, hands) {
     const auto = k.id === kitAutoId(k);
     k.hands = hands;
-    for (const st of k.stances) for (const b of st.blows) if (!hands.includes(b.w)) b.w = hands[0];
-    if (auto && !kitById(kitAutoId(k))) k.id = kitAutoId(k);
+    for (const st of k.stances) for (const b of st.blows) if (!hands.includes(b.w)) b.w = hands.find(r => refGroup(r) === refGroup(b.w)) || hands[0];
+    if (auto && !kitById(kitAutoId(k)) && !takenRef(kitAutoId(k))) k.id = kitAutoId(k);
     ui.kit = k.id;
     touch();
     render();
 }
 
-// The stance in words with the numbers of the copy being edited (as the game's stance button).
-function stanceText(st) {
+// The stance in words with the example items in the hands (as the game's stance button).
+function stanceText(st, items) {
     const B = G.Brawl, parts = [];
     if (st.a) {
         const bl = [];
-        for (let i = 0; i < st.a; i++) bl.push(B.blow(st, i));
+        for (let i = 0; i < st.a; i++) bl.push(B.blow(st, i, items));
         const name = (x) => ((G.BRAWL_ITEMS[x.w] || {}).short || x.w) + ' ' + Math.round(x.dmg);
         const blows = bl.every(x => name(x) === name(bl[0])) ? (st.a > 1 ? st.a + '×' : '') + name(bl[0]) : bl.map(name).join(' + ');
         parts.push(st.span ? blows + ' в соседние зоны' : blows);
@@ -314,7 +410,7 @@ function moveStance(k, i, d) {
 function renderStance(k, st, i) {
     const card = h('div', { class: 'stance' });
     const preview = h('div', { class: 'preview' });
-    previews.push({ el: preview, fn: () => stanceText(st) });
+    previews.push({ el: preview, fn: () => stanceText(st, kitItems(k)) });
     card.append(h('div', { class: 'head' },
         h('span', { class: 'key', title: 'клавиша в гиме' }, LETTERS[i]),
         h('input', { value: st.label, maxlength: 40, title: 'надпись на кнопке', oninput: (e) => { st.label = e.target.value; touch(); } }),
@@ -329,7 +425,7 @@ function renderStance(k, st, i) {
         grid.append(h('label', { class: f.kind === 'check' ? 'check' : '', title: f.hint }, f.kind === 'check' ? [input, f.label] : [f.label, input]));
     }
     card.append(grid);
-    const opts = [...new Set(k.hands)].map(x => [x, itemName(x)]);
+    const opts = [...new Set(k.hands)].map(r => [r, groupById(r) ? refName(r) + ' (что в руке)' : refName(r)]);
     const rows = st.blows.map((b, j) => h('tr', {},
         h('td', {}, j + 1 + (j === st.blows.length - 1 && st.a > st.blows.length ? '…' + st.a : '')),
         h('td', {}, selectField(b, 'w', opts)),
@@ -339,7 +435,7 @@ function renderStance(k, st, i) {
         h('tr', {}, h('th', {}, '№'), h('th', {}, 'Чем бьёт'), ...Object.values(BLOW_FIELDS).map(f => h('th', { title: f.hint }, f.label)), h('th', {}, '')),
         rows),
         h('div', { class: 'toolbar' }, h('button', { class: 'small', onclick: () => { st.blows.push({ w: k.hands[0] }); touch(); render(); } }, '+ удар'),
-            h('span', { class: 'note' }, 'ударов в списке меньше, чем «Ударов» — последний повторяется')),
+            h('span', { class: 'note' }, 'ударов в списке меньше, чем «Ударов» — последний повторяется; группа — бьёт предмет этой группы в руке')),
         preview);
     return card;
 }
@@ -347,28 +443,30 @@ function renderStance(k, st, i) {
 async function checkKit(k) {
     if (!validateItems(db).ok) { toast('Сначала исправьте ошибку в шапке', true); return; }
     G.brawlIndex(db);
-    ui.kitSim = { kit: k.id, rows: null };
+    const hands = kitItems(k);
+    ui.kitSim = { kit: k.id, hands, rows: null };
     render();
     const rows = [];
     for (const enemy of ENEMIES) {
         await new Promise(r => setTimeout(r));
-        rows.push({ enemy, res: simKit(G.Brawl, enemy, k.id, ui.simN) });
+        rows.push({ enemy, res: simKit(G.Brawl, enemy, k.id, ui.simN, hands) });
     }
-    ui.kitSim = { kit: k.id, rows };
+    ui.kitSim = { kit: k.id, hands, rows };
     render();
 }
 
 function renderKitSim(k) {
     const box = h('div', { class: 'box' }, h('h3', {}, 'Бои ботом (' + ui.simN + ' на стойку, несохранённые правки — тоже)'));
-    const r = ui.kitSim && ui.kitSim.kit === k.id ? ui.kitSim.rows : null;
-    if (!r) { box.append(h('div', { class: 'note' }, ui.kitSim && ui.kitSim.kit === k.id ? 'Считаю…' : 'Нажмите «Проверить набор»: бот сыграет каждой стойкой против трёх врагов.')); return box; }
-    box.append(h('table', {},
-        h('tr', {}, h('th', {}, 'Основная стойка'), ...r.map(x => h('th', {}, ENEMY_NAMES[x.enemy] + ': −HP · побед · разменов'))),
-        k.stances.map(st => h('tr', {}, h('td', {}, st.label),
-            ...r.map(x => {
-                const a = x.res.all.find(y => y.stance === st.id), best = x.res.stance === st.id;
-                return h('td', {}, a ? [heat(a.hpLost), ' ', Math.round(a.win * 100) + '% · ' + a.rounds.toFixed(1), best ? ' ★' : ''] : '—');
-            })))),
+    const sim = ui.kitSim && ui.kitSim.kit === k.id ? ui.kitSim : null, r = sim ? sim.rows : null;
+    if (!r) { box.append(h('div', { class: 'note' }, sim ? 'Считаю…' : 'Нажмите «Проверить набор»: бот сыграет каждой стойкой против трёх врагов — предметами из «Пример в руках».')); return box; }
+    box.append(h('div', { class: 'note' }, 'В руках: ' + sim.hands.map(refName).join(' + ')),
+        h('table', {},
+            h('tr', {}, h('th', {}, 'Основная стойка'), ...r.map(x => h('th', {}, ENEMY_NAMES[x.enemy] + ': −HP · побед · разменов'))),
+            k.stances.map(st => h('tr', {}, h('td', {}, st.label),
+                ...r.map(x => {
+                    const a = x.res.all.find(y => y.stance === st.id), best = x.res.stance === st.id;
+                    return h('td', {}, a ? [heat(a.hpLost), ' ', Math.round(a.win * 100) + '% · ' + a.rounds.toFixed(1), best ? ' ★' : ''] : '—');
+                })))),
         h('div', { class: 'note' }, '★ — лучшая основная стойка; бот сам переходит в стойку с ударами на открытого врага и в стойку с двумя блоками на размах Гнильца.'));
     return box;
 }
@@ -381,35 +479,47 @@ function heat(hp) {
 }
 
 function renderKits(main) {
-    const one = holdable().filter(x => x.hands === 1), two = holdable().filter(x => x.hands === 2);
+    const one = db.groups.filter(g => g.hands === 1), two = db.groups.filter(g => g.hands === 2);
     const cell = (hands) => {
         const k = kitFor(hands);
-        return h('button', { class: (k ? '' : 'missing') + (k && k.id === ui.kit ? ' active' : ''), title: hands.map(itemName).join(' + ') + (k ? ' — ' + k.name : ' — набора нет, создать'),
+        return h('button', { class: (k ? '' : 'missing') + (k && k.id === ui.kit ? ' active' : ''), title: hands.map(refName).join(' + ') + (k ? ' — ' + k.name : ' — набора нет, создать'),
             onclick: () => { if (k) { ui.kit = k.id; render(); } else newKit(hands); } }, k ? k.name : '+');
     };
     const matrix = h('table', { class: 'matrix' },
         h('tr', {}, h('th', {}, ''), one.map(x => h('th', {}, x.name))),
-        one.map((r, i) => h('tr', {}, h('th', {}, r.name), one.map((c, j) => h('td', {}, j < i ? '' : cell(r.id === 'fist' ? [c.id, r.id] : [r.id, c.id]))))),
+        one.map((r, i) => h('tr', {}, h('th', {}, r.name), one.map((c, j) => h('td', {}, j < i ? '' : cell(r.id === 'fists' ? [c.id, r.id] : [r.id, c.id]))))),
         two.length ? h('tr', {}, h('th', {}, 'обе руки'), two.map(x => h('td', {}, cell([x.id])))) : null);
-    const left = h('div', { class: 'box' }, h('h3', {}, 'Что в руках → набор'), h('div', { class: 'matrix-wrap' }, matrix),
-        h('div', { class: 'note' }, 'Клик по клетке — открыть набор; «+» — завести набор для этой пары.'),
+    const kitRow = (k, i) => h('div', { class: 'row' + (ui.kit === k.id ? ' sel' : ''), onclick: () => { ui.kit = k.id; render(); } },
+        h('div', {}, k.name, h('div', { class: 'id' }, k.hands.map(refName).join(' + '))), h('span', { class: 'sub' }, k.stances.length + ' ст.'),
+        h('button', { class: 'small', disabled: i === 0, title: 'выше в списке (клавиша G в гиме)', onclick: (e) => { e.stopPropagation(); [db.kits[i - 1], db.kits[i]] = [db.kits[i], db.kits[i - 1]]; touch(); render(); } }, '↑'));
+    const special = db.kits.filter(isSpecial);
+    const left = h('div', { class: 'box' }, h('h3', {}, 'Группы в руках → набор'), h('div', { class: 'matrix-wrap' }, matrix),
+        h('div', { class: 'note' }, 'Набор группы — для любого её предмета: новый меч сразу бьёт во всех наборах мечей своим уроном. Клик — открыть, «+» — завести.'),
+        h('h3', { style: 'margin-top:12px' }, 'Свои наборы предметов'),
+        special.length ? special.map(k => kitRow(k, db.kits.indexOf(k))) : h('div', { class: 'note' }, 'Пока нет. Особые стойки для одного предмета — кнопка «+ Свой набор предмета» на его странице: такой набор главнее группового.'),
         h('h3', { style: 'margin-top:12px' }, 'Все наборы (порядок — клавиша G в гиме)'),
-        db.kits.map((k, i) => h('div', { class: 'row' + (ui.kit === k.id ? ' sel' : ''), onclick: () => { ui.kit = k.id; render(); } },
-            h('div', {}, k.name, h('div', { class: 'id' }, k.id)), h('span', { class: 'sub' }, k.stances.length + ' ст.'),
-            h('button', { class: 'small', disabled: i === 0, onclick: (e) => { e.stopPropagation(); [db.kits[i - 1], db.kits[i]] = [db.kits[i], db.kits[i - 1]]; touch(); render(); } }, '↑'))));
+        db.kits.map(kitRow));
     const k = kitById(ui.kit);
     const right = h('div', {});
     if (!k) right.append(h('div', { class: 'box empty' }, 'Выберите набор слева или заведите новый в таблице'));
     else {
-        const handOpts = holdable().map(x => [x.id, x.name + (x.hands === 2 ? ' (обе руки)' : '')]);
-        const isTwo = (id) => itemById(id) && itemById(id).hands === 2;
+        const refOpts = (n) => ({
+            'Группы оружия': db.groups.filter(g => n === 0 || g.hands === 1).map(g => [g.id, g.name + (g.hands === 2 ? ' (обе руки)' : '')]),
+            'Конкретный предмет': holdable().filter(x => n === 0 || handsOf(x.id) === 1).map(x => [x.id, x.name])
+        });
         const h0 = { v: k.hands[0] }, h1 = { v: k.hands[1] || '' };
-        const sel0 = selectField(h0, 'v', handOpts, () => setHands(k, isTwo(h0.v) ? [h0.v] : [h0.v, k.hands[1] && !isTwo(k.hands[1]) ? k.hands[1] : 'fist']));
-        const sel1 = isTwo(k.hands[0]) ? h('select', { disabled: true }, h('option', {}, '— двуручное —'))
-            : selectField(h1, 'v', one.map(x => [x.id, x.name]), () => setHands(k, [k.hands[0], h1.v]));
-        const form = h('div', { class: 'box' }, h('h3', {}, 'Набор'),
-            field('Идентификатор', idField(k.id, KIT_ID, (x) => !!kitById(x), (old, nu) => { k.id = nu; ui.kit = nu; }), 'обычно — руки через +'),
-            field('Руки', h('div', { style: 'display:flex;gap:6px' }, sel0, sel1)),
+        const sel0 = selectField(h0, 'v', refOpts(0), () => setHands(k, handsOf(h0.v) === 2 ? [h0.v] : [h0.v, k.hands[1] && handsOf(k.hands[1]) === 1 ? k.hands[1] : 'fists']));
+        const sel1 = handsOf(k.hands[0]) === 2 ? h('select', { disabled: true }, h('option', {}, '— двуручное —'))
+            : selectField(h1, 'v', refOpts(1), () => setHands(k, [k.hands[0], h1.v]));
+        // The example items the previews and the fights use, one per group ref.
+        const examples = k.hands.filter((r, i) => groupById(r) && k.hands.indexOf(r) === i).map(r => {
+            const o = { v: exampleOf(r) };
+            return h('span', {}, refName(r) + ': ', selectField(o, 'v', groupItems(r).map(x => [x.id, x.name]), () => { ui.example[r] = o.v; render(); }));
+        });
+        const form = h('div', { class: 'box' }, h('h3', {}, isSpecial(k) ? 'Свой набор предмета' : 'Набор группы'),
+            field('Идентификатор', idField(k.id, KIT_ID, (x) => !!kitById(x) || takenRef(x), (old, nu) => { k.id = nu; ui.kit = nu; }), 'обычно — руки через +'),
+            field('Руки', h('div', { style: 'display:flex;gap:6px' }, sel0, sel1), 'группа — любой её предмет; конкретный предмет — только он (такой набор главнее группового)'),
+            examples.length ? field('Пример в руках', h('div', { class: 'chips' }, examples), 'чьи числа показывают стойки ниже и с чем бьётся бот') : null,
             field('Название', textField(k, 'name', 60), 'видно на панели «В руках»'),
             field('Черта', textField(k, 'trait', 200, true), 'одна строка под названием: чем набор особенный'),
             h('h3', { style: 'margin-top:12px' }, 'Стойки — клавиши Z X C V в гиме, первая — по умолчанию'),
@@ -423,7 +533,7 @@ function renderKits(main) {
     main.append(h('div', { class: 'cols kits' }, left, right));
 }
 
-// --- Categories -------------------------------------------------------------------------
+// --- Categories and weapon groups -------------------------------------------------------
 
 function renderCats(main) {
     const box = h('div', { class: 'box' }, h('h3', {}, 'Категории предметов'),
@@ -440,7 +550,20 @@ function renderCats(main) {
                 h('button', { class: 'small danger', disabled: count > 0, title: count ? 'в категории есть предметы' : '', onclick: () => { db.categories.splice(db.categories.indexOf(c), 1); touch(); render(); } }, 'Удалить категорию'))));
     }
     box.append(h('button', { onclick: () => { db.categories.push({ id: newId('category', (x) => !!catById(x)), name: 'Новая категория', desc: '', fields: ['price', 'weight'] }); touch(); render(); } }, '+ Категория'));
-    main.append(box);
+    const groups = h('div', { class: 'box' }, h('h3', {}, 'Группы оружия'),
+        h('div', { class: 'note' }, 'Группа — это «руки» в наборах: набор «Мечи + Щиты» подходит любому мечу с любым щитом. Предмет попадает в группу полем «Группа оружия».'));
+    for (const g of db.groups) {
+        const count = groupItems(g.id).length, kits = db.kits.filter(k => k.hands.includes(g.id)).length;
+        groups.append(h('div', { class: 'stance' },
+            field('Идентификатор', idField(g.id, ID, takenRef, (old, nu) => { g.id = nu; for (const it of db.items) if (it.group === old) it.group = nu; renameRef(old, nu); })),
+            field('Название', textField(g, 'name', 60)),
+            field('Рук', selectField(g, 'hands', [[1, 'одна'], [2, 'обе (двуручное)']], () => render(), true)),
+            field('Описание', textField(g, 'desc', 400, true)),
+            h('div', { class: 'toolbar' }, h('span', { class: 'note' }, 'предметов: ' + count + ' · наборов: ' + kits),
+                h('button', { class: 'small danger', disabled: count > 0 || kits > 0, title: count || kits ? 'группа занята предметами или наборами' : '', onclick: () => { db.groups.splice(db.groups.indexOf(g), 1); touch(); render(); } }, 'Удалить группу'))));
+    }
+    groups.append(h('button', { onclick: () => { db.groups.push({ id: newId('group', takenRef), name: 'Новая группа', hands: 1, desc: '' }); touch(); render(); } }, '+ Группа'));
+    main.append(box, h('div', { style: 'height:12px' }), groups);
 }
 
 // --- Balance ----------------------------------------------------------------------------
@@ -452,11 +575,11 @@ async function runBalance() {
     ui.sim = { rows: [], done: 0, total: db.kits.length * ENEMIES.length };
     render();
     for (const k of db.kits) {
-        const row = { kit: k.id, name: k.name, res: {} };
+        const hands = kitItems(k), row = { kit: k.id, name: k.name, hands, res: {} };
         ui.sim.rows.push(row);
         for (const enemy of ENEMIES) {
             await new Promise(r => setTimeout(r));
-            row.res[enemy] = simKit(G.Brawl, enemy, k.id, ui.simN);
+            row.res[enemy] = simKit(G.Brawl, enemy, k.id, ui.simN, hands);
             ui.sim.done++;
             if (ui.tab === 'balance') render();
         }
@@ -467,15 +590,15 @@ async function runBalance() {
 
 function renderBalance(main) {
     const box = h('div', { class: 'box' }, h('h3', {}, 'Баланс наборов — бои ботом'),
-        h('div', { class: 'note' }, 'Бот видит только то, что видит игрок: прошлые размены и позу врага. Для каждого набора он пробует каждую стойку основной и берёт лучшую. Числа — с вашими несохранёнными правками; HP героя и враги — из Constants.js.'),
+        h('div', { class: 'note' }, 'Бот видит только то, что видит игрок: прошлые размены и позу врага. Для каждого набора он пробует каждую стойку основной и берёт лучшую. В руках — предметы из «Пример в руках» набора (по умолчанию первый предмет группы); отдельное оружие проверяется на его странице. Числа — с вашими несохранёнными правками; HP героя и враги — из Constants.js.'),
         h('div', { class: 'toolbar' },
             h('span', { class: 'note' }, 'боёв на стойку:'),
             selectField(ui, 'simN', [[100, '100'], [200, '200'], [400, '400']], null, true),
             h('button', { class: 'primary', disabled: ui.simBusy, onclick: runBalance }, ui.simBusy ? 'Считаю… ' + ui.sim.done + ' / ' + ui.sim.total : 'Прогнать все наборы')));
     if (ui.sim && ui.sim.rows.length) {
         box.append(h('table', {},
-            h('tr', {}, h('th', {}, 'Набор'), ...ENEMIES.map(e => h('th', {}, ENEMY_NAMES[e] + ': лучшая стойка · −HP · побед · разменов'))),
-            ui.sim.rows.map(r => h('tr', {}, h('td', {}, h('a', { class: 'links', onclick: () => { ui.kit = r.kit; setTab('kits'); } }, r.name)),
+            h('tr', {}, h('th', {}, 'Набор · в руках'), ...ENEMIES.map(e => h('th', {}, ENEMY_NAMES[e] + ': лучшая стойка · −HP · побед · разменов'))),
+            ui.sim.rows.map(r => h('tr', {}, h('td', {}, h('a', { class: 'links', onclick: () => { ui.kit = r.kit; setTab('kits'); } }, r.name), h('div', { class: 'note' }, r.hands.map(refName).join(' + '))),
                 ...ENEMIES.map(e => {
                     const x = r.res[e];
                     return h('td', {}, x ? [heat(x.hpLost), ' ', x.label + ' · ' + Math.round(x.win * 100) + '% · ' + x.rounds.toFixed(1)] : '…');
