@@ -131,7 +131,7 @@ class HubScene {
 
     // The square's cards step aside while someone talks.
     showCards(on) {
-        for (const id of ['cardZhdan', 'cardRadim', 'hubStatus', 'hubSeal', 'hubClosed', 'hubHeroBtn', 'hubQuestBtn']) this.show(id, on);
+        for (const id of ['cardZhdan', 'cardRadim', 'hubStatus', 'hubSeal', 'hubClosed', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn']) this.show(id, on);
     }
 
     // A talk's deed; returns what was given, in words.
@@ -141,7 +141,7 @@ class HubScene {
         if (!g) return '';
         try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
         this.refresh();
-        return [g.hands ? BRAWL_ITEMS[g.hands].name + ' — в обе руки' : g.bag ? BRAWL_ITEMS[g.bag].name + ' — в мешок' : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(' · ');
+        return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' — в мешке. Снаряжение (I): ПКМ по лопате — в руки, по бинту — на пояс';
     }
 
     // Ждан sells the belt: the k-th consumable of ItemsData.js (bandage, draught) for its price.
@@ -168,12 +168,11 @@ class HubScene {
         const p = this.profile;
         const can = Sortie.canBuildForge(p);
         if (!can.ok) { this.seal('Горн ждёт: ' + can.reason + '.'); return; }
-        const shovel = p.hands.r === SORTIE_ZHDAN_GIFT;
         Sortie.buildForge(p);
         this.applyForge();
         this.hero.shake(4, 0.3);
         try { Sound3D.play('assets/sounds/strike_sword.mp3', { volume: 0.7 }); } catch (e) { /* no audio */ }
-        this.seal('Радим: ' + HUB_LINES.radimGift + ' В руке — ' + this.handsLine() + (shovel ? ', лопата — в мешок' : '') + '. ' + HUB_LINES.sealForge);
+        this.seal('Радим: ' + HUB_LINES.radimGift + ' Меч — в мешке: наденьте в снаряжении (I). ' + HUB_LINES.sealForge);
         this.refresh();
     }
 
@@ -207,7 +206,8 @@ class HubScene {
             const can = Sortie.canBuy(p, it);
             this.text('zBuy' + k, (it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it.name) + ' +' + it.heal + ' · ' + it.price + ' сер.' + (can.ok || can.reason.startsWith('нужно') ? '' : ' · некуда'));
         }
-        this.text('zInfo2', p.marauder ? '◉ Ваш мешок — ' + (p.marauder.dropped ? 'лежит в комнате Мародёра' : 'у Мародёра внизу') : p.map ? 'Карта этой Луны с вами' : 'Карта Луны не нанесена');
+        const sack = p.containers.marauder_sack;
+        this.text('zInfo2', p.marauder ? '◉ Ваш мешок — у Мародёра внизу' : sack && sack.items.length ? '◉ Ваш мешок — лежит в комнате Мародёра' : p.map ? 'Карта этой Луны с вами' : 'Карта Луны не нанесена');
         this.text('zDescend', 'Спуститься в Хранилище');
         this.show('zRepay', p.forgeLit && p.debt > 0);
         this.text('zRepay', 'Погасить ' + Math.min(10, p.debt) + ' серебра долга');

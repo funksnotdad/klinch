@@ -11,7 +11,7 @@ const ITEM_DB = {
         {"id":"weapon","name":"Оружие","desc":"То, чем бьют: берётся в одну или обе руки.","fields":["group","dmg","critMul","cleave","short","count","size"]},
         {"id":"shield","name":"Щиты","desc":"Берётся в руку и закрывает вторую зону.","fields":["group","dmg","critMul","cleave","short","count","size"]},
         {"id":"consumable","name":"Снадобья","desc":"Бинты, настои, зелья: на поясе, в размене — вместо удара.","fields":["heal","short","count","price","weight","size"]},
-        {"id":"valuable","name":"Ценности","desc":"Монеты, украшения, трофеи — то, что выносят из Хранилища.","fields":["price","weight","size"]},
+        {"id":"valuable","name":"Ценности","desc":"Монеты, украшения, трофеи — то, что выносят из Хранилища.","fields":["price","weight","size","stack"]},
         {"id":"ingredient","name":"Ингредиенты","desc":"Травы, слизь, порошки — для настоев и снадобий.","fields":["price","weight","size"]},
         {"id":"material","name":"Материалы","desc":"Железо, кожа, дерево — для починки и ремесла.","fields":["price","weight","size"]}
     ],
@@ -35,7 +35,7 @@ const ITEM_DB = {
         {"id":"shield","name":"Щит","category":"shield","desc":"Закрывает вторую зону. С оружием в другой руке удар вполсилы; толчок щитом слабый.","group":"shields","dmg":4,"short":"щит","size":"2x2","count":1},
         {"id":"bandage","name":"Бинт","category":"consumable","desc":"Тугая перевязка: +15 HP. Перевязываясь, не бьёте; блок — как в стойке.","short":"бинт","size":"1x1","count":2,"heal":15,"price":3,"weight":0.1},
         {"id":"draught","name":"Целебный настой","category":"consumable","desc":"Алхимический настой: +25 HP. Пока пьёте, не бьёте; блок — как в стойке.","short":"настой","size":"1x1","count":1,"heal":25,"price":12,"weight":0.3},
-        {"id":"silver_pouch","name":"Кошель серебра","category":"valuable","desc":"Кожаный кошель с серебром из тайника. Сколько внутри — на нём; в доход — при живом выходе, Печать возьмёт свою долю.","size":"1x1","price":0,"weight":0.3},
+        {"id":"silver_pouch","name":"Кошель серебра","category":"valuable","desc":"Кожаный кошель с серебром. Кошели складываются в один — сколько внутри, видно на нём; в доход — при живом выходе, Печать возьмёт свою долю.","size":"1x1","stack":9999,"price":0,"weight":0.3},
         {"id":"iron_pack","name":"Пакет железа","category":"material","desc":"Контракт Радима: железо для горна, перетянуто ремнями, сургуч Печати. Привязан к вам — смерть его не отнимет; вынесите живым.","size":"2x2","price":0,"weight":6}
     ],
     kits: [

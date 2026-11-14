@@ -128,12 +128,13 @@ const explore = [
   b('stepBack', '', 'bottom-center', 0, 24, 170, 60, '↩ Назад', { fontSize: 17 }),
   b('turnRight', '', 'bottom-center', 150, 24, 96, 60, '↷', { fontSize: 28 }),
   b('stopBtn', '', 'bottom-center', 0, 96, 200, 50, 'Стоп', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
-  b('mapBtn', '', 'bottom-right', 24, 24, 170, 60, 'Карта · M', { fontSize: 17 }),
   // Mini-map: a 9×9 window around the hero, north up; cell 20 px.
   p('miniPanel', '', 'top-right', 16, 16, 190, 190, { fill: PARCH, border: BRASS, alpha: 0.92 }),
   p('miniRoom', 'miniPanel', 'top-left', 5, 5, 20, 20, { fill: INK, border: '', radius: 0, alpha: 1, visible: 0 }),
   p('miniCorr', 'miniPanel', 'top-left', 5, 5, 20, 20, { fill: CORR, border: '', radius: 0, alpha: 1, visible: 0 }),
   t('miniHero', 'miniPanel', 'top-left', 88, 84, '▲', 16, { color: SEAL, shadow: '' }),
+  // a click on the minimap opens the map (#62: no button of its own; M too)
+  b('miniClick', 'miniPanel', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
   // The parchment: the whole level, cell 24 px from (50, 50); a click on an inked cell plans a route.
   // The dim and the parchment are siblings: an element's alpha is its opacity, children included.
   p('mapDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.6, visible: 0 }),
@@ -162,10 +163,10 @@ const explore = [
 
 // The sortie (M05–M06) on top of exploration: the hero, the bag that rings (M12), the room action.
 const sortie = [
-  p('sHero', '', 'bottom-left', 16, 16, 270, 64),
+  p('sHero', '', 'bottom-left', 16, 16, 270, 76),
   bar('sHpBar', 'sHero', 12, 12, 150, HP),
   t('sHpText', 'sHero', 'top-left', 170, 9, 'HP 100 / 100', 12, { color: '#c9b89a' }),
-  t('sBelt', 'sHero', 'top-left', 12, 36, 'Пояс пуст — бинты у Ждана', 13, { color: '#d8c8a8' }),
+  ...[0, 1, 2].map(k => b('sBelt' + k, 'sHero', 'top-left', 12 + k * 84, 34, 78, 32, (k + 1) + ' · —', { fontSize: 12 })),
   p('sBag', '', 'top-right', 16, 214, 190, 58, { border: '#e0a35a' }),
   t('sBagText', 'sBag', 'top-left', 10, 8, 'Мешок: пусто', 14, { color: '#f0dcb4' }),
   t('sBagText2', 'sBag', 'top-left', 10, 32, '', 11, { color: '#e0a35a' }),
@@ -211,6 +212,7 @@ const hub = [
   t('hubSeal', '', 'bottom-center', 0, 360, '', 15, { color: '#c9a07a' }),
   b('hubHeroBtn', '', 'top-right', 16, 16, 200, 38, 'Снаряжение · I', { fontSize: 14 }),
   b('hubQuestBtn', '', 'top-right', 16, 60, 200, 38, 'Журнал · J', { fontSize: 14 }),
+  b('hubStashBtn', '', 'top-right', 16, 104, 200, 38, 'Кладовая · K', { fontSize: 14 }),
 ];
 
 // A talk with one of the town's people (#58), the visual-novel way (Talk.js): the world dims, the
@@ -484,7 +486,18 @@ const heroWin = [
   ...[0, 1, 2, 3].flatMap(comboRow),
   img('hwChipAtk', 'hwPageHero', 'top-left', 12, 38, 54, 54, { fill: '#2a1d14', border: '#c98a45', radius: 6, visible: 0 }),
   img('hwChipBlk', 'hwPageHero', 'top-left', 12, 38, 54, 54, { fill: '#141a20', border: '#6f8fa6', radius: 6, visible: 0 }),
+  // A container open (#61): its grid takes the combos' column — a copy of hwBoxGrid sized to it
+  t('hwBoxHead', 'hwPageHero', 'top-left', 348, 64, 'ОТКРЫТО', 11, { color: '#8a7c6a', visible: 0 }),
+  t('hwBoxName', 'hwPageHero', 'top-left', 348, 80, '', 18, { color: GOLD, visible: 0 }),
+  ...[0, 1, 2].flatMap(k => [
+    p('hwStashTab' + k + 'On', 'hwPageHero', 'top-left', 558 + k * 52, 68, 50, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
+    b('hwStashTab' + k, 'hwPageHero', 'top-left', 560 + k * 52, 70, 46, 32, ['I', 'II', 'III'][k], { fontSize: 14, visible: 0 }),
+  ]),
+  b('hwTakeAll', 'hwPageHero', 'top-left', 552, 70, 160, 32, 'Взять всё · F', { fontSize: 14, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 6, visible: 0 }),
+  p('hwBoxGrid', 'hwPageHero', 'top-left', 348, 108, 324, 216, { fill: '#15110e', border: '#8a6a3a', radius: 2, visible: 0 }),
+  t('hwBoxNote', 'hwPageHero', 'top-left', 348, 512, 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nПКМ по вещи здесь — забрать · F — взять всё · Esc — закрыть', 11, { color: '#8a7c6a', visible: 0 }),
   t('hwBagHead', 'hwPageHero', 'top-left', 736, 64, 'МЕШОК', 11, { color: '#8a7c6a' }),
+  b('hwSortBag', 'hwPageHero', 'top-left', 1048, 70, 120, 30, 'Упорядочить', { fontSize: 13 }),
   t('hwBagInfo', 'hwPageHero', 'top-left', 736, 80, '', 15, { color: '#e6d5b8' }),
   p('hwGrid', 'hwPageHero', 'top-left', 736, 108, 432, 270, { fill: '#15110e', border: '#6b5434', radius: 2 }),
   b('hwCell', 'hwGrid', 'top-left', 0, 0, 54, 54, '', { fill: '', border: '#2c241c', radius: 0, visible: 0 }),
@@ -495,7 +508,7 @@ const heroWin = [
   t('hwItemCount', 'hwItem', 'bottom-right', 4, 2, '', 12, { color: '#f0dcb4' }),
   p('hwSlotOk', 'hwPageHero', 'top-left', 0, 0, 10, 10, { fill: '', border: '#8fd06a', radius: 6, visible: 0 }),
   p('hwSlotBad', 'hwPageHero', 'top-left', 0, 0, 10, 10, { fill: '', border: '#e0604a', radius: 6, visible: 0 }),
-  t('hwBagNote', 'hwPageHero', 'top-left', 736, 386, 'ЛКМ — взять и положить (или перетащить) · R — повернуть\nПКМ — надеть, снять, на пояс · Esc — вернуть на место', 11, { color: '#8a7c6a' }),
+  t('hwBagNote', 'hwPageHero', 'top-left', 736, 386, 'ЛКМ — взять и положить (или перетащить) · R — повернуть · Esc — вернуть\nПКМ — надеть или применить · Shift+ЛКМ — на пояс, в руку, в мешок', 11, { color: '#8a7c6a' }),
   // Quests page
   p('hwPageQuests', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   ...[0, 1, 2, 3, 4, 5].flatMap(questRow),

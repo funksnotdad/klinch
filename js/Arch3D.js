@@ -42,7 +42,7 @@ class Arch3D {
         this.mats.pit.disableLighting = true;
         /** @type {Record<string, BABYLON.Mesh[]>} props by room */
         this.roomProps = {};
-        /** @type {Record<string, { root: BABYLON.TransformNode, lid: BABYLON.TransformNode | null, parts: BABYLON.Mesh[], mats: BABYLON.StandardMaterial[], look: string, t: number, taken: boolean }>} loot by source */
+        /** @type {Record<string, { root: BABYLON.TransformNode, lid: BABYLON.TransformNode | null, parts: BABYLON.Mesh[], mats: BABYLON.StandardMaterial[], look: string, t: number, opened: boolean, gone: boolean }>} loot by source */
         this.loot = {};
         /** @type {Record<string, { hinge: BABYLON.TransformNode, slab: BABYLON.Mesh, t: number, open: boolean, t0: number }>} */
         this.doors = {};
@@ -193,10 +193,18 @@ class Arch3D {
         for (const ps of sm.dust) ps.manualEmitCount = 160;
     }
 
-    // Swing a door into the room (0.35 s).
-    open(archId) {
+    // Swing a door into the room (0.35 s); instant — as the Moon remembers it.
+    open(archId, instant) {
         const d = this.doors[archId];
-        if (d) d.open = true;
+        if (!d) return;
+        d.open = true;
+        if (instant) { d.t = 1; d.hinge.rotation.y = d.t0 - 100 * Math.PI / 180; }
+    }
+
+    // Swing it shut (#61: the hero closes doors too).
+    close(archId) {
+        const d = this.doors[archId];
+        if (d) d.open = false;
     }
 
     // Is a door mesh under the canvas point? Returns its arch id or ''.
@@ -249,14 +257,14 @@ class Arch3D {
             sack.scaling.y = 0.8;
             part(M.CreateCylinder('sack-neck', { height: 18, diameterTop: 10, diameterBottom: 24, tessellation: 10 }, s), canvas, 0, 64, 0);
         }
-        this.loot[l.source] = { root, lid, parts, mats, look: l.look, t: 0, taken: false };
+        this.loot[l.source] = { root, lid, parts, mats, look: l.look, t: 0, opened: false, gone: false };
     }
 
     // The loot under the canvas point, if nothing stands in front of it: its source id or ''.
     pickLoot(px, py) {
         const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));
         const id = r && r.hit && r.pickedMesh && r.pickedMesh.metadata ? r.pickedMesh.metadata.loot : '';
-        return id && this.loot[id] && !this.loot[id].taken ? id : '';
+        return id && this.loot[id] && !this.loot[id].gone ? id : '';
     }
 
     // Under the cursor and in reach: a warm glow on it.
@@ -267,22 +275,28 @@ class Arch3D {
         }
     }
 
-    // Taken: a chest's lid swings open and it stays; a crate or a sack is carried off. instant — as
-    // the Moon remembers it (no animation).
-    takeLoot(id, instant) {
+    // Opened (#61): a chest's lid swings open and stays so — it is still clicked to open its grid again.
+    // instant — as the Moon remembers it (no animation).
+    openLoot(id, instant) {
         const x = this.loot[id];
-        if (!x || x.taken) return;
-        x.taken = true;
+        if (!x || x.opened) return;
+        x.opened = true;
+        if (x.lid && instant) { x.t = 1; x.lid.rotation.x = ARCH_LID_OPEN; }
+    }
+
+    // An emptied crate or sack is carried off.
+    hideLoot(id) {
+        const x = this.loot[id];
+        if (!x || x.gone) return;
+        x.gone = true;
         for (const m of x.mats) m.emissiveColor = new BABYLON.Color3(0, 0, 0);
-        if (x.look !== 'chest') { x.root.setEnabled(false); return; }
-        for (const m of x.parts) m.metadata = null;
-        if (instant) { x.t = 1; x.lid.rotation.x = ARCH_LID_OPEN; }
+        x.root.setEnabled(false);
     }
 
     update(dt) {
         for (const id in this.loot) {
             const x = this.loot[id];
-            if (!x.taken || !x.lid || x.t >= 1) continue;
+            if (!x.opened || !x.lid || x.t >= 1) continue;
             x.t = Math.min(1, x.t + dt / 0.45);
             const e = 1 - (1 - x.t) * (1 - x.t) * (1 - x.t);
             x.lid.rotation.x = ARCH_LID_OPEN * e;
@@ -295,9 +309,9 @@ class Arch3D {
             sm.slab.position.y = sm.from + (sm.to - sm.from) * e;
         }
         for (const id in this.doors) {
-            const d = this.doors[id];
-            if (!d.open || d.t >= 1) continue;
-            d.t = Math.min(1, d.t + dt / 0.35);
+            const d = this.doors[id], goal = d.open ? 1 : 0;
+            if (d.t === goal) continue;
+            d.t = d.open ? Math.min(1, d.t + dt / 0.35) : Math.max(0, d.t - dt / 0.3);
             const e = 1 - (1 - d.t) * (1 - d.t);
             d.hinge.rotation.y = d.t0 - e * (100 * Math.PI / 180);
         }

@@ -57,7 +57,7 @@ test('руки: двуручное занимает обе; одноручное
   assert.equal(Inv.quick(p, { bag: shield.uid }).ok, true, 'щит — в левую');
   assert.deepEqual([p.hands.r, p.hands.l], ['iron_sword', 'shield']);
   for (let k = 0; k < 40; k++) Inv.add(p, 'bandage');
-  assert.equal(Inv.unequip(p, 'r', null).reason, 'в мешке нет места');
+  assert.equal(Inv.unequip(p, 'r', null).reason, 'нет места');
   const axeBack = p.bag.find(x => x.id === 'axe2h');
   assert.equal(Inv.equip(p, axeBack.uid, 'r').reason, 'в мешке нет места для: Щит');
   assert.deepEqual([p.hands.r, p.hands.l, p.bag.some(x => x.id === 'axe2h')], ['iron_sword', 'shield', true], 'неудачная замена ничего не потеряла');
@@ -74,4 +74,41 @@ test('пояс: только снадобья, в мешке места не з�
   assert.deepEqual([[...p.belt].join(','), p.bag.filter(x => x.id === 'bandage').length], ['draught,,', 1], 'бинт вернулся в мешок');
   assert.equal(Inv.fromBelt(p, 0, null).ok, true);
   assert.deepEqual({ ...Inv.beltCounts(['bandage', 'bandage', 'draught']) }, { bandage: 2, draught: 1 });
+});
+
+test('контейнер (#61): перенос в обе стороны, «взять всё» — что влезает, крупное первым; «упорядочить» укладывает плотно', () => {
+  const Inv = load();
+  const p = profile(Inv);
+  const box = { w: 4, h: 4, items: [] }, B = Inv.boxGrid(box), bag = Inv.bagGrid(p);
+  Inv.addIn(p, B, 'axe2h');
+  Inv.addIn(p, B, 'bandage');
+  const knife = Inv.add(p, 'knife');
+  assert.equal(Inv.transfer(p, bag, B, knife.uid).ok, true);
+  assert.equal(p.bag.length, 0);
+  for (let k = 0; k < 37; k++) Inv.add(p, 'bandage');                   // 3 cells left in the bag
+  assert.deepEqual({ ...Inv.takeAll(p, B) }, { moved: 2, left: 1 }, 'двуручное 1×4 не влезло, нож и бинт — да');
+  assert.equal(box.items[0].id, 'axe2h');
+  const q = profile(Inv);
+  Inv.add(q, 'shield', null, { x: 3, y: 2, rot: 0 });
+  Inv.add(q, 'axe2h', null, { x: 7, y: 0, rot: 0 });
+  Inv.add(q, 'knife', null, { x: 0, y: 4, rot: 1 });
+  assert.equal(Inv.sort(Inv.bagGrid(q)), true);
+  assert.deepEqual(q.bag.map(x => x.id + '@' + x.x + ',' + x.y + (x.rot ? 'r' : '')).join(' '), 'axe2h@0,0 shield@1,0 knife@3,0');
+});
+
+test('стопки (#62): кошели складываются в один — при добыче, переносе и если положить на кошель; два бинта — нет', () => {
+  const Inv = load();
+  const p = profile(Inv);
+  const a = Inv.add(p, 'silver_pouch', { coins: 20 });
+  assert.equal(Inv.add(p, 'silver_pouch', { coins: 8 }), a, 'второй кошель влился в первый');
+  assert.deepEqual([p.bag.length, a.coins], [1, 28]);
+  const box = { w: 4, h: 4, items: [] }, B = Inv.boxGrid(box), bag = Inv.bagGrid(p);
+  const c = Inv.addIn(p, B, 'silver_pouch', { coins: 12 }, { x: 2, y: 2, rot: 0 });
+  assert.equal(Inv.transfer(p, B, bag, c.uid).ok, true);
+  assert.deepEqual([p.bag.length, a.coins, box.items.length], [1, 40, 0], 'из сундука — в тот же кошель');
+  const d = Inv.add(p, 'silver_pouch', { coins: 5 }, { x: 5, y: 3, rot: 0 });
+  assert.equal(Inv.move(p, d.uid, a.x, a.y, 0).ok, true, 'положить кошель на кошель');
+  assert.deepEqual([p.bag.length, a.coins], [1, 45]);
+  Inv.add(p, 'bandage'); Inv.add(p, 'bandage');
+  assert.equal(p.bag.filter(x => x.id === 'bandage').length, 2, 'бинты не складываются');
 });

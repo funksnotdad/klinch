@@ -27,9 +27,9 @@ const QUESTS = [
     {
         id: 'bag', title: 'Ваш мешок', giver: 'Мародёр',
         text: 'Там, где вы упали, Мародёр подобрал ваш мешок. Он ждёт в «Запасе налётчика» — и мешок при нём.',
-        when: (p) => !!p.marauder,
-        steps: [{ text: 'Победить Мародёра и забрать своё', done: (p) => !p.marauder || !!p.marauder.dropped },
-            { text: 'Унести всё из его мешка', done: (p) => !p.marauder }],
+        when: (p) => !!p.marauder || !!(p.containers.marauder_sack && p.containers.marauder_sack.items.length),
+        steps: [{ text: 'Победить Мародёра', done: (p) => !p.marauder },
+            { text: 'Забрать своё из его мешка', done: (p) => !p.marauder && !(p.containers.marauder_sack && p.containers.marauder_sack.items.length) }],
         reward: 'ваши вещи и серебро'
     },
     {

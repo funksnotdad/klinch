@@ -25,8 +25,7 @@ class SortieScene extends ExploreScene {
             if (this.profile.defeated[room]) this.enemies[room].setPose('dead', 0);
         }
         const mar = this.profile.marauder;
-        if (mar && mar.dropped) this.dropSack();
-        if (mar && !mar.dropped && this.enemies.G && !this.profile.defeated.G) {
+        if (mar && this.enemies.G && !this.profile.defeated.G) {
             const old = this.enemies.G, d = (level.dummies || []).find(x => x.room === 'G');
             old.root.setEnabled(false);
             const p = this.dungeon.cellCenter(d.i, d.j);
@@ -37,9 +36,16 @@ class SortieScene extends ExploreScene {
             const r = this.world.rooms.G;
             this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
         }
-        for (const id of Object.keys(this.profile.taken)) this.arches.takeLoot(id, true);
+        // Containers opened this Moon (#61): chests stand open, emptied crates and sacks are gone.
+        for (const [id, box] of Object.entries(this.profile.containers)) {
+            if (!box) continue;
+            if (id === 'marauder_sack') { if (box.items.length) this.dropSack(); continue; }
+            this.arches.openLoot(id, true);
+            if (box.look !== 'chest' && !box.items.length) this.arches.hideLoot(id);
+        }
         this.show('sortieHud', true);
-        this.seal(mar && !mar.dropped ? 'Ваш мешок у Мародёра — комната отмечена на карте.' : mar ? 'Ваш мешок лежит у Мародёра в комнате — освободите место.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
+        const sack = this.profile.containers.marauder_sack;
+        this.seal(mar ? 'Ваш мешок у Мародёра — комната отмечена на карте.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Мародёра.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
         this.refresh();
     }
 
@@ -48,7 +54,7 @@ class SortieScene extends ExploreScene {
         this.fight.active = false;
     }
 
-    // What did not fit from the Marauder's bag lies in his room: a sack to click (M20).
+    // The beaten Marauder's sack lies in his room: a container to open (#61).
     dropSack() {
         if (this.world.loot.some(l => l.source === 'marauder_sack')) return;
         const d = (this.level.dummies || []).find(x => x.room === 'G');
@@ -73,7 +79,7 @@ class SortieScene extends ExploreScene {
         }
         const dummy = this.enemies[room];
         if (dummy) dummy.root.setEnabled(false);
-        const so = this.sortie, marauder = room === 'G' && !!this.profile.marauder && !this.profile.marauder.dropped;
+        const so = this.sortie, marauder = room === 'G' && !!this.profile.marauder;
         this.locked = true;
         this.setHover('');
         this.show('exploreHud', false);
@@ -100,12 +106,11 @@ class SortieScene extends ExploreScene {
             delete this.profile.duels[room];
             this.fight.view.detach();
             let line = 'Победа. ' + (this.world.rooms[room] ? this.world.rooms[room].name : '') + ' свободен.';
-            if (room === 'G' && this.profile.marauder && !this.profile.marauder.dropped) {
-                const r = Sortie.recoverBag(this.profile);
+            if (room === 'G' && this.profile.marauder) {
+                Sortie.dropBag(this.profile);
                 this.map.marks = [];
-                line = 'Мародёр повержен. Ваше вернулось в мешок' + (r.coins ? ': ' + r.coins + ' серебра — в доход при выходе' : '') + '.'
-                    + (r.left ? ' Не влезло ' + r.left + ' — его мешок лежит здесь.' : '');
-                if (r.left) this.dropSack();
+                this.dropSack();
+                line = 'Мародёр повержен. Ваш мешок лежит здесь — откройте его.';
                 this.jingle(1);
             }
             this.seal(line);
@@ -136,27 +141,22 @@ class SortieScene extends ExploreScene {
         return null;
     }
 
-    // A click on loot in reach (#59): into the bag where it fits (M20) — a pouch, the iron pack (bound);
-    // the Marauder's sack — what fits of it.
+    // A click on a container in reach (#61): it opens — its grid next to the bag in the hero window.
     takeLoot(l) {
-        if (l.source === 'marauder_sack') {
-            const r = Sortie.recoverBag(this.profile);
-            if (!r.placed) { this.seal('Мешок полон — освободите место (I).'); return; }
-            if (!r.left) this.arches.takeLoot(l.source);
-            this.jingle(r.coins ? 0.9 : 0.4);
-            this.seal('Из мешка Мародёра: ' + r.placed + ' вещ.' + (r.left ? ', ещё ' + r.left + ' не влезло.' : '.'));
-            this.refresh();
-            return;
+        if (!this.game.heroWin.openBox(l.source)) return;
+        if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
+            this.arches.openLoot(l.source);
+            if (l.look === 'chest') try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
         }
-        const can = Sortie.canTake(this.profile, l.source);
-        if (!can.ok) { this.seal('Не взять: ' + can.reason + '.'); return; }
-        const got = Sortie.take(this.profile, l.source);
-        if (!got) return;
-        this.arches.takeLoot(l.source);
-        if (l.look === 'chest') try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
-        this.jingle(got.coins ? 0.9 : 0.4);
-        this.seal(got.item ? 'Пакет железа для Радима (2×2) — в мешке, привязан: смерть его не отнимет.' : 'Кошель, ' + got.coins + ' серебра — в мешок. Мешок звенит громче.');
-        this.refresh();
+    }
+
+    // The container's window closed: an emptied crate or sack is carried off; the bag rings.
+    afterBox(source) {
+        const box = this.profile.containers[source];
+        if (box && box.look !== 'chest' && !box.items.length) this.arches.hideLoot(source);
+        const coins = Sortie.bagCoins(this.profile);
+        if (coins > 0) this.jingle(Math.min(1, 0.2 + coins / 120));
+        if (Sortie.carried(this.profile) && source === 'contract_f') this.seal('Пакет железа для Радима — в мешке, привязан: смерть его не отнимет.');
     }
 
     markStairs() {
@@ -194,8 +194,8 @@ class SortieScene extends ExploreScene {
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
         const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
-        const belt = p.belt.map(id => (id ? BRAWL_ITEM_DB[id].short || BRAWL_ITEM_DB[id].name : '—'));
-        this.text('sBelt', p.belt.some(Boolean) ? 'Пояс: ' + belt.join(' · ') : 'Пояс пуст — бинты у Ждана');
+        // the belt: three slots — a click or 1/2/3 uses one out of a fight (#62)
+        p.belt.forEach((id, k) => { const it = id ? BRAWL_ITEM_DB[id] : null; this.text('sBelt' + k, (k + 1) + ' · ' + (it ? (it.short || it.name) + ' +' + it.heal : '—')); });
         const coins = Sortie.bagCoins(p), ip = Inventory.params();
         this.text('sBagText', 'Мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + (coins ? ' · ' + coins + ' сер.' : ''));
         this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.marauder ? '◉ ваш мешок — у Мародёра' : '');
@@ -212,8 +212,24 @@ class SortieScene extends ExploreScene {
         if (act) { this.text('sAct', act.label); this.actFn = act.fn; }
     }
 
+    // A belt slot used out of a fight (#62): heals now, the slot is empty.
+    useBelt(k) {
+        if (this.dead || this.locked || this.encounter) return;
+        const id = this.profile.belt[k];
+        if (!id) { this.seal('Слот ' + (k + 1) + ' пуст — пояс собирают в снаряжении (I).'); return; }
+        const r = Sortie.useItem(this.profile, this.sortie, { belt: k });
+        this.seal(r.ok ? Inventory.name(id) + ': +' + r.healed + ' HP.' : 'Не сейчас: ' + r.reason + '.');
+        if (r.ok) try { Sound3D.play('assets/sounds/step.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+        this.refresh();
+    }
+
     bindUI() {
         super.bindUI();
+        for (let k = 0; k < 3; k++) { const b = UI.get('sBelt' + k); if (b) b.onClick(() => this.useBelt(k)); }
+        window.addEventListener('keydown', (e) => {
+            const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+            if (k >= 0 && !e.repeat && !this.dead && !this.locked && !this.fight.active) { e.preventDefault(); this.useBelt(k); }
+        });
         const e = UI.get('sAct');
         if (e) e.onClick(() => { if (!this.dead && !this.locked && this.actFn) this.actFn(); });
     }

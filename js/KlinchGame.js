@@ -52,7 +52,7 @@ class KlinchGame {
         p.belt = ['bandage', 'bandage', ''];
     }
 
-    // The hero window may open: no report, no fight, no talk, no open map.
+    // The hero window (and the stash, #62) may open: no report, no fight, no talk, no open map.
     canOpenWindow() {
         const sc = this.scene;
         if (this.afterReport || !sc || sc.dead) return false;
@@ -61,12 +61,13 @@ class KlinchGame {
         return false;
     }
 
-    // The window opened or closed: the sortie stands still under it; the HUD below catches up after.
-    onWindow(open) {
+    // The window opened or closed (box — the container it showed): the sortie stands still under it;
+    // the HUD below catches up after.
+    onWindow(open, box) {
         const sc = this.scene;
         if (sc instanceof SortieScene) {
             sc.locked = open;
-            if (open) { sc.queue = []; sc.setHover(''); }
+            if (open) { sc.queue = []; sc.setHover(''); } else if (box) sc.afterBox(box);
         }
         if (!open && sc && sc.refresh) sc.refresh();
     }

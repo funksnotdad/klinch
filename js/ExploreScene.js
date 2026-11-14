@@ -32,6 +32,7 @@ class ExploreScene {
         if (o.restore) o.restore(this.s);
         this.arches = new Arch3D(this.dungeon, this.world);
         this.arches.addSeams(this.world.gates, this.s.gates);
+        for (const id of Object.keys(this.s.open)) if (this.s.open[id]) this.arches.open(id, true);   // the Moon remembers open doors
         this.shiftShownT = 0;           // s the «Шевеление прошло» panel stays up
         this.map = new InkMap(this.world, (i, j) => this.planRoute(i, j));
         /** @type {Record<string, StandIn3D>} the stand-in of each room's enemy */
@@ -42,7 +43,8 @@ class ExploreScene {
         /** @type {number[][] | null} */
         this.route = null;
         this.pause = 0;
-        this.hover = '';                // 'floor' | 'door' | 'loot' | ''
+        this.hover = '';                // 'floor' | 'door' | 'shut' | 'loot' | ''
+        this.hoverDoor = '';            // an open door under the cursor (#61: a click shuts it)
         this.hoverLoot = '';            // the loot source under the cursor
         this.encounter = '';            // the room whose enemy stopped the hero
         this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0, rests: 0, shifts: 0 };
@@ -105,6 +107,18 @@ class ExploreScene {
         this.stats.doors++;
         try { Sound3D.play('assets/sounds/door.wav'); } catch (e) { /* no audio */ }
         this.seal('Дверь открыта.');
+        this.handle(ev);
+        this.refresh();
+    }
+
+    // An open door by the hero shut (#61): a world action, like opening.
+    shutDoor(archId) {
+        if (!this.canAct()) return;
+        const ev = Explore.closeDoor(this.world, this.s, archId);
+        if (!ev.length) return;
+        this.arches.close(archId);
+        try { Sound3D.play('assets/sounds/door.wav', { volume: 0.8 }); } catch (e) { /* no audio */ }
+        this.seal('Дверь закрыта.');
         this.handle(ev);
         this.refresh();
     }
@@ -260,9 +274,9 @@ class ExploreScene {
         this.takeLoot(l);
     }
 
-    // The gym only opens it; the sortie pays (SortieScene).
+    // The gym only opens it; the sortie opens its grid (SortieScene).
     takeLoot(l) {
-        this.arches.takeLoot(l.source);
+        this.arches.openLoot(l.source);
         try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
         this.seal('Гим: открыто.');
         this.refresh();
@@ -292,6 +306,7 @@ class ExploreScene {
             if (e.button !== 0 || this.dead || this.locked) return;
             this.hoverAt(e.offsetX, e.offsetY);
             if (this.hover === 'loot') this.lootClick(this.hoverLoot);
+            else if (this.hover === 'shut') this.shutDoor(this.hoverDoor);
             else if (this.hover === 'floor' || this.hover === 'door') this.forward();
         });
     }
@@ -302,8 +317,9 @@ class ExploreScene {
         const s = this.s, [dx, dy] = Explore.DIRS[s.facing], ai = s.i + dx, aj = s.j + dy;
         const loot = this.arches.pickLoot(px, py);
         if (loot) { this.hoverLoot = loot; this.setHover('loot'); return; }
-        const door = Explore.doorAhead(this.world, s);
-        if (door && this.arches.pickDoor(px, py) === door.id) { this.setHover('door'); return; }
+        const door = Explore.doorAhead(this.world, s), picked = this.arches.pickDoor(px, py);
+        if (door && picked === door.id) { this.setHover('door'); return; }
+        if (picked && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
         const r = this.dungeon.scene.pick(px, py, (m) => m === this.dungeon.floor);
         if (r && r.hit && r.pickedPoint) {
             const cell = this.dungeon.c.cell;
@@ -339,7 +355,7 @@ class ExploreScene {
         on('turnLeft', () => this.turn(-1));
         on('turnRight', () => this.turn(1));
         on('stepBack', () => this.back());
-        on('mapBtn', () => this.toggleMap());
+        on('miniClick', () => this.toggleMap());     // #62: the minimap opens the map (and M)
         on('mapClose', () => this.closeMap());
         on('mapGo', () => this.go());
         on('stopBtn', () => this.stop());

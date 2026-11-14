@@ -4,6 +4,10 @@
 //           ItemsData `size` «1x3» (default 1×1), rot — turned 90° (h × w);
 //   belt  — SORTIE_BELT_SLOTS slots of consumables (ids, '' — empty): outside the bag, Q/W/E in a fight;
 //   hands — { r, l } item ids, 'fist' — empty; a two-handed item stands in both.
+// A GRID is { list, w, h }: the bag (bagGrid) or a container — a chest, a crate, a sack, the town's
+// stash (boxGrid, #61): the same rules move items between them; bound items (the iron pack) stay
+// with the hero. STACKS (#62): an item with ItemsData `stack` > 1 (the purse) is one thing however
+// much is in it — its amount (coins) adds up when another one joins it, up to `stack`.
 // Every operation says why it cannot ({ ok, reason }); the window only shows it.
 
 /** @satisfies {Record<string, any>} */
@@ -54,17 +58,56 @@ const Inventory = {
         return !!(it && it.heal > 0);
     },
 
-    find(profile, uid) {
-        return profile.bag.find(x => x.uid === uid) || null;
+    stackable(id) {
+        const it = this.item(id);
+        return !!(it && it.stack > 1);
     },
 
-    // --- The grid --------------------------------------------------------------------------
+    // The stack a footprint lands on: the one item it overlaps, of the same kind. null — none.
+    stackAt(g, id, x, y, w, h, ignore) {
+        if (!this.stackable(id)) return null;
+        const hit = g.list.filter(it => {
+            if (it.uid === ignore) return false;
+            const d = this.dims(it.id, it.rot);
+            return x < it.x + d.w && it.x < x + w && y < it.y + d.h && it.y < y + h;
+        });
+        return hit.length === 1 && hit[0].id === id ? hit[0] : null;
+    },
 
-    // Does a w × h footprint at (x, y) lie in the bag on free cells? ignore — an item that is moving.
-    fits(bag, w, h, x, y, ignore) {
+    // A stack of this kind in the grid that still has room, or null.
+    stackWithRoom(g, id, ignore) {
+        if (!this.stackable(id)) return null;
+        const max = this.item(id).stack;
+        return g.list.find(it => it.id === id && it.uid !== ignore && (it.coins || 0) < max) || null;
+    },
+
+    // The amount of item `uid` (in grid `from`) joins stack `into`; what is over the limit stays.
+    merge(from, uid, into) {
+        const it = this.findIn(from, uid);
+        if (!it || !into || it === into || it.id !== into.id) return { ok: false, reason: 'не складывается' };
+        const room = this.item(into.id).stack - (into.coins || 0), n = Math.min(room, it.coins || 0);
+        if (n <= 0) return { ok: false, reason: 'стопка полна' };
+        into.coins = (into.coins || 0) + n;
+        it.coins -= n;
+        if (it.coins <= 0) this.removeIn(from, uid);
+        return { ok: true, reason: '' };
+    },
+
+    // --- Grids -----------------------------------------------------------------------------------
+
+    bagGrid(profile) {
         const p = this.params();
-        if (x < 0 || y < 0 || x + w > p.w || y + h > p.h) return false;
-        for (const it of bag) {
+        return { list: profile.bag, w: p.w, h: p.h };
+    },
+
+    boxGrid(box) {
+        return { list: box.items, w: box.w, h: box.h };
+    },
+
+    // Does a w × h footprint at (x, y) lie in the grid on free cells? ignore — an item that is moving.
+    fitsIn(g, w, h, x, y, ignore) {
+        if (x < 0 || y < 0 || x + w > g.w || y + h > g.h) return false;
+        for (const it of g.list) {
             if (it.uid === ignore) continue;
             const d = this.dims(it.id, it.rot);
             if (x < it.x + d.w && it.x < x + w && y < it.y + d.h && it.y < y + h) return false;
@@ -73,38 +116,119 @@ const Inventory = {
     },
 
     // The first place the item fits: rows from the top left, as made, then turned. null — full.
-    spot(bag, id, ignore) {
-        const p = this.params(), s = this.size(id);
+    spotIn(g, id, ignore) {
+        const s = this.size(id);
         for (const rot of s.w === s.h ? [0] : [0, 1]) {
             const d = rot ? { w: s.h, h: s.w } : s;
-            for (let y = 0; y + d.h <= p.h; y++) for (let x = 0; x + d.w <= p.w; x++) if (this.fits(bag, d.w, d.h, x, y, ignore)) return { x, y, rot };
+            for (let y = 0; y + d.h <= g.h; y++) for (let x = 0; x + d.w <= g.w; x++) if (this.fitsIn(g, d.w, d.h, x, y, ignore)) return { x, y, rot };
         }
         return null;
     },
 
-    // A new instance into the bag: at (x, y, rot) if given, else the first place. extra — coins, bound…
-    add(profile, id, extra, at) {
-        const where = at || this.spot(profile.bag, id);
+    // A new instance into a grid (the bag by default): at (x, y, rot) if given, else the first place;
+    // a stackable one joins a stack of its kind first (#62).
+    addIn(profile, g, id, extra, at) {
+        const st = !at && extra && extra.coins ? this.stackWithRoom(g, id) : null;
+        if (st && st.coins + extra.coins <= this.item(id).stack) { st.coins += extra.coins; return st; }
+        const where = at || this.spotIn(g, id);
         if (!where) return null;
         const d = this.dims(id, where.rot);
-        if (!this.fits(profile.bag, d.w, d.h, where.x, where.y)) return null;
+        if (!this.fitsIn(g, d.w, d.h, where.x, where.y)) return null;
         const it = Object.assign({ uid: profile.uid++, id, x: where.x, y: where.y, rot: where.rot ? 1 : 0 }, extra || {});
-        profile.bag.push(it);
+        g.list.push(it);
         return it;
     },
 
+    findIn(g, uid) {
+        return g.list.find(x => x.uid === uid) || null;
+    },
+
+    removeIn(g, uid) {
+        const k = g.list.findIndex(x => x.uid === uid);
+        return k < 0 ? null : g.list.splice(k, 1)[0];
+    },
+
+    moveIn(g, uid, x, y, rot) {
+        const it = this.findIn(g, uid);
+        if (!it) return { ok: false, reason: 'нет такой вещи' };
+        const d = this.dims(it.id, rot), st = this.stackAt(g, it.id, x, y, d.w, d.h, uid);
+        if (st) return this.merge(g, uid, st);
+        if (!this.fitsIn(g, d.w, d.h, x, y, uid)) return { ok: false, reason: 'здесь не помещается' };
+        Object.assign(it, { x, y, rot: rot ? 1 : 0 });
+        return { ok: true, reason: '' };
+    },
+
+    // An item from one grid into another — at `at` ({ x, y, rot }) or the first place it fits.
+    transfer(profile, from, to, uid, at) {
+        const it = this.findIn(from, uid);
+        if (!it) return { ok: false, reason: 'нет такой вещи' };
+        if (it.bound && to.list !== profile.bag) return { ok: false, reason: 'привязан к вам — не оставить' };
+        // a stack joins the stack it lands on, or (no place given) the first one of its kind with room
+        if (at) { const d = this.dims(it.id, at.rot), st = this.stackAt(to, it.id, at.x, at.y, d.w, d.h); if (st) return this.merge(from, uid, st); }
+        else { const st = this.stackWithRoom(to, it.id); if (st && this.merge(from, uid, st).ok && !this.findIn(from, uid)) return { ok: true, reason: '' }; }
+        const where = at || this.spotIn(to, it.id);
+        if (!where) return { ok: false, reason: to.list === profile.bag ? 'в мешке нет места' : 'здесь нет места' };
+        const d = this.dims(it.id, where.rot);
+        if (!this.fitsIn(to, d.w, d.h, where.x, where.y)) return { ok: false, reason: 'здесь не помещается' };
+        this.removeIn(from, uid);
+        Object.assign(it, { x: where.x, y: where.y, rot: where.rot ? 1 : 0 });
+        to.list.push(it);
+        return { ok: true, reason: '' };
+    },
+
+    // Everything from a container into the bag that fits, the biggest first: { moved, left }.
+    takeAll(profile, from) {
+        const bag = this.bagGrid(profile), area = (it) => { const s = this.size(it.id); return s.w * s.h; };
+        let moved = 0;
+        for (const it of from.list.slice().sort((a, b) => area(b) - area(a))) if (this.transfer(profile, from, bag, it.uid).ok) moved++;
+        return { moved, left: from.list.length };
+    },
+
+    // Lay a grid out tight: the biggest first, rows from the top left; nothing changes if it would not fit.
+    sort(g) {
+        const area = (it) => { const s = this.size(it.id); return s.w * s.h; };
+        const was = g.list.map(it => ({ it, x: it.x, y: it.y, rot: it.rot }));
+        const order = g.list.slice().sort((a, b) => area(b) - area(a) || a.id.localeCompare(b.id));
+        g.list.length = 0;
+        for (const it of order) {
+            const at = this.spotIn(g, it.id);
+            if (!at) {
+                g.list.length = 0;
+                for (const w of was) { Object.assign(w.it, { x: w.x, y: w.y, rot: w.rot }); g.list.push(w.it); }
+                return false;
+            }
+            Object.assign(it, at);
+            g.list.push(it);
+        }
+        return true;
+    },
+
+    // --- The bag (profile shortcuts) -----------------------------------------------------------------
+
+    fits(bag, w, h, x, y, ignore) {
+        const p = this.params();
+        return this.fitsIn({ list: bag, w: p.w, h: p.h }, w, h, x, y, ignore);
+    },
+
+    spot(bag, id, ignore) {
+        const p = this.params();
+        return this.spotIn({ list: bag, w: p.w, h: p.h }, id, ignore);
+    },
+
+    add(profile, id, extra, at) {
+        return this.addIn(profile, this.bagGrid(profile), id, extra, at);
+    },
+
+    find(profile, uid) {
+        return this.findIn(this.bagGrid(profile), uid);
+    },
+
     remove(profile, uid) {
-        const k = profile.bag.findIndex(x => x.uid === uid);
-        return k < 0 ? null : profile.bag.splice(k, 1)[0];
+        return this.removeIn(this.bagGrid(profile), uid);
     },
 
     move(profile, uid, x, y, rot) {
-        const it = this.find(profile, uid);
-        if (!it) return { ok: false, reason: 'нет такой вещи' };
-        const d = this.dims(it.id, rot);
-        if (!this.fits(profile.bag, d.w, d.h, x, y, uid)) return { ok: false, reason: 'здесь не помещается' };
-        Object.assign(it, { x, y, rot: rot ? 1 : 0 });
-        return { ok: true, reason: '' };
+        return this.moveIn(this.bagGrid(profile), uid, x, y, rot);
     },
 
     used(profile) {
@@ -125,8 +249,8 @@ const Inventory = {
         return [...new Set(out)];
     },
 
-    // Put `id` (not in the bag) into the hands; what it displaces goes into the bag (all of it fits, or
-    // nothing changes). bagSpotFree — the place of the bag item it came from, already free.
+    // Put `id` (from nowhere) into the hands; what it displaces goes into the bag (all of it fits, or
+    // nothing changes).
     putInHands(profile, id, hand) {
         const n = this.hands(id);
         if (!n) return { ok: false, reason: 'это не берут в руку' };
@@ -148,66 +272,52 @@ const Inventory = {
         return { ok: true, reason: '' };
     },
 
-    // A bag item into a hand.
-    equip(profile, uid, hand) {
-        const it = this.find(profile, uid);
+    // An item of a grid (the bag by default) into a hand; what the hand held goes into the bag.
+    equip(profile, uid, hand, g) {
+        const grid = g || this.bagGrid(profile), it = this.findIn(grid, uid);
         if (!it) return { ok: false, reason: 'нет такой вещи' };
         if (!this.hands(it.id)) return { ok: false, reason: 'это не берут в руку' };
-        this.remove(profile, uid);
+        this.removeIn(grid, uid);
         const r = this.putInHands(profile, it.id, hand);
-        if (!r.ok) profile.bag.push(it);
+        if (!r.ok) grid.list.push(it);
         return r;
     },
 
-    // A hand's item into the bag: at (x, y, rot), or the first place when x is null.
-    unequip(profile, hand, x, y, rot) {
-        const id = profile.hands[hand];
+    // A hand's item into a grid (the bag by default): at (x, y, rot), or the first place when x is null.
+    unequip(profile, hand, x, y, rot, g) {
+        const id = profile.hands[hand], grid = g || this.bagGrid(profile);
         if (!id || id === 'fist') return { ok: false, reason: 'рука пуста' };
-        const it = this.add(profile, id, null, x == null ? null : { x, y, rot });
-        if (!it) return { ok: false, reason: x == null ? 'в мешке нет места' : 'здесь не помещается' };
+        const it = this.addIn(profile, grid, id, null, x == null ? null : { x, y, rot });
+        if (!it) return { ok: false, reason: x == null ? 'нет места' : 'здесь не помещается' };
         if (this.hands(id) === 2) profile.hands = { r: 'fist', l: 'fist' };
         else profile.hands[hand] = 'fist';
         return { ok: true, reason: '' };
     },
 
-    // A new item for the hero (a gift): into the hands if they are empty, else into the bag; or
-    // `equip` — into the hands, what was there goes into the bag.
-    give(profile, id, equip) {
-        const empty = profile.hands.r === 'fist' && profile.hands.l === 'fist';
-        if (this.hands(id) && (empty || equip)) {
-            const r = this.putInHands(profile, id, this.isShield(id) ? 'l' : 'r');
-            if (r.ok) return { ok: true, where: 'hands', reason: '' };
-        }
-        if (this.isConsumable(id)) {
-            const k = profile.belt.indexOf('');
-            if (k >= 0) { profile.belt[k] = id; return { ok: true, where: 'belt', reason: '' }; }
-        }
-        return this.add(profile, id) ? { ok: true, where: 'bag', reason: '' } : { ok: false, where: '', reason: 'пояс и мешок полны' };
-    },
-
     // --- Belt ----------------------------------------------------------------------------------
 
-    // A bag item onto belt slot k; an item already there goes to the bag in its place.
-    toBelt(profile, uid, k) {
-        const it = this.find(profile, uid);
+    // A grid's item (the bag by default) onto belt slot k; an item already there goes back into that
+    // grid in its place.
+    toBelt(profile, uid, k, g) {
+        const grid = g || this.bagGrid(profile), it = this.findIn(grid, uid);
         if (!it) return { ok: false, reason: 'нет такой вещи' };
         if (!this.isConsumable(it.id)) return { ok: false, reason: 'на пояс — только снадобья' };
         if (k < 0 || k >= profile.belt.length) return { ok: false, reason: 'нет такого места на поясе' };
         const was = profile.belt[k];
-        this.remove(profile, uid);
-        if (was && !this.add(profile, was, null, { x: it.x, y: it.y, rot: 0 }) && !this.add(profile, was)) {
-            profile.bag.push(it);
-            return { ok: false, reason: 'в мешке нет места для: ' + this.name(was) };
+        this.removeIn(grid, uid);
+        if (was && !this.addIn(profile, grid, was, null, { x: it.x, y: it.y, rot: 0 }) && !this.addIn(profile, grid, was)) {
+            grid.list.push(it);
+            return { ok: false, reason: 'нет места для: ' + this.name(was) };
         }
         profile.belt[k] = it.id;
         return { ok: true, reason: '' };
     },
 
-    // Belt slot k into the bag (at x, y, rot or the first place).
-    fromBelt(profile, k, x, y, rot) {
+    // Belt slot k into a grid (the bag by default; at x, y, rot or the first place).
+    fromBelt(profile, k, x, y, rot, g) {
         const id = profile.belt[k];
         if (!id) return { ok: false, reason: 'слот пуст' };
-        if (!this.add(profile, id, null, x == null ? null : { x, y, rot })) return { ok: false, reason: x == null ? 'в мешке нет места' : 'здесь не помещается' };
+        if (!this.addIn(profile, g || this.bagGrid(profile), id, null, x == null ? null : { x, y, rot })) return { ok: false, reason: x == null ? 'нет места' : 'здесь не помещается' };
         profile.belt[k] = '';
         return { ok: true, reason: '' };
     },

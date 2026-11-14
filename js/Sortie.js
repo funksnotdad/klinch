@@ -1,32 +1,38 @@
 // Sortie.js — the sortie and the town between them (M05 вылазка, M06 смерть, M07 Кромка; GDD
 // §9.1–9.5, §11–12), pure JS: no Babylon, no DOM. Two plain-data records:
 //   profile — what outlives a sortie: wallet, debt, deaths, the Moon and its layout (A/B), the map
-//             of this Moon, taken reward sources, the contract, iron, the forge, the Marauder's bag,
-//             whom the hero has talked to and his GEAR (M20, Inventory.js): the hands (#56: fists;
-//             #58: Ждан's shovel; Radim's sword for the lit forge), the belt — slots of consumables,
-//             the bag — a grid of items that do not stack (a cache's coins are a pouch, the
-//             contract is the iron pack, bound);
+//             of this Moon, the CONTAINERS opened this Moon (#61), the contract, iron, the forge, the
+//             Marauder's bag, whom the hero has talked to and his GEAR (M20, Inventory.js): the hands,
+//             the belt — slots of consumables, the bag — a grid of items that do not stack (a cache's
+//             coins are a pouch, the contract is the iron pack, bound);
 //   sortie  — one descent: HP. Fights left by a step back wait in profile.duels.
-// Money is silver; a cache is taken once per Moon — a new Moon rebuilds the Vault and its chests
-// are closed again (#58); the contract crate is taken once per profile; loot needs room in the bag.
-// Pouches keep their source until a live exit settles them: the debt withholding is min(debt,
-// ⌊25% of the new income⌋), once per settlement. Death: +40 debt (max 120), a new Moon and the
-// other layout, everything unbound in the bag goes to the Marauder (replacing an older bag), bound
-// items (the iron pack) stay, the belt is lost; a live exit keeps the belt and the rest of the bag.
+// Money is silver. A container (a chest, a crate, a sack) opens into its own grid next to the bag
+// (#61): its things are taken, and the hero may leave his own there — it all stays until a new Moon
+// rebuilds the Vault and closes the chests again (#58); the contract crate holds its pack once per
+// profile. Rewards and gifts go into the bag (#61) — the hero decides what to put on. Pouches keep
+// their source until a live exit settles them: the debt withholding is min(debt, ⌊25% of the new
+// income⌋), once per settlement. Death: +40 debt (max 120), a new Moon and the other layout,
+// everything unbound in the bag goes to the Marauder (replacing an older bag), bound items (the
+// iron pack) stay, the belt is lost; a live exit keeps the belt and the rest of the bag. The town's
+// STASH «Кладовая» (#62) keeps whatever is left in it — death never reaches it. A bandage or a
+// draught may be used outside a fight too (useItem).
 
-/** Reward sources of P0 (Материалы/04): coins (a pouch in the bag) or the contract item (the iron pack). */
+/** Containers of P0 (Материалы/04): what lies in each and its grid (w × h cells). */
 const SORTIE_SOURCES = {
-    cache_e: { room: 'E', coins: 20, name: 'Тайник' },
-    cache_g: { room: 'G', coins: 40, name: 'Запас налётчика' },
-    contract_f: { room: 'F', coins: 0, item: 'contract', name: 'Пакет железа (контракт)' },
-    chest_a: { room: '', coins: 8, name: 'Сундук' },          // #59: chests in the wide corridors
-    chest_b: { room: '', coins: 12, name: 'Сундук' }
+    cache_e: { room: 'E', name: 'Тайник', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 20 }, { id: 'bandage' }] },
+    cache_g: { room: 'G', name: 'Запас налётчика', look: 'sack', w: 4, h: 3, items: [{ id: 'silver_pouch', coins: 40 }] },
+    contract_f: { room: 'F', name: 'Ящик с контрактом', look: 'crate', w: 4, h: 4, item: 'contract', items: [{ id: 'iron_pack', bound: true }] },
+    chest_a: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }] },         // #59: in the corridors
+    chest_b: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 12 }, { id: 'draught' }] }
 };
 
-/** Radim's gift for the lit forge (#56): the first sword, into the right hand (ItemsData.js id). */
+/** The Marauder's sack, when he is beaten: your bag's things lie in it (6 wide, as tall as needed). */
+const SORTIE_SACK = { name: 'Мешок Мародёра', look: 'sack', w: 6, h: 7 };
+
+/** Radim's reward for the lit forge (#56): his first sword — into the bag (#61). */
 const SORTIE_FORGE_GIFT = 'iron_sword';
 
-/** Ждан's gift at the first talk (#58): his shovel, two-handed (ItemsData.js id), and bandages. */
+/** Ждан's gift at the first talk (#58): his shovel (two-handed) and bandages — into the bag (#61). */
 const SORTIE_ZHDAN_GIFT = 'shovel';
 
 /** @satisfies {Record<string, any>} */
@@ -62,8 +68,10 @@ const Sortie = {
             /** @type {Record<string, any>[]} the bag: item instances on the grid (M20) */
             bag: [],
             uid: 1,                            // the next item instance id
-            /** @type {Record<string, boolean>} reward sources taken (caches — this Moon, the contract — for good) */
-            taken: {},
+            /** @type {Record<string, { name: string, look: string, w: number, h: number, items: Record<string, any>[] }>} containers opened this Moon (#61) */
+            containers: {},
+            /** the town's stash (#62): tabs of grids, safe from death */
+            stash: this.newStash(),
             /** @type {Record<string, boolean>} the town's people the hero has talked to (a first talk gives) */
             met: {},
             restMoon: 0,                       // the Moon whose Привал is used
@@ -71,11 +79,33 @@ const Sortie = {
             iron: 0,
             forgeLit: false,
             depthOpen: false,
-            /** @type {{ coins: number, items: Record<string, any>[], moon: number, dropped?: boolean } | null} his bag; dropped — he is beaten, what did not fit lies in G */
+            /** @type {{ coins: number, items: Record<string, any>[], moon: number } | null} his bag (he carries it until beaten) */
             marauder: null,
             settlements: 0,
             log: []
         };
+    },
+
+    newStash() {
+        const U = 'undefined';
+        const w = typeof SORTIE_STASH_W !== U ? SORTIE_STASH_W : 6, h = typeof SORTIE_STASH_H !== U ? SORTIE_STASH_H : 7;
+        const tabs = typeof SORTIE_STASH_TABS !== U ? SORTIE_STASH_TABS : 3;
+        return { tab: 0, pages: Array.from({ length: tabs }, (_, k) => ({ name: 'Кладовая · ' + ['I', 'II', 'III', 'IV', 'V'][k], look: 'stash', w, h, items: [] })) };
+    },
+
+    // A bandage or a draught out of a fight (#62): ref { belt: k } | { bag: uid }; sortie — the
+    // descent (its HP), null in the town (HP are full there). { ok, reason, healed }.
+    useItem(profile, sortie, ref) {
+        const id = ref.belt != null ? profile.belt[ref.belt] : (Inventory.find(profile, ref.bag) || {}).id;
+        const it = id ? Inventory.item(id) : null;
+        if (!it || !(it.heal > 0)) return { ok: false, reason: 'это не применить', healed: 0 };
+        if (!sortie) return { ok: false, reason: 'в городе раны лечат даром', healed: 0 };
+        if (sortie.hp >= sortie.hpMax) return { ok: false, reason: 'HP и так полны', healed: 0 };
+        const healed = Math.min(it.heal, sortie.hpMax - sortie.hp);
+        sortie.hp += healed;
+        if (ref.belt != null) profile.belt[ref.belt] = '';
+        else Inventory.remove(profile, ref.bag);
+        return { ok: true, reason: '', healed };
     },
 
     // A descent: full HP (the town heals for free); the gear goes as it is (the profile's).
@@ -93,32 +123,33 @@ const Sortie = {
         return profile.bag.some(x => x.id === 'iron_pack');
     },
 
-    // What a source puts into the bag: a pouch with its coins, or the bound iron pack.
-    lootItem(source) {
-        const src = SORTIE_SOURCES[source];
-        return src.item === 'contract' ? { id: 'iron_pack', extra: { bound: true, source } } : { id: 'silver_pouch', extra: { coins: src.coins, source } };
+    // --- Containers (#61) ---------------------------------------------------------------------------
+
+    opened(profile, source) {
+        return !!profile.containers[source];
     },
 
-    // A reward source in reach: { ok, reason }. A cache — once per Moon, the contract — once; the Marauder's room pays
-    // only after he is beaten (the gym and the game check the enemy themselves).
-    canTake(profile, source) {
+    // The container of a source, opened now if it was not: its things laid out in its grid. The
+    // contract crate is empty once the pack has left it (any Moon).
+    box(profile, source) {
+        if (profile.containers[source]) return profile.containers[source];
         const src = SORTIE_SOURCES[source];
-        if (!src) return { ok: false, reason: 'нечего брать' };
-        if (profile.taken[source]) return { ok: false, reason: 'уже взято' };
-        if (src.item === 'contract' && profile.contract !== 'open') return { ok: false, reason: 'пакет уже у вас' };
-        if (!Inventory.spot(profile.bag, this.lootItem(source).id)) return { ok: false, reason: 'мешок полон — освободите место' };
-        return { ok: true, reason: '' };
+        if (!src) return null;
+        const box = { name: src.name, look: src.look, w: src.w, h: src.h, items: [] };
+        const g = Inventory.boxGrid(box);
+        if (!(src.item === 'contract' && profile.contract !== 'open')) {
+            for (const x of src.items) Inventory.addIn(profile, g, x.id, Object.assign({ source }, x.coins ? { coins: x.coins } : {}, x.bound ? { bound: true } : {}));
+        }
+        profile.containers[source] = box;
+        return box;
     },
 
-    // Into the bag (the first place it fits): { source, coins, item, uid } or null.
-    take(profile, source) {
-        if (!this.canTake(profile, source).ok) return null;
-        const src = SORTIE_SOURCES[source], loot = this.lootItem(source);
-        const it = Inventory.add(profile, loot.id, loot.extra);
-        if (!it) return null;
-        profile.taken[source] = true;
-        if (src.item === 'contract') profile.contract = 'carried';
-        return { source, coins: src.coins || 0, item: src.item || '', uid: it.uid };
+    // After the gear moved (the window): the iron pack in the bag means the contract is carried.
+    afterGear(profile) {
+        if (profile.contract === 'open' && this.carried(profile)) {
+            profile.contract = 'carried';
+            profile.log.push('Пакет железа — в мешке.');
+        }
     },
 
     // Привал: once per Moon (GDD §9.2) — HP to the maximum. Гнёт is Explore's.
@@ -154,10 +185,10 @@ const Sortie = {
     },
 
     // Death, one atomic result (GDD §9.3): +40 debt (max 120), a new Moon and the other layout with
-    // its map hidden, fresh encounters and campfire and closed chests (#58); everything unbound in
-    // the bag goes to the Marauder (a new bag replaces an old one; an empty bag creates no Marauder
-    // but the old bag is still lost); the iron pack is bound and stays, its crate stays taken; the
-    // belt is lost; the hands keep what they hold.
+    // its map hidden, fresh encounters and campfire and closed, refilled chests (#58, #61 — what was
+    // left in them is gone); everything unbound in the bag goes to the Marauder (a new bag replaces an
+    // old one; an empty bag creates no Marauder but the old bag is still lost); the iron pack is bound
+    // and stays; the belt is lost; the hands keep what they hold.
     die(profile, sortie) {
         const p = this.params();
         const debtBefore = profile.debt;
@@ -168,7 +199,7 @@ const Sortie = {
         profile.map = null;
         profile.defeated = {};
         profile.duels = {};
-        for (const id of Object.keys(profile.taken)) if (!(SORTIE_SOURCES[id] && SORTIE_SOURCES[id].item)) delete profile.taken[id];
+        profile.containers = {};
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.marauder ? profile.marauder.coins : 0;
         profile.marauder = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon } : null;
@@ -179,6 +210,30 @@ const Sortie = {
         return { debtAdded: profile.debt - debtBefore, debt: profile.debt, moon: profile.moon, layout: profile.layout,
             bagCoins: coins, marauder: !!profile.marauder, lostOld, beltLost, items: gone.length };
     },
+
+    // The Marauder is beaten: your bag's things lie in his sack in his room — a container to take
+    // them from (pouches stay unsettled: income at the next live exit). Returns the sack or null.
+    dropBag(profile) {
+        const m = profile.marauder;
+        if (!m) return null;
+        const area = (x) => { const s = Inventory.size(x.id); return s.w * s.h; };
+        let box = null;
+        for (let h = SORTIE_SACK.h; h <= SORTIE_SACK.h + 3 && !box; h++) {
+            const b = { name: SORTIE_SACK.name, look: SORTIE_SACK.look, w: SORTIE_SACK.w, h, items: [] }, g = Inventory.boxGrid(b);
+            let ok = true;
+            for (const x of m.items.slice().sort((a, c) => area(c) - area(a))) {
+                const at = Inventory.spotIn(g, x.id);
+                if (!at) { ok = false; break; }
+                b.items.push(Object.assign({}, x, at));
+            }
+            if (ok) box = b;
+        }
+        profile.containers.marauder_sack = box;
+        profile.marauder = null;
+        return box;
+    },
+
+    // --- The town ---------------------------------------------------------------------------------------
 
     // Ждан sells consumables (#56): onto a free belt slot, else into the bag (M20).
     canBuy(profile, item) {
@@ -191,47 +246,33 @@ const Sortie = {
     // Returns where it went: 'belt' | 'bag' | '' (not bought).
     buy(profile, item) {
         if (!this.canBuy(profile, item).ok) return '';
-        const r = Inventory.give(profile, item.id);
-        if (!r.ok) return '';
-        profile.silver -= item.price || 0;
-        return r.where;
+        const k = profile.belt.indexOf('');
+        let where = '';
+        if (k >= 0) { profile.belt[k] = item.id; where = 'belt'; } else if (Inventory.add(profile, item.id)) where = 'bag';
+        if (where) profile.silver -= item.price || 0;
+        return where;
     },
 
-    // Ждан's first talk (#58): his shovel (into the hands if they are empty, else into the bag) and
-    // bandages (the belt, else the bag), once. Returns what was given, or null.
+    // Ждан's first talk (#58): his shovel and bandages — into the bag (#61: the hero decides what to
+    // put on), once. Returns what was given, or null.
     zhdanGift(profile) {
         if (profile.met.zhdan) return null;
         const p = this.params();
         profile.met.zhdan = true;
-        const shovel = Inventory.give(profile, SORTIE_ZHDAN_GIFT);
+        const shovel = !!Inventory.add(profile, SORTIE_ZHDAN_GIFT);
         let bandages = 0;
-        for (let k = 0; k < p.zhdanBandages; k++) if (Inventory.give(profile, 'bandage').ok) bandages++;
+        for (let k = 0; k < p.zhdanBandages; k++) if (Inventory.add(profile, 'bandage')) bandages++;
         profile.log.push('Ждан дал лопату и бинты.');
-        return { hands: shovel.where === 'hands' ? SORTIE_ZHDAN_GIFT : '', bag: shovel.where === 'bag' ? SORTIE_ZHDAN_GIFT : '', bandages };
+        return { bag: shovel ? SORTIE_ZHDAN_GIFT : '', bandages };
     },
 
-    // The Marauder is beaten: his bag comes back into yours — what fits; pouches stay unsettled
-    // (income at the next live exit; death does not cancel the withholding). What does not fit lies
-    // in his room as a sack (dropped) until there is room. Returns { coins, placed, left }.
-    recoverBag(profile) {
-        const m = profile.marauder;
-        if (!m) return { coins: 0, placed: 0, left: 0 };
-        const left = [];
-        let coins = 0, placed = 0;
-        for (const x of m.items) {
-            const it = Inventory.add(profile, x.id, { coins: x.coins, source: x.source });
-            if (it) { placed++; coins += x.coins || 0; } else left.push(x);
-        }
-        profile.marauder = left.length ? { coins: left.reduce((a, x) => a + (x.coins || 0), 0), items: left, moon: m.moon, dropped: true } : null;
-        return { coins, placed, left: left.length };
-    },
-
-    // «Первый огонь» at Radim's forge: 60 silver + 1 iron pack, once; Radim gives his first sword.
+    // «Первый огонь» at Radim's forge: 60 silver + 1 iron pack, once; Radim's sword goes into the bag.
     canBuildForge(profile) {
         const p = this.params();
         if (profile.forgeLit) return { ok: false, reason: 'горн уже горит' };
         if (profile.iron < p.forgeIron) return { ok: false, reason: 'нужен пакет железа' };
         if (profile.silver < p.forgeSilver) return { ok: false, reason: 'нужно ' + p.forgeSilver + ' серебра' };
+        if (!Inventory.spot(profile.bag, SORTIE_FORGE_GIFT)) return { ok: false, reason: 'освободите в мешке место для меча' };
         return { ok: true, reason: '' };
     },
 
@@ -241,9 +282,8 @@ const Sortie = {
         profile.silver -= p.forgeSilver;
         profile.iron -= p.forgeIron;
         profile.forgeLit = true;
-        // the sword goes into the right hand, what was there — into the bag; no room — the sword into the bag
-        const r = Inventory.give(profile, SORTIE_FORGE_GIFT, true);
-        profile.log.push('Горн Радима горит. Радим отдал меч' + (r.where === 'hands' ? '.' : r.where === 'bag' ? ' — в мешке.' : ', но его некуда взять.'));
+        Inventory.add(profile, SORTIE_FORGE_GIFT);
+        profile.log.push('Горн Радима горит. Радим отдал меч — он в мешке.');
         return true;
     },
 

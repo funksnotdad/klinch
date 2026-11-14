@@ -369,6 +369,26 @@ const Explore = {
         return ev;
     },
 
+    // An open door the hero may shut (#61): on an arch of the cell he stands in.
+    canCloseDoor(world, s, archId) {
+        const a = world.arches.find(x => x.id === archId);
+        if (!a || !a.door || !s.open[a.id]) return null;
+        return (a.i === s.i && a.j === s.j) || (a.ci === s.i && a.cj === s.j) ? a : null;
+    },
+
+    // Shut it: a world action, like opening.
+    closeDoor(world, s, archId) {
+        const a = this.canCloseDoor(world, s, archId);
+        if (!a) return [];
+        const before = s.gnet;
+        delete s.open[a.id];
+        s.actions++;
+        /** @type {Record<string, any>[]} */
+        const ev = [{ type: 'doorClosed', arch: a.id }];
+        this.afterAction(world, s, ev, before);
+        return ev;
+    },
+
     // A room the hero must not walk into on autopath: a living enemy there (GDD §3.1).
     hostile(world, s, roomId) {
         return !!(roomId && world.enemies[roomId] && !s.defeated[roomId]);
