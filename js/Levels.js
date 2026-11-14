@@ -114,6 +114,11 @@ const LEVEL_EXPLORE = {
     ],
     // #59: loot stands in the world — a chest by the wall of a hall, the contract crate in F's corner,
     // the raider's sack in G, two chests in the wide corridors; a click on it takes it.
+    // M17 (#66): a goblin walks the G–E corridor past the chest and on through E's door (shut at
+    // the start — then it turns back in E; open it, and the goblin comes out toward B).
+    patrols: [
+        { id: 'P1', kind: 'goblin', pose: 'weight_right', start: 8, route: [[10, 11], [10, 10], [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [15, 9], [16, 9]] }
+    ],
     loot: [
         { source: 'cache_e', look: 'chest', i: 10, j: 9, dx: 0.4, dy: 0.36, facing: 3 },
         { source: 'contract_f', look: 'crate', i: 11, j: 2, dx: 0.3, dy: -0.3, facing: 2 },
@@ -186,6 +191,11 @@ const LEVEL_LAYOUT_B = {
         { i: 13, j: 12, facing: 3, kind: 'rotter', pose: 'hunch', room: 'C' },
         { i: 9, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
         { i: 16, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
+    ],
+    // M17 (#66): a goblin walks the narrow tunnel from D's corridor down through the seam into E and
+    // on through E's door (shut at the start) toward B.
+    patrols: [
+        { id: 'P1', kind: 'goblin', pose: 'weight_right', start: 6, route: [[7, 12], [6, 12], [5, 12], [5, 11], [5, 10], [5, 9], [5, 8]] }
     ],
     loot: [
         { source: 'cache_e', look: 'chest', i: 5, j: 12, dx: -0.4, dy: 0.36, facing: 1 },

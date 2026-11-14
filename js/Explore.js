@@ -14,6 +14,10 @@
 // pair switches atomically, after the action and before its fight; never while the hero stands
 // at a seam that closes. #59: the hero knows a seam as he last saw it (gateSaw) — the map and the
 // autopath trust that; a closed one is found by walking into it. Гнёт 6 — no Привал.
+// M17 (#66) PATROLS: an enemy walks its route (level.patrols, cells) back and forth, one cell for each
+// world action of the hero; a shut door or a sealed seam turns it back (it never opens doors); it
+// fights where it meets the hero — in his cell, or right in front of him when it faces him; after a
+// step back (retreat) it waits in place (s.waiting) until met again.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -54,6 +58,8 @@ const Explore = {
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
         const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
+            /** @type {Record<string, any>[]} M17: enemies walking their routes */
+            patrols: (level.patrols || []).map(p => Object.assign({}, p)),
             exit: (level.rooms || []).find(r => r.kind === 'exit') || null,
             /** @type {Record<string, any>[]} loot in cells, with the room it stands in ('' — a corridor) */
             loot: (level.loot || []).map(l => Object.assign({ room: roomAt[l.j] ? roomAt[l.j][l.i] || '' : '' }, l)) };
@@ -156,9 +162,17 @@ const Explore = {
             gateSeen: {},
             /** @type {Record<string, boolean>} seam id → open, as the hero last saw it */
             gateSaw: {},
-            shift: { phase: 'idle', left: 0 }    // idle → warn → done
+            shift: { phase: 'idle', left: 0 },   // idle → warn → done
+            /** @type {Record<string, { k: number, dir: number, i: number, j: number, facing: number }>} M17: where each patrol is */
+            patrols: {},
+            /** @type {Record<string, boolean>} patrols waiting after the hero stepped back from their fight */
+            waiting: {}
         };
         for (const g of world.gates) s.gates[g.id] = !!g.open;
+        for (const pt of world.patrols) {
+            const k = pt.start || 0, dir = k >= pt.route.length - 1 ? -1 : 1, [i, j] = pt.route[k], [ni, nj] = pt.route[k + dir];
+            s.patrols[pt.id] = { k, dir, i, j, facing: this.dirTo(i, j, ni, nj) };
+        }
         this.arrive(world, s);
         return s;
     },
@@ -260,6 +274,8 @@ const Explore = {
         ev.push({ type: 'rest' });
         this.addGnet(world, s, 1, 'rest', ev);
         this.afterAction(world, s, ev, before);
+        this.patrolTurn(world, s, ev);
+        this.patrolContact(world, s, ev);
         return ev;
     },
 
@@ -337,10 +353,13 @@ const Explore = {
         s.steps++;
         s.actions++;
         const ev = [{ type: 'step', back: !!back }].concat(this.arrive(world, s));
-        // The pair switches after the step and before its fight: the encounter goes last.
+        // The pair switches after the step and before its fight: the encounter goes last. Then the
+        // patrols: the hero walked into one — a fight; else they take their step.
         const fight = ev.filter(e => e.type === 'encounter');
         const rest = ev.filter(e => e.type !== 'encounter');
         this.afterAction(world, s, rest, before);
+        if (!fight.length) this.patrolContact(world, s, fight);
+        if (!fight.length) { this.patrolTurn(world, s, rest); this.patrolContact(world, s, fight); }
         return rest.concat(fight);
     },
 
@@ -366,6 +385,8 @@ const Explore = {
         /** @type {Record<string, any>[]} */
         const ev = [{ type: 'door', arch: a.id }];
         this.afterAction(world, s, ev, before);
+        this.patrolTurn(world, s, ev);
+        this.patrolContact(world, s, ev);
         return ev;
     },
 
@@ -386,7 +407,60 @@ const Explore = {
         /** @type {Record<string, any>[]} */
         const ev = [{ type: 'doorClosed', arch: a.id }];
         this.afterAction(world, s, ev, before);
+        this.patrolTurn(world, s, ev);
+        this.patrolContact(world, s, ev);
         return ev;
+    },
+
+    // --- Patrols (M17, #66) -------------------------------------------------------------------
+
+    // Can a patrol pass between two neighbour cells: no shut door, no sealed seam (it opens nothing).
+    passable(world, s, i, j, ni, nj) {
+        const a = this.arch(world, i, j, ni, nj);
+        if (a && a.door && !s.open[a.id]) return false;
+        const g = this.gate(world, i, j, ni, nj);
+        return !(g && !s.gates[g.id]);
+    },
+
+    // Every patrol that is free takes its step: on along its route, back at its ends; a shut way
+    // turns it round where it stands. Events: patrolMove { id, i, j, facing }.
+    patrolTurn(world, s, ev) {
+        for (const pt of world.patrols) {
+            const ps = s.patrols[pt.id];
+            if (!ps || s.defeated[pt.id] || s.waiting[pt.id] || this.facesHero(world, s, ps)) continue;
+            let next = ps.k + ps.dir;
+            if (next < 0 || next >= pt.route.length) { ps.dir = -ps.dir; next = ps.k + ps.dir; }
+            const [ni, nj] = pt.route[next];
+            if (!this.passable(world, s, ps.i, ps.j, ni, nj)) {
+                ps.dir = -ps.dir;
+                ps.facing = (ps.facing + 2) % 4;
+                ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true });
+                continue;
+            }
+            ps.facing = this.dirTo(ps.i, ps.j, ni, nj);
+            Object.assign(ps, { i: ni, j: nj, k: next });
+            ev.push({ type: 'patrolMove', id: pt.id, i: ni, j: nj, facing: ps.facing });
+        }
+    },
+
+    // The patrol stands in front of the hero, facing him, with nothing shut between them.
+    facesHero(world, s, ps) {
+        const [dx, dy] = this.DIRS[ps.facing];
+        return ps.i + dx === s.i && ps.j + dy === s.j && this.passable(world, s, ps.i, ps.j, s.i, s.j);
+    },
+
+    // A patrol meets the hero (in his cell, or facing him from the next one): a fight — the first
+    // start of it adds Гнёт, as a room's does. Pushes into `out` (the encounter goes last).
+    patrolContact(world, s, out) {
+        for (const pt of world.patrols) {
+            const ps = s.patrols[pt.id];
+            if (!ps || s.defeated[pt.id]) continue;
+            if (!((ps.i === s.i && ps.j === s.j) || this.facesHero(world, s, ps))) continue;
+            delete s.waiting[pt.id];
+            if (!s.fought[pt.id]) { s.fought[pt.id] = true; this.addGnet(world, s, 1, 'fight', out); }
+            out.push({ type: 'encounter', room: pt.id, enemy: pt.kind || 'goblin', patrol: true });
+            return;
+        }
     },
 
     // A room the hero must not walk into on autopath: a living enemy there (GDD §3.1).

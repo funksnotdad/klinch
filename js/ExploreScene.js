@@ -38,6 +38,18 @@ class ExploreScene {
         /** @type {Record<string, StandIn3D>} the stand-in of each room's enemy */
         this.enemies = {};
         this.dungeon.dummies.forEach((f, k) => { const d = (level.dummies || [])[k]; if (d && d.room) this.enemies[d.room] = f; });
+        // M17 (#66): the patrols — a figure each, sliding from cell to cell as the rules move them
+        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number }>} */
+        this.walkers = {};
+        for (const pt of this.world.patrols) {
+            const ps = this.s.patrols[pt.id], p = this.dungeon.cellCenter(ps.i, ps.j), h = Dungeon3D.headingOf(ps.facing);
+            const fig = new StandIn3D(this.dungeon.view, pt.kind === 'rotter' ? 'rotter' : 'goblin', p.x, p.y, h, pt.look);
+            fig.setPose(pt.pose || 'overhead', 0);
+            this.dungeon.dummies.push(fig);
+            this.enemies[pt.id] = fig;
+            if (this.s.defeated[pt.id]) fig.setPose('dead', 0);
+            this.walkers[pt.id] = { fig, x0: p.x, y0: p.y, x1: p.x, y1: p.y, h0: h, h1: h, t: 1 };
+        }
         /** @type {string[]} autopath moves left */
         this.queue = [];
         /** @type {number[][] | null} */
@@ -109,6 +121,24 @@ class ExploreScene {
         this.seal('Дверь открыта.');
         this.handle(ev);
         this.refresh();
+        this.encounterIn(ev);
+    }
+
+    // A patrol's step on screen (M17): the figure slides to its new cell (as long as a hero's step)
+    // and turns; its footsteps carry three cells — louder the nearer.
+    walk(e) {
+        const wk = this.walkers[e.id];
+        if (!wk) return;
+        const p = this.dungeon.cellCenter(e.i, e.j), r = wk.fig.root;
+        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0 });
+        const d = Math.max(Math.abs(e.i - this.s.i), Math.abs(e.j - this.s.j));
+        if (d <= 3 && !e.blocked) try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.12 + 0.25 * (3 - d) / 3 }); } catch (err) { /* no audio */ }
+    }
+
+    // A world action other than a step may bring a patrol to the hero: its fight starts.
+    encounterIn(ev) {
+        const e = ev.find(x => x.type === 'encounter');
+        if (e && !this.encounter) this.showEncounter(e.room, e.enemy);
     }
 
     // An open door by the hero shut (#61): a world action, like opening.
@@ -121,6 +151,7 @@ class ExploreScene {
         this.seal('Дверь закрыта.');
         this.handle(ev);
         this.refresh();
+        this.encounterIn(ev);
     }
 
     // Привал at the campfire: +1 Гнёт, once a sortie (HP and Стойкость return with the sortie, M05).
@@ -133,12 +164,14 @@ class ExploreScene {
         this.seal('Привал. Огонь погас до следующей Луны. Гнёт растёт.');
         this.handle(ev);
         this.refresh();
+        this.encounterIn(ev);
     }
 
-    // M04 events of any world action: Гнёт, the warning, the countdown, the switch.
+    // M04 events of any world action: Гнёт, the warning, the countdown, the switch; M17 — patrols walk.
     handle(ev) {
         const w = this.world, sh = w.shift;
         for (const e of ev) {
+            if (e.type === 'patrolMove') this.walk(e);
             if (e.type === 'gnet') this.seal(e.by === 'fight' ? 'Новый бой — Гнёт ' + e.gnet + '.' : e.by === 'rest' ? 'Привал — Гнёт ' + e.gnet + '.' : 'Гнёт ' + e.gnet + '.');
             if (e.type === 'shiftWarn') {
                 this.queue = [];
@@ -424,6 +457,19 @@ class ExploreScene {
 
     update(dt) {
         this.arches.update(dt);
+        for (const id in this.walkers) {
+            const wk = this.walkers[id];
+            if (wk.t >= 1) continue;
+            const dur = this.hero.stepSec || 0.5;
+            wk.t = Math.min(1, wk.t + dt / dur);
+            const e = wk.t * wk.t * (3 - 2 * wk.t);
+            let dh = wk.h1 - wk.h0;
+            while (dh > Math.PI) dh -= 2 * Math.PI;
+            while (dh < -Math.PI) dh += 2 * Math.PI;
+            wk.fig.root.position.x = wk.x0 + (wk.x1 - wk.x0) * e;
+            wk.fig.root.position.z = wk.y0 + (wk.y1 - wk.y0) * e;
+            wk.fig.root.rotation.y = -(wk.h0 + dh * Math.min(1, e * 2));
+        }
         if (this.shiftShownT > 0) { this.shiftShownT -= dt; if (this.shiftShownT <= 0) this.refresh(); }
         // Autopath: the next move when the previous animation is over, after a short pause.
         if (this.queue.length && !this.hero.move && !this.encounter && !this.map.isOpen) {

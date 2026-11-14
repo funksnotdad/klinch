@@ -71,8 +71,14 @@ class SortieScene extends ExploreScene {
         this.encounter = room;
         const s = this.s, w = this.world;
         // The enemy steps into the cell before the hero; if that is not the room, the hero turns to it.
+        // A patrol (M17): the hero turns to it — or, in his own cell, toward where it came from.
         let [dx, dy] = Explore.DIRS[s.facing];
-        if (!(w.roomAt[s.j + dy] && w.roomAt[s.j + dy][s.i + dx] === room)) {
+        const ps = s.patrols[room];
+        if (ps) {
+            const want = ps.i === s.i && ps.j === s.j ? (ps.facing + 2) % 4 : Explore.dirTo(s.i, s.j, ps.i, ps.j);
+            const d = (want - s.facing + 4) % 4;
+            if (d) { Explore.turn(s, d); this.hero.command(d === 3 ? 'left' : 'right'); if (d === 2) this.hero.command('right'); }
+        } else if (!(w.roomAt[s.j + dy] && w.roomAt[s.j + dy][s.i + dx] === room)) {
             const f = Explore.DIRS.findIndex(([x, y]) => w.roomAt[s.j + y] && w.roomAt[s.j + y][s.i + x] === room);
             if (f >= 0) { const d = (f - s.facing + 4) % 4; Explore.turn(s, d); this.hero.command(d === 3 ? 'left' : 'right'); if (d === 2) this.hero.command('right'); }
             [dx, dy] = Explore.DIRS[s.facing];
@@ -105,7 +111,7 @@ class SortieScene extends ExploreScene {
             this.s.defeated[room] = true;
             delete this.profile.duels[room];
             this.fight.view.detach();
-            let line = 'Победа. ' + (this.world.rooms[room] ? this.world.rooms[room].name : '') + ' свободен.';
+            let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
             if (room === 'G' && this.profile.marauder) {
                 Sortie.dropBag(this.profile);
                 this.map.marks = [];
@@ -124,6 +130,7 @@ class SortieScene extends ExploreScene {
         }
         if (kind === 'retreated') {
             this.profile.duels[room] = bs;
+            if (this.s.patrols[room]) this.s.waiting[room] = true;      // a patrol waits where it stood
             const ev = Explore.step(this.world, this.s, true);
             if (ev[0].type === 'step') { this.hero.command('back'); this.afterStep(ev); }
             this.seal('Отступили. Враг ждёт — повторный вход продолжит бой.');

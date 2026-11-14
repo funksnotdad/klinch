@@ -182,3 +182,33 @@ test('шов без знака (#59): герой знает его таким, �
   Explore.arrive(world, s);
   assert.equal(Explore.route(world, s, 2, 7), null, 'теперь знает');
 });
+
+test('патруль (M17, #66): ходит по маршруту на каждое действие героя, закрытая дверь его разворачивает, встреча — бой, после отступления ждёт', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  const ps = s.patrols.P1;
+  assert.deepEqual([ps.i, ps.j, ps.dir], [16, 9, -1], 'стартует с дальнего конца коридора G–E');
+  const ev = [];
+  for (let k = 0; k < 6; k++) Explore.patrolTurn(world, s, ev);
+  assert.deepEqual([ps.i, ps.j], [10, 9], 'дошёл до Тайника E');
+  Explore.patrolTurn(world, s, ev);
+  assert.deepEqual([ps.i, ps.j, ps.dir], [10, 9, 1], 'дверь E на юг закрыта — развернулся, не открыв её');
+  const door = world.arches.find(a => a.room === 'E' && a.door);
+  s.open[door.id] = true;
+  ps.dir = -1; Explore.patrolTurn(world, s, ev);
+  assert.deepEqual([ps.i, ps.j], [10, 10], 'дверь открыта — вышел через неё');
+  Object.assign(s, { i: 10, j: 11, facing: 0 });
+  const out = [];
+  Explore.patrolContact(world, s, out);
+  assert.equal(out.find(e => e.type === 'encounter').room, 'P1', 'смотрит на героя в упор — бой');
+  s.waiting.P1 = true;
+  Object.assign(s, { i: 10, j: 12 });
+  const before = [ps.i, ps.j];
+  Explore.patrolTurn(world, s, ev);
+  assert.deepEqual([ps.i, ps.j], before, 'после отступления ждёт на месте');
+  s.defeated.P1 = true;
+  Object.assign(s, { i: 10, j: 10 });
+  const none = [];
+  Explore.patrolContact(world, s, none);
+  assert.equal(none.length, 0, 'побеждённый не дерётся');
+});
