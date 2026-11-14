@@ -268,7 +268,7 @@ const UI_COLOR = /^#[0-9a-fA-F]{6}$/;
 const UI_TYPES = {
   x: 'px', y: 'px', w: 'size', h: 'size', radius: 'size', fontSize: 'size', value: 'unit', alpha: 'unit',
   color: 'color', fill: 'color', border: 'color', shadow: 'color', text: 'text', visible: 'flag',
-  parent: 'id', stretch: 'stretch',
+  parent: 'id', stretch: 'stretch', src: 'text',
 };
 const UI_OPTIONAL = ['parent', 'stretch'];
 const UI_STRETCH = ['h', 'v', 'both'];
@@ -277,6 +277,7 @@ export const UI_FIELDS = {
   panel: ['parent', 'x', 'y', 'w', 'h', 'stretch', 'fill', 'border', 'radius', 'alpha', 'visible'],
   bar: ['parent', 'x', 'y', 'w', 'h', 'stretch', 'value', 'color', 'fill', 'border', 'radius', 'alpha', 'visible'],
   button: ['parent', 'x', 'y', 'w', 'h', 'stretch', 'text', 'fontSize', 'color', 'fill', 'border', 'radius', 'alpha', 'visible'],
+  image: ['parent', 'x', 'y', 'w', 'h', 'stretch', 'src', 'fill', 'border', 'radius', 'alpha', 'visible'],
 };
 
 // A field value -> its literal in the file; invalid — null.

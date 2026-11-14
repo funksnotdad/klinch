@@ -52,7 +52,7 @@ test('UILayout.js: запись читается игрой, числа окру
 test('UILayout.js: негодные элементы отклоняются с номером', () => {
   const bad = (patch) => formatUI([TEXT, { ...BAR, ...patch }]);
   assert.equal(formatUI('нет').code, 'bad_ui');
-  for (const patch of [{ id: 'score' }, { id: '1st' }, { id: "a'b" }, { kind: 'image' }, { anchor: 'center' }, { w: -1 }, { value: 2 },
+  for (const patch of [{ id: 'score' }, { id: '1st' }, { id: "a'b" }, { kind: 'video' }, { anchor: 'center' }, { w: -1 }, { value: 2 },
     { color: 'red' }, { fill: '#12345' }, { x: 'abc' }]) {
     const r = bad(patch);
     assert.equal(r.code, 'bad_element', JSON.stringify(patch));

@@ -1,51 +1,56 @@
-// Sortie.js — money, debt and death (M05–M07). A drifting formula silently breaks the economy of
-// P0: the GDD example of the withholding, the death result, the Marauder's bag, the forge.
+// Sortie.js — money, debt and death (M05–M07) over the gear of M20. A drifting formula silently breaks
+// the economy of P0: the GDD example of the withholding, the death result, the Marauder's bag, the forge.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const load = () => loadScripts(['js/Constants.js', 'js/Sortie.js']).get('Sortie');
+const load = () => {
+  const s = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js']);
+  return Object.assign(s.get('Sortie'), { Inventory: s.get('Inventory') });
+};
+// A pouch of coins straight into the bag (a source the test makes up).
+const pouch = (Sortie, p, coins, source) => Sortie.Inventory.add(p, 'silver_pouch', { coins, source: source || 'x' });
 
 test('удержание долга по примеру GDD: долг 40, доход 80 → 20 Печати, 60 герою; затем 120 → удержано 20', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
   p.debt = 40;
-  const a = Sortie.begin(p);
-  a.bag.push({ source: 'x', coins: 80 });
-  const r1 = Sortie.settle(p, a);
-  assert.deepEqual([r1.income, r1.withheld, r1.paid, p.debt, p.silver], [80, 20, 60, 20, 60]);
-  const b = Sortie.begin(p);
-  b.bag.push({ source: 'y', coins: 120 });
-  const r2 = Sortie.settle(p, b);
+  pouch(Sortie, p, 80);
+  const r1 = Sortie.settle(p, Sortie.begin(p));
+  assert.deepEqual([r1.income, r1.withheld, r1.paid, p.debt, p.silver, p.bag.length], [80, 20, 60, 20, 60, 0]);
+  pouch(Sortie, p, 120, 'y');
+  const r2 = Sortie.settle(p, Sortie.begin(p));
   assert.deepEqual([r2.withheld, r2.paid, p.debt, p.silver], [20, 100, 0, 160]);
 });
 
-test('контракт: пакет в складе один раз, привязан (смерть не отнимает), 80 серебра и железо — за живой выход', () => {
+test('контракт: пакет железа в мешке (2×2, привязан — смерть не отнимает), 80 серебра и железо — за живой выход', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
   const s = Sortie.begin(p);
-  assert.ok(Sortie.take(p, s, 'contract_f'));
+  assert.equal(Sortie.take(p, 'contract_f').item, 'contract');
+  const pack = p.bag.find(x => x.id === 'iron_pack');
+  assert.ok(pack && pack.bound, 'пакет лежит в мешке и привязан');
   assert.equal(Sortie.canTake(p, 'contract_f').ok, false);
   Sortie.die(p, s);
   assert.equal(p.contract, 'carried', 'ключевой предмет остаётся у героя');
+  assert.ok(Sortie.carried(p), 'пакет — всё ещё в мешке');
   assert.equal(Sortie.canTake(p, 'contract_f').ok, false, 'ящик контракта не возвращается и с новой Луной');
-  const s2 = Sortie.begin(p);
-  assert.equal(s2.contract, true);
-  const r = Sortie.settle(p, s2);
-  assert.deepEqual([r.contract, r.iron, p.iron, p.contract], [80, 1, 1, 'done']);
+  const r = Sortie.settle(p, Sortie.begin(p));
+  assert.deepEqual([r.contract, r.iron, p.iron, p.contract, Sortie.carried(p)], [80, 1, 1, 'done', false]);
 });
 
-test('гибель: +40 долга до 120, новая Луна и другая планировка, мешок — Мародёру, новый мешок заменяет старый', () => {
+test('гибель: +40 долга до 120, новая Луна, всё непривязанное — Мародёру, новый мешок заменяет старый, пояс потерян', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
-  const s = Sortie.begin(p);
-  Sortie.take(p, s, 'cache_e');
-  const d = Sortie.die(p, s);
-  assert.deepEqual([d.debt, d.moon, d.layout, d.bagCoins, d.marauder], [40, 2, 'B', 20, true]);
+  Sortie.take(p, 'cache_e');
+  Sortie.Inventory.add(p, 'knife');
+  p.belt = ['bandage', '', 'draught'];
+  const d = Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual([d.debt, d.moon, d.layout, d.bagCoins, d.marauder, d.items, d.beltLost], [40, 2, 'B', 20, true, 2, 2]);
+  assert.deepEqual([p.bag.length, p.belt.join(',')], [0, ',,'], 'мешок и пояс пусты');
   assert.equal(Sortie.canTake(p, 'cache_e').ok, true, 'новая Луна — подземелье перестроено, сундуки снова закрыты (#58)');
-  const s2 = Sortie.begin(p);
-  Sortie.take(p, s2, 'cache_g');
-  const d2 = Sortie.die(p, s2);
+  Sortie.take(p, 'cache_g');
+  const d2 = Sortie.die(p, Sortie.begin(p));
   assert.deepEqual([p.marauder.coins, d2.lostOld, p.layout], [40, 20, 'A'], 'старый мешок потерян, новый у Мародёра');
   Sortie.die(p, Sortie.begin(p));
   assert.equal(p.marauder, null, 'пустой мешок — Мародёра нет, старый всё равно потерян');
@@ -54,20 +59,26 @@ test('гибель: +40 долга до 120, новая Луна и другая
   assert.equal(p.debt, 120, 'потолок долга 120');
 });
 
-test('мешок Мародёра возвращается тем же содержимым и считается доходом при следующем живом выходе', () => {
+test('мешок Мародёра: что влезло — в ваш мешок и в доход при следующем живом выходе, остальное лежит в его комнате', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
-  const s = Sortie.begin(p);
-  Sortie.take(p, s, 'cache_g');
-  Sortie.die(p, s);
-  const s2 = Sortie.begin(p);
-  assert.equal(Sortie.recoverBag(p, s2), 40);
+  Sortie.take(p, 'cache_g');
+  Sortie.Inventory.add(p, 'old_sword2h');
+  Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual({ ...Sortie.recoverBag(p) }, { coins: 40, placed: 2, left: 0 });
   assert.equal(p.marauder, null);
-  const r = Sortie.settle(p, s2);
+  const r = Sortie.settle(p, Sortie.begin(p));
   assert.deepEqual([r.income, r.withheld, r.paid, p.debt], [40, 10, 30, 30]);
+  // a full bag: the axe does not fit and stays in the sack
+  const q = Sortie.newProfile();
+  Sortie.Inventory.add(q, 'axe2h');
+  Sortie.die(q, Sortie.begin(q));
+  for (let k = 0; k < 40; k++) Sortie.Inventory.add(q, 'bandage');
+  assert.deepEqual({ ...Sortie.recoverBag(q) }, { coins: 0, placed: 0, left: 1 });
+  assert.ok(q.marauder.dropped, 'мешок лежит в комнате Мародёра');
 });
 
-test('Привал один на Луну; горн — 60 серебра и пакет железа; ручное погашение — только после горна', () => {
+test('Привал один на Луну; горн — 60 серебра и пакет железа, меч Радима в руку, лопата — в мешок; погашение — после горна', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
   const s = Sortie.begin(p);
@@ -80,41 +91,39 @@ test('Привал один на Луну; горн — 60 серебра и п�
   assert.equal(Sortie.canBuildForge(p).ok, false, 'нет железа');
   p.iron = 1;
   assert.deepEqual([p.hands.r, p.hands.l], ['fist', 'fist'], 'игра начинается без оружия');
+  Sortie.zhdanGift(p);
+  assert.deepEqual([p.hands.r, p.hands.l], ['shovel', 'shovel'], 'лопата Ждана — в обе руки');
   assert.equal(Sortie.buildForge(p), true);
   assert.deepEqual([p.silver, p.iron, p.forgeLit, p.hands.r, p.hands.l], [20, 0, true, 'iron_sword', 'fist'], 'горн горит — Радим отдал меч');
+  assert.ok(p.bag.some(x => x.id === 'shovel'), 'лопата — в мешке');
   assert.equal(Sortie.repay(p, 50), 20, 'погасить можно не больше кошелька');
   assert.deepEqual([p.debt, p.silver], [20, 0]);
 });
 
-test('пояс (#56): бинты и настои у Ждана за серебро, не больше трёх каждого; что осталось — домой с живым выходом, гибель — пояс потерян', () => {
+test('Ждан (#56, #58): подарок один раз — лопата и 2 бинта на пояс; лавка — на свободный слот пояса, иначе в мешок', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
+  assert.deepEqual({ ...Sortie.zhdanGift(p) }, { hands: 'shovel', bag: '', bandages: 2 });
+  assert.deepEqual([...p.belt], ['bandage', 'bandage', '']);
+  assert.equal(Sortie.zhdanGift(p), null, 'подарок — один раз');
   const bandage = { id: 'bandage', heal: 15, price: 3 }, draught = { id: 'draught', heal: 25, price: 12 };
-  assert.equal(Sortie.canBuy(p, bandage).reason, 'нужно 3 серебра');
+  assert.equal(Sortie.canBuy(p, draught).reason, 'нужно 12 серебра');
   p.silver = 30;
-  for (let k = 0; k < 4; k++) Sortie.buy(p, bandage);
-  assert.deepEqual([p.belt.bandage, p.silver, Sortie.canBuy(p, bandage).reason], [3, 21, 'на поясе места нет']);
-  assert.equal(Sortie.buy(p, draught), true);
-  assert.equal(Sortie.buy(p, { id: 'coin', price: 1 }), false, 'ценности на пояс не идут');
-  const s = Sortie.begin(p);
-  s.belt.bandage = 1;
-  const r = Sortie.settle(p, s);
-  assert.deepEqual([p.belt.bandage, p.belt.draught, r.belt], [1, 1, 2]);
-  const d = Sortie.die(p, Sortie.begin(p));
-  assert.deepEqual([d.beltLost, Sortie.beltCount(p.belt)], [2, 0]);
+  assert.equal(Sortie.buy(p, draught), 'belt');
+  assert.equal(Sortie.buy(p, bandage), 'bag', 'пояс полон — в мешок');
+  assert.equal(Sortie.buy(p, { id: 'coin', price: 1 }), '', 'ценности не продаются как снадобья');
+  assert.deepEqual([p.silver, [...p.belt].join(','), p.bag.length], [15, 'bandage,bandage,draught', 1]);
+  Sortie.take(p, 'cache_e');
+  Sortie.settle(p, Sortie.begin(p));
+  assert.equal(Sortie.canTake(p, 'cache_e').reason, 'уже взято', 'та же Луна — тот же сундук, открытый');
+  assert.deepEqual([[...p.belt].join(','), p.bag.length], ['bandage,bandage,draught', 1], 'пояс и мешок едут домой');
 });
 
-test('первый разговор со Жданом (#58): лопата в обе руки и два бинта, один раз; сундуки этой Луны не закрываются после живого выхода', () => {
+test('добыча (M20): кошель — 1 ячейка, пакет — 2×2; полный мешок — сундук не берётся', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
-  p.belt.bandage = 2;
-  assert.deepEqual({ ...Sortie.zhdanGift(p) }, { hands: 'shovel', bandages: 1 }, 'на поясе не больше трёх');
-  assert.deepEqual([p.hands.r, p.hands.l, p.belt.bandage], ['shovel', 'shovel', 3]);
-  assert.equal(Sortie.zhdanGift(p), null, 'подарок — один раз');
-  const s = Sortie.begin(p);
-  Sortie.take(p, s, 'cache_e');
-  Sortie.settle(p, s);
-  assert.equal(Sortie.canTake(p, 'cache_e').reason, 'уже взято', 'та же Луна — тот же сундук, открытый');
-  assert.equal(Sortie.buildForge(Object.assign(p, { silver: 60, iron: 1 })), true);
-  assert.deepEqual([p.hands.r, p.hands.l], ['iron_sword', 'fist'], 'меч Радима вместо лопаты');
+  for (let k = 0; k < 39; k++) Sortie.Inventory.add(p, 'bandage');
+  assert.equal(Sortie.canTake(p, 'contract_f').reason, 'мешок полон — освободите место');
+  assert.ok(Sortie.take(p, 'chest_a'), 'кошель влезает в последнюю ячейку');
+  assert.equal(Sortie.canTake(p, 'chest_b').reason, 'мешок полон — освободите место');
 });

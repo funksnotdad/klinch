@@ -9,7 +9,8 @@
 //     UI.add(Object.assign({}, UI.def('slot'), { id: 'slot2', x: 140 }));
 //
 // Record: { id, kind, anchor, x, y, w, h, … } (the full field list — UI.DEFAULTS).
-//   kind   — 'text' | 'panel' | 'bar' | 'button'.
+//   kind   — 'text' | 'panel' | 'bar' | 'button' | 'image' (a picture: src — an asset path or a
+//            data URL, fitted inside w × h; the game sets one with setImage).
 //   anchor — one of 9 screen points ('top-left' … 'bottom-right'): x and y go from it to THE
 //            SAME point of the element — inward from a screen edge, signed from the center.
 //            A 'bottom-right' element at x 20, y 20 keeps its bottom right corner 20 px from
@@ -28,7 +29,7 @@
 const UI = {
     ANCHORS: ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-center', 'middle-right',
         'bottom-left', 'bottom-center', 'bottom-right'],
-    KINDS: ['text', 'panel', 'bar', 'button'],
+    KINDS: ['text', 'panel', 'bar', 'button', 'image'],
     FONT: 'system-ui, "Segoe UI", Roboto, sans-serif',
 
     // Fields of a record by kind and their defaults — a new element in the editor starts from them.
@@ -37,6 +38,7 @@ const UI = {
         panel: { parent: '', anchor: 'top-left', x: 20, y: 20, w: 240, h: 80, stretch: '', fill: '#10202c', border: '', radius: 10, alpha: 0.7, visible: 1 },
         bar: { parent: '', anchor: 'top-left', x: 20, y: 20, w: 240, h: 18, stretch: '', value: 0.6, color: '#5ad05a', fill: '#10202c', border: '#ffffff', radius: 9, alpha: 1, visible: 1 },
         button: { parent: '', anchor: 'bottom-center', x: 0, y: 40, w: 180, h: 48, stretch: '', text: 'Button', fontSize: 20, color: '#ffffff', fill: '#2a6fb0', border: '', radius: 10, alpha: 1, visible: 1 },
+        image: { parent: '', anchor: 'top-left', x: 20, y: 20, w: 64, h: 64, stretch: '', src: '', fill: '', border: '', radius: 0, alpha: 1, visible: 1 },
     },
 
     /** @type {HTMLElement | null} */
@@ -219,6 +221,7 @@ class UIElement {
         this._value = prev ? prev._value : null;
         this._shown = prev ? prev._shown : null;
         this._click = prev ? prev._click : null;
+        this._src = prev ? prev._src : null;
         this.el.addEventListener('click', (e) => {
             if (UI.editing || this.def.kind !== 'button' || !this._click) return;
             e.stopPropagation();
@@ -227,6 +230,9 @@ class UIElement {
     }
 
     setText(text) { this._text = String(text); this.apply(); return this; }
+
+    // Image: a picture instead of the record's src (an asset path or a data URL; '' — none).
+    setImage(src) { this._src = String(src || ''); this.apply(); return this; }
 
     // Bar fill 0..1.
     setValue(v) { this._value = Math.max(0, Math.min(1, Number(v) || 0)); this.apply(); return this; }
@@ -267,6 +273,8 @@ class UIElement {
             s.border = d.border ? '2px solid ' + d.border : 'none';
             s.borderRadius = px(d.radius);
             s.overflow = 'hidden';
+            const src = d.kind === 'image' ? (this._src != null ? this._src : d.src || '') : '';
+            if (src) Object.assign(s, { backgroundImage: 'url("' + String(src).replace(/"/g, '%22') + '")', backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' });
         }
         const label = d.kind === 'text' || d.kind === 'button';
         if (label || d.kind === 'bar') {

@@ -268,6 +268,36 @@ const Brawl = {
         return Math.round(x.dmg * this.zonePct(s, zone) / 100);
     },
 
+    // A stance in a few words with these items in the hands (the fight, the hero window): its blows (item
+    // and damage; a sweep — into adjacent zones), a knife's crit, the bonus, its guard, its rest and
+    // the turn it costs; long — also how much a blow cuts through his guard.
+    stanceNote(st, long, items) {
+        const parts = [];
+        if (st.a) {
+            const bl = [];
+            for (let i = 0; i < st.a; i++) bl.push(this.blow(st, i, items || []));
+            const name = (x) => ((BRAWL_ITEMS[x.w] || {}).short || x.w) + ' ' + Math.round(x.dmg);
+            const blows = bl.every(x => name(x) === name(bl[0])) ? (st.a > 1 ? st.a + '×' : '') + name(bl[0]) : bl.map(name).join(' + ');
+            parts.push(st.span ? blows + ' в соседние' : blows);
+            const crit = Math.max(...bl.map(x => x.crit)), cleave = Math.max(...bl.map(x => x.cleave));
+            if (crit > 0) parts.push((crit >= 100 ? 'всегда крит' : 'крит ' + crit + '%') + (st.critAll && st.a > 1 ? ', если все прошли' : ''));
+            if (st.all) parts.push('все прошли ×' + String(st.all).replace('.', ','));
+            if (long && cleave) parts.push('в его блок — ' + cleave + '% удара');
+        }
+        if (st.b) {
+            const g = st.guard != null ? st.guard : 100;
+            parts.push(g < 100 ? (st.b > 1 ? 'блоки ' : 'блок ') + g + '%' : st.a ? (st.b > 1 ? '2 блока' : 'блок') : 'блоки полные');
+        }
+        if (st.rest) parts.push(st.rest === 1 ? 'через ход' : 'раз в ' + (st.rest + 1) + ' хода');
+        if (st.skip) parts.push('потом пропуск хода');
+        return parts.join(' · ');
+    },
+
+    // Which zones to mark for a stance: «бить 2, закрыть 1», «бить 2 соседние, без блока».
+    zonesNote(st) {
+        return (st.a ? 'бить ' + st.a + (st.span ? ' соседние' : '') : 'без удара') + ', ' + (st.b ? 'закрыть ' + st.b : 'без блока');
+    },
+
     // The hero's order made legal for the kit: { st, atk: [], block: [] } — a ready stance, zones
     // unique, cut to the stance's counts; a sweep's zones adjacent (or rebuilt around the first).
     // No stance named — the one its zones make (fit), like { atk: 'head', block: 'body' } — a1b1.
@@ -446,8 +476,11 @@ const Brawl = {
 
         // A stance's rest and the exchange the hero sits out after it.
         for (const id of Object.keys(h.cool)) if (--h.cool[id] <= 0) delete h.cool[id];
-        if (st && st.rest) h.cool[st.id] = st.rest;
-        if (st && st.skip) h.skip = st.skip;
+        // a stance's price (its rest, the skipped turn after «Всем весом») is paid only for its blows:
+        // an exchange spent on the belt strikes nothing and costs nothing (M20 playtest find)
+        const struck = !use && atk.length > 0;
+        if (st && st.rest && struck) h.cool[st.id] = st.rest;
+        if (st && st.skip && struck) h.skip = st.skip;
 
         // The outcome: a mutual knockout is a loss without reward in PvE (BB-01 §5.5 p.6).
         const heroDead = h.hp <= 0, foeDead = f.hp <= 0;

@@ -2,7 +2,9 @@
 // layout A or B of the current Moon. One profile lives across them (Sortie.js); every move between
 // the town and the Vault rebuilds the 3D scene (one View3D at a time). A live exit and a death end
 // with a report — what happened and what it cost — before the town (GDD §9.3: consequences are
-// shown before the return). No saves yet (M08): a page reload starts a fresh profile.
+// shown before the return). No saves yet (M08): a page reload starts a fresh profile. The hero
+// window and the journal (HeroWindow, M20/M21) open over the town or the Vault, never over a fight,
+// a talk or a report. ?scene=hero — the gym of M20: the town with a bag full of the base weapons.
 
 /** Small helpers of the game's texts. */
 const Klinch = {
@@ -13,7 +15,9 @@ const Klinch = {
 };
 
 class KlinchGame {
-    constructor() {
+    /** @param {{ gym?: string }} [opts] */
+    constructor(opts) {
+        const o = opts || {};
         this.profile = Sortie.newProfile();
         /** @type {any} */
         this.sortie = null;
@@ -26,10 +30,45 @@ class KlinchGame {
         /** @type {(() => void) | null} */
         this.afterReport = null;
         this.greeted = false;              // the first talk with Ждан has opened (#58)
+        if (o.gym === 'hero') this.gymHero();
         this.bindUI();
+        this.heroWin = new HeroWindow(this);
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         this.toHub();
         this.ready = this.dungeon.ready;
+        if (o.gym === 'hero') this.heroWin.open('hero');
+    }
+
+    // The M20 gym: Ждан met, the shovel in the hands, the base weapons, a pouch and a draught in the
+    // bag, two bandages on the belt, a death behind (the debt in the journal).
+    gymHero() {
+        const p = this.profile;
+        this.greeted = true;
+        p.met.zhdan = true;
+        Object.assign(p, { silver: 45, debt: 40, deaths: 1, moon: 2, layout: 'B' });
+        p.hands = { r: 'shovel', l: 'shovel' };
+        for (const id of ['iron_sword', 'knife', 'shield', 'axe', 'old_sword2h', 'axe2h', 'draught']) Inventory.add(p, id);
+        Inventory.add(p, 'silver_pouch', { coins: 20, source: 'cache_e' });
+        p.belt = ['bandage', 'bandage', ''];
+    }
+
+    // The hero window may open: no report, no fight, no talk, no open map.
+    canOpenWindow() {
+        const sc = this.scene;
+        if (this.afterReport || !sc || sc.dead) return false;
+        if (sc instanceof HubScene) return !sc.talk.open;
+        if (sc instanceof SortieScene) return !sc.encounter && !sc.fight.active && !sc.map.isOpen && !sc.locked;
+        return false;
+    }
+
+    // The window opened or closed: the sortie stands still under it; the HUD below catches up after.
+    onWindow(open) {
+        const sc = this.scene;
+        if (sc instanceof SortieScene) {
+            sc.locked = open;
+            if (open) { sc.queue = []; sc.setHover(''); }
+        }
+        if (!open && sc && sc.refresh) sc.refresh();
     }
 
     // A new 3D scene for a level: the old one goes with everything in it.
@@ -81,23 +120,23 @@ class KlinchGame {
         const r = Sortie.settle(this.profile, this.sortie);
         const p = this.profile;
         this.report('Вы вышли живым', [
-            'Мешок: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
+            'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
             'Вам: ' + r.paid + ' · кошелёк ' + p.silver + ' · долг ' + p.debt,
-            (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе осталось ' + r.belt + ' · ' : '') + 'карта этой Луны сохранена'
+            (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами'
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.', () => this.toHub());
     }
 
     // Death: one atomic result, shown before the return (GDD §9.3).
     onDeath(room, bs) {
-        const carried = this.sortie.contract;
+        const carried = Sortie.carried(this.profile);
         const d = Sortie.die(this.profile, this.sortie);
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'marauder' ? 'Мародёр' : e.name) : 'враг';
         this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
             'Долг Печати +' + d.debtAdded + ' → ' + d.debt + ' / ' + Sortie.params().debtMax,
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
-            d.marauder ? '◉ Мешок (' + d.bagCoins + ' сер.) — у Мародёра в «Запасе налётчика»' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : '')
+            d.marauder ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Мародёра в «Запасе налётчика»' + (d.lostOld ? '; прежний мешок потерян' : '')
                 : 'Мешок пуст — Мародёра нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
             (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
         ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
@@ -134,8 +173,9 @@ class KlinchGame {
             mode: this.scene instanceof HubScene ? 'hub' : 'sortie',
             profile: { silver: this.profile.silver, debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
-                marauder: this.profile.marauder ? this.profile.marauder.coins : 0, hands: Object.assign({}, this.profile.hands), belt: Object.assign({}, this.profile.belt) },
-            sortie: this.sortie ? { hp: this.sortie.hp, bag: Sortie.bagCoins(this.sortie), belt: Object.assign({}, this.sortie.belt) } : null
+                marauder: this.profile.marauder ? this.profile.marauder.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),
+                bag: this.profile.bag.map(x => x.id + '@' + x.x + ',' + x.y + (x.rot ? 'r' : '')), coins: Sortie.bagCoins(this.profile) },
+            sortie: this.sortie ? { hp: this.sortie.hp } : null
         });
     }
 }

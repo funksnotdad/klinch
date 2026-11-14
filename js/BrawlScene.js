@@ -14,6 +14,8 @@
 // The items and the stances — ItemsData.js, edited in the items editor (items.bat).
 // #52 — the belt (Q/W/E): a bandage or a draught instead of the blows this exchange; it heals
 // before his blows, the guards stay as the stance has them; the belt is not refilled in a series.
+// M20: the belt is SLOTS (beltSlots, one item each — nothing stacks): Q/W/E — slot 1/2/3; the sortie
+// passes the profile's slots and takes back what is left; the gym fills them from ItemsData counts.
 // Embedded (the sortie, #56): sleeps until engage(enemy, at, opts) — the enemy steps in front of the
 // hero in the room; the hands and the belt come from the town; «Отступить» (Backspace) spends this
 // exchange without a blow, then the hero steps back and the fight waits; the end goes to onEnd(kind,
@@ -83,6 +85,9 @@ class BrawlScene {
         this.series = null;
         /** @type {Record<string, boolean>} */
         this.met = {};
+        /** @type {string[]} the belt's slots: consumable ids, '' — empty (M20) */
+        this.beltSlots = BrawlScene.gymBelt();
+        this.useSlot = -1;               // the slot picked for this exchange
         /** @type {string[][]} the log: each exchange's lines (you, then him), wrapped */
         this.entries = [];
         this.hover = '';
@@ -113,6 +118,7 @@ class BrawlScene {
         this.view.setAt(at);
         this.hands = { r: o.hands.r, l: o.hands.l };
         this.owned = [...new Set(['fist', o.hands.r, o.hands.l])];
+        this.beltSlots = (o.hero.belt || []).slice();     // the hero's belt slots (M20), spent here
         this.active = true;
         this.leaving = false;
         this.show('brawlHud', true);
@@ -120,7 +126,7 @@ class BrawlScene {
         if (o.resume) {
             const s = this.s = o.resume, h = s.hero;
             h.hp = Math.min(o.hero.hp, h.hpMax);
-            h.belt = Object.assign({}, o.hero.belt);
+            h.belt = Inventory.beltCounts(this.beltSlots);
             h.kit = this.kitKey();
             h.items = this.handItems(this.hands.r, this.hands.l);
             h.skip = 0;
@@ -171,11 +177,19 @@ class BrawlScene {
         return Brawl.handsOf(r) === 2 ? [r] : [r, l];
     }
 
-    // carry — the hero's HP from the previous fight (a series).
+    // The gym's belt: ItemsData counts (bandage ×2, draught ×1) laid out one item per slot.
+    static gymBelt() {
+        const slots = [];
+        for (const id of BRAWL_BELT) for (let k = 0; k < (BRAWL_ITEM_DB[id].count == null ? 1 : BRAWL_ITEM_DB[id].count); k++) slots.push(id);
+        return BRAWL_BELT_LETTERS.map((_, k) => slots[k] || '');
+    }
+
+    // carry — the hero's HP from the previous fight (a series). The belt is the slots, as they are.
     start(enemyId, carry) {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
-        this.s = Brawl.start(enemyId, { seed: this.seed, hero: carry || null, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l) });
+        const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots) };
+        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l) });
         this.timeline = [];
         this.entries = [];
         this.times = [];
@@ -190,11 +204,13 @@ class BrawlScene {
 
     restart(enemyId) {
         this.series = null;
+        this.beltSlots = BrawlScene.gymBelt();
         this.start(enemyId || this.s.enemyId);
     }
 
     startSeries() {
         this.series = { k: 0 };
+        this.beltSlots = BrawlScene.gymBelt();
         this.start(BRAWL_ORDER[0]);
         this.seal('Серия: гоблин → Гнилец → Мародёр, HP не восстанавливается.');
     }
@@ -217,6 +233,7 @@ class BrawlScene {
     // A new choice starts with nothing marked (#54).
     clearOrder() {
         this.order = { stance: '', atk: [], block: [], use: '' };
+        this.useSlot = -1;
         this.order.stance = this.stanceNow().id;
     }
 
@@ -281,13 +298,16 @@ class BrawlScene {
 
     // The belt slot k: this exchange the bandage (or the draught) instead of the blows; again — off.
     pickUse(k) {
-        const id = BRAWL_BELT[k], it = BRAWL_ITEM_DB[id];
-        if (!this.can() || !it) return;
-        if (this.order.use !== id) {
+        const id = this.beltSlots[k], it = BRAWL_ITEM_DB[id];
+        if (!this.can()) return;
+        if (!it) { this.seal('Слот ' + BRAWL_BELT_LETTERS[k] + ' пуст: пояс собирают в городе или в окне героя (I) вне боя.'); return; }
+        const again = this.order.use === id && this.useSlot === k;
+        if (!again) {
             const why = Brawl.whyNoUse(this.s, id);
             if (why) { this.seal(it.name + ': ' + why + '.'); return; }
         }
-        this.order.use = this.order.use === id ? '' : id;
+        this.order.use = again ? '' : id;
+        this.useSlot = again ? -1 : k;
         if (this.order.use) this.order.atk = [];        // healing instead of the blows
         this.order.stance = this.stanceNow().id;
         this.view.sound('step');
@@ -307,6 +327,13 @@ class BrawlScene {
         this.disp = { heroHp: s.hero.hp, foeHp: s.foe.hp };
         const plan = s.foe.plan;
         const ev = Brawl.resolve(s, manual ? { stance: o.stance, atk: o.atk.slice(), block: o.block.slice(), use: o.use } : null);
+        // the item used comes off its slot (M20: one item per slot)
+        const heal = ev.find(x => x.type === 'heal');
+        if (heal) {
+            const k = this.useSlot >= 0 && this.beltSlots[this.useSlot] === heal.item ? this.useSlot : this.beltSlots.indexOf(heal.item);
+            if (k >= 0) this.beltSlots[k] = '';
+        }
+        this.useSlot = -1;
         this.stats.exchanges++;
         this.mode = 'reveal';
         this.hover = '';
@@ -618,34 +645,13 @@ class BrawlScene {
         return out;
     }
 
-    // A stance in a few words with the items in the hands (default — the fight's): its blows (item
-    // and damage; a sweep — into adjacent zones), a knife's crit, the bonus, its guard, its rest and
-    // the turn it costs; long — also how much a blow cuts through his guard.
+    // A stance in a few words (Brawl.stanceNote) with the fight's items by default.
     stanceNote(st, long, items) {
-        const parts = [];
-        if (st.a) {
-            const bl = [];
-            for (let i = 0; i < st.a; i++) bl.push(Brawl.blow(st, i, items || (this.s ? this.s.hero.items : [])));
-            const name = (x) => ((BRAWL_ITEMS[x.w] || {}).short || x.w) + ' ' + Math.round(x.dmg);
-            const blows = bl.every(x => name(x) === name(bl[0])) ? (st.a > 1 ? st.a + '×' : '') + name(bl[0]) : bl.map(name).join(' + ');
-            parts.push(st.span ? blows + ' в соседние' : blows);
-            const crit = Math.max(...bl.map(x => x.crit)), cleave = Math.max(...bl.map(x => x.cleave));
-            if (crit > 0) parts.push((crit >= 100 ? 'всегда крит' : 'крит ' + crit + '%') + (st.critAll && st.a > 1 ? ', если все прошли' : ''));
-            if (st.all) parts.push('все прошли ×' + this.num(st.all));
-            if (long && cleave) parts.push('в его блок — ' + cleave + '% удара');
-        }
-        if (st.b) {
-            const g = st.guard != null ? st.guard : 100;
-            parts.push(g < 100 ? (st.b > 1 ? 'блоки ' : 'блок ') + g + '%' : st.a ? (st.b > 1 ? '2 блока' : 'блок') : 'блоки полные');
-        }
-        if (st.rest) parts.push(st.rest === 1 ? 'через ход' : 'раз в ' + (st.rest + 1) + ' хода');
-        if (st.skip) parts.push('потом пропуск хода');
-        return parts.join(' · ');
+        return Brawl.stanceNote(st, long, items || (this.s ? this.s.hero.items : []));
     }
 
-    // Which zones to mark for a stance: «бить 2, закрыть 1», «бить 2 соседние, без блока».
     zonesNote(st) {
-        return (st.a ? 'бить ' + st.a + (st.span ? ' соседние' : '') : 'без удара') + ', ' + (st.b ? 'закрыть ' + st.b : 'без блока');
+        return Brawl.zonesNote(st);
     }
 
     // What a column takes with these hands now: «1 или 2 зоны», «2 соседние», «1, 2 или 3 зоны».
@@ -666,8 +672,8 @@ class BrawlScene {
         if (id === 'commit') return 'Размен: оба приказа откроются сразу';
         if (id === 'retreat') return 'Отступить: в этот размен не бьёте, блок — как отмечен; потом шаг назад. Враг ждёт — войдёте снова, бой продолжится';
         if (id.startsWith('use:')) {
-            const it = BRAWL_ITEM_DB[BRAWL_BELT[Number(id.slice(4))]], why = it ? Brawl.whyNoUse(s, it.id) : '';
-            return it ? it.name + ': +' + it.heal + ' HP до его удара, вместо своего; блок — как в стойке' + (why ? ' · сейчас нельзя: ' + why : '') : '';
+            const it = BRAWL_ITEM_DB[this.beltSlots[Number(id.slice(4))]], why = it ? Brawl.whyNoUse(s, it.id) : '';
+            return it ? it.name + ': +' + it.heal + ' HP до его удара, вместо своего; блок — как в стойке' + (why ? ' · сейчас нельзя: ' + why : '') : 'Пустой слот пояса';
         }
         if (id === 'equip') return 'Снаряжение (I): что взять в руки и какие сочетания зон с этим можно. Новое — бой заново';
         if (id.startsWith('item:')) return '';
@@ -814,13 +820,13 @@ class BrawlScene {
             : !o.atk.length && !o.block.length ? 'Ничего не отмечено — нажмите зоны'
             : '«' + st.label + '» · ' + (o.atk.length ? 'бьёте: ' + names(o.atk) : 'не бьёте') + ' · ' + (o.block.length ? 'закрываете: ' + names(o.block) : 'без блока') + (free.length ? ' · свободно: ' + free.join(' и ') : ''));
         this.show('bChoose', this.mode !== 'result');
-        // The belt: what is left, the one chosen for this exchange.
+        // The belt: one item per slot (M20), the one chosen for this exchange.
         for (let k = 0; k < BRAWL_BELT_LETTERS.length; k++) {
-            const id = BRAWL_BELT[k], it = BRAWL_ITEM_DB[id], left = it ? s.hero.belt[id] || 0 : 0;
-            this.show('bBelt' + k, !!it && this.mode !== 'result');
-            this.show('bBelt' + k + 'Sel', !!it && live && this.order.use === id);
+            const id = this.beltSlots[k], it = BRAWL_ITEM_DB[id];
+            this.show('bBelt' + k, this.mode !== 'result');
+            this.show('bBelt' + k + 'Sel', !!it && live && this.order.use === id && this.useSlot === k);
             const short = it && it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it ? it.name : '';
-            if (it) this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + short + '\n' + (left ? '+' + it.heal + ' · ×' + left : 'кончился'));
+            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n+' + it.heal : 'пусто'));
         }
         this.show('bCommit', live);
         this.show('bRetreat', live && this.embedded && !skip);
@@ -833,7 +839,7 @@ class BrawlScene {
     publish() {
         const s = this.s, d = this.stats.decisions.slice().sort((a, b) => a - b);
         window.__metrics = Object.assign(window.__metrics || {}, {
-            scene: 'brawl', enemy: s.enemyId, phase: s.phase, round: s.round, mode: this.mode, kit: s.hero.kit, inv: !!this.inv, belt: Object.assign({}, s.hero.belt),
+            scene: 'brawl', enemy: s.enemyId, phase: s.phase, round: s.round, mode: this.mode, kit: s.hero.kit, inv: !!this.inv, belt: this.beltSlots.slice(),
             order: { stance: this.order.stance, atk: this.order.atk.slice(), block: this.order.block.slice() }, tell: Brawl.visible(s),
             hero: { hp: s.hero.hp }, foe: { hp: s.foe.hp, flee: s.foe.flee, caught: s.foe.caught },
             history: s.history.length, log: this.entries.slice(-3), decisionMedian: d.length ? d[Math.floor(d.length / 2)] : 0,

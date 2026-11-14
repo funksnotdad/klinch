@@ -22,6 +22,7 @@ export const FIELDS = {
     critMul: { label: 'Крит ×', kind: 'number', min: 1, max: 5, step: 0.1, def: 2, hint: 'во сколько раз крит сильнее обычного удара (шанс — на стойке)' },
     cleave: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'сколько удара проходит, если враг закрыл эту зону (топор)' },
     short: { label: 'Короткое имя', kind: 'text', def: '', hint: 'как удар называется на кнопке стойки: «меч 12»' },
+    size: { label: 'Размер в мешке', kind: 'text', def: '1x1', hint: 'ширина×высота в ячейках мешка (M20): нож 1x2, меч 1x3, двуручное 1x4, щит 2x2; в мешке вещь можно повернуть' },
     count: { label: 'В инвентаре, шт.', kind: 'number', min: 0, max: 9, step: 1, def: 1, hint: 'сколько штук лежит в инвентаре гима' },
     heal: { label: 'Лечит, HP', kind: 'number', min: 0, max: 100, step: 1, def: 0, hint: 'сколько HP возвращает в размене — вместо удара, до ударов врага; лишнее сверх максимума пропадает' },
     price: { label: 'Цена', kind: 'number', min: 0, max: 99999, step: 1, def: 0, hint: 'цена в монетах (пока нигде не используется)' },
@@ -99,6 +100,7 @@ export function validateItems(db) {
             if (f.kind === 'text' && !text(it[k], 40)) return bad(w, f.label + ': текст до 40 знаков');
             if (f.kind === 'number' && (!num(it[k]) || it[k] < f.min || it[k] > f.max)) return bad(w, f.label + ': число от ' + f.min + ' до ' + f.max);
             if (f.kind === 'group' && !groups.has(it[k])) return bad(w, f.label + ': нет такой группы: ' + it[k]);
+            if (k === 'size' && !/^[1-4]x[1-4]$/.test(it[k])) return bad(w, f.label + ': ширина×высота от 1 до 4, например 1x3');
         }
         items.set(it.id, it);
     }

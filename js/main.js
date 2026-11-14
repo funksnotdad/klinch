@@ -32,12 +32,13 @@ function startGame() {
 
     // ?scene=game — the game loop of P0 (Кромка ↔ sorties, M05–M07); ?scene=duel — the fight gym
     // «Дистанция» (M18, replaces the M01–M02 duel); ?scene=explore — the exploration gym (M03–M04,
-    // layout A); anything else — the walkable hello level. ?seed=N — fight seed.
+    // layout A); ?scene=hero — the M20 gym: the town with the hero window open and a bag of weapons;
+    // anything else — the walkable hello level. ?seed=N — fight seed.
     const params = new URLSearchParams(window.location.search);
     const scene = params.get('scene') || 'hello';
-    if (scene === 'game') {
+    if (scene === 'game' || scene === 'hero') {
         UI.init(canvas);
-        const game = new KlinchGame();
+        const game = new KlinchGame({ gym: scene === 'hero' ? 'hero' : '' });
         console.log('Клинч: игра — Кромка.');
         updateLoadingProgress(70);
         let t0 = performance.now();

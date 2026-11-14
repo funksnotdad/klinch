@@ -22,6 +22,8 @@ const p = (id, parent, anchor, x, y, w, h, extra) =>
   Object.assign({ id, kind: 'panel', anchor, parent, x, y, w, h }, PANEL, extra || {});
 const b = (id, parent, anchor, x, y, w, h, text, extra) =>
   Object.assign({ id, kind: 'button', anchor, parent, x, y, w, h, text }, BTN, extra || {});
+const img = (id, parent, anchor, x, y, w, h, extra) =>
+  Object.assign({ id, kind: 'image', anchor, parent, x, y, w, h, src: '', fill: '', border: '', radius: 0, alpha: 1, visible: 1 }, extra || {});
 const bar = (id, parent, x, y, w, style) =>
   Object.assign({ id, kind: 'bar', anchor: 'top-left', parent, x, y, w, h: 12 }, style);
 
@@ -168,6 +170,12 @@ const sortie = [
   t('sBagText', 'sBag', 'top-left', 10, 8, 'Мешок: пусто', 14, { color: '#f0dcb4' }),
   t('sBagText2', 'sBag', 'top-left', 10, 32, '', 11, { color: '#e0a35a' }),
   t('sMoon', '', 'top-left', 16, 90, 'Луна I', 12, { color: '#bfae90' }),
+  // M21: the tracked quest; M20: the hero window and the journal
+  p('sQuest', '', 'top-right', 16, 280, 190, 56, { border: '#6b5434', alpha: 0.85 }),
+  t('sQuestT', 'sQuest', 'top-left', 10, 6, '', 12, { color: '#e0a35a' }),
+  t('sQuestS', 'sQuest', 'top-left', 10, 26, '', 11, { color: '#d8c8a8' }),
+  b('sHeroBtn', '', 'top-right', 16, 344, 190, 32, 'Снаряжение · I', { fontSize: 13 }),
+  b('sQuestBtn', '', 'top-right', 16, 382, 190, 32, 'Журнал · J', { fontSize: 13 }),
   b('sAct', '', 'bottom-right', 24, 96, 300, 50, 'Взять', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
 ];
 
@@ -201,6 +209,8 @@ const hub = [
   t('rProject', 'cardRadim', 'top-left', 16, 98, '', 12, { color: '#bfae90' }),
   b('rForge', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Разжечь горн', { fontSize: 16 }),
   t('hubSeal', '', 'bottom-center', 0, 360, '', 15, { color: '#c9a07a' }),
+  b('hubHeroBtn', '', 'top-right', 16, 16, 200, 38, 'Снаряжение · I', { fontSize: 14 }),
+  b('hubQuestBtn', '', 'top-right', 16, 60, 200, 38, 'Журнал · J', { fontSize: 14 }),
 ];
 
 // A talk with one of the town's people (#58), the visual-novel way (Talk.js): the world dims, the
@@ -422,6 +432,88 @@ const brawl = [
   b('bInvDone', 'bInvPanel', 'bottom-center', 0, 22, 280, 52, 'Готово · I', { fontSize: 17, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
 ];
 
+
+// The hero window (M20, #60) and the quest journal (M21): one window, two tabs. Hero — the hands
+// (two tall slots), the belt (3 slots, Q/W/E in a fight), the kit's combos (a name, under it a chip
+// per action: blows — the striking weapon, warm frame; guards — the shield or the weapon, cold
+// frame; hover — what it does), the bag 8×5 (cells 54 px; items are copies of heroItem on their
+// footprint, the place under a held item — heroFitOk / heroFitBad). The tooltip and the held item are
+// copies of their templates moved with the cursor. heroBlock catches clicks behind the window.
+const SLOT = { fill: '#1a1512', border: '#6b5434', radius: 6, fontSize: 12 };
+const handSlot2 = (id, x, cap) => [
+  b(id, 'hwPageHero', 'top-left', x, 84, 140, 236, '', SLOT),
+  img(id + 'Img', id, 'top-left', 14, 30, 0, 0, { stretch: 'both' }),
+  t(id + 'Cap', id, 'top-left', 8, 6, cap, 11, { color: '#8a7c6a' }),
+  t(id + 'Name', id, 'bottom-center', 0, 6, '', 12, { color: '#e6d5b8' }),
+];
+const beltSlot = (k) => [
+  b('hwBelt' + k, 'hwPageHero', 'top-left', 24 + k * 104, 356, 92, 92, '', SLOT),
+  img('hwBelt' + k + 'Img', 'hwBelt' + k, 'top-left', 12, 12, 0, 0, { stretch: 'both' }),
+  t('hwBelt' + k + 'Key', 'hwBelt' + k, 'top-left', 6, 4, 'QWE'[k], 12, { color: GOLD }),
+];
+const comboRow = (k) => [
+  b('hwCombo' + k, 'hwPageHero', 'top-left', 348, 112 + k * 112, 364, 102, '', { fill: '#1a1512', border: '#4e3e2a', radius: 6, visible: 0 }),
+  t('hwCombo' + k + 'Name', 'hwCombo' + k, 'top-left', 12, 8, '', 15, { color: '#f0dcb4' }),
+  t('hwCombo' + k + 'Zones', 'hwCombo' + k, 'top-right', 12, 10, '', 11, { color: '#8a7c6a' }),
+];
+const questRow = (k) => [
+  p('hwQ' + k + 'On', 'hwPageQuests', 'top-left', 22, 64 + k * 58, 364, 54, { fill: '', border: GOLD, radius: 8, visible: 0 }),
+  b('hwQ' + k, 'hwPageQuests', 'top-left', 24, 66 + k * 58, 360, 50, '', { fill: '#1a1512', border: '#4e3e2a', radius: 6, fontSize: 14, visible: 0 }),
+];
+const heroWin = [
+  p('hwDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('hwShade', 'hwDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.78 }),
+  b('hwBlock', 'hwDim', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
+  p('hwPanel', 'hwDim', 'middle-center', 0, 0, 1200, 600, { alpha: 1 }),
+  p('hwTabHeroOn', 'hwPanel', 'top-left', 18, 12, 184, 42, { fill: '#3a2c1c', border: GOLD, radius: 8 }),
+  p('hwTabQuestsOn', 'hwPanel', 'top-left', 208, 12, 184, 42, { fill: '#3a2c1c', border: GOLD, radius: 8, visible: 0 }),
+  b('hwTabHero', 'hwPanel', 'top-left', 20, 14, 180, 38, 'ГЕРОЙ · I', { fontSize: 15, fill: '', border: '' }),
+  b('hwTabQuests', 'hwPanel', 'top-left', 210, 14, 180, 38, 'ЖУРНАЛ · J', { fontSize: 15, fill: '', border: '' }),
+  b('hwClose', 'hwPanel', 'top-right', 16, 14, 150, 38, 'Закрыть · Esc', { fontSize: 14 }),
+  t('hwSeal', 'hwPanel', 'bottom-right', 24, 16, '', 13, { color: '#c9a07a' }),
+  // Hero page
+  p('hwPageHero', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
+  t('hwHandsHead', 'hwPageHero', 'top-left', 24, 64, 'РУКИ', 11, { color: '#8a7c6a' }),
+  ...handSlot2('hwHandR', 24, 'Правая'),
+  ...handSlot2('hwHandL', 184, 'Левая'),
+  t('hwBeltHead', 'hwPageHero', 'top-left', 24, 334, 'ПОЯС · в бою Q W E', 11, { color: '#8a7c6a' }),
+  ...[0, 1, 2].flatMap(beltSlot),
+  t('hwStats', 'hwPageHero', 'top-left', 24, 464, '', 13, { color: '#bfae90' }),
+  t('hwCombosHead', 'hwPageHero', 'top-left', 348, 64, 'СОЧЕТАНИЯ · наведите — что делает', 11, { color: '#8a7c6a' }),
+  t('hwKitName', 'hwPageHero', 'top-left', 348, 80, '', 18, { color: GOLD }),
+  ...[0, 1, 2, 3].flatMap(comboRow),
+  img('hwChipAtk', 'hwPageHero', 'top-left', 12, 38, 54, 54, { fill: '#2a1d14', border: '#c98a45', radius: 6, visible: 0 }),
+  img('hwChipBlk', 'hwPageHero', 'top-left', 12, 38, 54, 54, { fill: '#141a20', border: '#6f8fa6', radius: 6, visible: 0 }),
+  t('hwBagHead', 'hwPageHero', 'top-left', 736, 64, 'МЕШОК', 11, { color: '#8a7c6a' }),
+  t('hwBagInfo', 'hwPageHero', 'top-left', 736, 80, '', 15, { color: '#e6d5b8' }),
+  p('hwGrid', 'hwPageHero', 'top-left', 736, 108, 432, 270, { fill: '#15110e', border: '#6b5434', radius: 2 }),
+  b('hwCell', 'hwGrid', 'top-left', 0, 0, 54, 54, '', { fill: '', border: '#2c241c', radius: 0, visible: 0 }),
+  p('hwFitOk', 'hwGrid', 'top-left', 0, 0, 54, 54, { fill: '#3a5a2a', border: '#8fd06a', radius: 4, alpha: 0.5, visible: 0 }),
+  p('hwFitBad', 'hwGrid', 'top-left', 0, 0, 54, 54, { fill: '#5a2a22', border: '#e0604a', radius: 4, alpha: 0.5, visible: 0 }),
+  b('hwItem', 'hwGrid', 'top-left', 2, 2, 50, 50, '', { fill: '#2a2119', border: '#8a6a3a', radius: 5, visible: 0 }),
+  img('hwItemImg', 'hwItem', 'top-left', 3, 3, 0, 0, { stretch: 'both' }),
+  t('hwItemCount', 'hwItem', 'bottom-right', 4, 2, '', 12, { color: '#f0dcb4' }),
+  p('hwSlotOk', 'hwPageHero', 'top-left', 0, 0, 10, 10, { fill: '', border: '#8fd06a', radius: 6, visible: 0 }),
+  p('hwSlotBad', 'hwPageHero', 'top-left', 0, 0, 10, 10, { fill: '', border: '#e0604a', radius: 6, visible: 0 }),
+  t('hwBagNote', 'hwPageHero', 'top-left', 736, 386, 'ЛКМ — взять и положить (или перетащить) · R — повернуть\nПКМ — надеть, снять, на пояс · Esc — вернуть на место', 11, { color: '#8a7c6a' }),
+  // Quests page
+  p('hwPageQuests', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  ...[0, 1, 2, 3, 4, 5].flatMap(questRow),
+  t('hwQTitle', 'hwPageQuests', 'top-left', 412, 66, '', 24, { color: GOLD }),
+  t('hwQGiver', 'hwPageQuests', 'top-left', 412, 102, '', 12, { color: '#8a7c6a' }),
+  t('hwQText', 'hwPageQuests', 'top-left', 412, 130, '', 14, { color: '#d8c8a8' }),
+  t('hwQStepsHead', 'hwPageQuests', 'top-left', 412, 220, 'ШАГИ', 11, { color: '#8a7c6a' }),
+  t('hwQSteps', 'hwPageQuests', 'top-left', 412, 240, '', 15, { color: '#e6d5b8' }),
+  t('hwQReward', 'hwPageQuests', 'top-left', 412, 372, '', 14, { color: GOLD }),
+  b('hwQTrack', 'hwPageQuests', 'top-left', 412, 410, 260, 40, 'Следить на вылазке', { fontSize: 14 }),
+  // Over everything in the window: the held item and the tooltip (templates; copies follow the cursor)
+  p('hwHeld', 'hwDim', 'top-left', 0, 0, 54, 54, { fill: '#2a2119', border: GOLD, radius: 5, alpha: 0.92, visible: 0 }),
+  img('hwHeldImg', 'hwHeld', 'top-left', 3, 3, 0, 0, { stretch: 'both' }),
+  p('hwTip', 'hwDim', 'top-left', 0, 0, 340, 120, { fill: '#1a1512', border: '#a8803f', radius: 6, alpha: 0.97, visible: 0 }),
+  t('hwTipName', 'hwTip', 'top-left', 12, 8, '', 16, { color: GOLD }),
+  t('hwTipBody', 'hwTip', 'top-left', 12, 34, '', 12, { color: '#d8c8a8' }),
+];
+
 // Every scene shows its own container: the fight — fightHud, the old duel (still in the sortie
 // until M18 is embedded) — duelHud, walking — exploreHud (+ sortieHud in the game), the town —
 // hubHud; gameHud holds the reports over all of them.
@@ -429,11 +521,11 @@ const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'bot
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(talk, 'gameHud'), ...inScene(report, 'gameHud')];
+  scene('gameHud', 1), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {
-  console.error('UILayout not written:', r.code, r.error, 'index', r.index, 'field', r.field);
+  console.error('UILayout not written:', r.code, r.error, 'index', r.index, 'field', r.field, JSON.stringify(elements[r.index]));
   process.exit(1);
 }
 console.log(`UILayout.js: ${r.count} elements` + (r.backup ? `, backup ${r.backup}` : ''));

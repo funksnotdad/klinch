@@ -74,6 +74,8 @@ interface UIRecord {
     /** 'h' | 'v' | 'both' — fills the container on that axis: x (y) — the inset, w (h) ignored. */
     stretch?: string;
     text?: string;
+    /** image: a picture — an asset path or a data URL, fitted inside w × h. */
+    src?: string;
     fontSize?: number;
     /** Text color; bar — the filled part. '#rrggbb' */
     color?: string;

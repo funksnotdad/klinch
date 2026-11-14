@@ -336,3 +336,11 @@ test('зоны выбирают стойку: двуручные — сосед�
   assert.equal(sw.history[0].hero.stance, 'sweep', 'без имени стойки её берут по зонам');
   assert.deepEqual(clicks(Brawl, sw, ['a:head', 'a:body']), ['head||a1b1', 'body||a1b1'], 'размах отдыхает — второй удар вытесняет первый');
 });
+
+test('пояс не платит цену стойки (M20): бинт с лопатой без отмеченных зон — без пропуска хода и без перезарядки', () => {
+  const { Brawl } = load();
+  const s = Brawl.start('goblin', { seed: 3, kit: 'shovel', hands: ['shovel'], hero: { hp: 50, belt: { bandage: 1 } } });
+  const ev = Brawl.resolve(s, { stance: '', atk: [], block: [], use: 'bandage' });
+  assert.ok(ev.some(e => e.type === 'heal'), 'бинт сработал');
+  assert.deepEqual([s.hero.skip, Object.keys(s.hero.cool).length], [0, 0]);
+});
