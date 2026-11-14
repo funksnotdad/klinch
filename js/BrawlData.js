@@ -20,7 +20,7 @@ const BRAWL_ZONE_TO = { head: 'в голову', arms: 'по рукам', body: 
 const BRAWL_ACTIONS = {
     strike: { name: 'Удар', key: 'KeyZ', label: 'Z', attack: true },
     heavy: { name: 'Тяжёлый удар', short: 'Тяжёлый', key: 'KeyX', label: 'X', attack: true, tech: true },
-    unsettle: { name: 'Сбить настрой', short: 'Сбить настрой', key: 'KeyC', label: 'C', attack: true, tech: true },
+    unsettle: { name: 'Сбить настрой', short: 'Сбить', key: 'KeyC', label: 'C', attack: true, tech: true },
     cover: { name: 'Прикрыться', key: 'KeyV', label: 'V', tech: true },
     rally: { name: 'Собраться', key: 'KeyB', label: 'B', tech: true },
     breathe: { name: 'Перевести дух', short: 'Дух', key: 'KeyN', label: 'N' },
@@ -34,7 +34,8 @@ const BRAWL_ACTIONS = {
 const BRAWL_BUFFS = { fury: 'Азарт', windup: 'Замах', stance: 'Стойка' };
 
 /** Enemies. kind/look — the stand-in (StandIn3D); hp/st — Brawl.params() keys; armor — zone →
- *  params key; ai — the habit (Brawl.plan<Ai>); pose — the silhouette between blows; traits — the
+ *  params key; ai — the habit (Brawl.plan<Ai>); pose — the silhouette between blows; poses — what
+ *  each of its silhouettes looks like in words (the HUD's «что видно»); traits — the
  *  HUD line; first — the Seal's hint on the first meeting (a nudge, not the key). */
 /** @type {Record<string, any>} */
 const BRAWL_ENEMIES = {
@@ -42,6 +43,7 @@ const BRAWL_ENEMIES = {
     goblin: {
         name: 'Гоблин-налётчик', kind: 'goblin', look: '', ai: 'goblin', hp: 'goblinHp', st: 'goblinSt', armor: {},
         pose: 'crouch', traits: 'два ножа · бьёт низом · вертлявый',
+        poses: { crouch: 'Пригнулся, ножи держит низко' },
         knife1: { legs: 4, body: 1 },          // the first knife's zone weights; the second — any other zone
         first: 'Гоблин вертлявый: защита у него не стоит на месте. Смотрите, что он закрывал.'
     },
@@ -49,12 +51,14 @@ const BRAWL_ENEMIES = {
     rotter: {
         name: 'Гнилец', kind: 'rotter', look: '', ai: 'rotter', hp: 'rotterHp', st: 'rotterSt', armor: { body: 'rotterArmorBody' },
         pose: 'neutral', traits: 'медленный · размах · брюхо вязкое',
+        poses: { neutral: 'Стоит, покачивается', hunch: 'Сгорбился, что-то жуёт', overhead: 'Руки занесены над головой', crouch: 'Присел, руки опущены к полу' },
         first: 'Гнилец медленный: руки заносит заранее. Брюхо вязкое — меч в нём вязнет.'
     },
     // Мародёр: reads you — covers where you struck, strikes where you seldom cover; a guard, then he runs with the bag.
     marauder: {
         name: 'Мародёр', kind: 'goblin', look: 'marauder', ai: 'marauder', hp: 'marauderHp', st: 'marauderSt', armor: {},
         pose: 'neutral', traits: 'хитрый · помнит ваши удары · ваш мешок',
+        poses: { neutral: 'Стоит ровно, меч наготове', crouch: 'Присел в Стойку, меч перед собой', stagger: 'Пятится к выходу' },
         first: 'Мародёр помнит, куда вы били и что закрывали. Не повторяйтесь.'
     }
 };

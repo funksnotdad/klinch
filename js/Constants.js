@@ -255,8 +255,8 @@ const BRAWL_MARAUDER_STANCE_AT = 33;    // HP: «Стойка» once — your da
 const BRAWL_MARAUDER_STANCE_PCT = 50;   // %: damage he takes in «Стойка»
 const BRAWL_MARAUDER_STANCE_ROUNDS = 2; // exchanges of «Стойка»
 const BRAWL_MARAUDER_FLEE_AT = 18;      // HP: he backs away once — a blow to the legs stops him, otherwise he leaves with the bag
-const BRAWL_DIST_PX = 175;              // px from the eye to the enemy
-const BRAWL_PITCH_DEG = 16;             // °: the eye looks down at the enemy
+const BRAWL_DIST_PX = 235;              // px from the eye to the enemy
+const BRAWL_PITCH_DEG = 19;             // °: the eye looks down at the enemy
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---

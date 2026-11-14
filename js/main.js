@@ -51,20 +51,24 @@ function startGame() {
         game.ready.then(() => { hideLoader(); window.__GAME__ = { ready: true }; });
         return;
     }
-    const level = scene === 'duel' ? LEVEL_DUEL : scene === 'explore' ? LEVEL_EXPLORE : LEVEL_HELLO;
+    // ?scene=brawl — the M19 «Зоны» exchange gym (BB-01), compared with «Дистанция»: the same room.
+    const level = scene === 'duel' || scene === 'brawl' ? LEVEL_DUEL : scene === 'explore' ? LEVEL_EXPLORE : LEVEL_HELLO;
     const dungeon = new Dungeon3D(level);
     const hero = new FirstPerson(dungeon, level.start);
     window.app = { dungeon, hero };
     if (scene === 'duel') {
         UI.init(canvas);
         window.app.fight = new FightScene({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
+    } else if (scene === 'brawl') {
+        UI.init(canvas);
+        window.app.brawl = new BrawlScene({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
     } else if (scene === 'explore') {
         UI.init(canvas);
         window.app.explore = new ExploreScene({ dungeon, hero }, level);
     } else {
         hero.attach(canvas);
     }
-    const gym = window.app.fight || window.app.explore || null;
+    const gym = window.app.fight || window.app.brawl || window.app.explore || null;
     console.log('Клинч: сцена «' + level.name + '», ' + dungeon.w + '×' + dungeon.h + ' клеток.');
     updateLoadingProgress(70);
 
