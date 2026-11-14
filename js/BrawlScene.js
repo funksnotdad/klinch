@@ -10,6 +10,8 @@
 // takes as many zones as the stance has, the newest click pushes the oldest out; a sweep takes
 // adjacent zones around the click; a stance may rest an exchange, or make the hero sit one out
 // (#50). The items and the stances — ItemsData.js, edited in the items editor (items.bat).
+// #52 — the belt (Q/W/E): a bandage or a draught instead of the blows this exchange; it heals
+// before his blows, the guards stay as the stance has them; the belt is not refilled in a series.
 // No timer by default (BRAWL_WINDOW_SEC = 0); the panel can turn a ≤10-s window back on — then the
 // clock is the wall clock and a window that runs out covers the body without a blow (BB-01 §5.2).
 // Keys (physical codes): A/S/D/F — strike head/arms/body/legs, J/K/L/; — cover, Z/X/C/V — stance,
@@ -24,6 +26,9 @@ const BRAWL_KEYS_ATK = ['KeyA', 'KeyS', 'KeyD', 'KeyF'];
 const BRAWL_KEYS_DEF = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon'];
 /** Stance keys and the letters the stance buttons show. */
 const BRAWL_KEYS_STANCE = ['KeyZ', 'KeyX', 'KeyC', 'KeyV'];
+/** Belt keys and their letters (the HUD has bBelt0..2). */
+const BRAWL_KEYS_BELT = ['KeyQ', 'KeyW', 'KeyE'];
+const BRAWL_BELT_LETTERS = ['Q', 'W', 'E'];
 const BRAWL_STANCE_LETTERS = ['Z', 'X', 'C', 'V'];
 /** The log panel's lines (the HUD has bLog1..8 / bLogB1..8) and how many characters one holds. */
 const BRAWL_LOG_LINES = 8;
@@ -50,7 +55,7 @@ class BrawlScene {
         /** Zones by how recently they were clicked (newest last): a stance takes the newest ones. */
         this.mem = { atk: ['legs', 'body', 'arms', 'head'], block: ['head', 'arms', 'legs', 'body'] };
         /** The hero's order: the stance and its zones, remembered from the last exchange. */
-        this.order = { stance: '', atk: ['head'], block: ['body'] };
+        this.order = { stance: '', atk: ['head'], block: ['body'], use: '' };
         /** @type {{ hand: string, r: string, l: string } | null} the open inventory: hands being chosen */
         this.inv = null;
         this.invInfo = '';               // the item whose description the inventory shows
@@ -73,6 +78,7 @@ class BrawlScene {
         this.hover = '';
         this.foeHitT = 0;
         this.heroHitT = 0;
+        this.healT = 0;
         this.hurtT = 0;
         /** @type {{ heroHp: number, foeHp: number } | null} numbers the HUD shows while the exchange plays */
         this.disp = null;
@@ -166,6 +172,7 @@ class BrawlScene {
         this.mode = 'window';
         this.disp = null;
         this.fitOrder();                 // a stance that rests now gives way to a ready one
+        this.order.use = '';             // the belt is never repeated by itself (BB-01 §5.3)
         this.opened = now;
         this.windowLen = Math.max(0, Math.min(10, Brawl.params().windowSec));
         this.deadline = this.windowLen ? now + this.windowLen * 1000 : 0;
@@ -209,6 +216,19 @@ class BrawlScene {
         this.refresh();
     }
 
+    // The belt slot k: this exchange the bandage (or the draught) instead of the blows; again — off.
+    pickUse(k) {
+        const id = BRAWL_BELT[k], it = BRAWL_ITEM_DB[id];
+        if (!this.can() || !it) return;
+        if (this.order.use !== id) {
+            const why = Brawl.whyNoUse(this.s, id);
+            if (why) { this.seal(it.name + ': ' + why + '.'); return; }
+        }
+        this.order.use = this.order.use === id ? '' : id;
+        this.view.sound('step');
+        this.refresh();
+    }
+
     // «Размен»: manual — the chosen order; a timed window ran out — null (Brawl: the free defence).
     commit(manual) {
         if (this.mode !== 'window' || !this.s || this.s.phase !== 'choose') return;
@@ -218,7 +238,7 @@ class BrawlScene {
         if (manual) { this.times.push(used); this.stats.decisions.push(used); } else this.stats.timeouts++;
         this.disp = { heroHp: s.hero.hp, foeHp: s.foe.hp };
         const plan = s.foe.plan;
-        const ev = Brawl.resolve(s, manual ? { stance: o.stance, atk: o.atk.slice(), block: o.block.slice() } : null);
+        const ev = Brawl.resolve(s, manual ? { stance: o.stance, atk: o.atk.slice(), block: o.block.slice(), use: o.use } : null);
         this.stats.exchanges++;
         this.mode = 'reveal';
         this.hover = '';
@@ -242,6 +262,15 @@ class BrawlScene {
         this.refreshLog();
         if (timeout) this.seal(timeout.n >= 2 ? BRAWL_SEAL_LINES.timeout2 : BRAWL_SEAL_LINES.timeout);
         if (ev.some(x => x.type === 'skip')) this.seal('Пропуск хода: отдышались после удара всем весом.');
+        const heal = ev.find(x => x.type === 'heal');
+        if (heal) {
+            this.later(0.12 * k, () => {
+                v.sound('potion');
+                if (this.disp) this.disp.heroHp += heal.hp;
+                this.flash('bHeroHeal', '+' + heal.hp);
+                this.refreshNumbers();
+            });
+        }
         else if (s.hero.skip > 0) this.seal('Ударили всем весом: следующий размен — пропуск хода.');
         v.sound('step');
         // Your blows, a beat after the lock, one after another; the number over him adds up.
@@ -309,6 +338,7 @@ class BrawlScene {
         const all = h.all ? ' ×' + this.num(Brawl.stance(this.s, h.stance).all) : '';
         let hero = x.round + ' · Вы: ';
         if (h.skip) hero += 'пропуск хода — не били';
+        else if (h.use) hero += (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' HP — не били';
         else if (!h.blows.length) hero += timeout ? 'время вышло — не били' : 'не били';
         else hero += h.blows.map(b => BRAWL_ZONE_TO[b.zone] + (b.blocked ? ' — в его блок' + (b.dmg ? ', сквозь −' + b.dmg : '')
             : ' −' + b.dmg + (b.crit ? ' крит' : '') + (b.bonus ? all : ''))).join(', ');
@@ -380,7 +410,7 @@ class BrawlScene {
         const s = this.s;
         if (this.series && s.phase === 'won' && this.series.k < BRAWL_ORDER.length - 1) {
             this.series.k++;
-            this.start(BRAWL_ORDER[this.series.k], { hp: s.hero.hp });
+            this.start(BRAWL_ORDER[this.series.k], { hp: s.hero.hp, belt: s.hero.belt });
             this.seal('Серия: ' + (this.series.k + 1) + ' из ' + BRAWL_ORDER.length + ', без отдыха.');
             return;
         }
@@ -544,6 +574,10 @@ class BrawlScene {
     describe(id) {
         const s = this.s, e = BRAWL_ENEMIES[s.enemyId], st = Brawl.stance(s, this.order.stance), z = id.slice(4);
         if (id === 'commit') return 'Размен: оба приказа откроются сразу';
+        if (id.startsWith('use:')) {
+            const it = BRAWL_ITEM_DB[BRAWL_BELT[Number(id.slice(4))]], why = it ? Brawl.whyNoUse(s, it.id) : '';
+            return it ? it.name + ': +' + it.heal + ' HP до его удара, вместо своего; блок — как в стойке' + (why ? ' · сейчас нельзя: ' + why : '') : '';
+        }
         if (id === 'equip') return 'Снаряжение (I): что взять в руки. Новое — бой заново';
         if (id.startsWith('item:')) return '';
         if (id.startsWith('st:')) {
@@ -586,6 +620,10 @@ class BrawlScene {
         }
         on('bEquip', () => this.toggleInv());
         hover('bEquip', 'equip');
+        for (let k = 0; k < BRAWL_BELT_LETTERS.length; k++) {
+            on('bBelt' + k, () => this.pickUse(k));
+            hover('bBelt' + k, 'use:' + k);
+        }
         on('bCommit', () => this.commit(true));
         hover('bCommit', 'commit');
         on('bResultA', () => this.onResultA());
@@ -609,7 +647,7 @@ class BrawlScene {
     flash(id, value) {
         this.text(id, value);
         this.show(id, true);
-        if (id === 'bFoeHit') this.foeHitT = 0.9; else this.heroHitT = 0.9;
+        if (id === 'bFoeHit') this.foeHitT = 0.9; else if (id === 'bHeroHeal') this.healT = 1.1; else this.heroHitT = 0.9;
     }
 
     refreshNumbers() {
@@ -627,7 +665,8 @@ class BrawlScene {
     refreshHover() {
         if (!this.s) return;
         const st = Brawl.stance(this.s, this.order.stance);
-        const idle = this.mode === 'window' && !this.inv ? (this.skipping() ? 'Пробел — пропустить ход' : st.label + ': ' + this.stanceNote(st, true)) : '';
+        const use = BRAWL_ITEM_DB[this.order.use];
+        const idle = this.mode === 'window' && !this.inv ? (this.skipping() ? 'Пробел — пропустить ход' : use ? use.name + ': +' + use.heal + ' HP, своего удара нет; ' + st.label.toLowerCase() + ' — блок по стойке' : st.label + ': ' + this.stanceNote(st, true)) : '';
         this.text('bHover', this.mode === 'window' && this.hover && !this.inv ? this.describe(this.hover) : idle);
     }
 
@@ -649,7 +688,9 @@ class BrawlScene {
         // exchange plays they show what was really done (a timeout covers the body without a blow).
         const last = s.history[s.history.length - 1], played = this.mode !== 'window' && last;
         const skip = live && this.skipping();
-        const o = played ? { stance: last.hero.stance, atk: last.hero.atk, block: last.hero.block } : skip ? { stance: this.order.stance, atk: [], block: [] } : this.order;
+        const useIt = live && !skip ? BRAWL_ITEM_DB[this.order.use] : null;
+        const o = played ? { stance: last.hero.stance, atk: last.hero.atk, block: last.hero.block } : skip ? { stance: this.order.stance, atk: [], block: [] }
+            : useIt ? { stance: this.order.stance, atk: [], block: this.order.block } : this.order;
         const kit = Brawl.kit(s), st = Brawl.stance(s, o.stance);
         this.text('bKitTitle', 'В РУКАХ · ' + s.hero.items.map(x => (BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x)).join(' + '));
         this.text('bKitName', kit.name);
@@ -660,7 +701,7 @@ class BrawlScene {
             this.show('bSt' + k + 'Sel', !!x && x.id === st.id && this.mode !== 'result');
             if (x) this.text('bSt' + k, BRAWL_STANCE_LETTERS[k] + ' · ' + x.label + (Brawl.ready(s, x.id) ? '' : ' — отдыхает') + '\n' + this.stanceNote(x, false));
         }
-        this.text('bAHead', skip ? 'БИТЬ — пропуск хода' : st.a ? 'БИТЬ — ' + (st.a === 1 ? 'куда' : st.a + (st.span ? ' соседние' : ' зоны')) : 'БИТЬ — не в этой стойке');
+        this.text('bAHead', skip ? 'БИТЬ — пропуск хода' : useIt ? 'БИТЬ — нет, лечитесь' : st.a ? 'БИТЬ — ' + (st.a === 1 ? 'куда' : st.a + (st.span ? ' соседние' : ' зоны')) : 'БИТЬ — не в этой стойке');
         this.text('bDHead', skip ? 'ЗАКРЫТЬ — пропуск хода' : st.b ? 'ЗАКРЫТЬ — ' + (st.b === 1 ? 'что' : st.b + ' зоны') : 'ЗАКРЫТЬ — не в этой стойке');
         for (const z of BRAWL_ZONES) {
             const Z = BRAWL_ZONE_ID[z], reach = Brawl.reaches(s, z);
@@ -671,8 +712,17 @@ class BrawlScene {
         if (this.mode !== 'result') this.view.aim(live ? o.atk : this.mode === 'reveal' ? this.view.aimZones : []);
         const names = (zones) => zones.map(z => BRAWL_ZONE_NAMES[z].toLowerCase()).join(', ');
         this.text('bOrder', skip ? 'Пропуск хода: после удара всем весом вы не бьёте и не закрываетесь'
+            : useIt ? useIt.name + ': +' + useIt.heal + ' HP · ' + (st.b ? 'закрываете: ' + names(o.block) : 'без блока')
             : live ? (st.a ? 'Бьёте: ' + names(o.atk) : 'Не бьёте') + ' · ' + (st.b ? 'закрываете: ' + names(o.block) : 'без блока') : '');
         this.show('bChoose', this.mode !== 'result');
+        // The belt: what is left, the one chosen for this exchange.
+        for (let k = 0; k < BRAWL_BELT_LETTERS.length; k++) {
+            const id = BRAWL_BELT[k], it = BRAWL_ITEM_DB[id], left = it ? s.hero.belt[id] || 0 : 0;
+            this.show('bBelt' + k, !!it && this.mode !== 'result');
+            this.show('bBelt' + k + 'Sel', !!it && live && this.order.use === id);
+            const short = it && it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it ? it.name : '';
+            if (it) this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + short + '\n' + (left ? '+' + it.heal + ' · ×' + left : 'кончился'));
+        }
         this.show('bCommit', live);
         this.show('bTimer', live && this.deadline > 0);
         if (!live || !this.deadline) { this.show('bTimerRed', false); this.text('bCommit', skip ? 'ПРОПУСК ХОДА · Пробел' : 'РАЗМЕН · Пробел'); }
@@ -683,7 +733,7 @@ class BrawlScene {
     publish() {
         const s = this.s, d = this.stats.decisions.slice().sort((a, b) => a - b);
         window.__metrics = Object.assign(window.__metrics || {}, {
-            scene: 'brawl', enemy: s.enemyId, phase: s.phase, round: s.round, mode: this.mode, kit: s.hero.kit, inv: !!this.inv,
+            scene: 'brawl', enemy: s.enemyId, phase: s.phase, round: s.round, mode: this.mode, kit: s.hero.kit, inv: !!this.inv, belt: Object.assign({}, s.hero.belt),
             order: { stance: this.order.stance, atk: this.order.atk.slice(), block: this.order.block.slice() }, tell: Brawl.visible(s),
             hero: { hp: s.hero.hp }, foe: { hp: s.foe.hp, flee: s.foe.flee, caught: s.foe.caught },
             history: s.history.length, log: this.entries.slice(-3), decisionMedian: d.length ? d[Math.floor(d.length / 2)] : 0,
@@ -713,6 +763,7 @@ class BrawlScene {
         if (this.foeHitT > 0 && (this.foeHitT -= dt) <= 0) this.show('bFoeHit', false);
         if (this.heroHitT > 0 && (this.heroHitT -= dt) <= 0) this.show('bHeroHit', false);
         if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.show('bHurt', false);
+        if (this.healT > 0 && (this.healT -= dt) <= 0) this.show('bHeroHeal', false);
         this.view.update(d);
         if (this.overlay && this.s) this.drawOverlay();
     }
@@ -762,6 +813,7 @@ class BrawlScene {
             BRAWL_KEYS_ATK.forEach((code, k) => { play[code] = () => this.pickAtk(BRAWL_ZONES[k]); });
             BRAWL_KEYS_DEF.forEach((code, k) => { play[code] = () => this.pickBlock(BRAWL_ZONES[k]); });
             BRAWL_KEYS_STANCE.forEach((code, k) => { play[code] = () => this.pickStance(k); });
+            BRAWL_KEYS_BELT.forEach((code, k) => { play[code] = () => this.pickUse(k); });
             if (this.mode === 'reveal' && play[e.code]) { e.preventDefault(); this.skip(); return; }
             if (this.mode === 'result' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); this.onResultA(); return; }
             const fn = gym[e.code] || play[e.code];

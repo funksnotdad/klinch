@@ -101,13 +101,21 @@ const BRAWL_GROUP_BASE = {};
 const BRAWL_KITS = {};
 /** The gym's quick cycle (G): every kit's hands as items, in ITEM_DB order. @type {string[][]} */
 const BRAWL_KIT_CYCLE = [];
+/** Consumables for the belt (items that heal), in ITEM_DB order: { id, name, heal, count, desc }. @type {string[]} */
+const BRAWL_BELT = [];
+/** Every item by id (weapons, consumables, the rest). @type {Record<string, any>} */
+const BRAWL_ITEM_DB = {};
 
 function brawlIndex(db) {
     for (const map of [BRAWL_GROUPS, BRAWL_ITEMS, BRAWL_GROUP_BASE, BRAWL_KITS]) for (const k of Object.keys(map)) delete map[k];
     BRAWL_ITEM_ORDER.length = 0;
     BRAWL_KIT_CYCLE.length = 0;
+    BRAWL_BELT.length = 0;
+    for (const k of Object.keys(BRAWL_ITEM_DB)) delete BRAWL_ITEM_DB[k];
     for (const g of db.groups || []) BRAWL_GROUPS[g.id] = g;
     for (const it of db.items) {
+        BRAWL_ITEM_DB[it.id] = it;
+        if (it.heal > 0) BRAWL_BELT.push(it.id);
         if (!BRAWL_GROUPS[it.group]) continue;
         BRAWL_ITEMS[it.id] = it;
         BRAWL_ITEM_ORDER.push(it.id);

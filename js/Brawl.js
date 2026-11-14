@@ -5,7 +5,9 @@
 // hands, BRAWL_KITS from ItemsData.js) sets the stances: how many blows and guards an exchange
 // takes, their multipliers, a knife's crit chance, an axe cutting through a guard, a guard that
 // stops only part; #50 — blows into adjacent zones (a sweep), a stance that needs a rest, a stance
-// after which the hero sits out an exchange, a crit only when no blow was blocked.
+// after which the hero sits out an exchange, a crit only when no blow was blocked. #52 — the belt
+// (BB-01 §6.1): a bandage or a draught instead of the blows — it heals before his blows land, the
+// guards stay as the stance has them, an overheal is cut, at full HP it is not spent.
 //
 // An exchange: the enemy's order is fixed before the hero chooses (its habit, seeded) and never
 // reads the hero's current clicks; the hero picks a stance, the zones to strike and to cover; both
@@ -46,7 +48,7 @@ const Brawl = {
         };
     },
 
-    // A fresh fight. opts: { seed?, hero? — carried over from a series { hp }, kit? — BRAWL_KITS id
+    // A fresh fight. opts: { seed?, hero? — carried over from a series { hp, belt }, kit? — BRAWL_KITS id
     // (default: a sword, the other hand free), hands? — the items in the hands (default: each of the
     // kit's refs — the item itself, or its group's first item), script? — forced enemy orders (tests):
     // [{ act, strikes: [{ zone, dmg, heavy? }], block, half?, windup? }] }.
@@ -63,7 +65,9 @@ const Brawl = {
                 items: [],
                 /** @type {Record<string, number>} stance id → exchanges before it is ready again */
                 cool: {},
-                skip: 0                    // exchanges the hero sits out (after «Всем весом»)
+                skip: 0,                   // exchanges the hero sits out (after «Всем весом»)
+                /** @type {Record<string, number>} consumable id → how many are left on the belt */
+                belt: c && c.belt ? Object.assign({}, c.belt) : Object.fromEntries(BRAWL_BELT.map(id => [id, BRAWL_ITEM_DB[id].count == null ? 1 : BRAWL_ITEM_DB[id].count]))
             },
             foe: {
                 hp: p[e.hp], hpMax: p[e.hp], lastBlock: '', windup: '', flee: 0, fleeing: false, caught: false,
@@ -140,6 +144,16 @@ const Brawl = {
         return k.stances.find(x => x.id === id) || k.stances[0];
     },
 
+    // Why the hero cannot use this consumable now ('' — he can): none left, full HP, sitting out.
+    whyNoUse(s, id) {
+        const h = s.hero, it = BRAWL_ITEM_DB[id];
+        if (!it || !(it.heal > 0)) return 'это не снадобье';
+        if (!(h.belt[id] > 0)) return 'на поясе не осталось';
+        if (h.skip > 0) return 'пропуск хода';
+        if (h.hp >= h.hpMax) return 'здоровье полное';
+        return '';
+    },
+
     // Is the stance ready (its rest is over)?
     ready(s, id) {
         return !(s.hero.cool && s.hero.cool[id] > 0);
@@ -199,6 +213,7 @@ const Brawl = {
     // A plain { atk: 'head', block: 'body' } is the default stance.
     normalize(s, order) {
         const st = this.readyStance(s, order.stance);
+        const use = order.use && !this.whyNoUse(s, order.use) ? order.use : '';
         const list = (v) => [...new Set((Array.isArray(v) ? v : [v]).filter(z => BRAWL_ZONES.includes(z)))];
         let atk = list(order.atk).slice(0, st.a);
         if (st.span && st.a) {
@@ -206,7 +221,7 @@ const Brawl = {
             const adjacent = idx.length === st.a && idx.every((x, i) => i === 0 || x === idx[i - 1] + 1);
             atk = adjacent ? idx.map(x => BRAWL_ZONES[x]) : this.spanFrom(atk[0] || 'arms', st.a);
         }
-        return { st, atk, block: list(order.block).slice(0, st.b) };
+        return { st, atk: use ? [] : atk, block: list(order.block).slice(0, st.b), use };
     },
 
     // Can this enemy's weapon reach the zone at all (a short goblin never reaches the head)?
@@ -303,12 +318,22 @@ const Brawl = {
         // Sitting out an exchange (after «Всем весом»): no blow, no guard, whatever was ordered.
         const skipped = h.skip > 0;
         const timeout = !order && !skipped;
-        const o = skipped ? { st: null, atk: [], block: [] } : order ? this.normalize(s, order) : null, st = o ? o.st : null;
+        const o = skipped ? { st: null, atk: [], block: [], use: '' } : order ? this.normalize(s, order) : null, st = o ? o.st : null;
         const atk = o ? o.atk : [], heroGuard = o ? o.block : ['body'];
         const guardQ = st && st.guard != null ? st.guard / 100 : 1;
         if (skipped) { h.skip--; h.timeouts = 0; ev.push({ type: 'skip' }); }
         else if (timeout) { h.timeouts++; ev.push({ type: 'timeout', n: h.timeouts }); } else h.timeouts = 0;
         const foeGuard = pl.block;
+
+        // The belt first: the bandage or the draught heals before his blows (the overheal is cut).
+        let healed = 0;
+        const use = o ? o.use : '';
+        if (use) {
+            healed = Math.min(BRAWL_ITEM_DB[use].heal, h.hpMax - h.hp);
+            h.hp += healed;
+            h.belt[use]--;
+            ev.push({ type: 'heal', item: use, hp: healed });
+        }
 
         // Both orders on one snapshot. The hero's blows: into his guard — stopped (an axe cuts its
         // share through; a sure crit cuts through crit-strong), elsewhere — the blow times the
@@ -354,7 +379,7 @@ const Brawl = {
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({
             round: s.round, timeout,
-            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
+            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, use, healed, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, blows: foeBlows }
         });

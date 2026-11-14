@@ -7,7 +7,7 @@
 //   group    — { id, name, hands: 1 | 2, desc }: a weapon group (Мечи, Ножи, Щиты…) — an item
 //              in it goes into a hand and takes the group's kits
 //   item     — { id, name, category, desc, ...fields } (FIELDS below: group, dmg, critMul,
-//              cleave, short, count, price, weight; unknown keys are kept as they are)
+//              cleave, short, count, heal, price, weight; unknown keys are kept as they are)
 //   kit      — { id, hands: [ref, ref] | [two-handed ref], name, trait, stances: [...] }; a ref is
 //              a group id (any item of the group) or an item id (a kit of that very item); the
 //              game takes the most exact kit: two items, an item and a group, two groups
@@ -23,6 +23,7 @@ export const FIELDS = {
     cleave: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'сколько удара проходит, если враг закрыл эту зону (топор)' },
     short: { label: 'Короткое имя', kind: 'text', def: '', hint: 'как удар называется на кнопке стойки: «меч 12»' },
     count: { label: 'В инвентаре, шт.', kind: 'number', min: 0, max: 9, step: 1, def: 1, hint: 'сколько штук лежит в инвентаре гима' },
+    heal: { label: 'Лечит, HP', kind: 'number', min: 0, max: 100, step: 1, def: 0, hint: 'сколько HP возвращает в размене — вместо удара, до ударов врага; лишнее сверх максимума пропадает' },
     price: { label: 'Цена', kind: 'number', min: 0, max: 99999, step: 1, def: 0, hint: 'цена в монетах (пока нигде не используется)' },
     weight: { label: 'Вес', kind: 'number', min: 0, max: 999, step: 0.1, def: 0, hint: 'вес (пока нигде не используется)' }
 };

@@ -10,6 +10,7 @@ const ITEM_DB = {
     categories: [
         {"id":"weapon","name":"Оружие","desc":"То, чем бьют: берётся в одну или обе руки.","fields":["group","dmg","critMul","cleave","short","count"]},
         {"id":"shield","name":"Щиты","desc":"Берётся в руку и закрывает вторую зону.","fields":["group","dmg","critMul","cleave","short","count"]},
+        {"id":"consumable","name":"Снадобья","desc":"Бинты, настои, зелья: на поясе, в размене — вместо удара.","fields":["heal","short","count","price","weight"]},
         {"id":"valuable","name":"Ценности","desc":"Монеты, украшения, трофеи — то, что выносят из Хранилища.","fields":["price","weight"]},
         {"id":"ingredient","name":"Ингредиенты","desc":"Травы, слизь, порошки — для настоев и снадобий.","fields":["price","weight"]},
         {"id":"material","name":"Материалы","desc":"Железо, кожа, дерево — для починки и ремесла.","fields":["price","weight"]}
@@ -30,7 +31,9 @@ const ITEM_DB = {
         {"id":"axe","name":"Топор","category":"weapon","desc":"Одноручный топор: рубит сквозь блок, сам закрывается хуже.","group":"axes","dmg":14,"cleave":35,"short":"топор","count":2},
         {"id":"old_sword2h","name":"Старый двуручный меч","category":"weapon","desc":"Очень старый двуручный меч, по его внешнему виду понятно, что он сменил не одного владельца и ухаживали за ним... да скорее, никак. Местами поржавевший, тупой и тяжелый.","group":"swords2h","dmg":15,"short":"меч","count":1},
         {"id":"axe2h","name":"Двуручный топор","category":"weapon","desc":"Бьёт сразу по двум соседним зонам; «Всем весом» пробивает блок, но потом пропускаете ход.","group":"axes2h","dmg":10,"short":"топор","count":1},
-        {"id":"shield","name":"Щит","category":"shield","desc":"Закрывает вторую зону. С оружием в другой руке удар вполсилы; толчок щитом слабый.","group":"shields","dmg":4,"short":"щит","count":1}
+        {"id":"shield","name":"Щит","category":"shield","desc":"Закрывает вторую зону. С оружием в другой руке удар вполсилы; толчок щитом слабый.","group":"shields","dmg":4,"short":"щит","count":1},
+        {"id":"bandage","name":"Бинт","category":"consumable","desc":"Тугая перевязка: +15 HP. Перевязываясь, не бьёте; блок — как в стойке.","short":"бинт","count":2,"heal":15,"price":3,"weight":0.1},
+        {"id":"draught","name":"Целебный настой","category":"consumable","desc":"Алхимический настой: +25 HP. Пока пьёте, не бьёте; блок — как в стойке.","short":"настой","count":1,"heal":25,"price":12,"weight":0.3}
     ],
     kits: [
         {"id":"swords+fists","hands":["swords","fists"],"name":"Меч","trait":"одна рука свободна", "stances": [

@@ -366,8 +366,14 @@ const brawl = [
   bar('bHeroHp', 'bHeroPanel', 12, 40, 140, HP),
   t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 37, 'HP 100 / 100', 12, { color: '#c9b89a' }),
   t('bHeroHit', '', 'bottom-left', 280, 40, '−7', 30, { color: '#e2483f', visible: 0 }),
+  t('bHeroHeal', '', 'bottom-left', 280, 76, '+15', 26, { color: '#8fbf6a', visible: 0 }),
+  // The belt (#52): bandages and draughts above the hero panel, keys Q W E; gold — this exchange
+  ...[0, 1, 2].flatMap(k => [
+    p('bBelt' + k + 'Sel', '', 'bottom-left', 14 + k * 88, 90, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+    b('bBelt' + k, '', 'bottom-left', 16 + k * 88, 92, 82, 40, '', { fontSize: 12, visible: 0 }),
+  ]),
   t('bSeal', '', 'bottom-left', 16, 152, '', 14, { color: '#c9a07a' }),
-  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · I снаряжение · G следующий набор · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('bResultPanel', 'bResultDim', 'middle-center', 0, 0, 560, 262, { alpha: 1 }),
