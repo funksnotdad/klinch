@@ -28,6 +28,14 @@ const SORTIE_SOURCES = {
     chest_b: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 12 }, { id: 'draught' }] }
 };
 
+/** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;
+ *  open(p) — the shop works now (Radim's — once the forge is lit). */
+const SORTIE_SHOPS = {
+    radim: { name: 'Кузня Радима', sells: ['iron_sword', 'knife', 'axe', 'shield', 'old_sword2h', 'axe2h'], buys: ['weapon', 'shield'],
+        open: (p) => p.forgeLit, closed: 'горн холодный — кузня не работает' },
+    zhdan: { name: 'Лавка Ждана', sells: ['bandage', 'draught'], buys: ['consumable'], open: () => true, closed: '' }
+};
+
 /** The Marauder's sack, when he is beaten: your bag's things lie in it (6 wide, as tall as needed). */
 const SORTIE_SACK = { name: 'Мешок Мародёра', look: 'sack', w: 6, h: 7 };
 
@@ -74,6 +82,8 @@ const Sortie = {
             containers: {},
             /** the town's stash (#62): tabs of grids, safe from death */
             stash: this.newStash(),
+            /** @type {Record<string, { id: string, price: number }[]>} what each merchant can sell back (#65), newest first */
+            buyback: {},
             /** @type {Record<string, boolean>} the town's people the hero has talked to (a first talk gives) */
             met: {},
             restMoon: 0,                       // the Moon whose Привал is used
@@ -294,6 +304,44 @@ const Sortie = {
         if (k >= 0) { profile.belt[k] = item.id; where = 'belt'; } else if (Inventory.add(profile, item.id)) where = 'bag';
         if (where) this.pay(profile, item.price || 0);
         return where;
+    },
+
+    // --- Merchants (#65) ------------------------------------------------------------------------------
+
+    // What a merchant pays for an item (a share of its price, at least 1); 0 — he does not take it.
+    sellPrice(shopId, id) {
+        const shop = SORTIE_SHOPS[shopId], it = Inventory.item(id);
+        if (!shop || !it || !(it.price > 0) || !shop.buys.includes(it.category)) return 0;
+        const rate = typeof SORTIE_SELL_RATE !== 'undefined' ? SORTIE_SELL_RATE : 0.5;
+        return Math.max(1, Math.floor(it.price * rate));
+    },
+
+    // Can the hero buy `id` here for `price` (his own sold thing — its sell price)?
+    canBuyFrom(profile, shopId, id, price) {
+        const shop = SORTIE_SHOPS[shopId];
+        if (!shop || !shop.open(profile)) return { ok: false, reason: shop ? shop.closed : 'нет такой лавки' };
+        if (this.wallet(profile) < price) return { ok: false, reason: 'нужно ' + price + ' серебра' };
+        return { ok: true, reason: '' };
+    },
+
+    // A sale: the item is gone already (the window took it out); the merchant pays a purse into the bag
+    // and keeps the thing to sell back. Returns the coins paid.
+    sold(profile, shopId, id) {
+        const n = this.sellPrice(shopId, id);
+        if (!n) return 0;
+        this.earn(profile, n, 'sale');
+        const list = profile.buyback[shopId] || (profile.buyback[shopId] = []);
+        list.unshift({ id, price: n });
+        list.length = Math.min(list.length, typeof SORTIE_BUYBACK !== 'undefined' ? SORTIE_BUYBACK : 6);
+        return n;
+    },
+
+    // What the merchant's grid shows: his goods (any number of each), then what he can sell back.
+    shopGoods(profile, shopId) {
+        const shop = SORTIE_SHOPS[shopId];
+        if (!shop) return [];
+        return shop.sells.map(id => ({ id, price: (Inventory.item(id) || {}).price || 0, back: -1 }))
+            .concat((profile.buyback[shopId] || []).map((x, k) => ({ id: x.id, price: x.price, back: k })));
     },
 
     // Ждан's first talk (#58): his shovel and bandages — into the bag (#61: the hero decides what to

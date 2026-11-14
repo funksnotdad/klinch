@@ -176,3 +176,18 @@ test('кладовая (#62): 3 вкладки 6×7 в Кромке; гибел�
   const pack = Inv.add(p, 'iron_pack', { bound: true });
   assert.equal(Inv.transfer(p, Inv.bagGrid(p), page, pack.uid).reason, 'привязан к вам — не оставить');
 });
+
+test('лавки (#65): Радим торгует, когда горит горн; скупает оружие и щиты за полцены; проданное — к выкупу по той же цене', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile();
+  assert.equal(Sortie.canBuyFrom(p, 'radim', 'knife', 18).reason, 'горн холодный — кузня не работает');
+  p.forgeLit = true;
+  assert.equal(Sortie.canBuyFrom(p, 'radim', 'knife', 18).reason, 'нужно 18 серебра');
+  assert.deepEqual([Sortie.sellPrice('radim', 'axe'), Sortie.sellPrice('radim', 'bandage'), Sortie.sellPrice('zhdan', 'bandage'), Sortie.sellPrice('radim', 'iron_pack')], [17, 0, 1, 0]);
+  assert.equal(Sortie.sold(p, 'radim', 'axe'), 17);
+  assert.deepEqual([Sortie.wallet(p), p.bag[0].coins], [17, 17], 'плата — кошелём в мешок');
+  const goods = Sortie.shopGoods(p, 'radim');
+  assert.equal(goods.slice(-1).map(x => x.id + ':' + x.price + ':' + x.back).join(), 'axe:17:0', 'топор — к выкупу за 17');
+  for (let k = 0; k < 8; k++) Sortie.sold(p, 'radim', 'knife');
+  assert.equal(p.buyback.radim.length, 6, 'выкуп помнит последние 6');
+});

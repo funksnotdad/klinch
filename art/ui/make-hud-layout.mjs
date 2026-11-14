@@ -198,8 +198,8 @@ const hub = [
   t('zInfo2', 'cardZhdan', 'top-left', 16, 98, '', 12, { color: '#e0a35a' }),
   // The belt (#56): bandages and draughts for silver, up to SORTIE_BELT_MAX of each
   t('zBelt', 'cardZhdan', 'top-left', 16, 122, 'Пояс: пусто', 12, { color: '#d8c8a8' }),
-  b('zBuy0', 'cardZhdan', 'top-left', 16, 146, 200, 44, 'Бинт +15 · 3 сер.', { fontSize: 14 }),
-  b('zBuy1', 'cardZhdan', 'top-left', 224, 146, 200, 44, 'Настой +25 · 12 сер.', { fontSize: 14 }),
+  // the merchants (#65): their shops open in the hero window
+  b('zShop', 'cardZhdan', 'top-left', 16, 146, 408, 44, 'Лавка Ждана · бинты и настои', { fontSize: 14 }),
   b('zDescend', 'cardZhdan', 'bottom-center', 0, 70, 400, 52, 'Спуститься в Хранилище', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   b('zRepay', 'cardZhdan', 'bottom-center', 0, 14, 400, 44, 'Погасить 10 серебра долга', { fontSize: 15, visible: 0 }),
   card('cardRadim', 'bottom-right'),
@@ -209,6 +209,7 @@ const hub = [
   t('rContract', 'cardRadim', 'top-left', 16, 76, '', 12, { color: '#e0a35a' }),
   t('rProject', 'cardRadim', 'top-left', 16, 98, '', 12, { color: '#bfae90' }),
   b('rForge', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Разжечь горн', { fontSize: 16 }),
+  b('rShop', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Кузня Радима · оружие и щиты', { fontSize: 16, visible: 0 }),
   t('hubSeal', '', 'bottom-center', 0, 360, '', 15, { color: '#c9a07a' }),
   b('hubHeroBtn', '', 'top-right', 16, 16, 200, 38, 'Снаряжение · I', { fontSize: 14 }),
   b('hubQuestBtn', '', 'top-right', 16, 60, 200, 38, 'Журнал · J', { fontSize: 14 }),

@@ -8,7 +8,10 @@
 // click — to the other side, Ctrl+Shift + click — all of that kind, a right click on its item — take,
 // F or «Взять всё» — everything that fits; «Упорядочить» lays the bag out tight. The town's STASH
 // «Кладовая» (#62, K) opens the same way, with tabs (an item dropped on a tab goes into that tab). A
-// right click on a bandage or a draught uses it (on a sortie, out of a fight). The rules are
+// right click on a bandage or a draught uses it (on a sortie, out of a fight). A MERCHANT (#65:
+// Радим's forge, Ждан's shop) opens the same way: his goods with prices — drag one into the bag, a
+// hand or the belt, or right / Shift click, to buy; drop a thing of yours on his grid (or Shift click
+// it) to sell for a share of the price; what you sold he sells back at that price. The rules are
 // Inventory.js; this file only shows them: every UI element is a UILayout record (hw*) or a copy of a
 // template there.
 
@@ -24,7 +27,7 @@ class HeroWindow {
         this.target = null;
         this.quest = '';
         this.tracked = '';
-        /** @type {{ source: string, data: any, stash?: boolean } | null} the open container (#61) or the stash (#62) */
+        /** @type {{ source: string, data: any, stash?: boolean, shop?: string } | null} the open container (#61), the stash (#62) or a merchant (#65) */
         this.box = null;
         /** @type {string[]} runtime copies to remove on the next render */
         this.made = [];
@@ -69,6 +72,24 @@ class HeroWindow {
         this.box = { source: 'stash', data: st.pages[st.tab], stash: true };
         this.open('hero');
         return true;
+    }
+
+    // A merchant's shop (#65): his goods next to the bag.
+    openShop(shopId) {
+        if (!this.game.canOpenWindow() || !(this.game.scene instanceof HubScene) || !SORTIE_SHOPS[shopId]) return false;
+        this.box = { source: 'shop:' + shopId, shop: shopId, data: this.shopGrid(shopId) };
+        this.open('hero');
+        return true;
+    }
+
+    // The merchant's grid: his goods (one of each — there are always more), then what he sells back.
+    shopGrid(shopId) {
+        const shop = SORTIE_SHOPS[shopId], box = { name: shop.name, look: 'shop', w: 6, h: 7, items: [] }, g = Inventory.boxGrid(box);
+        Sortie.shopGoods(this.profile, shopId).forEach((x, k) => {
+            const at = Inventory.spotIn(g, x.id);
+            if (at) box.items.push(Object.assign({ uid: 'g' + k, id: x.id, price: x.price, back: x.back }, at));
+        });
+        return box;
     }
 
     stashTab(k) {
@@ -216,19 +237,26 @@ class HeroWindow {
             if (!e) continue;
             const im = this.add('hwItemImg', id + 'Img', { parent: id });
             if (im) im.setImage(Icons.item(it.id, it.rot));
-            if (it.coins) { const c = this.add('hwItemCount', id + 'N', { parent: id }); if (c) c.setText(String(it.coins)); }
+            const label = it.price != null ? (it.back >= 0 ? '↺ ' : '') + it.price + ' с.' : it.coins ? String(it.coins) : '';
+            if (label) { const c = this.add('hwItemCount', id + 'N', { parent: id }); if (c) c.setText(label); }
             this.itemEvents(e, { from, uid: it.uid });
         }
     }
 
     // The open container: its grid (a copy of hwBoxGrid sized to it), its cells and things.
     renderBox() {
+        if (this.box.shop) this.box.data = this.shopGrid(this.box.shop);
         const b = this.box.data, C = this.cell();
-        const stash = !!this.box.stash;
+        const stash = !!this.box.stash, shop = this.box.shop ? SORTIE_SHOPS[this.box.shop] : null;
         this.text('hwBoxHead', stash ? 'КЛАДОВАЯ · вещи здесь не пропадают' : b.look === 'chest' ? 'СУНДУК' : b.look === 'crate' ? 'ЯЩИК' : 'МЕШОК');
         this.text('hwBoxName', (stash ? 'Вкладка ' + ['I', 'II', 'III'][this.profile.stash.tab] : b.name) + (b.items.length ? ' · вещей: ' + b.items.length : ' · пусто'));
-        this.show('hwTakeAll', !stash);
-        this.text('hwBoxNote', stash ? 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nперетащите на I, II, III — в ту вкладку · K или Esc — закрыть'
+        this.show('hwTakeAll', !stash && !shop);
+        if (shop) {
+            this.text('hwBoxHead', 'ЛАВКА · ' + (shop.open(this.profile) ? 'покупает: ' + shop.buys.map(c => (ITEM_DB.categories.find(x => x.id === c) || {}).name).join(', ').toLowerCase() : 'закрыто'));
+            this.text('hwBoxName', shop.name + (shop.open(this.profile) ? '' : ' — ' + shop.closed));
+        }
+        this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс — или ПКМ / Shift+ЛКМ\nПродать: бросьте свою вещь сюда или Shift+ЛКМ по ней — за полцены; ↺ — выкуп проданного'
+            : stash ? 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nперетащите на I, II, III — в ту вкладку · K или Esc — закрыть'
             : 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nПКМ по вещи здесь — забрать · F — взять всё · Esc — закрыть');
         for (let k = 0; k < 3; k++) { this.show('hwStashTab' + k, stash); this.show('hwStashTab' + k + 'On', stash && this.profile.stash.tab === k); }
         if (!this.add('hwBoxGrid', 'hwBoxNow', { w: b.w * C, h: b.h * C })) return;
@@ -255,6 +283,14 @@ class HeroWindow {
     // A hand or a belt slot — into the bag.
     quickMove(ref, all) {
         const p = this.profile, bag = Inventory.bagGrid(p);
+        // a merchant: his goods — buy into the bag, a thing of yours — sell
+        if (this.box && this.box.shop) {
+            if (ref.from === 'box') { this.held = Object.assign({}, ref, { id: this.idOf(ref), rot: 0 }); const r = this.tryDrop({ to: 'bag', auto: true }, false); this.held = null; return r; }
+            this.held = Object.assign({}, ref, { id: this.idOf(ref), rot: 0 });
+            const r = this.tryDrop({ to: 'box', x: 0, y: 0 }, false);
+            this.held = null;
+            return r;
+        }
         if (ref.from === 'hand') return Inventory.unequip(p, ref.hand, null);
         if (ref.from === 'belt') return Inventory.fromBelt(p, ref.k, null);
         // nothing open: a weapon — into a hand, a consumable — onto the belt
@@ -379,20 +415,22 @@ class HeroWindow {
         if (!id) return;
         ev.stopPropagation();
         if (ev.button === 0 && (ev.shiftKey || ev.ctrlKey)) {
+            this.seal('');
             const r = this.quickMove(ref, ev.shiftKey && ev.ctrlKey);
-            this.seal(r.ok ? '' : 'Нельзя: ' + r.reason + '.');
+            if (!r.ok) this.seal('Нельзя: ' + r.reason + '.');
             this.hideTip();
             this.changed();
             return;
         }
         if (ev.button === 2) {
             // a bandage or a draught — used (#62); a box's thing — taken; else the quick action
+            this.seal('');
             const use = (ref.from === 'bag' || ref.from === 'belt') && Inventory.isConsumable(id);
             const sortie = this.game.scene instanceof SortieScene ? this.game.sortie : null;
             const r = use ? Sortie.useItem(this.profile, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid })
                 : ref.from === 'box' ? this.quickMove(ref, false) : Inventory.quick(this.profile, ref.from === 'bag' ? { bag: ref.uid } : ref.from === 'hand' ? { hand: ref.hand } : { belt: ref.k });
             if (use && r.ok) this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.');
-            else this.seal(r.ok ? '' : 'Нельзя: ' + r.reason + '.');
+            else if (!r.ok) this.seal('Нельзя: ' + r.reason + '.');
             this.hideTip();
             this.changed();
             return;
@@ -457,7 +495,10 @@ class HeroWindow {
         const t = this.target = this.targetAt(this.mouse.x, this.mouse.y);
         if (!t) return;
         const ok = this.tryDrop(t, true).ok, C = this.cell();
-        if (t.to === 'bag' || t.to === 'box') {
+        if (t.to === 'box' && this.box && this.box.shop && this.held.from !== 'box') {
+            const s = UI.get('hwBoxNow');      // selling: the whole merchant's grid lights up
+            if (s) this.add(ok ? 'hwSlotOk' : 'hwSlotBad', 'hwSlotNow', { x: s.def.x - 3, y: s.def.y - 3, w: s.def.w + 6, h: s.def.h + 6 });
+        } else if (t.to === 'bag' || t.to === 'box') {
             const d = Inventory.dims(this.held.id, this.held.rot);
             this.add(ok ? 'hwFitOk' : 'hwFitBad', 'hwFitNow', { parent: t.to === 'box' ? 'hwBoxNow' : 'hwGrid', x: t.x * C, y: t.y * C, w: d.w * C, h: d.h * C });
         } else {
@@ -474,6 +515,37 @@ class HeroWindow {
         const boxData = this.box ? (dry ? JSON.parse(JSON.stringify(this.box.data)) : this.box.data) : null;
         const G = (w) => (w === 'box' ? Inventory.boxGrid(boxData) : Inventory.bagGrid(p));
         const grid = t.to === 'bag' || t.to === 'box';
+        if (this.box && this.box.shop) {
+            const shopId = this.box.shop;
+            if (h.from === 'box') {                       // buying (#65): a fresh thing from his stock
+                if (t.to === 'box') return { ok: false, reason: 'это и так в лавке' };
+                const good = Inventory.findIn(Inventory.boxGrid(boxData), h.uid);
+                if (!good) return { ok: false, reason: 'нет такого товара' };
+                const can = Sortie.canBuyFrom(real, shopId, good.id, good.price);
+                if (!can.ok) return can;
+                const inst = { uid: p.uid++, id: good.id, x: 0, y: 0, rot: h.rot }, tmp = { list: [inst], w: 4, h: 4 };
+                const r = t.auto ? Inventory.transfer(p, tmp, G('bag'), inst.uid) : t.to === 'bag' ? Inventory.transfer(p, tmp, G('bag'), inst.uid, { x: t.x, y: t.y, rot: h.rot })
+                    : t.to === 'hand' ? Inventory.equip(p, inst.uid, t.hand, tmp) : t.to === 'belt' ? Inventory.toBelt(p, inst.uid, t.k, tmp) : { ok: false, reason: 'сюда не положить' };
+                if (r.ok && !dry) {
+                    Sortie.pay(real, good.price);
+                    if (good.back >= 0) real.buyback[shopId].splice(good.back, 1);
+                    this.seal('Куплено: ' + Inventory.name(good.id) + ' за ' + good.price + '.');
+                }
+                return r;
+            }
+            if (t.to === 'box') {                         // selling: his share of the price, a purse into the bag
+                const price = Sortie.sellPrice(shopId, h.id);
+                if (!price) return { ok: false, reason: SORTIE_SHOPS[shopId].name + ' такое не берёт' };
+                if (!SORTIE_SHOPS[shopId].open(real)) return { ok: false, reason: SORTIE_SHOPS[shopId].closed };
+                if (dry) return { ok: true, reason: '' };
+                if (h.from === 'bag') Inventory.remove(real, h.uid);
+                else if (h.from === 'hand') { if (Inventory.hands(h.id) === 2) real.hands = { r: 'fist', l: 'fist' }; else real.hands[h.hand] = 'fist'; }
+                else real.belt[h.k] = '';
+                Sortie.sold(real, shopId, h.id);
+                this.seal('Продано: ' + Inventory.name(h.id) + ' за ' + price + ' — кошелём в мешок.');
+                return { ok: true, reason: '' };
+            }
+        }
         // onto a stash tab: into that tab, where it fits first (#62)
         if (t.to === 'tab') {
             const page = Inventory.boxGrid(dry ? JSON.parse(JSON.stringify(real.stash.pages[t.k])) : real.stash.pages[t.k]);
@@ -511,7 +583,6 @@ class HeroWindow {
             return;
         }
         this.held = null;
-        this.seal('');
         this.changed();
     }
 
@@ -561,6 +632,17 @@ class HeroWindow {
         if (inst && inst.coins) lines.push('Серебро: ' + inst.coins + ' — в доход при живом выходе');
         if (inst && inst.bound) lines.push('Привязан: смерть его не отнимет');
         if (it.desc) lines.push(Talk.wrap(it.desc, 50));
+        if (this.box && this.box.shop) {
+            if (ref.from === 'box') {
+                const good = inst || {};
+                lines.unshift('Цена: ' + good.price + ' серебра' + (good.back >= 0 ? ' · выкуп вашей проданной вещи' : ''));
+                lines.push('ПКМ или Shift+ЛКМ — купить в мешок · перетащите — в руку или на пояс');
+                return { name: it.name, body: lines.join('\n') };
+            }
+            const sp = Sortie.sellPrice(this.box.shop, id);
+            lines.push(sp ? 'Shift+ЛКМ или бросить в лавку — продать за ' + sp : 'Эта лавка такое не берёт');
+            return { name: it.name, body: lines.join('\n') };
+        }
         const act = ref.from === 'box' ? 'ПКМ или Shift+ЛКМ — забрать в мешок'
             : ref.from === 'bag' ? [n ? 'ПКМ — в руку' : it.heal ? 'ПКМ — применить' : '', this.box ? 'Shift+ЛКМ — оставить здесь' : it.heal ? 'Shift+ЛКМ — на пояс' : ''].filter(Boolean).join(' · ')
             : ref.from === 'belt' ? 'ПКМ — применить · Shift+ЛКМ — в мешок' : 'ПКМ — в мешок';

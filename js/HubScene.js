@@ -1,8 +1,8 @@
 // HubScene.js — Кромка between sorties (M07): the square at night, the camera stands. Talks with
 // Ждан and Радим go the visual-novel way (Talk.js, #58): the first one with Ждан opens by itself
 // when the game starts and gives his shovel and bandages. Two working
-// cards (GDD §12): «Подготовка · Ждан» — descend, the state of the sortie, the belt for silver
-// (#56: bandages and draughts), after the forge the debt can be paid by hand; «Горн · Радим» — the
+// cards (GDD §12): «Подготовка · Ждан» — descend, the state of the sortie, his shop (#65: bandages
+// and draughts; Радим's forge sells the weapons once lit), after the forge the debt can be paid by hand; «Горн · Радим» — the
 // contract «Железо для горна» and the project «Первый огонь» (lit — Радим gives his first sword). The rest are signs «закрыто» that do not pretend to be stations. The change is visible:
 // the forge fire and its warm light come on, Radim's cart packed to leave is gone.
 
@@ -112,7 +112,8 @@ class HubScene {
         on('rTalk', () => this.talkTo('radim'));
         on('rForge', () => this.forge());
         on('zRepay', () => this.repay());
-        for (let k = 0; k < 2; k++) on('zBuy' + k, () => this.buy(k));
+        on('zShop', () => this.game.heroWin.openShop('zhdan'));
+        on('rShop', () => this.game.heroWin.openShop('radim'));
     }
 
     // A talk: which one depends on what has happened (the first with Ждан, Радим before and after the forge).
@@ -142,18 +143,6 @@ class HubScene {
         try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
         this.refresh();
         return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' — в мешке. Снаряжение (I): ПКМ по лопате — в руки, по бинту — на пояс';
-    }
-
-    // Ждан sells the belt: the k-th consumable of ItemsData.js (bandage, draught) for its price.
-    buy(k) {
-        const p = this.profile, it = BRAWL_ITEM_DB[BRAWL_BELT[k]];
-        if (!it) return;
-        const can = Sortie.canBuy(p, it);
-        if (!can.ok) { this.seal(it.name + ': ' + can.reason + '.'); return; }
-        const where = Sortie.buy(p, it);
-        try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
-        this.seal(it.name + (where === 'belt' ? ' — на пояс. ' : ' — в мешок: пояс полон, переложите в окне героя (I). ') + 'Ждан: ' + HUB_LINES.zhdanBelt);
-        this.refresh();
     }
 
     // The hands in words: «кулаки», «Лопата», «Железный меч + пусто».
@@ -200,13 +189,7 @@ class HubScene {
         this.text('zInfo1', 'Спуск: HP полны · в руках: ' + this.handsLine() + ' · Луна ' + Klinch.roman(p.moon) + ', планировка ' + p.layout);
         const ip = Inventory.params(), belt = p.belt.map(id => (id ? BRAWL_ITEM_DB[id].short || BRAWL_ITEM_DB[id].name : '—'));
         this.text('zBelt', 'Пояс: ' + belt.join(' · ') + ' · мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + ' · снаряжение — I');
-        for (let k = 0; k < 2; k++) {
-            const it = BRAWL_ITEM_DB[BRAWL_BELT[k]];
-            this.show('zBuy' + k, !!it);
-            if (!it) continue;
-            const can = Sortie.canBuy(p, it);
-            this.text('zBuy' + k, (it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it.name) + ' +' + it.heal + ' · ' + it.price + ' сер.' + (can.ok || can.reason.startsWith('нужно') ? '' : ' · некуда'));
-        }
+        this.show('rShop', p.forgeLit);
         const sack = p.containers.marauder_sack;
         this.text('zInfo2', p.marauder ? '◉ Ваш мешок — у Мародёра внизу' : sack && sack.items.length ? '◉ Ваш мешок — лежит в комнате Мародёра' : p.map ? 'Карта этой Луны с вами' : 'Карта Луны не нанесена');
         this.text('zDescend', 'Спуститься в Хранилище');

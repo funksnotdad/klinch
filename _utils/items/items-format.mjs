@@ -26,7 +26,7 @@ export const FIELDS = {
     stack: { label: 'Стопка до', kind: 'number', min: 1, max: 9999, step: 1, def: 1, hint: 'сколько складывается в одну вещь (M20): у кошеля — серебро; 1 — не складывается, каждая вещь отдельно' },
     count: { label: 'В инвентаре, шт.', kind: 'number', min: 0, max: 9, step: 1, def: 1, hint: 'сколько штук лежит в инвентаре гима' },
     heal: { label: 'Лечит, HP', kind: 'number', min: 0, max: 100, step: 1, def: 0, hint: 'сколько HP возвращает в размене — вместо удара, до ударов врага; лишнее сверх максимума пропадает' },
-    price: { label: 'Цена', kind: 'number', min: 0, max: 99999, step: 1, def: 0, hint: 'цена в монетах (пока нигде не используется)' },
+    price: { label: 'Цена', kind: 'number', min: 0, max: 99999, step: 1, def: 0, hint: 'цена в серебре у торговца (#65); продать ему — за долю цены (SORTIE_SELL_RATE)' },
     weight: { label: 'Вес', kind: 'number', min: 0, max: 999, step: 0.1, def: 0, hint: 'вес (пока нигде не используется)' }
 };
 
