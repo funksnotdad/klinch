@@ -25,6 +25,7 @@ class KlinchGame {
         this.hero = null;
         /** @type {(() => void) | null} */
         this.afterReport = null;
+        this.greeted = false;              // the first talk with Ждан has opened (#58)
         this.bindUI();
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         this.toHub();
@@ -98,7 +99,7 @@ class KlinchGame {
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.marauder ? '◉ Мешок (' + d.bagCoins + ' сер.) — у Мародёра в «Запасе налётчика»' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : '')
                 : 'Мешок пуст — Мародёра нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
-            (carried ? 'Пакет контракта — с вами (привязан)' : 'Взятые награды не вернутся в Хранилище') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
+            (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
         ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
     }
 

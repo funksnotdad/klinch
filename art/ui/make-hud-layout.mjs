@@ -183,6 +183,7 @@ const hub = [
   t('hubIron', 'hubStatus', 'top-left', 12, 58, 'Железо: 0', 12, { color: '#bfae90' }),
   card('cardZhdan', 'bottom-left', 330),
   t('zTitle', 'cardZhdan', 'top-left', 16, 12, 'Подготовка · Ждан', 20, { color: '#f0dcb4' }),
+  b('zTalk', 'cardZhdan', 'top-right', 14, 10, 130, 30, 'Поговорить', { fontSize: 13 }),
   t('zQuote', 'cardZhdan', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
   t('zInfo1', 'cardZhdan', 'top-left', 16, 76, '', 12, { color: '#bfae90' }),
   t('zInfo2', 'cardZhdan', 'top-left', 16, 98, '', 12, { color: '#e0a35a' }),
@@ -194,11 +195,32 @@ const hub = [
   b('zRepay', 'cardZhdan', 'bottom-center', 0, 14, 400, 44, 'Погасить 10 серебра долга', { fontSize: 15, visible: 0 }),
   card('cardRadim', 'bottom-right'),
   t('rTitle', 'cardRadim', 'top-left', 16, 12, 'Горн · Радим', 20, { color: '#f0dcb4' }),
+  b('rTalk', 'cardRadim', 'top-right', 14, 10, 130, 30, 'Поговорить', { fontSize: 13 }),
   t('rQuote', 'cardRadim', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
   t('rContract', 'cardRadim', 'top-left', 16, 76, '', 12, { color: '#e0a35a' }),
   t('rProject', 'cardRadim', 'top-left', 16, 98, '', 12, { color: '#bfae90' }),
   b('rForge', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Разжечь горн', { fontSize: 16 }),
   t('hubSeal', '', 'bottom-center', 0, 360, '', 15, { color: '#c9a07a' }),
+];
+
+// A talk with one of the town's people (#58), the visual-novel way (Talk.js): the world dims, the
+// speaker stands at the left — a silhouette with his mark until there are portraits — the line types
+// out in the box, the answers come up as buttons. talkSkip is a clear button over the box: a click
+// shows the whole line.
+const talk = [
+  p('talkDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('talkShade', 'talkDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.62 }),
+  p('talkBody', 'talkDim', 'bottom-center', -330, 150, 260, 260, { fill: '#2c2420', border: '#a8803f', radius: 130, alpha: 1 }),
+  p('talkHead', 'talkDim', 'bottom-center', -330, 392, 140, 150, { fill: '#2c2420', border: '#a8803f', radius: 70, alpha: 1 }),
+  t('talkMark', 'talkHead', 'middle-center', 0, 0, 'Ж', 64, { color: '#e0a35a' }),
+  p('talkBox', 'talkDim', 'bottom-center', 0, 20, 940, 276, { alpha: 0.97 }),
+  b('talkSkip', 'talkBox', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
+  t('talkWho', 'talkBox', 'top-left', 24, 12, 'Ждан', 22, { color: '#f0dcb4' }),
+  t('talkRole', 'talkBox', 'top-left', 24, 40, '', 12, { color: '#8a7c6a' }),
+  t('talkLine', 'talkBox', 'top-left', 24, 62, '', 19, { color: '#e6d5b8' }),
+  t('talkGot', 'talkBox', 'top-left', 24, 134, '', 14, { color: '#e0a35a' }),
+  ...[0, 1, 2].map(k => b('talkOpt' + k, 'talkBox', 'top-center', 0, 158 + k * 36, 600, 30, '', { fontSize: 15, visible: 0 })),
+  t('talkHint', 'talkBox', 'bottom-right', 16, 8, '', 11, { color: '#8a7c6a' }),
 ];
 
 // Reports over everything: a live exit's settlement or a death's consequences (GDD §9.3).
@@ -407,7 +429,7 @@ const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'bot
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(report, 'gameHud')];
+  scene('gameHud', 1), ...inScene(talk, 'gameHud'), ...inScene(report, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

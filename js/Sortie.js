@@ -2,11 +2,12 @@
 // §9.1–9.5, §11–12), pure JS: no Babylon, no DOM. Two plain-data records:
 //   profile — what outlives a sortie: wallet, debt, deaths, the Moon and its layout (A/B), the map
 //             of this Moon, taken reward sources, the contract, iron, the forge, the Marauder's bag,
-//             the hands (#56: fists until Radim gives the sword for the lit forge) and the belt
-//             (bandages and draughts bought from Ждан);
+//             the hands (#56: fists; #58: Ждан's shovel from the first talk; Radim's sword for the
+//             lit forge), the belt (bandages and draughts bought from Ждан), whom he has talked to;
 //   sortie  — one descent: HP, the belt it took, the bag (coins with their source), the contract
 //             item if carried. Fights left by a step back wait in profile.duels.
-// Money is silver; a reward source is taken ONCE per profile (P0 rewards are finite). Coins keep
+// Money is silver; a cache is taken once per Moon — a new Moon rebuilds the Vault and its chests
+// are closed again (#58); the contract crate is taken once per profile. Coins keep
 // their source until a live exit settles them: the debt withholding is min(debt, ⌊25% of the new
 // income⌋), once per settlement. Death: +40 debt (max 120), a new Moon and the other layout, the
 // bag goes to the Marauder (replacing an older bag), bound items (the contract) stay, the belt is
@@ -22,6 +23,9 @@ const SORTIE_SOURCES = {
 /** Radim's gift for the lit forge (#56): the first sword, into the right hand (ItemsData.js id). */
 const SORTIE_FORGE_GIFT = 'iron_sword';
 
+/** Ждан's gift at the first talk (#58): his shovel, two-handed (ItemsData.js id), and bandages. */
+const SORTIE_ZHDAN_GIFT = 'shovel';
+
 /** @satisfies {Record<string, any>} */
 const Sortie = {
     params() {
@@ -32,6 +36,7 @@ const Sortie = {
             withhold: typeof SORTIE_WITHHOLD !== U ? SORTIE_WITHHOLD : 0.25,
             contractPay: typeof SORTIE_CONTRACT_PAY !== U ? SORTIE_CONTRACT_PAY : 80,
             beltMax: typeof SORTIE_BELT_MAX !== U ? SORTIE_BELT_MAX : 3,
+            zhdanBandages: typeof SORTIE_ZHDAN_BANDAGES !== U ? SORTIE_ZHDAN_BANDAGES : 2,
             forgeSilver: typeof SORTIE_FORGE_SILVER !== U ? SORTIE_FORGE_SILVER : 60,
             forgeIron: typeof SORTIE_FORGE_IRON !== U ? SORTIE_FORGE_IRON : 1,
             heroHp: typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100
@@ -52,8 +57,10 @@ const Sortie = {
             hands: { r: 'fist', l: 'fist' },
             /** @type {Record<string, number>} consumable id → how many are bought and not used */
             belt: {},
-            /** @type {Record<string, boolean>} reward sources taken (never again) */
+            /** @type {Record<string, boolean>} reward sources taken (caches — this Moon, the contract — for good) */
             taken: {},
+            /** @type {Record<string, boolean>} the town's people the hero has talked to (a first talk gives) */
+            met: {},
             restMoon: 0,                       // the Moon whose Привал is used
             contract: 'open',                  // open → carried → done
             iron: 0,
@@ -84,7 +91,7 @@ const Sortie = {
         return sortie.bag.reduce((a, e) => a + e.coins, 0);
     },
 
-    // A reward source in reach: { ok, reason }. Taken once per profile; the Marauder's room pays
+    // A reward source in reach: { ok, reason }. A cache — once per Moon, the contract — once; the Marauder's room pays
     // only after he is beaten (the gym and the game check the enemy themselves).
     canTake(profile, source) {
         const src = SORTIE_SOURCES[source];
@@ -140,9 +147,9 @@ const Sortie = {
     },
 
     // Death, one atomic result (GDD §9.3): +40 debt (max 120), a new Moon and the other layout with
-    // its map hidden and fresh encounters and campfire; the bag goes to the Marauder (a new bag
-    // replaces an old one; an empty bag creates no Marauder but the old bag is still lost); the
-    // contract item is bound and stays; taken sources stay taken; the belt is lost.
+    // its map hidden, fresh encounters and campfire and closed chests (#58); the bag goes to the
+    // Marauder (a new bag replaces an old one; an empty bag creates no Marauder but the old bag is
+    // still lost); the contract item is bound and stays, its crate stays taken; the belt is lost.
     die(profile, sortie) {
         const p = this.params();
         const debtBefore = profile.debt;
@@ -153,6 +160,7 @@ const Sortie = {
         profile.map = null;
         profile.defeated = {};
         profile.duels = {};
+        for (const id of Object.keys(profile.taken)) if (!(SORTIE_SOURCES[id] && SORTIE_SOURCES[id].item)) delete profile.taken[id];
         const coins = this.bagCoins(sortie);
         const lostOld = profile.marauder ? profile.marauder.coins : 0;
         profile.marauder = coins > 0 ? { coins, entries: sortie.bag.slice(), moon: profile.moon } : null;
@@ -183,6 +191,19 @@ const Sortie = {
         profile.silver -= item.price || 0;
         profile.belt[item.id] = (profile.belt[item.id] || 0) + 1;
         return true;
+    },
+
+    // Ждан's first talk (#58): his shovel into both hands (only if they are empty) and bandages on
+    // the belt (up to beltMax), once. Returns what was given, or null.
+    zhdanGift(profile) {
+        if (profile.met.zhdan) return null;
+        const p = this.params(), had = profile.belt.bandage || 0;
+        profile.met.zhdan = true;
+        const shovel = profile.hands.r === 'fist' && profile.hands.l === 'fist';
+        if (shovel) profile.hands = { r: SORTIE_ZHDAN_GIFT, l: SORTIE_ZHDAN_GIFT };
+        profile.belt.bandage = Math.min(p.beltMax, had + p.zhdanBandages);
+        profile.log.push('Ждан дал лопату и бинты.');
+        return { hands: shovel ? SORTIE_ZHDAN_GIFT : '', bandages: profile.belt.bandage - had };
     },
 
     // The Marauder is beaten: exactly the saved bag comes back, unsettled — it counts as income at

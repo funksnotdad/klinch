@@ -28,6 +28,7 @@ test('контракт: пакет в складе один раз, привяз
   assert.equal(Sortie.canTake(p, 'contract_f').ok, false);
   Sortie.die(p, s);
   assert.equal(p.contract, 'carried', 'ключевой предмет остаётся у героя');
+  assert.equal(Sortie.canTake(p, 'contract_f').ok, false, 'ящик контракта не возвращается и с новой Луной');
   const s2 = Sortie.begin(p);
   assert.equal(s2.contract, true);
   const r = Sortie.settle(p, s2);
@@ -41,7 +42,7 @@ test('гибель: +40 долга до 120, новая Луна и другая
   Sortie.take(p, s, 'cache_e');
   const d = Sortie.die(p, s);
   assert.deepEqual([d.debt, d.moon, d.layout, d.bagCoins, d.marauder], [40, 2, 'B', 20, true]);
-  assert.equal(Sortie.canTake(p, 'cache_e').ok, false, 'взятая награда не возрождается');
+  assert.equal(Sortie.canTake(p, 'cache_e').ok, true, 'новая Луна — подземелье перестроено, сундуки снова закрыты (#58)');
   const s2 = Sortie.begin(p);
   Sortie.take(p, s2, 'cache_g');
   const d2 = Sortie.die(p, s2);
@@ -101,4 +102,19 @@ test('пояс (#56): бинты и настои у Ждана за серебр
   assert.deepEqual([p.belt.bandage, p.belt.draught, r.belt], [1, 1, 2]);
   const d = Sortie.die(p, Sortie.begin(p));
   assert.deepEqual([d.beltLost, Sortie.beltCount(p.belt)], [2, 0]);
+});
+
+test('первый разговор со Жданом (#58): лопата в обе руки и два бинта, один раз; сундуки этой Луны не закрываются после живого выхода', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile();
+  p.belt.bandage = 2;
+  assert.deepEqual({ ...Sortie.zhdanGift(p) }, { hands: 'shovel', bandages: 1 }, 'на поясе не больше трёх');
+  assert.deepEqual([p.hands.r, p.hands.l, p.belt.bandage], ['shovel', 'shovel', 3]);
+  assert.equal(Sortie.zhdanGift(p), null, 'подарок — один раз');
+  const s = Sortie.begin(p);
+  Sortie.take(p, s, 'cache_e');
+  Sortie.settle(p, s);
+  assert.equal(Sortie.canTake(p, 'cache_e').reason, 'уже взято', 'та же Луна — тот же сундук, открытый');
+  assert.equal(Sortie.buildForge(Object.assign(p, { silver: 60, iron: 1 })), true);
+  assert.deepEqual([p.hands.r, p.hands.l], ['iron_sword', 'fist'], 'меч Радима вместо лопаты');
 });

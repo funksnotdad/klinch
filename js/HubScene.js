@@ -1,4 +1,6 @@
-// HubScene.js — Кромка between sorties (M07): the square at night, the camera stands. Two working
+// HubScene.js — Кромка between sorties (M07): the square at night, the camera stands. Talks with
+// Ждан and Радим go the visual-novel way (Talk.js, #58): the first one with Ждан opens by itself
+// when the game starts and gives his shovel and bandages. Two working
 // cards (GDD §12): «Подготовка · Ждан» — descend, the state of the sortie, the belt for silver
 // (#56: bandages and draughts), after the forge the debt can be paid by hand; «Горн · Радим» — the
 // contract «Железо для горна» and the project «Первый огонь» (lit — Радим gives his first sword). The rest are signs «закрыто» that do not pretend to be stations. The change is visible:
@@ -32,8 +34,11 @@ class HubScene {
         this.hero.setAdvance(-160, 9);
         this.build();
         this.show('hubHud', true);
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded() });
         this.bindUI();
         this.refresh();
+        // The game starts with Ждан (#58): the first talk opens once, by itself.
+        if (!game.greeted) { game.greeted = true; if (!this.profile.met.zhdan) this.talkTo('zhdan'); }
     }
 
     // Greybox of the square: the forge, the cart, the stair to the Crypt, facades with warm windows.
@@ -101,11 +106,42 @@ class HubScene {
     }
 
     bindUI() {
-        const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(() => { if (!this.dead) fn(); }); };
+        const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(() => { if (!this.dead && !this.talk.open) fn(); }); };
         on('zDescend', () => this.game.descend());
+        on('zTalk', () => this.talkTo('zhdan'));
+        on('rTalk', () => this.talkTo('radim'));
         on('rForge', () => this.forge());
         on('zRepay', () => this.repay());
         for (let k = 0; k < 2; k++) on('zBuy' + k, () => this.buy(k));
+    }
+
+    // A talk: which one depends on what has happened (the first with Ждан, Радим before and after the forge).
+    talkTo(who) {
+        const p = this.profile;
+        const id = who === 'zhdan' ? (p.met.zhdan ? 'zhdan' : 'zhdan_first') : p.forgeLit ? 'radim_lit' : 'radim';
+        this.showCards(false);
+        this.talk.start(id);
+    }
+
+    talkEnded() {
+        if (this.dead) return;
+        this.showCards(true);
+        this.refresh();
+    }
+
+    // The square's cards step aside while someone talks.
+    showCards(on) {
+        for (const id of ['cardZhdan', 'cardRadim', 'hubStatus', 'hubSeal', 'hubClosed']) this.show(id, on);
+    }
+
+    // A talk's deed; returns what was given, in words.
+    deed(d) {
+        if (d !== 'zhdanGift') return '';
+        const g = Sortie.zhdanGift(this.profile);
+        if (!g) return '';
+        try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+        this.refresh();
+        return [g.hands ? BRAWL_ITEMS[g.hands].name + ' — в обе руки' : '', g.bandages ? 'бинт ×' + g.bandages + ' — на пояс' : ''].filter(Boolean).join(' · ');
     }
 
     // Ждан sells the belt: the k-th consumable of ItemsData.js (bandage, draught) for its price.
@@ -120,10 +156,11 @@ class HubScene {
         this.refresh();
     }
 
-    // The hands in words: «кулаки», «Железный меч + пусто».
+    // The hands in words: «кулаки», «Лопата», «Железный меч + пусто».
     handsLine() {
         const h = this.profile.hands;
         if (h.r === 'fist' && h.l === 'fist') return 'кулаки';
+        if (Brawl.handsOf(h.r) === 2 && BRAWL_ITEMS[h.r]) return BRAWL_ITEMS[h.r].name;
         return [h.r, h.l].map(id => (id === 'fist' ? 'пусто' : BRAWL_ITEMS[id] ? BRAWL_ITEMS[id].name : id)).join(' + ');
     }
 
@@ -131,11 +168,12 @@ class HubScene {
         const p = this.profile;
         const can = Sortie.canBuildForge(p);
         if (!can.ok) { this.seal('Горн ждёт: ' + can.reason + '.'); return; }
+        const shovel = p.hands.r === SORTIE_ZHDAN_GIFT;
         Sortie.buildForge(p);
         this.applyForge();
         this.hero.shake(4, 0.3);
         try { Sound3D.play('assets/sounds/strike_sword.mp3', { volume: 0.7 }); } catch (e) { /* no audio */ }
-        this.seal('Радим: ' + HUB_LINES.radimGift + ' В руке — ' + this.handsLine() + '. ' + HUB_LINES.sealForge);
+        this.seal('Радим: ' + HUB_LINES.radimGift + ' В руке — ' + this.handsLine() + (shovel ? ', лопата — обратно Ждану' : '') + '. ' + HUB_LINES.sealForge);
         this.refresh();
     }
 
@@ -182,10 +220,11 @@ class HubScene {
         this.text('rForge', can.ok ? 'Разжечь горн' : 'Разжечь горн — ' + can.reason);
     }
 
-    update(dt) { /* the square stands; candles flicker in Dungeon3D */ }
+    update(dt) { this.talk.update(dt); /* the square stands; candles flicker in Dungeon3D */ }
 
     dispose() {
         this.dead = true;
+        this.talk.dispose();
         this.show('hubHud', false);
     }
 }
