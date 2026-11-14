@@ -1,20 +1,18 @@
 // BrawlScene.js — the «Зоны» exchange on screen (M19, BB-01 from brows-battles.md): Brawl.js rules,
 // BrawlView, the HUD from UILayout.js (brawlHud). The gym (?scene=brawl) — a second fight built to
 // compare with M18 «Дистанция» (?scene=duel), which it does not touch: one room, the same three
-// enemies with their own habits, keys 1/2/3, a series of all three without rest (4), a tuning
-// panel (Tab), a debug overlay (O), its own result screen.
-// An exchange: the window opens with the enemy's order already fixed (only its tell shows); within
-// ≤10 s you pick where to strike, what to cover and the main action; «Размен» (or the window
-// running out) reveals both orders at once — on the two zone columns and on the figure — then the
-// next window opens. The clock is the wall clock: a hidden tab does not stop it (BB-01 §5.2).
-// Keys (physical codes): A/S/D/F — strike head/arms/body/legs, J/K/L/; — cover, Z X C V B N M , —
-// the actions, Space or Enter — «Размен». Gym: 1 goblin, 2 rotter, 3 marauder, 4 series, R
-// restart, T slow motion ×0.25 (the reveal only), Tab tuning (the window waits while it is open),
-// P copy tuning, O overlay. The panel and the overlay are debug DOM, not game HUD.
+// enemies with their own ways to attack and defend, keys 1/2/3, a series of all three without rest
+// (4), a tuning panel (Tab), a debug overlay (O), its own result screen.
+// After PT-11 — the four zones only: pick where to strike and what to cover, «Размен» reveals both
+// orders at once — on the two zone columns and on the figure — and the log says in words what each
+// side did and what came of it. No timer by default (BRAWL_WINDOW_SEC = 0); the panel can turn a
+// ≤10-s window back on — then the clock is the wall clock and a window that runs out covers the
+// body without a blow (BB-01 §5.2).
+// Keys (physical codes): A/S/D/F — strike head/arms/body/legs, J/K/L/; — cover, Space or Enter —
+// «Размен». Gym: 1 goblin, 2 rotter, 3 marauder, 4 series, R restart, T slow motion ×0.25 (the
+// reveal), Tab tuning (a running window waits while it is open), P copy tuning, O overlay. The
+// panel and the overlay are debug DOM, not game HUD.
 
-/** HUD button id → main action. @type {[string, string][]} */
-const BRAWL_ACT_BUTTONS = [['bActStrike', 'strike'], ['bActHeavy', 'heavy'], ['bActUnsettle', 'unsettle'], ['bActCover', 'cover'],
-    ['bActRally', 'rally'], ['bActBreathe', 'breathe'], ['bActBandage', 'bandage'], ['bActAntidote', 'antidote']];
 const BRAWL_ORDER = ['goblin', 'rotter', 'marauder'];
 /** Zone → its letter in the HUD ids (bAH, bDL…). @type {Record<string, string>} */
 const BRAWL_ZONE_ID = { head: 'H', arms: 'A', body: 'B', legs: 'L' };
@@ -35,13 +33,14 @@ class BrawlScene {
         this.seed = (o.seed >>> 0) || 1;
         /** @type {any} */
         this.s = null;
-        /** The hero's order being chosen: zones are remembered between exchanges, the action is not. */
-        this.order = { act: 'strike', atk: 'head', block: 'body' };
+        /** The hero's order: both zones are remembered from the last exchange. */
+        this.order = { atk: 'head', block: 'body' };
         this.mode = 'window';            // 'window' — choosing | 'reveal' — the exchange plays | 'result'
-        this.deadline = 0;               // performance.now() ms when the window runs out
-        this.windowLen = 10;
+        this.opened = 0;                 // performance.now() ms when the choice opened
+        this.deadline = 0;               // ms when a timed window runs out; 0 — no timer
+        this.windowLen = 0;
         this.lastTick = 0;
-        this.pausedAt = 0;               // the debug panel holds the window: when it opened
+        this.pausedAt = 0;               // the debug panel holds a timed window: when it opened
         /** @type {{ t: number, fn: () => void }[]} */
         this.timeline = [];
         this.clock = 0;
@@ -50,13 +49,13 @@ class BrawlScene {
         this.series = null;
         /** @type {Record<string, boolean>} */
         this.met = {};
-        /** @type {string[]} */
-        this.lines = [];
+        /** @type {{ hero: string, foe: string }[]} the log: one entry per exchange */
+        this.entries = [];
         this.hover = '';
         this.foeHitT = 0;
         this.heroHitT = 0;
         this.hurtT = 0;
-        /** @type {{ heroHp: number, heroSt: number, foeHp: number, foeSt: number } | null} numbers the HUD shows while the exchange plays */
+        /** @type {{ heroHp: number, foeHp: number } | null} numbers the HUD shows while the exchange plays */
         this.disp = null;
         /** @type {number[]} seconds each manual decision took (fight) */
         this.times = [];
@@ -74,18 +73,17 @@ class BrawlScene {
 
     // --- Fight flow --------------------------------------------------------------------
 
-    // carry — the hero's HP, bandages and antidotes from the previous fight (a series).
+    // carry — the hero's HP from the previous fight (a series).
     start(enemyId, carry) {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
         this.s = Brawl.start(enemyId, { seed: this.seed, hero: carry || null });
         this.timeline = [];
-        this.lines = [];
+        this.entries = [];
         this.times = [];
         this.disp = null;
         this.view.spawn(enemyId);
         for (const id of ['bResultDim', 'bFoeHit', 'bHeroHit', 'bHurt']) this.show(id, false);
-        this.log(e.name + ' — бой. Размен за ' + this.windowSec() + ' с.');
         const first = !this.met[enemyId];
         this.met[enemyId] = true;
         this.seal(first ? e.first : '');
@@ -100,30 +98,22 @@ class BrawlScene {
     startSeries() {
         this.series = { k: 0 };
         this.start(BRAWL_ORDER[0]);
-        this.log('Серия: гоблин → Гнилец → Мародёр, HP и бинты не восстанавливаются.');
-        this.refresh();
+        this.seal('Серия: гоблин → Гнилец → Мародёр, HP не восстанавливается.');
     }
 
-    windowSec() {
-        return Math.max(1, Math.min(10, Brawl.params().windowSec));
-    }
-
-    // A new decision window: the enemy's order is fixed already (Brawl.plan), its tell shows.
+    // A new choice: the enemy's order is fixed already (Brawl.plan), its pose and tell show.
     openWindow() {
-        const s = this.s, v = Brawl.visible(s);
+        const s = this.s, v = Brawl.visible(s), now = performance.now();
         this.mode = 'window';
         this.disp = null;
-        this.order.act = 'strike';              // paid actions never repeat by themselves (BB-01 §5.3)
-        this.windowLen = this.windowSec();
-        this.deadline = performance.now() + this.windowLen * 1000;
-        if (this.panel) this.pausedAt = performance.now();   // the debug panel holds a window opened under it
+        this.opened = now;
+        this.windowLen = Math.max(0, Math.min(10, Brawl.params().windowSec));
+        this.deadline = this.windowLen ? now + this.windowLen * 1000 : 0;
+        if (this.panel && this.deadline) this.pausedAt = now;   // the debug panel holds a window opened under it
         this.lastTick = Math.ceil(this.windowLen);
         if (this.view.figure) this.view.figure.setPose(v.pose || BRAWL_ENEMIES[s.enemyId].pose, 0.3);
         if (v.act === 'windup') this.seal(BRAWL_SEAL_LINES.windup);
-        else if (v.act === 'flee') this.seal(BRAWL_SEAL_LINES.flee);
-        else if (v.buff === 'stance' && v.buffLeft === Brawl.params().marauderStanceRounds) this.seal(BRAWL_SEAL_LINES.stance);
-        else if (s.hero.broken) this.seal(BRAWL_SEAL_LINES.broken);
-        this.show('bReveal', false);
+        else if (v.act === 'swing') this.seal('');
         for (const z of BRAWL_ZONES) { this.show('bA' + BRAWL_ZONE_ID[z] + 'Foe', false); this.show('bD' + BRAWL_ZONE_ID[z] + 'Foe', false); }
         this.view.showGuard('', 0);
         this.refresh();
@@ -136,66 +126,49 @@ class BrawlScene {
     pickAtk(zone) {
         if (!this.can()) return;
         this.order.atk = zone;
-        if (!Brawl.attacks(this.order.act)) this.order.act = 'strike';   // a click on «Бить» means a blow
         this.view.sound('step');
         this.refresh();
     }
 
     pickBlock(zone) {
         if (!this.can()) return;
-        if (this.s.hero.broken) { this.seal(BRAWL_SEAL_LINES.broken); return; }
         this.order.block = zone;
         this.view.sound('step');
         this.refresh();
     }
 
-    pickAct(act) {
-        if (!this.can()) return;
-        const c = Brawl.can(this.s, act);
-        if (!c.ok) { this.seal(BRAWL_ACTIONS[act].name + ': ' + c.reason + '.'); this.refresh(); return; }
-        this.order.act = this.order.act === act && act !== 'strike' ? 'strike' : act;   // a second click takes it back
-        this.view.sound('step');
-        this.refresh();
-    }
-
-    // «Размен»: manual — the chosen order; the window ran out — null (Brawl: the free defence).
+    // «Размен»: manual — the chosen order; a timed window ran out — null (Brawl: the free defence).
     commit(manual) {
         if (this.mode !== 'window' || !this.s || this.s.phase !== 'choose') return;
         if (manual && this.panel) return;
-        const s = this.s, h = s.hero, f = s.foe;
-        const used = this.windowLen - Math.max(0, (this.deadline - performance.now()) / 1000);
+        const s = this.s;
+        const used = (performance.now() - this.opened) / 1000;
         if (manual) { this.times.push(used); this.stats.decisions.push(used); } else this.stats.timeouts++;
-        this.disp = { heroHp: h.hp, heroSt: h.st, foeHp: f.hp, foeSt: f.st };
-        const plan = f.plan, round = s.round;
+        this.disp = { heroHp: s.hero.hp, foeHp: s.foe.hp };
+        const plan = s.foe.plan;
         const ev = Brawl.resolve(s, manual ? Object.assign({}, this.order) : null);
         this.stats.exchanges++;
         this.mode = 'reveal';
         this.hover = '';
-        this.playReveal(ev, plan, round);
+        this.playReveal(ev, plan);
         this.refresh();
     }
 
     // The exchange on screen: both orders open at once on the zone columns and on the figure, then
-    // the blows land — yours first by a beat, his after — then the next window.
-    playReveal(ev, plan, round) {
-        const s = this.s, v = this.view, p = Brawl.params(), e = BRAWL_ENEMIES[s.enemyId], name = e.name;
-        const last = s.history[s.history.length - 1], k = p.revealSec / 1.4;
-        const heroEv = ev.find(x => x.type === 'heroStrike'), idle = ev.find(x => x.type === 'heroIdle');
-        const foeEv = ev.filter(x => x.type === 'foeStrike'), timeout = ev.find(x => x.type === 'timeout');
+    // the blows land — yours first by a beat, his after — the log gets its two lines, then the
+    // next choice.
+    playReveal(ev, plan) {
+        const s = this.s, v = this.view, p = Brawl.params(), k = p.revealSec / 1.4;
+        const last = s.history[s.history.length - 1];
+        const heroEv = ev.find(x => x.type === 'heroStrike'), foeEv = ev.filter(x => x.type === 'foeStrike');
+        const timeout = ev.find(x => x.type === 'timeout');
         // His order revealed beside yours: brass — what he covered, red — where he struck.
         if (last.foe.block) this.show('bA' + BRAWL_ZONE_ID[last.foe.block] + 'Foe', true);
         for (const z of last.foe.atk) this.show('bD' + BRAWL_ZONE_ID[z] + 'Foe', true);
-        this.text('bRevealHero', 'Вы: ' + this.heroWords(heroEv, idle, timeout, last.hero.block));
-        this.text('bRevealFoe', name + ': ' + this.foeWords(foeEv, plan, last.foe.block));
-        this.show('bReveal', true);
-        this.log('Размен ' + round + (timeout ? ' — время вышло' : '') + '.');
+        this.entries.push(this.entry(last, plan, !!timeout));
+        this.refreshLog();
         if (timeout) this.seal(timeout.n >= 2 ? BRAWL_SEAL_LINES.timeout2 : BRAWL_SEAL_LINES.timeout);
         v.sound('step');
-        for (const x of ev) {
-            if (x.type === 'bandage' || x.type === 'rally') { v.sound('potion'); this.log((x.type === 'bandage' ? 'Бинт' : 'Собрались') + ': +' + x.hp + ' HP' + (x.st ? ', +' + x.st + ' Ст.' : '')); }
-            if (x.type === 'antidote') { v.sound('potion'); this.log('Противоядие: Гниль снята.'); }
-            if (x.type === 'cover') this.log('Прикрылись: урон вполовину.');
-        }
         // Your blow, a beat after the lock.
         if (heroEv) {
             this.later(0.16 * k, () => {
@@ -205,64 +178,70 @@ class BrawlScene {
                     if (v.figure) v.figure.jolt();
                     v.showGuard(heroEv.zone, 0.9 * k + 0.3);
                     v.impact(0.1, 3, 'clash');
-                    this.foeSt(heroEv.st);
+                    this.flash('bFoeHit', 'в блок');
                 } else {
                     if (v.figure) v.figure.hit();
-                    v.impact(heroEv.heavy ? 0.5 : 0.28, heroEv.heavy ? 6 : 3, 'strike');
-                    this.foeHit(heroEv.dmg);
+                    v.impact(0.3, 3, 'strike');
+                    if (this.disp) this.disp.foeHp -= heroEv.dmg;
+                    this.flash('bFoeHit', '−' + heroEv.dmg);
                 }
+                this.refreshNumbers();
             });
         }
-        // His blows: the swing starts with yours, lands a moment later; the goblin's second knife follows.
+        // His blows: the swing starts with yours and lands a moment later; the second knife follows.
         if (plan.strikes.length) {
             this.later(0.1 * k, () => v.attack(plan.strikes[0].zone, plan.act));
             if (plan.strikes.length > 1) this.later(0.3 * k, () => v.attack(plan.strikes[1].zone, plan.act));
             foeEv.forEach((x, i) => {
                 this.later((0.36 + 0.18 * i) * k, () => {
-                    if (x.blocked) { v.impact(0.08, 3, 'clash'); this.heroSt(x.st); }
-                    else { v.impact(x.heavy ? 0.7 : 0.55, x.heavy ? 12 : 8, 'hit'); this.heroHit(x.dmg); }
+                    if (x.blocked) { v.impact(0.08, 3, 'clash'); this.flash('bHeroHit', 'блок'); }
+                    else {
+                        v.impact(x.heavy ? 0.7 : 0.55, x.heavy ? 12 : 8, 'hit');
+                        if (this.disp) this.disp.heroHp -= x.dmg;
+                        this.flash('bHeroHit', '−' + x.dmg);
+                        this.hurtT = 0.16;
+                        this.show('bHurt', true);
+                    }
+                    this.refreshNumbers();
                 });
             });
         }
-        // What the exchange left: tactics, Гниль, Азарт, a broken guard.
         this.later(0.7 * k, () => {
             for (const x of ev) {
-                if (x.type === 'tactic') this.log('+1 ' + x.which + (x.which === 'A' ? ' — за попадание' : ' — за блок'));
-                if (x.type === 'rot') this.log('Гниль: −' + p.rotterRotDmg + ' HP в конце ' + x.rounds + ' разменов.');
-                if (x.type === 'poison') { this.heroHit(x.dmg); this.log('Гниль −' + x.dmg + (x.left ? ', ещё ' + x.left : '')); }
-                if (x.type === 'fury') { this.log('Оба ножа прошли — Азарт.'); this.seal(BRAWL_SEAL_LINES.fury); }
-                if (x.type === 'unsettled') { this.log('Настрой сбит: ' + BRAWL_BUFFS[x.buff] + ' снят.'); this.seal(BRAWL_SEAL_LINES.unsettled); }
-                if (x.type === 'broken') { this.log(x.who === 'hero' ? 'Ваша Ст. 0 — следующий размен без блока.' : 'У врага Ст. 0 — следующий размен он без блока!'); if (x.who === 'hero') this.seal(BRAWL_SEAL_LINES.broken); }
-                if (x.type === 'caught') { this.log('Подрезали ноги — не уйдёт.'); this.seal(BRAWL_SEAL_LINES.caught); }
+                if (x.type === 'caught') this.seal(BRAWL_SEAL_LINES.caught);
+                if (x.type === 'backing') this.seal(BRAWL_SEAL_LINES.flee);
             }
             this.disp = null;
-            this.refresh();
+            this.refreshNumbers();
         });
         const end = ev.find(x => x.type === 'end');
         if (end) {
             if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(0.8 * k, () => { if (v.figure) v.figure.setPose('dead', 0.5); });
             if (end.phase === 'lost') this.later(0.75 * k, () => v.impact(1, 14, 'hit'));
-            if (end.phase === 'fled') this.later(0.8 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); this.log('Мародёр ушёл с вашим мешком.'); });
+            if (end.phase === 'fled') this.later(0.8 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); });
             this.later(1.6 * k + 0.2, () => this.finishFight());
         } else this.later(p.revealSec, () => this.openWindow());
     }
 
-    // «голова — прошло −12 · закрыт корпус»: your half of the reveal.
-    heroWords(x, idle, timeout, block) {
-        let w;
-        if (x) {
-            const what = x.act === 'heavy' ? 'тяжёлый ' : x.act === 'unsettle' ? 'сбить настрой ' : '';
-            w = '⚔ ' + what + BRAWL_ZONE_TO[x.zone] + (x.blocked ? ' — в блок (ему −' + x.st + ' Ст.)'
-                : ' — прошло −' + x.dmg + (x.armor ? ' (броня −' + x.armor + ')' : '') + (x.halved ? ' (Стойка: вполовину)' : ''));
-        } else w = timeout ? 'время вышло — без удара' : BRAWL_ACTIONS[idle ? idle.act : 'none'].name.toLowerCase() + ', без удара';
-        return w + ' · ' + (block ? '⛉ ' + BRAWL_ZONE_NAMES[block].toLowerCase() : 'без блока');
+    // The log's two lines for one exchange: where you struck and covered and what came of it, then
+    // the same for him.
+    entry(x, plan, timeout) {
+        const e = BRAWL_ENEMIES[this.s.enemyId];
+        let hero = x.round + ' · Вы: ';
+        if (!x.hero.atk) hero += timeout ? 'время вышло — не били' : 'не били';
+        else hero += BRAWL_ZONE_TO[x.hero.atk] + (x.hero.landed ? ' — попали, −' + x.hero.dmg : ' — в его блок');
+        if (x.foe.caught) hero += ', подрезали — не уйдёт';
+        hero += ' · ' + (x.hero.block ? 'закрыли ' + BRAWL_ZONE_COVER[x.hero.block] : 'без блока');
+        const blows = x.foe.atk.map(z => BRAWL_ZONE_TO[z] + (x.foe.landed.includes(z) ? ' — попал, −' + plan.strikes.find(k => k.zone === z).dmg : ' — в ваш блок'));
+        if (!blows.length) blows.push(plan.act === 'windup' ? 'не бил — замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan.act === 'back' ? 'не бил — пятится к выходу' : 'не бил');
+        const foe = '     ' + e.short + ': ' + blows.join(', ') + ' · ' + (x.foe.block ? 'закрыл ' + BRAWL_ZONE_COVER[x.foe.block] : 'не закрывался');
+        return { hero, foe };
     }
 
-    // «ноги — в блок · руки — прошло −6 · закрыл руки»: his half.
-    foeWords(list, plan, block) {
-        const parts = list.map(x => '⚔ ' + BRAWL_ZONE_TO[x.zone] + (x.blocked ? ' — в блок' : ' — прошло −' + x.dmg + (x.halved ? ' (прикрылись)' : '')));
-        if (!list.length) parts.push(plan.act === 'windup' ? 'замах, без удара' : plan.act === 'flee' ? 'пятится, без удара' : 'без удара');
-        return parts.join(' · ') + ' · ' + (block ? '⛉ ' + BRAWL_ZONE_NAMES[block].toLowerCase() : 'не закрывался');
+    refreshLog() {
+        const list = this.entries.slice(-3);
+        while (list.length < 3) list.unshift({ hero: '', foe: '' });
+        list.forEach((x, i) => { this.text('bLog' + (i * 2 + 1), x.hero); this.text('bLog' + (i * 2 + 2), x.foe); });
     }
 
     // A click or a key while the exchange plays: play the rest at once.
@@ -291,10 +270,9 @@ class BrawlScene {
         const title = s.phase === 'won' ? (clean ? 'Победа · Чисто' : 'Победа') : s.phase === 'lost' ? (s.mutual ? 'Взаимный нокаут' : 'Гибель')
             : s.phase === 'fled' ? 'Мародёр ушёл с мешком' : s.limit ? 'Отход: 24 размена' : 'Отход';
         this.text('bResultTitle', title);
-        this.text('bResultText', 'Разменов: ' + s.history.length + ' · получено урона ' + s.taken + ' · HP ' + h.hp + ' / ' + h.hpMax + ' · бинты ' + h.bandages);
-        const t = this.times.slice().sort((a, b) => a - b), timeouts = s.history.filter(x => x.timeout).length;
-        this.text('bResultText2', t.length ? 'Решали в среднем ' + this.sec(t.reduce((a, b) => a + b, 0) / t.length) + ' с, дольше всего ' + this.sec(t[t.length - 1]) + ' с · таймаутов ' + timeouts
-            : 'Ни одного решения вручную · таймаутов ' + timeouts);
+        this.text('bResultText', 'Разменов: ' + s.history.length + ' · получено урона ' + s.taken + ' · нанесено ' + s.dealt + ' · HP ' + h.hp + ' / ' + h.hpMax);
+        const t = this.times;
+        this.text('bResultText2', t.length ? 'Решали в среднем ' + this.sec(t.reduce((a, b) => a + b, 0) / t.length) + ' с, дольше всего ' + this.sec(Math.max(...t)) + ' с' : '');
         this.text('bResultSeal', 'Печать: ' + (s.phase === 'won' ? (clean ? BRAWL_SEAL_LINES.clean : BRAWL_SEAL_LINES.win)
             : s.phase === 'lost' ? (s.mutual ? BRAWL_SEAL_LINES.mutual : BRAWL_SEAL_LINES.death)
             : s.phase === 'fled' ? BRAWL_SEAL_LINES.fled : s.limit ? BRAWL_SEAL_LINES.limit : BRAWL_SEAL_LINES.retreat));
@@ -303,7 +281,6 @@ class BrawlScene {
         this.text('bResultA', inSeries ? 'Дальше: ' + BRAWL_ENEMIES[BRAWL_ORDER[this.series.k + 1]].name : 'Ещё бой');
         this.text('bResultB', this.series ? 'Серия заново' : 'Дальше: ' + BRAWL_ENEMIES[nextId].name);
         this.seal('');
-        this.show('bReveal', false);
         this.show('bResultDim', true);
         this.refresh();
     }
@@ -311,11 +288,9 @@ class BrawlScene {
     onResultA() {
         const s = this.s;
         if (this.series && s.phase === 'won' && this.series.k < BRAWL_ORDER.length - 1) {
-            const h = s.hero;
             this.series.k++;
-            this.start(BRAWL_ORDER[this.series.k], { hp: h.hp, bandages: h.bandages, antidotes: h.antidotes });
-            this.log('Серия: ' + (this.series.k + 1) + ' из ' + BRAWL_ORDER.length + ', без отдыха.');
-            this.refresh();
+            this.start(BRAWL_ORDER[this.series.k], { hp: s.hero.hp });
+            this.seal('Серия: ' + (this.series.k + 1) + ' из ' + BRAWL_ORDER.length + ', без отдыха.');
             return;
         }
         if (this.series) { this.startSeries(); return; }
@@ -333,56 +308,16 @@ class BrawlScene {
         return (Math.round(x * 10) / 10).toString().replace('.', ',');
     }
 
-    log(line) {
-        this.lines.push(line);
-        if (this.lines.length > 3) this.lines.shift();
-        for (let k = 0; k < 3; k++) this.text('bLog' + (k + 1), this.lines[this.lines.length - 3 + k] || '');
-    }
-
-    // The order line: what «Размен» will do now.
-    orderWords() {
-        const s = this.s, o = this.order, h = s.hero, p = Brawl.params();
-        const a = BRAWL_ACTIONS[o.act];
-        let w = Brawl.attacks(o.act) ? a.name + ' ' + BRAWL_ZONE_TO[o.atk] + ' −' + Brawl.strikeDmg(s, o.act, o.atk) : this.actWords(o.act) + ', без удара';
-        const closed = { head: 'закрыта', arms: 'закрыты', body: 'закрыт', legs: 'закрыты' }[o.block];
-        w += ' · ' + (h.broken ? 'блок сорван' : closed + ' ' + BRAWL_ZONE_NAMES[o.block].toLowerCase());
-        if (o.act === 'heavy') w += ' · −' + p.heavyA + ' A, −' + p.heavySt + ' Ст.';
-        return w;
-    }
-
-    actWords(act) {
-        const p = Brawl.params();
-        switch (act) {
-            case 'cover': return 'Прикрыться: урон ×' + (p.coverPct / 100).toString().replace('.', ',');
-            case 'rally': return 'Собраться: +' + p.rallyHp + ' HP, +' + p.rallySt + ' Ст.';
-            case 'breathe': return 'Перевести дух: +' + p.breatheSt + ' Ст.';
-            case 'bandage': return 'Бинт: +' + p.bandageHp + ' HP';
-            case 'antidote': return 'Противоядие: Гниль прочь';
-            default: return BRAWL_ACTIONS[act].name;
-        }
-    }
-
-    // Hovering a button: what it does, in one line.
+    // Hovering a zone: what striking or covering it does against this enemy.
     describe(id) {
-        const s = this.s, p = Brawl.params(), e = BRAWL_ENEMIES[s.enemyId];
-        if (id.startsWith('atk:')) {
-            const z = id.slice(4), act = Brawl.attacks(this.order.act) ? this.order.act : 'strike', armor = e.armor[z] ? p[e.armor[z]] : 0;
-            return 'Бить ' + BRAWL_ZONE_TO[z] + ': −' + Brawl.strikeDmg(s, act, z) + (armor ? ' (броня −' + armor + ')' : '') + ' · закроет эту зону — ему −' + (act === 'heavy' ? p.heavyBlockSt : p.blockSt) + ' Ст.';
-        }
-        if (id.startsWith('def:')) return 'Закрыть ' + BRAWL_ZONE_NAMES[id.slice(4)].toLowerCase() + ': удар туда — 0 HP и −' + p.blockSt + ' Ст. (тяжёлый −' + p.heavyBlockSt + '), +1 Z';
+        const s = this.s, p = Brawl.params(), e = BRAWL_ENEMIES[s.enemyId], z = id.slice(4);
         if (id === 'commit') return 'Размен: оба приказа откроются сразу';
-        const c = Brawl.can(s, id), a = BRAWL_ACTIONS[id];
-        const what = {
-            strike: 'Удар −' + p.weapon + ' в выбранную зону; попал — +1 A',
-            heavy: 'Тяжёлый: −' + p.heavyDmg + ' вместо ' + p.weapon + '; в блок — ему −' + p.heavyBlockSt + ' Ст. · цена ' + p.heavyA + ' A и ' + p.heavySt + ' Ст.',
-            unsettle: 'Сбить настрой: удар −' + p.weapon + '; попал — снимает Азарт, Замах или Стойку · цена ' + p.unsettleA + ' A + ' + p.unsettleZ + ' Z',
-            cover: 'Прикрыться: без удара, урон по вам ×' + (p.coverPct / 100).toString().replace('.', ',') + ' · цена ' + p.coverZ + ' Z',
-            rally: 'Собраться: без удара, +' + p.rallyHp + ' HP и +' + p.rallySt + ' Ст. · ' + p.rallyZ + ' Z, раз за бой',
-            breathe: 'Перевести дух: без удара, +' + p.breatheSt + ' Ст. в конце размена',
-            bandage: 'Бинт: без удара, +' + p.bandageHp + ' HP до ударов',
-            antidote: 'Противоядие: без удара, снимает Гниль'
-        }[id] || a.name;
-        return what + (c.ok ? '' : ' — нельзя: ' + c.reason);
+        if (id.startsWith('atk:')) {
+            const dmg = Brawl.strikeDmg(s, z);
+            return 'Бить ' + BRAWL_ZONE_TO[z] + ': −' + dmg + (dmg < p.weapon ? ' вместо ' + p.weapon + ' — ' + (z === 'body' ? 'брюхо вязкое' : 'броня') : '') + ', если он эту зону не закроет';
+        }
+        if (!Brawl.reaches(s, z)) return e.short + ' до ' + (z === 'head' ? 'головы' : BRAWL_ZONE_COVER[z]) + ' не достаёт — закрывать незачем';
+        return 'Закрыть ' + BRAWL_ZONE_COVER[z] + ': его удар туда не пройдёт';
     }
 
     // --- HUD (UILayout.js elements only) ------------------------------------------------
@@ -401,7 +336,6 @@ class BrawlScene {
             hover('bA' + BRAWL_ZONE_ID[z], 'atk:' + z);
             hover('bD' + BRAWL_ZONE_ID[z], 'def:' + z);
         }
-        for (const [id, act] of BRAWL_ACT_BUTTONS) { on(id, () => this.pickAct(act)); hover(id, act); }
         on('bCommit', () => this.commit(true));
         hover('bCommit', 'commit');
         on('bResultA', () => this.onResultA());
@@ -413,54 +347,23 @@ class BrawlScene {
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
     seal(line) { this.text('bSeal', line ? 'Печать: ' + line : ''); }
 
-    foeHit(n) { if (this.disp) this.disp.foeHp -= n; this.text('bFoeHit', '−' + n); this.foeHitT = 0.9; this.show('bFoeHit', true); this.refreshNumbers(); }
-    foeSt(n) { if (this.disp) this.disp.foeSt -= n; this.text('bFoeHit', 'блок · −' + n + ' Ст.'); this.foeHitT = 0.9; this.show('bFoeHit', true); this.refreshNumbers(); }
-    heroHit(n) { if (this.disp) { this.disp.heroHp -= n; this.disp.heroSt -= n; } this.text('bHeroHit', '−' + n); this.heroHitT = 0.9; this.hurtT = 0.16; this.show('bHeroHit', true); this.show('bHurt', true); this.refreshNumbers(); }
-    heroSt(n) { if (this.disp) this.disp.heroSt -= n; this.text('bHeroHit', 'блок · −' + n + ' Ст.'); this.heroHitT = 0.9; this.show('bHeroHit', true); this.refreshNumbers(); }
+    // A number over the figure or by the hero panel for a moment.
+    flash(id, value) {
+        this.text(id, value);
+        this.show(id, true);
+        if (id === 'bFoeHit') this.foeHitT = 0.9; else this.heroHitT = 0.9;
+    }
 
     refreshNumbers() {
         const s = this.s, h = s.hero, f = s.foe, e = BRAWL_ENEMIES[s.enemyId], q = this.disp;
-        const hp = q ? Math.max(0, q.heroHp) : h.hp, st = q ? Math.max(0, q.heroSt) : h.st;
-        const foeHp = q ? Math.max(0, q.foeHp) : f.hp, foeSt = q ? Math.max(0, q.foeSt) : f.st;
+        const hp = q ? Math.max(0, q.heroHp) : h.hp, foeHp = q ? Math.max(0, q.foeHp) : f.hp;
         this.text('bEnemyName', e.look === 'marauder' ? 'Мародёр — ваш мешок' : e.name);
         this.bar('bEnemyHp', foeHp / f.hpMax);
         this.text('bEnemyHpText', 'HP ' + foeHp + ' / ' + f.hpMax);
-        this.bar('bEnemySt', foeSt / f.stMax);
-        this.text('bEnemyStText', 'Ст. ' + foeSt + ' / ' + f.stMax);
-        this.text('bEnemyTraits', e.traits);
+        this.text('bEnemyAtk', 'Бьёт: ' + e.attack);
+        this.text('bEnemyDef', 'Защита: ' + e.defense);
         this.bar('bHeroHp', hp / h.hpMax);
         this.text('bHeroHpText', 'HP ' + hp + ' / ' + h.hpMax);
-        this.bar('bHeroSt', st / h.stMax);
-        this.text('bHeroStText', 'Ст. ' + st + ' / ' + h.stMax + (h.broken ? ' · срыв' : ''));
-        const pips = (n) => '●'.repeat(n) + '○'.repeat(Math.max(0, Brawl.params().tacticMax - n));
-        this.text('bHeroTac', 'A ' + pips(h.a) + '   Z ' + pips(h.z));
-        this.text('bHeroBag', 'Бинт ×' + h.bandages + ' · Противоядие ×' + h.antidotes + (h.poison ? ' · Гниль ещё ' + h.poison : ''));
-    }
-
-    // The three last exchanges beside each zone: gold — good for you, red — bad, dim — information.
-    refreshHistory() {
-        const hist = this.s.history;
-        for (const z of BRAWL_ZONES) {
-            for (let n = 1; n <= 3; n++) {
-                const x = hist[hist.length - n], Z = BRAWL_ZONE_ID[z];
-                let a = ['', ''], d = ['', ''];
-                if (x) {
-                    // His body: your blow landed ✔ / hit his guard ⛉ (red) / he covered it, you struck elsewhere ⛉ (dim).
-                    if (x.hero.atk === z) a = x.hero.landed ? ['✔', 'g'] : ['⛉', 'r'];
-                    else if (x.foe.block === z) a = ['⛉', 'n'];
-                    // You: his blow landed ✖ / you blocked it ⛉ (gold) / you covered it, he struck elsewhere ▫.
-                    if (x.foe.landed.includes(z)) d = ['✖', 'r'];
-                    else if (x.foe.atk.includes(z)) d = ['⛉', 'g'];
-                    else if (x.hero.block === z) d = ['▫', 'n'];
-                }
-                for (const k of ['g', 'r', 'n']) {
-                    this.show('bA' + Z + n + k, a[1] === k);
-                    this.show('bD' + Z + n + k, d[1] === k);
-                }
-                if (a[1]) this.text('bA' + Z + n + a[1], a[0]);
-                if (d[1]) this.text('bD' + Z + n + d[1], d[0]);
-            }
-        }
     }
 
     refreshHover() {
@@ -469,78 +372,47 @@ class BrawlScene {
     }
 
     refresh() {
-        const s = this.s, h = s.hero, live = this.mode === 'window' && s.phase === 'choose';
+        const s = this.s, live = this.mode === 'window' && s.phase === 'choose';
         this.refreshNumbers();
-        this.refreshHistory();
+        this.refreshLog();
         // What his body shows: frozen while an exchange plays — the next order is already fixed,
-        // its tell belongs to the next window.
+        // its tell belongs to the next choice.
         if (this.mode === 'window') {
-            const v = Brawl.visible(s);
+            const v = Brawl.visible(s), f = s.foe;
             this.text('bRound', 'РАЗМЕН ' + s.round + ' · ЧТО ВИДНО');
             this.text('bTell', BRAWL_ENEMIES[s.enemyId].poses[v.pose] || '');
             this.text('bTell2', live ? v.tell : '');
-            const state = [];
-            if (v.buff) state.push(BRAWL_BUFFS[v.buff] + (v.buffLeft ? ' · ещё ' + v.buffLeft : ''));
-            if (v.broken) state.push('блок сорван');
-            this.text('bEnemyState', state.join(' · '));
+            this.text('bEnemyState', v.act === 'back' ? 'Пятится к выходу: ' + (f.flee === 1 ? 'уйдёт после этого размена' : 'уйдёт через ' + f.flee + ' размена') + ' — по ногам!'
+                : f.caught ? 'Подрезан — уже не уйдёт' : v.act === 'windup' ? 'Замах ' + (v.half === 'high' ? 'вверх' : 'вниз') : v.act === 'swing' ? 'Размах!' : '');
         }
-        // The order: selection frames, labels, the ring on the figure. While an exchange plays the
-        // frames show what was really done (a timeout covers the body without a blow).
+        // The order: selection frames and the ring on the figure. While an exchange plays the frames
+        // show what was really done (a timeout covers the body without a blow).
         const last = s.history[s.history.length - 1], played = this.mode !== 'window' && last;
-        const o = played ? { act: last.hero.act, atk: last.hero.atk, block: last.hero.block } : this.order;
-        const broken = played ? !last.hero.block : h.broken;
-        const strikes = Brawl.attacks(o.act);
+        const o = played ? { atk: last.hero.atk, block: last.hero.block } : this.order;
         for (const z of BRAWL_ZONES) {
-            const Z = BRAWL_ZONE_ID[z];
-            this.show('bA' + Z + 'Sel', strikes && o.atk === z);
-            this.show('bD' + Z + 'Sel', !broken && o.block === z);
-            this.text('bA' + Z, BRAWL_ZONE_NAMES[z] + ' · ' + 'ASDF'[BRAWL_ZONES.indexOf(z)] + (strikes && !played ? '  −' + Brawl.strikeDmg(s, o.act, z) : ''));
-            this.text('bD' + Z, broken ? 'срыв' : BRAWL_ZONE_NAMES[z] + ' · ' + 'JKL;'[BRAWL_ZONES.indexOf(z)]);
+            const Z = BRAWL_ZONE_ID[z], reach = Brawl.reaches(s, z);
+            this.show('bA' + Z + 'Sel', o.atk === z);
+            this.show('bD' + Z + 'Sel', o.block === z);
+            this.text('bD' + Z, reach ? BRAWL_ZONE_NAMES[z] : BRAWL_ZONE_NAMES[z] + ' — не достанет');
         }
-        this.text('bAHead', strikes ? 'БИТЬ ⚔ куда' : 'БИТЬ — нет удара');
-        this.text('bDHead', broken ? 'ЗАКРЫТЬ — блок сорван' : 'ЗАКРЫТЬ ⛉ что');
-        if (this.mode !== 'result') this.view.aim(strikes && live ? o.atk : this.mode === 'reveal' ? this.view.aimZone : '');
-        for (const [id, act] of BRAWL_ACT_BUTTONS) {
-            const c = Brawl.can(s, act), a = BRAWL_ACTIONS[act];
-            this.show(id + 'Sel', o.act === act);
-            this.text(id, (a.short || a.name) + ' · ' + a.label + '\n' + (c.ok ? this.effect(act) : c.reason));
-        }
-        this.text('bOrder', live ? this.orderWords() : '');
+        if (this.mode !== 'result') this.view.aim(live ? o.atk : this.mode === 'reveal' ? this.view.aimZone : '');
+        this.text('bOrder', live ? 'Бьёте ' + BRAWL_ZONE_TO[o.atk] + ' · закрываете ' + BRAWL_ZONE_COVER[o.block] : '');
         this.show('bChoose', this.mode !== 'result');
         this.show('bCommit', live);
-        this.show('bTimer', live);
-        this.show('bTimerText', live);
-        this.show('bGymHint', true);
-        if (!live) this.show('bTimerRed', false);
+        this.show('bTimer', live && this.deadline > 0);
+        if (!live || !this.deadline) { this.show('bTimerRed', false); this.text('bCommit', 'РАЗМЕН · Пробел'); }
         this.refreshHover();
         this.publish();
-    }
-
-    // The second line of an action button: what it gives and costs.
-    effect(act) {
-        const p = Brawl.params(), h = this.s.hero;
-        switch (act) {
-            case 'strike': return '−' + p.weapon + ' · +1 A';
-            case 'heavy': return '−' + p.heavyDmg + ' · ' + p.heavyA + 'A ' + p.heavySt + 'Ст';
-            case 'unsettle': return '−' + p.weapon + ' · ' + p.unsettleA + 'A ' + p.unsettleZ + 'Z';
-            case 'cover': return 'урон ×½ · ' + p.coverZ + 'Z';
-            case 'rally': return '+' + p.rallyHp + ' HP · ' + p.rallyZ + 'Z';
-            case 'breathe': return '+' + p.breatheSt + ' Ст.';
-            case 'bandage': return '+' + p.bandageHp + ' HP · ×' + h.bandages;
-            case 'antidote': return 'Гниль прочь · ×' + h.antidotes;
-            default: return '';
-        }
     }
 
     publish() {
         const s = this.s, d = this.stats.decisions.slice().sort((a, b) => a - b);
         window.__metrics = Object.assign(window.__metrics || {}, {
             scene: 'brawl', enemy: s.enemyId, phase: s.phase, round: s.round, mode: this.mode,
-            left: this.mode === 'window' ? Math.max(0, (this.deadline - performance.now()) / 1000) : 0,
             order: Object.assign({}, this.order), tell: Brawl.visible(s),
-            hero: { hp: s.hero.hp, st: s.hero.st, a: s.hero.a, z: s.hero.z, bandages: s.hero.bandages, poison: s.hero.poison, broken: s.hero.broken },
-            foe: { hp: s.foe.hp, st: s.foe.st, buff: s.foe.buff, broken: s.foe.broken },
-            history: s.history.length, decisionMedian: d.length ? d[Math.floor(d.length / 2)] : 0, stats: this.stats, seed: this.seed
+            hero: { hp: s.hero.hp }, foe: { hp: s.foe.hp, flee: s.foe.flee, caught: s.foe.caught },
+            history: s.history.length, log: this.entries.slice(-3), decisionMedian: d.length ? d[Math.floor(d.length / 2)] : 0,
+            stats: this.stats, seed: this.seed
         });
     }
 
@@ -562,7 +434,7 @@ class BrawlScene {
         const due = this.timeline.filter(k => k.t <= this.clock);
         this.timeline = this.timeline.filter(k => k.t > this.clock);
         for (const k of due) k.fn();
-        if (this.mode === 'window' && !this.panel) this.tickWindow();
+        if (this.mode === 'window' && this.deadline && !this.panel) this.tickWindow();
         if (this.foeHitT > 0 && (this.foeHitT -= dt) <= 0) this.show('bFoeHit', false);
         if (this.heroHitT > 0 && (this.heroHitT -= dt) <= 0) this.show('bHeroHit', false);
         if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.show('bHurt', false);
@@ -570,15 +442,15 @@ class BrawlScene {
         if (this.overlay && this.s) this.drawOverlay();
     }
 
-    // The window's bar and seconds; the last BRAWL_URGENT_SEC — red and a tick each second.
+    // A timed window (the panel's «Окно решения» > 0): the bar, the seconds on «Размен»; the last
+    // BRAWL_URGENT_SEC — red and a tick each second; at zero — the free defence.
     tickWindow() {
         const left = Math.max(0, (this.deadline - performance.now()) / 1000);
-        const urgent = typeof BRAWL_URGENT_SEC !== 'undefined' ? BRAWL_URGENT_SEC : 3;
-        const red = left <= urgent;
+        const red = left <= (typeof BRAWL_URGENT_SEC !== 'undefined' ? BRAWL_URGENT_SEC : 3);
         this.bar('bTimer', left / this.windowLen);
         this.bar('bTimerRed', left / this.windowLen);
         this.show('bTimerRed', red);
-        this.text('bTimerText', Math.ceil(left) + ' с');
+        this.text('bCommit', 'РАЗМЕН · Пробел · ' + Math.ceil(left) + ' с');
         const whole = Math.ceil(left);
         if (whole < this.lastTick) {
             this.lastTick = whole;
@@ -607,7 +479,6 @@ class BrawlScene {
             const play = { Space: () => this.commit(true), Enter: () => this.commit(true), NumpadEnter: () => this.commit(true) };
             BRAWL_KEYS_ATK.forEach((code, k) => { play[code] = () => this.pickAtk(BRAWL_ZONES[k]); });
             BRAWL_KEYS_DEF.forEach((code, k) => { play[code] = () => this.pickBlock(BRAWL_ZONES[k]); });
-            for (const [, act] of BRAWL_ACT_BUTTONS) play[BRAWL_ACTIONS[act].key] = () => this.pickAct(act);
             if (this.mode === 'reveal' && play[e.code]) { e.preventDefault(); this.skip(); return; }
             if (this.mode === 'result' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); this.onResultA(); return; }
             const fn = gym[e.code] || play[e.code];
@@ -618,23 +489,19 @@ class BrawlScene {
     /** @returns {[string, string, number, number, number][]} key, label, min, max, step */
     static ranges() {
         return [
-            ['windowSec', 'Окно решения, с (не больше 10)', 3, 10, 0.5], ['revealSec', 'Раскрытие, с', 0.6, 3, 0.1],
-            ['heroHp', 'HP героя', 30, 150, 5], ['heroSt', 'Стойкость героя', 20, 80, 2], ['weapon', 'Удар', 4, 20, 1],
-            ['blockSt', 'Блок: −Ст.', 0, 10, 1], ['regenSt', 'Регенерация Ст.', 0, 12, 1], ['breatheSt', 'Перевести дух: Ст.', 4, 24, 1],
-            ['heavyDmg', 'Тяжёлый удар', 10, 30, 1], ['coverPct', 'Прикрыться: % урона', 0, 100, 5],
-            ['bandages', 'Бинты', 0, 5, 1], ['bandageHp', 'Бинт: HP', 5, 30, 1],
+            ['windowSec', 'Окно решения, с (0 — без таймера, не больше 10)', 0, 10, 1], ['revealSec', 'Раскрытие, с', 0.6, 3, 0.1],
+            ['heroHp', 'HP героя', 30, 150, 5], ['weapon', 'Удар героя', 4, 20, 1],
             ['goblinHp', 'Гоблин: HP', 10, 100, 2], ['goblinKnife', 'Гоблин: нож', 1, 15, 1], ['goblinHopPct', 'Гоблин: защита прыгает, %', 0, 100, 5],
-            ['goblinFuryPct', 'Гоблин: Азарт, %', 0, 50, 5],
-            ['rotterHp', 'Гнилец: HP', 10, 120, 2], ['rotterArmorBody', 'Гнилец: броня брюха', 0, 12, 1], ['rotterSpit', 'Гнилец: плевок', 0, 15, 1],
-            ['rotterRotDmg', 'Гнилец: Гниль за размен', 0, 6, 1], ['rotterSwing', 'Гнилец: Размах', 6, 40, 1], ['rotterWindupPct', 'Гнилец: Замах, %', 0, 100, 5],
+            ['rotterHp', 'Гнилец: HP', 10, 120, 2], ['rotterArmorBody', 'Гнилец: брюхо гасит', 0, 12, 1], ['rotterSpit', 'Гнилец: плевок', 0, 15, 1],
+            ['rotterSwing', 'Гнилец: размах', 6, 40, 1], ['rotterWindupPct', 'Гнилец: замах, %', 0, 100, 5],
             ['marauderHp', 'Мародёр: HP', 10, 120, 2], ['marauderSword', 'Мародёр: меч', 1, 20, 1], ['marauderReadPct', 'Мародёр: читает вас, %', 0, 100, 5],
-            ['marauderStanceAt', 'Мародёр: Стойка при HP', 0, 80, 1], ['marauderFleeAt', 'Мародёр: бежит при HP', 0, 60, 1]
+            ['marauderFleePct', 'Мародёр: бежит при % HP', 0, 80, 5]
         ];
     }
 
     // Debug panel: live numbers (enemy and hero numbers — from the next fight, R; the window — from
-    // the next exchange). The open panel holds the window. P copies them; the agent carries them
-    // into Constants.js after the playtest.
+    // the next choice). The open panel holds a running window. P copies them; the agent carries
+    // them into Constants.js after the playtest.
     togglePanel() {
         if (this.panel) {
             this.panel.remove();
@@ -642,14 +509,14 @@ class BrawlScene {
             if (this.pausedAt) { this.deadline += performance.now() - this.pausedAt; this.pausedAt = 0; }
             return;
         }
-        if (this.mode === 'window') this.pausedAt = performance.now();
+        if (this.mode === 'window' && this.deadline) this.pausedAt = performance.now();
         if (!Brawl.tuning) Brawl.tuning = Object.assign({}, Brawl.params());
         const tuning = Brawl.tuning;
         const d = document.createElement('div');
         d.style.cssText = 'position:fixed;right:12px;top:130px;width:300px;max-height:66vh;overflow:auto;z-index:2000;' +
             'background:rgba(12,10,11,.93);border:1px solid #a8803f;color:#e6d5b8;font:12px system-ui;padding:10px;';
         const head = document.createElement('div');
-        head.textContent = 'Числа размена — Tab закрыть (окно ждёт), P скопировать, R новый бой';
+        head.textContent = 'Числа размена — Tab закрыть, P скопировать, R новый бой';
         head.style.marginBottom = '8px';
         d.appendChild(head);
         for (const [key, label, min, max, step] of BrawlScene.ranges()) {
@@ -691,7 +558,7 @@ class BrawlScene {
         const q = (f) => d.length ? this.sec(d[Math.min(d.length - 1, Math.floor(f * d.length))]) : '—';
         this.overlay.textContent = 'seed ' + this.seed + '  round ' + s.round + '  phase ' + s.phase + '  mode ' + this.mode + '  ×' + this.timeScale +
             '  fps ' + Math.round(World3D.engine.getFps()) +
-            '\nhero hp ' + s.hero.hp + ' st ' + s.hero.st + ' A ' + s.hero.a + ' Z ' + s.hero.z + '  foe hp ' + s.foe.hp + ' st ' + s.foe.st + ' ' + (s.foe.buff || '') +
+            '\nhero hp ' + s.hero.hp + '  foe hp ' + s.foe.hp + '  flee ' + s.foe.flee + (s.foe.caught ? ' caught' : '') +
             '\ndecisions ' + d.length + '  median ' + q(0.5) + ' s  p90 ' + q(0.9) + ' s  timeouts ' + st.timeouts +
             '\nfights ' + st.fights + '  won ' + st.won + '  clean ' + st.clean + '  lost ' + st.lost + '  fled ' + st.fled + '  retreats ' + st.retreats +
             '  exchanges ' + st.exchanges + '  taken ' + st.taken;

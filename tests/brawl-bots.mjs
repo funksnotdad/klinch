@@ -1,6 +1,6 @@
 // Bots for the «Зоны» exchange (M19): they see only what the hero sees — the history of past
 // exchanges, the enemy's tell (Brawl.visible), the hero's own numbers. Used by tests/brawl.test.mjs
-// to check that doing nothing loses, that reading beats random zones and that each enemy has its
+// to check that standing still loses, that reading beats random zones and that each enemy has its
 // own key (one enemy's reader does worse against the others).
 import { loadScripts } from './browser-scripts.mjs';
 
@@ -23,15 +23,6 @@ const dice = (seed) => {
 };
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
-// What any sensible hero does regardless of the enemy: patch up when low, breathe before a break.
-function survive(Brawl, s, order) {
-  const h = s.hero;
-  if (h.hp <= 30 && Brawl.can(s, 'bandage').ok) return Object.assign(order, { act: 'bandage' });
-  if (h.poison >= 2 && Brawl.can(s, 'antidote').ok) return Object.assign(order, { act: 'antidote' });
-  if (h.st <= 10 && Brawl.can(s, 'breathe').ok && order.act === 'strike') return Object.assign(order, { act: 'breathe' });
-  return order;
-}
-
 // Least-covered zone of the hero's last three exchanges (what the Marauder strikes).
 const leastCovered = (s, r) => {
   const count = { head: 0, arms: 0, body: 0, legs: 0 };
@@ -41,55 +32,45 @@ const leastCovered = (s, r) => {
 };
 
 export const BOTS = {
-  idle: () => () => null,
+  // Never changes the order it was given: the strike to the head, the body covered.
+  still: () => () => ({ atk: 'head', block: 'body' }),
 
-  // Random zones, plain blows, a heavy one when it is there; bandages like everyone.
   random: (Brawl, seed) => {
     const r = dice(seed);
-    return (s) => survive(Brawl, s, { act: Brawl.can(s, 'heavy').ok && r() < 0.5 ? 'heavy' : 'strike', atk: pick(r, ZONES), block: pick(r, ZONES) });
+    return () => ({ atk: pick(r, ZONES), block: pick(r, ZONES) });
   },
 
-  // Goblin key: cover the legs (the first knife), strike what he covered last time (his guard hops).
+  // Goblin key: cover the legs (his first knife, never the head), strike what he covered last.
   goblin: (Brawl, seed) => {
     const r = dice(seed);
     return (s) => {
       const last = s.history[s.history.length - 1];
-      const atk = last && last.foe.block ? last.foe.block : pick(r, ZONES);
-      const v = Brawl.visible(s);
-      const act = v.buff === 'fury' && Brawl.can(s, 'unsettle').ok ? 'unsettle' : Brawl.can(s, 'heavy').ok ? 'heavy' : 'strike';
-      return survive(Brawl, s, { act, atk, block: 'legs' });
+      return { atk: last && last.foe.block ? last.foe.block : pick(r, ZONES), block: 'legs' };
     };
   },
 
-  // Rotter key: on a wind-up he neither strikes nor covers — a heavy blow (or knock the wind-up
-  // off); on the swing cover the told half (or Прикрыться); never the slimy belly.
+  // Rotter key: on a wind-up he neither strikes nor covers; on the swing cover the told half;
+  // never the slimy belly.
   rotter: (Brawl, seed) => {
     const r = dice(seed);
     return (s) => {
       const v = Brawl.visible(s), open = ['head', 'arms', 'legs'];
-      if (v.act === 'windup') {
-        const act = Brawl.can(s, 'heavy').ok ? 'heavy' : Brawl.can(s, 'unsettle').ok ? 'unsettle' : 'strike';
-        return survive(Brawl, s, { act, atk: pick(r, open), block: 'body' });
-      }
-      if (v.act === 'swing') {
-        const block = pick(r, v.half === 'high' ? ['head', 'arms'] : ['body', 'legs']);
-        if (Brawl.can(s, 'cover').ok) return { act: 'cover', atk: '', block };
-        return survive(Brawl, s, { act: 'strike', atk: pick(r, open), block });
-      }
-      return survive(Brawl, s, { act: 'strike', atk: pick(r, open), block: pick(r, ZONES) });
+      const block = v.act === 'swing' ? pick(r, v.half === 'high' ? ['head', 'arms'] : ['body', 'legs']) : pick(r, ZONES);
+      return { atk: pick(r, open), block };
     };
   },
 
   // Marauder key: cover the zone you covered least lately (he strikes there), never strike the
-  // same zone twice (he covers it), knock his Стойка off, cut the legs when he backs away.
+  // same zone twice (he covers it), cut the legs when he backs away.
   marauder: (Brawl, seed) => {
     const r = dice(seed);
     return (s) => {
-      const v = Brawl.visible(s), last = s.history[s.history.length - 1];
-      if (v.act === 'flee') return { act: Brawl.can(s, 'heavy').ok ? 'heavy' : 'strike', atk: 'legs', block: 'body' };
-      const atk = pick(r, ZONES.filter(z => !last || z !== last.hero.atk));
-      const act = v.buff === 'stance' && Brawl.can(s, 'unsettle').ok ? 'unsettle' : Brawl.can(s, 'heavy').ok ? 'heavy' : 'strike';
-      return survive(Brawl, s, { act, atk, block: leastCovered(s, r) });
+      const v = Brawl.visible(s), last = s.history[s.history.length - 1], p = Brawl.params(), f = s.foe;
+      // One blow from backing away: keep the legs fresh — he covers your last blow's zone.
+      const nearFlee = !f.fleeing && (f.hp - p.weapon) * 100 <= f.hpMax * p.marauderFleePct;
+      const fresh = ZONES.filter(z => (!last || z !== last.hero.atk) && !(nearFlee && z === 'legs'));
+      const atk = v.act === 'back' ? 'legs' : pick(r, fresh);
+      return { atk, block: leastCovered(s, r) };
     };
   }
 };

@@ -1,8 +1,9 @@
-// BrawlData.js — the tables of the «Зоны» exchange (M19, BB-01 from brows-battles.md, a second
-// fight to compare with M18 «Дистанция»): the four zones, the hero's main actions, the enemies and
-// their habits, the Seal's lines. Data, not code: Brawl.js reads them, the view and the HUD name
-// and draw things from them. Scalars (HP, damage, percents) — Constants.js BRAWL_*; here a string
-// value names the Brawl.params() key.
+// BrawlData.js — the tables of the «Зоны» exchange (M19, BB-01 from brows-battles.md, a second fight
+// to compare with M18 «Дистанция»): the four zones, the enemies with their own ways to attack and to
+// defend, the Seal's lines. Data, not code: Brawl.js reads them, the view and the HUD name and draw
+// things from them. Scalars (HP, damage, percents) — Constants.js BRAWL_*; here a string value names
+// the Brawl.params() key.
+// PT-11: zones only — no tactics, techniques, healing or Стойкость until the next iterations.
 
 /** Zones top to bottom — the same order on both HUD columns and on the enemy figure. */
 const BRAWL_ZONES = ['head', 'arms', 'body', 'legs'];
@@ -10,55 +11,44 @@ const BRAWL_ZONES = ['head', 'arms', 'body', 'legs'];
 /** @type {Record<string, string>} */
 const BRAWL_ZONE_NAMES = { head: 'Голова', arms: 'Руки', body: 'Корпус', legs: 'Ноги' };
 
-/** «бить …» / «пришлось …»: where a blow goes. @type {Record<string, string>} */
+/** «бить …»: where a blow goes. @type {Record<string, string>} */
 const BRAWL_ZONE_TO = { head: 'в голову', arms: 'по рукам', body: 'в корпус', legs: 'по ногам' };
 
-/** The hero's main action of an exchange: one per exchange, chosen together with the zones.
- *  attack — strikes the chosen zone; tech — a technique: no tactics are earned for it, it has a
- *  cooldown or a once-per-fight limit; key — the physical key (KeyboardEvent.code) and its label. */
-/** @type {Record<string, any>} */
-const BRAWL_ACTIONS = {
-    strike: { name: 'Удар', key: 'KeyZ', label: 'Z', attack: true },
-    heavy: { name: 'Тяжёлый удар', short: 'Тяжёлый', key: 'KeyX', label: 'X', attack: true, tech: true },
-    unsettle: { name: 'Сбить настрой', short: 'Сбить', key: 'KeyC', label: 'C', attack: true, tech: true },
-    cover: { name: 'Прикрыться', key: 'KeyV', label: 'V', tech: true },
-    rally: { name: 'Собраться', key: 'KeyB', label: 'B', tech: true },
-    breathe: { name: 'Перевести дух', short: 'Дух', key: 'KeyN', label: 'N' },
-    bandage: { name: 'Бинт', key: 'KeyM', label: 'M' },
-    antidote: { name: 'Противоядие', short: 'Противояд.', key: 'Comma', label: ',' },
-    none: { name: 'Без удара' }
-};
+/** «закрыл …»: what a guard covers. @type {Record<string, string>} */
+const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'корпус', legs: 'ноги' };
 
-/** Positive fight effects on the enemy: «Сбить настрой» removes one on a landed blow. */
-/** @type {Record<string, string>} */
-const BRAWL_BUFFS = { fury: 'Азарт', windup: 'Замах', stance: 'Стойка' };
-
-/** Enemies. kind/look — the stand-in (StandIn3D); hp/st — Brawl.params() keys; armor — zone →
- *  params key; ai — the habit (Brawl.plan<Ai>); pose — the silhouette between blows; poses — what
- *  each of its silhouettes looks like in words (the HUD's «что видно»); traits — the
- *  HUD line; first — the Seal's hint on the first meeting (a nudge, not the key). */
+/** Enemies. kind/look — the stand-in (StandIn3D); hp — Brawl.params() key; reach — the zones its
+ *  weapon gets to; armor — zone → params key (damage it takes off); ai — the habit
+ *  (Brawl.plan<Ai>); pose — the silhouette between blows; poses — each silhouette in words (the
+ *  HUD's «что видно»); attack / defense — its way to attack and to defend, as the HUD says it;
+ *  first — the Seal's hint on the first meeting. */
 /** @type {Record<string, any>} */
 const BRAWL_ENEMIES = {
-    // Goblin raider: two knives, one goes low; his guard hops — what he covered last time is usually open.
+    // Goblin raider: short, two knives — two zones an exchange, never the head; a hopping guard.
     goblin: {
-        name: 'Гоблин-налётчик', kind: 'goblin', look: '', ai: 'goblin', hp: 'goblinHp', st: 'goblinSt', armor: {},
-        pose: 'crouch', traits: 'два ножа · бьёт низом · вертлявый',
-        poses: { crouch: 'Пригнулся, ножи держит низко' },
-        knife1: { legs: 4, body: 1 },          // the first knife's zone weights; the second — any other zone
-        first: 'Гоблин вертлявый: защита у него не стоит на месте. Смотрите, что он закрывал.'
+        name: 'Гоблин-налётчик', short: 'Гоблин', kind: 'goblin', look: '', ai: 'goblin', hp: 'goblinHp', armor: {},
+        reach: ['arms', 'body', 'legs'], knife1: { legs: 4, body: 2, arms: 1 },
+        pose: 'crouch', poses: { crouch: 'Пригнулся, ножи держит низко' },
+        attack: 'два ножа — в две зоны за размен; низкий: до головы не достаёт',
+        defense: 'вертлявый: одно и то же дважды подряд не закрывает',
+        first: 'Гоблин низкий: ножом до головы не дотянется. Смотрите, что он закрывал.'
     },
-    // Гнилец: slow and heavy — a spit with Гниль, or a wind-up that tells the half of the next swing.
+    // Гнилец: slow and big — a spit, or a wind-up that shows the half of the next exchange's swing.
     rotter: {
-        name: 'Гнилец', kind: 'rotter', look: '', ai: 'rotter', hp: 'rotterHp', st: 'rotterSt', armor: { body: 'rotterArmorBody' },
-        pose: 'neutral', traits: 'медленный · размах · брюхо вязкое',
-        poses: { neutral: 'Стоит, покачивается', hunch: 'Сгорбился, что-то жуёт', overhead: 'Руки занесены над головой', crouch: 'Присел, руки опущены к полу' },
+        name: 'Гнилец', short: 'Гнилец', kind: 'rotter', look: '', ai: 'rotter', hp: 'rotterHp', armor: { body: 'rotterArmorBody' },
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Стоит, покачивается', hunch: 'Сгорбился, набирает слюну', overhead: 'Руки занесены над головой', crouch: 'Присел, руки опущены к полу' },
+        attack: 'плевок; или замах — потом тяжёлый размах (верх или низ — по позе)',
+        defense: 'брюхо вязкое — в корпус вполсилы; на замахе не закрывается',
         first: 'Гнилец медленный: руки заносит заранее. Брюхо вязкое — меч в нём вязнет.'
     },
-    // Мародёр: reads you — covers where you struck, strikes where you seldom cover; a guard, then he runs with the bag.
+    // Мародёр: reads you — covers where you struck, strikes where you seldom cover; runs with the bag.
     marauder: {
-        name: 'Мародёр', kind: 'goblin', look: 'marauder', ai: 'marauder', hp: 'marauderHp', st: 'marauderSt', armor: {},
-        pose: 'neutral', traits: 'хитрый · помнит ваши удары · ваш мешок',
-        poses: { neutral: 'Стоит ровно, меч наготове', crouch: 'Присел в Стойку, меч перед собой', stagger: 'Пятится к выходу' },
+        name: 'Мародёр', short: 'Мародёр', kind: 'goblin', look: 'marauder', ai: 'marauder', hp: 'marauderHp', armor: {},
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Стоит ровно, меч наготове', stagger: 'Пятится к выходу' },
+        attack: 'меч, достаёт везде; бьёт, где вы давно не закрывались',
+        defense: 'закрывает, куда вы били в прошлый раз; ранен — удирает',
         first: 'Мародёр помнит, куда вы били и что закрывали. Не повторяйтесь.'
     }
 };
@@ -78,11 +68,7 @@ const BRAWL_SEAL_LINES = {
     limit: 'Двадцать четыре размена. Бой снят с учёта.',
     timeout: 'Время вышло. Закрыт корпус, удара нет.',
     timeout2: 'Второй пропуск подряд. Оформляем отход.',
-    broken: 'Стойкость на нуле: следующий размен — без блока.',
     caught: 'Подрезан. Мешок остаётся в помещении.',
-    fury: 'Гоблин вошёл в азарт. Ножи злее.',
     windup: 'Замах занесён. Размах — следующим разменом.',
-    unsettled: 'Настрой сбит. Вносим в опись.',
-    stance: 'Мародёр в Стойке. Урон по нему — вполовину.',
-    flee: 'Мародёр пятится к выходу. С вашим мешком.'
+    flee: 'Мародёр пятится к выходу. С вашим мешком. Ноги — его слабое место.'
 };

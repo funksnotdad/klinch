@@ -279,94 +279,64 @@ const fight = [
   b('fResultB', 'fResultPanel', 'bottom-center', 120, 24, 220, 48, 'Следующий враг'),
 ];
 
-// The «Зоны» exchange (M19, BB-01 — a second fight to compare with M18): the enemy figure stands
-// in the centre between two columns of zones, top to bottom like a body — «Бить» on its left,
-// «Закрыть» on its right. Beside each zone — three cells of the last exchanges (−1 nearest):
-// gold — good for you, red — bad, dim — information. Behind each zone — your choice (gold /
-// steel) and, during the reveal, his (brass guard / red blow). Actions along the bottom, «Размен»
-// with the window's bar where M18 has «Конец хода».
+// The «Зоны» exchange (M19, BB-01 — a second fight to compare with M18; after PT-11 — the four
+// zones only): the enemy figure stands in the centre between two columns of zones, top to bottom
+// like a body — «Бить» on its left, «Закрыть» on its right. Behind each zone — your choice (gold /
+// steel) and, during the reveal, his (brass guard / red blow). The log of exchanges says in words
+// where each side struck and covered and what came of it. The window's bar shows only with the
+// timer on (BRAWL_WINDOW_SEC > 0).
 const STEEL = '#7d93a6', BRASS2 = '#c79a4a';
 const ZROWS = [['H', 'Голова'], ['A', 'Руки'], ['B', 'Корпус'], ['L', 'Ноги']];
 const ZY = (k) => -110 + k * 54;
 const zoneRow = (side, k) => {
-  const [Z, name] = ZROWS[k], atk = side === 'A', x = atk ? -250 : 250, keys = atk ? 'ASDF' : 'JKL;';
-  const cells = [1, 2, 3].flatMap(n => {
-    const cx = atk ? x - 75 - 14 - (n - 1) * 26 : x + 75 + 14 + (n - 1) * 26;
-    const id = 'b' + side + Z + n;
-    return [
-      t(id + 'n', '', 'middle-center', cx, ZY(k), '', 16, { color: '#8a7c6a', visible: 0 }),
-      t(id + 'g', '', 'middle-center', cx, ZY(k), '', 17, { color: GOLD, visible: 0 }),
-      t(id + 'r', '', 'middle-center', cx, ZY(k), '', 17, { color: '#e2483f', visible: 0 }),
-    ];
-  });
+  const [Z, name] = ZROWS[k], atk = side === 'A', x = atk ? -250 : 250;
   return [
     // His choice (revealed) is the outer frame, yours — the inner one: both show on one row.
-    p('b' + side + Z + 'Foe', 'bChoose', 'middle-center', x, ZY(k), 168, 52, { fill: atk ? BRASS2 : RED, border: '', radius: 8, alpha: 0.9, visible: 0 }),
-    p('b' + side + Z + 'Sel', 'bChoose', 'middle-center', x, ZY(k), 158, 48, { fill: atk ? GOLD : STEEL, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
-    b('b' + side + Z, 'bChoose', 'middle-center', x, ZY(k), 150, 42, name + ' · ' + keys[k], { fontSize: 14 }),
-    ...cells,
+    p('b' + side + Z + 'Foe', 'bChoose', 'middle-center', x, ZY(k), 178, 52, { fill: atk ? BRASS2 : RED, border: '', radius: 8, alpha: 0.9, visible: 0 }),
+    p('b' + side + Z + 'Sel', 'bChoose', 'middle-center', x, ZY(k), 168, 48, { fill: atk ? GOLD : STEEL, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+    b('b' + side + Z, 'bChoose', 'middle-center', x, ZY(k), 160, 42, name, { fontSize: 15 }),
   ];
 };
-const actBtn = (id, k, text) => [
-  p(id + 'Sel', 'bChoose', 'bottom-center', -70 + (k - 3.5) * 102, 12, 104, 70, { fill: GOLD, border: '#f0dcb4', radius: 8, alpha: 0.95, visible: 0 }),
-  b(id, 'bChoose', 'bottom-center', -70 + (k - 3.5) * 102, 16, 98, 62, text, { fontSize: 12 }),
-];
+const logLine = (k) => t('bLog' + k, 'bLogPanel', 'top-left', 12, 26 + (k - 1) * 24, '', 12, { color: k > 4 ? '#f0dcb4' : '#9a8c78' });
 const brawl = [
   p('bHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
-  // Enemy (top-left)
-  p('bEnemyPanel', '', 'top-left', 16, 16, 340, 126),
+  // Enemy (top-left): name, HP, how he attacks and how he defends
+  p('bEnemyPanel', '', 'top-left', 16, 16, 450, 128),
   t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Гоблин-налётчик', 18),
-  bar('bEnemyHp', 'bEnemyPanel', 12, 38, 200, HP),
-  t('bEnemyHpText', 'bEnemyPanel', 'top-left', 222, 35, 'HP 40 / 40', 13, { color: '#c9b89a' }),
-  bar('bEnemySt', 'bEnemyPanel', 12, 58, 200, POSTURE),
-  t('bEnemyStText', 'bEnemyPanel', 'top-left', 222, 55, 'Ст. 36 / 36', 12, { color: '#aab6c0' }),
-  t('bEnemyTraits', 'bEnemyPanel', 'top-left', 12, 78, 'два ножа · бьёт низом · вертлявый', 12, { color: '#bfae90' }),
-  t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 100, '', 13, { color: GOLD }),
+  bar('bEnemyHp', 'bEnemyPanel', 12, 38, 280, HP),
+  t('bEnemyHpText', 'bEnemyPanel', 'top-left', 302, 35, 'HP 40 / 40', 13, { color: '#c9b89a' }),
+  t('bEnemyAtk', 'bEnemyPanel', 'top-left', 12, 60, 'Бьёт: два ножа', 12, { color: '#e2b796' }),
+  t('bEnemyDef', 'bEnemyPanel', 'top-left', 12, 82, 'Защита: вертлявый', 12, { color: '#b9c4cc' }),
+  t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 104, '', 13, { color: GOLD }),
   t('bFoeHit', '', 'middle-center', 0, -96, '−12', 34, { color: '#f0dcb4', visible: 0 }),
-  // What his body shows now (top-center): the pose and its tell — the reading moment
-  p('bTellPanel', '', 'top-center', 0, 16, 460, 82, { border: '#8e3a24' }),
+  // What his body shows now (top-center, right of the enemy panel): the pose and its tell
+  p('bTellPanel', '', 'top-center', 60, 16, 380, 82, { border: '#8e3a24' }),
   t('bRound', 'bTellPanel', 'top-center', 0, 6, 'РАЗМЕН 1 · ЧТО ВИДНО', 11, { color: '#8a7c6a' }),
   t('bTell', 'bTellPanel', 'top-center', 0, 24, 'Пригнулся, ножи держит низко', 19, { color: '#f0dcb4' }),
   t('bTell2', 'bTellPanel', 'top-center', 0, 54, '', 13, { color: '#e2483f' }),
-  // Both orders open at once (the reveal)
-  p('bReveal', '', 'top-center', 0, 106, 600, 62, { border: GOLD, alpha: 0.94, visible: 0 }),
-  t('bRevealHero', 'bReveal', 'top-center', 0, 8, '', 15, { color: '#f0dcb4' }),
-  t('bRevealFoe', 'bReveal', 'top-center', 0, 34, '', 15, { color: '#e6d5b8' }),
-  // Log and the gym's keys (top-right)
-  p('bLogPanel', '', 'top-right', 16, 16, 360, 86, { alpha: 0.75 }),
-  t('bLog1', 'bLogPanel', 'top-left', 10, 8, '', 12, { color: '#bfae90' }),
-  t('bLog2', 'bLogPanel', 'top-left', 10, 34, '', 12, { color: '#bfae90' }),
-  t('bLog3', 'bLogPanel', 'top-left', 10, 60, '', 12, { color: '#e6d5b8' }),
-  t('bGymHint', '', 'bottom-left', 16, 258, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
-  // History headers: −1 is the last exchange
-  t('bAHist', '', 'middle-center', -250 - 75 - 14 - 26, ZY(0) - 36, '−3  −2  −1', 11, { color: '#8a7c6a' }),
-  t('bDHist', '', 'middle-center', 250 + 75 + 14 + 26, ZY(0) - 36, '−1  −2  −3', 11, { color: '#8a7c6a' }),
-  // The choice: one container — the zones, the actions, «Размен» (inert during the reveal)
+  // The log of exchanges (bottom-right): the last three, two lines each — you, then him
+  p('bLogPanel', '', 'bottom-right', 16, 16, 480, 178, { alpha: 0.88 }),
+  t('bLogTitle', 'bLogPanel', 'top-left', 12, 6, 'ЖУРНАЛ РАЗМЕНОВ · последний внизу', 11, { color: '#8a7c6a' }),
+  ...[1, 2, 3, 4, 5, 6].map(logLine),
+  // The choice: one container — the zones and «Размен» (inert during the reveal)
   p('bChoose', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
-  t('bAHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'БИТЬ ⚔ куда', 15, { color: '#f0dcb4' }),
-  t('bDHead', 'bChoose', 'middle-center', 250, ZY(0) - 40, 'ЗАКРЫТЬ ⛉ что', 15, { color: '#f0dcb4' }),
+  t('bAHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'БИТЬ — куда', 15, { color: '#f0dcb4' }),
+  t('bDHead', 'bChoose', 'middle-center', 250, ZY(0) - 40, 'ЗАКРЫТЬ — что', 15, { color: '#f0dcb4' }),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('A', k)),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('D', k)),
-  ...actBtn('bActStrike', 0, 'Удар · Z'), ...actBtn('bActHeavy', 1, 'Тяжёлый · X'), ...actBtn('bActUnsettle', 2, 'Сбить · C'),
-  ...actBtn('bActCover', 3, 'Прикрыться · V'), ...actBtn('bActRally', 4, 'Собраться · B'), ...actBtn('bActBreathe', 5, 'Дух · N'),
-  ...actBtn('bActBandage', 6, 'Бинт · M'), ...actBtn('bActAntidote', 7, 'Противояд. · ,'),
-  t('bOrder', 'bChoose', 'bottom-center', -70, 94, 'Удар в голову −12 · закрыт корпус', 16, { color: '#f0dcb4' }),
-  t('bHover', 'bChoose', 'bottom-center', -70, 120, '', 13, { color: '#bfae90' }),
-  b('bCommit', 'bChoose', 'bottom-right', 24, 16, 230, 72, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
-  Object.assign(bar('bTimer', 'bChoose', 0, 0, 230, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 1 }), { anchor: 'bottom-right', x: 24, y: 96, h: 10 }),
-  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 230, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-right', x: 24, y: 96, h: 10 }),
-  t('bTimerText', 'bChoose', 'bottom-right', 24, 112, '10 с', 17, { color: '#f0dcb4' }),
+  t('bOrder', 'bChoose', 'bottom-center', -70, 96, 'Бьёте в голову · закрываете корпус', 16, { color: '#f0dcb4' }),
+  t('bHover', 'bChoose', 'bottom-center', -70, 122, '', 13, { color: '#bfae90' }),
+  b('bCommit', 'bChoose', 'bottom-center', -70, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -70, y: 84, h: 6 }),
+  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -70, y: 84, h: 6 }),
   // Hero (bottom-left)
-  p('bHeroPanel', '', 'bottom-left', 16, 96, 250, 128),
+  p('bHeroPanel', '', 'bottom-left', 16, 16, 250, 70),
   t('bHeroTitle', 'bHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
-  bar('bHeroHp', 'bHeroPanel', 12, 36, 140, HP),
-  t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 33, 'HP 100 / 100', 12, { color: '#c9b89a' }),
-  bar('bHeroSt', 'bHeroPanel', 12, 56, 140, POSTURE),
-  t('bHeroStText', 'bHeroPanel', 'top-left', 160, 53, 'Ст. 50 / 50', 12, { color: '#aab6c0' }),
-  t('bHeroTac', 'bHeroPanel', 'top-left', 12, 74, 'A ○○○   Z ○○○', 16, { color: '#f0dcb4' }),
-  t('bHeroBag', 'bHeroPanel', 'top-left', 12, 102, 'Бинт ×2 · Противоядие ×1', 12, { color: '#d8c8a8' }),
-  t('bHeroHit', '', 'bottom-left', 280, 160, '−6', 30, { color: '#e2483f', visible: 0 }),
-  t('bSeal', '', 'bottom-left', 16, 234, '', 14, { color: '#c9a07a' }),
+  bar('bHeroHp', 'bHeroPanel', 12, 40, 140, HP),
+  t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 37, 'HP 100 / 100', 12, { color: '#c9b89a' }),
+  t('bHeroHit', '', 'bottom-left', 280, 40, '−7', 30, { color: '#e2483f', visible: 0 }),
+  t('bSeal', '', 'bottom-left', 16, 152, '', 14, { color: '#c9a07a' }),
+  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('bResultPanel', 'bResultDim', 'middle-center', 0, 0, 560, 262, { alpha: 1 }),
