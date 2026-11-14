@@ -1,7 +1,8 @@
 // Dungeon3D.js — the dungeon as a view: floor, ceiling and walls built from a level map
 // (Levels.js), warm point lights (candles), a cold fill and fog — art bible «Живописный
 // погреб»: a warm key per room, cold darkness around it, wet stone. The map is data: rules ask
-// isWall(), never the meshes (invariant 4). 1 px = 1 cm; a cell is DUNGEON_CELL px.
+// isWall(), never the meshes (invariant 4). 1 px = 1 cm; a cell is DUNGEON_CELL px or the level's
+// own (#59: the sortie walks 8 m halls); ',' — a narrow tunnel: DUNGEON_NARROW wide, a lower vault.
 // Cell (i, j) center in map px: ((i + 0.5)·cell, (j + 0.5)·cell) -> Babylon (x, h, y).
 
 class Dungeon3D {
@@ -9,6 +10,8 @@ class Dungeon3D {
     constructor(level) {
         const c = Dungeon3D.cfg();
         if (level.ceiling) c.ceiling = level.ceiling;     // a level may vault higher (PT-07)
+        if (level.cell) c.cell = level.cell;              // wide halls (#59)
+        if (level.torchRange) c.torchRange = level.torchRange;
         // A level may have its own stone and air (the town square of M07 is not the Vault).
         if (level.wallColor != null) c.wallColor = level.wallColor;
         if (level.floorColor != null) c.floorColor = level.floorColor;
@@ -54,7 +57,9 @@ class Dungeon3D {
             wallColor: typeof DUNGEON_WALL_COLOR !== U ? DUNGEON_WALL_COLOR : 0x5a544a,
             floorColor: typeof DUNGEON_FLOOR_COLOR !== U ? DUNGEON_FLOOR_COLOR : 0x47423b,
             ceilingColor: typeof DUNGEON_CEILING_COLOR !== U ? DUNGEON_CEILING_COLOR : 0x3a3631,
-            mortarColor: typeof DUNGEON_MORTAR_COLOR !== U ? DUNGEON_MORTAR_COLOR : 0x1d1916
+            mortarColor: typeof DUNGEON_MORTAR_COLOR !== U ? DUNGEON_MORTAR_COLOR : 0x1d1916,
+            narrow: typeof DUNGEON_NARROW !== U ? DUNGEON_NARROW : 400,
+            narrowCeiling: typeof DUNGEON_NARROW_CEILING !== U ? DUNGEON_NARROW_CEILING : 420
         };
     }
 
@@ -90,9 +95,12 @@ class Dungeon3D {
     // touches the floor, merged into one mesh (one draw call).
     buildGeometry() {
         const c = this.c, s = this.scene, W = this.w * c.cell, H = this.h * c.cell;
+        // The stone keeps its size whatever the box: walls carry UVs by their size (boxUV), the
+        // floor and the vault — one tile per 4 m.
+        const k = c.cell / 400;
         const wallMat = this.stoneMaterial('dungeon-wall', 'blocks', c.wallColor, 512, 448, 1, 1, 11);
-        const floorMat = this.stoneMaterial('dungeon-floor', 'flags', c.floorColor, 512, 512, this.w, this.h, 23);
-        const ceilMat = this.stoneMaterial('dungeon-ceiling', 'blocks', c.ceilingColor, 512, 512, this.w, this.h, 37);
+        const floorMat = this.stoneMaterial('dungeon-floor', 'flags', c.floorColor, 512, 512, this.w * k, this.h * k, 23);
+        const ceilMat = this.stoneMaterial('dungeon-ceiling', 'blocks', c.ceilingColor, 512, 512, this.w * k, this.h * k, 37);
 
         const floor = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
         floor.position.set(W / 2, 0, H / 2);
@@ -106,12 +114,13 @@ class Dungeon3D {
         for (let j = 0; j < this.h; j++) {
             for (let i = 0; i < this.w; i++) {
                 if (!this.isWall(i, j) || !this.touchesFloor(i, j)) continue;
-                const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: c.cell, height: c.ceiling, depth: c.cell }, s);
+                const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: c.cell, height: c.ceiling, depth: c.cell, faceUV: Dungeon3D.boxUV(c.cell, c.ceiling, c.cell), wrap: true }, s);
                 const p = this.cellCenter(i, j);
                 b.position.set(p.x, c.ceiling / 2, p.y);
                 boxes.push(b);
             }
         }
+        for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) if (this.isNarrow(i, j)) boxes.push(...this.narrowBoxes(i, j));
         const walls = boxes.length ? BABYLON.Mesh.MergeMeshes(boxes, true, true) : null;
         if (walls) {
             walls.name = 'dungeon-walls';
@@ -127,6 +136,39 @@ class Dungeon3D {
             m.receiveShadows = false;
             this.stoneFinish(/** @type {BABYLON.StandardMaterial} */ (m.material));
         }
+    }
+
+    isNarrow(i, j) {
+        return j >= 0 && j < this.h && i >= 0 && i < this.w && this.rows[j][i] === ',';
+    }
+
+    // A narrow tunnel inside its cell: pillars in the four corners (the way out of it stays in the
+    // middle), the walls pulled in where the cell meets rock, a lower vault over all of it.
+    narrowBoxes(i, j) {
+        const c = this.c, s = this.scene, p = this.cellCenter(i, j), half = c.cell / 2;
+        const inset = Math.max(0, (c.cell - c.narrow) / 2), list = [];
+        if (inset <= 0) return list;
+        const box = (w, d, x, y, h, y0) => {
+            const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: w, height: h, depth: d, faceUV: Dungeon3D.boxUV(w, h, d), wrap: true }, s);
+            b.position.set(x, y0 + h / 2, y);
+            list.push(b);
+        };
+        const off = half - inset / 2;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(inset, inset, p.x + sx * off, p.y + sy * off, c.ceiling, 0);
+        [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy]) => {
+            if (!this.isWall(i + dx, j + dy)) return;
+            if (dx) box(inset, c.cell, p.x + dx * off, p.y, c.ceiling, 0);
+            else box(c.cell, inset, p.x, p.y + dy * off, c.ceiling, 0);
+        });
+        if (c.ceiling > c.narrowCeiling) box(c.cell, c.cell, p.x, p.y, c.ceiling - c.narrowCeiling, c.narrowCeiling);
+        return list;
+    }
+
+    // Face UVs of a stone box by its size: one texture tile per 4 m × 4.5 m on every face, so a
+    // short piece of wall by a doorway has the same blocks as a whole wall (the texture wraps).
+    static boxUV(w, h, d) {
+        const V = (u, v) => new BABYLON.Vector4(0, 0, u / 400, v / 450);
+        return [V(w, h), V(w, h), V(d, h), V(d, h), V(w, d), V(w, d)];
     }
 
     touchesFloor(i, j) {

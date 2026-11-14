@@ -17,7 +17,9 @@
 const SORTIE_SOURCES = {
     cache_e: { room: 'E', coins: 20, name: 'Тайник' },
     cache_g: { room: 'G', coins: 40, name: 'Запас налётчика' },
-    contract_f: { room: 'F', coins: 0, item: 'contract', name: 'Пакет железа (контракт)' }
+    contract_f: { room: 'F', coins: 0, item: 'contract', name: 'Пакет железа (контракт)' },
+    chest_a: { room: '', coins: 8, name: 'Сундук' },          // #59: chests in the wide corridors
+    chest_b: { room: '', coins: 12, name: 'Сундук' }
 };
 
 /** Radim's gift for the lit forge (#56): the first sword, into the right hand (ItemsData.js id). */

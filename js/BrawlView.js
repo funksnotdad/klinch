@@ -90,7 +90,8 @@ class BrawlView {
             advance: typeof FIGHT_CAMERA_ADVANCE !== U ? FIGHT_CAMERA_ADVANCE : 40,
             drop: typeof FIGHT_EYE_DROP !== U ? FIGHT_EYE_DROP : 25,
             dist: typeof BRAWL_DIST_PX !== U ? BRAWL_DIST_PX : 175,
-            pitch: typeof BRAWL_PITCH_DEG !== U ? BRAWL_PITCH_DEG : 16
+            pitch: typeof BRAWL_PITCH_DEG !== U ? BRAWL_PITCH_DEG : 16,
+            fov: typeof BRAWL_FOV_DEG !== U ? BRAWL_FOV_DEG : 60
         };
     }
 
@@ -121,7 +122,7 @@ class BrawlView {
 
     eye() {
         const c = BrawlView.cfg();
-        this.hero.setAdvance(c.advance + this.lunge, c.pitch, c.drop);
+        this.hero.setAdvance(c.advance + this.lunge, c.pitch, c.drop, c.fov);
     }
 
     // The world position of a zone mark as the figure stands now, `toward` px closer to the eye.

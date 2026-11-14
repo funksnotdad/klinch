@@ -95,8 +95,8 @@ class InkMap {
             const e = this.place(w.roomAt[j][i] ? 'mapRoom' : 'mapCorr', id, i, j, 0, 0);
             if (e) e.onClick(() => this.onPick(i, j));
         }
-        // Seen arches: a door mark on the wall line (brass — shut, outlined — open or no door), and
-        // the omen of the far room on the corridor side while that room is not entered yet.
+        // Seen arches: a door mark on the wall line (brass — shut, outlined — open or no door). #59: no
+        // omens of rooms not entered — a room is a surprise.
         for (const a of w.arches) {
             if (!s.seen[a.id]) continue;
             const open = !a.door || !!s.open[a.id];
@@ -112,35 +112,24 @@ class InkMap {
             UI.remove(id);
             this.place(tpl, id, a.i, a.j, u, v, { w: dw, h: dh });
             this.made[id + '_' + (open ? 'o' : 's')] = true;
-            const oid = 'mapO_' + a.id.replace(/[^A-Za-z0-9]/g, '_');
-            if (s.entered[a.far]) { UI.remove(oid); continue; }
-            if (!this.made[oid]) {
-                const glyphs = Explore.omenFace(w, a, true).map(k => EXPLORE_OMENS[k].glyph).join('');
-                const e = this.place('mapOmen', oid, a.ci, a.cj, 4, 2);
-                if (e) e.setText(glyphs);
-            }
         }
-        // Seams of the pair (M04): the emblem where seen, a brass bar when sealed, hatching on a
-        // changed seam until the hero looks at it again («не проверен», GDD §8.2).
+        // Seams (M04, #59): no sign — a stone bar where the hero last saw the passage blocked; the map
+        // knows only what he saw, a change elsewhere is found by walking into it.
         for (const g of w.gates) {
             for (const id of ['mapS_' + g.id, 'mapSB_' + g.id, 'mapH_' + g.id]) UI.remove(id);
-            if (!s.gateSeen[g.id] && !s.hatch[g.id]) continue;
+            if (s.gateSaw[g.id] !== false) continue;
             const di = g.ni - g.i, dj = g.nj - g.j, vertical = di !== 0;
             const t = UI.def('mapDoor');
-            if (!s.gates[g.id] && t) {
-                const dw = vertical ? t.h + 2 : t.w + 6, dh = vertical ? t.w + 6 : t.h + 2;
-                this.place('mapDoor', 'mapSB_' + g.id, g.i, g.j, (cell - dw) / 2 + di * cell / 2, (cell - dh) / 2 + dj * cell / 2, { w: dw, h: dh });
-            }
-            this.place('mapSeam', 'mapS_' + g.id, g.i, g.j, di * cell / 2 + 5, dj * cell / 2 + 2);
-            if (s.hatch[g.id]) this.place('mapHatch', 'mapH_' + g.id, g.ni, g.nj, 4, 0);
+            if (!t) continue;
+            const dw = vertical ? t.h + 2 : t.w + 6, dh = vertical ? t.w + 6 : t.h + 2;
+            this.place('mapDoor', 'mapSB_' + g.id, g.i, g.j, (cell - dw) / 2 + di * cell / 2, (cell - dh) / 2 + dj * cell / 2, { w: dw, h: dh });
         }
-        // Rooms entered: their omens at the room's corner, the far-room hints of their arches drop.
+        // Rooms entered: their omens at the room's corner (the hero's own note — he has been there).
         for (const id of Object.keys(s.entered)) {
             const r = w.rooms[id], lid = 'mapL_' + id;
             if (!r || this.made[lid]) continue;
             const e = this.place('mapOmen', lid, r.i, r.j, 4, 2);
             if (e) e.setText(Explore.omensOf(w, id).map(k => EXPLORE_OMENS[k].glyph).join(''));
-            for (const a of w.arches) if (a.far === id) UI.remove('mapO_' + a.id.replace(/[^A-Za-z0-9]/g, '_'));
         }
         // Marks: known places not yet walked to (the Marauder with your bag — GDD §9.3).
         this.marks.forEach((m, k) => {

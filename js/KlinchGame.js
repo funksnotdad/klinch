@@ -62,14 +62,14 @@ class KlinchGame {
     // The ink map of this Moon outlives a live exit (GDD §8.2); beaten enemies and taken loot too.
     restoreMap(s) {
         const p = this.profile, m = p.map;
-        if (m) for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen']) Object.assign(s[k], m[k]);
+        if (m) for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw']) Object.assign(s[k], m[k] || {});
         Object.assign(s.defeated, p.defeated);
         s.rested = p.restMoon === p.moon;
     }
 
     saveMap(s) {
         const m = {};
-        for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen']) m[k] = Object.assign({}, s[k]);
+        for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw']) m[k] = Object.assign({}, s[k]);
         this.profile.map = m;
     }
 

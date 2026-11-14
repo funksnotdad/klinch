@@ -106,7 +106,7 @@ const DUNGEON_TORCH_INTENSITY = 1.8;    // candle strength
 const DUNGEON_TORCH_RANGE = 900;        // px: candle light reach
 const DUNGEON_TORCH_FLICKER = 0.08;     // 0..1: candle flicker depth (0 — steady)
 const DUNGEON_SEAL_LIGHT_INTENSITY = 0.8; // the Seal's weak glow around the hero: enough to read a pose and walk back (GDD §8.3)
-const DUNGEON_SEAL_LIGHT_RANGE = 650;   // px: the Seal's glow reach
+const DUNGEON_SEAL_LIGHT_RANGE = 950;   // px: the Seal's glow reach (#59: wide halls — a chest by the wall a cell ahead is seen)
 const DUNGEON_STONE_SPECULAR = 0.18;    // wet stone highlight 0..1
 const DUNGEON_STONE_SPEC_POWER = 18;    // wet stone highlight size (larger — smaller)
 const DUNGEON_WALL_COLOR = 0x5a544a;    // wall stone in light
@@ -114,7 +114,8 @@ const DUNGEON_FLOOR_COLOR = 0x47423b;   // floor slabs
 const DUNGEON_CEILING_COLOR = 0x3a3631; // vault stone
 const DUNGEON_MORTAR_COLOR = 0x1d1916;  // mortar between stones
 const FP_EYE_HEIGHT = 165;              // px: hero's eye height (GDD §8.1)
-const FP_STEP_SEC = 0.35;               // s: one cell step (animation only, rules do not wait for it)
+const FP_STEP_SEC = 0.35;               // s: one 4 m cell step (animation only, rules do not wait for it); a bigger cell takes ×√(cell/4 m)
+const FP_FOV_DEG = 72;                  // vertical field of view walking the Vault (#59: wider — a room's interior is in view); a fight narrows it
 const FP_TURN_SEC = 0.25;               // s: a 90° turn
 const FP_BOB = 3;                       // px: head bob during a step (0 — none)
 
@@ -152,6 +153,9 @@ const TALK_TYPE_CPS = 55;               // letters per second: a talk's line typ
 const TALK_WRAP = 80;                   // letters per line in the talk box
 const EXPLORE_GNET_MAX = 6;             // Гнёт 0…max (GDD §8.4); at max — no Привал
 const EXPLORE_AUTOPATH_PAUSE = 0.05;     // s between autopath moves (M03): each step stays readable
+const DUNGEON_NARROW = 400;             // px: a narrow tunnel's width (map ','), the old 4 m corridor (#59)
+const DUNGEON_NARROW_CEILING = 420;     // px: a narrow tunnel's vault, lower than the halls
+const DUNGEON_SEAM_SAND = 10;           // sand grains per second that always trickle from a seam arch (#59: no sign, only sand)
 const DUNGEON_CLUSTER_FROM = 4;         // from this many candles a level puts them into one clustered light (one light slot)
 const DUEL_RESPONSE_SEC = 3;            // s: picking a response cuts the turn timer to this, never extends it (PT-05; 0 — off)
 const DUEL_POTIONS = 2;                // healing potions per duel (a gauntlet: per the whole series), M02
@@ -230,6 +234,7 @@ const BRAWL_MARAUDER_READ_PCT = 85;     // %: covers your last blow's zone, stri
 const BRAWL_MARAUDER_FLEE_PCT = 30;     // % of his HP: he backs away, gone in 1–2 exchanges unless a blow to the legs lands
 const BRAWL_DIST_PX = 235;              // px from the eye to the enemy
 const BRAWL_PITCH_DEG = 19;             // °: the eye looks down at the enemy
+const BRAWL_FOV_DEG = 60;               // vertical field of view in a fight (the walk's is FP_FOV_DEG)
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---

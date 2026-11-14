@@ -2,7 +2,9 @@
 // with gym keys; the sortie (SortieScene, M05) extends it: opts.gym false, opts.restore fills the
 // state from the Moon's memory, `locked` stops input while a duel or a report holds the screen. Rules — Explore.js (the state decides at once, FirstPerson only animates, GDD §8.1);
 // view — Dungeon3D + Arch3D (arches, doors, omens, props); HUD — UILayout.js exploreHud + InkMap.
-// Forward is a click on the lit floor of the cell ahead (or on the door there — it opens); the
+// #59: no omens on screen — a room is a surprise; loot stands in the halls: a click on a chest in
+// reach takes it (takeLoot — the sortie pays, the gym only opens it); a seam is found closed by
+// walking into it. Forward is a click on the lit floor of the cell ahead (or on the door there — it opens); the
 // arrows and «Назад» are always on screen; «Карта» opens the parchment, a click on an inked cell
 // draws a route, «Идти» walks it step by step, «Стоп» halts. A room with a living enemy stops the
 // hero; the duel joins the sortie in M05 — here «Победить (гим)» skips it.
@@ -40,7 +42,8 @@ class ExploreScene {
         /** @type {number[][] | null} */
         this.route = null;
         this.pause = 0;
-        this.hover = '';                // 'floor' | 'door' | ''
+        this.hover = '';                // 'floor' | 'door' | 'loot' | ''
+        this.hoverLoot = '';            // the loot source under the cursor
         this.encounter = '';            // the room whose enemy stopped the hero
         this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0, rests: 0, shifts: 0 };
         /** @type {HTMLDivElement | null} */
@@ -52,7 +55,7 @@ class ExploreScene {
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
-        this.seal('Вход открыт. Знамения над арками говорят, что за ними.');
+        this.seal('Вход открыт. Что за арками — увидите сами.');
         this.refresh();
     }
 
@@ -127,7 +130,7 @@ class ExploreScene {
                 this.queue = [];
                 this.arches.setDust(0.3);
                 this.rumble(0.6);
-                this.seal('Камень стонет. Шевеление скоро — знак пары на обоих швах.');
+                this.seal('Камень стонет. Где-то в Хранилище сыплется песок.');
             }
             if (e.type === 'shiftTick') this.arches.setDust(1 - (e.left - 1) / Math.max(1, sh.countdown));
             if (e.type === 'shiftHeld') this.seal('Шов ждёт: вы стоите в проходе, который закроется.');
@@ -140,24 +143,14 @@ class ExploreScene {
                 this.hero.shake(7, 0.35);
                 this.stats.shifts++;
                 this.shiftShownT = 4;
-                this.seal('Шевеление: ' + this.pairLine(e.closed, e.opened, true) + '.');
+                this.seal('Шевеление: где-то сдвинулся камень.');
                 // GDD §8.4 invariant: every floor cell still leads to the entrance.
                 let floor = 0;
-                for (const row of this.level.map) for (const ch of row) if (ch === '.') floor++;
+                for (const row of this.level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;
                 const reach = Object.keys(Explore.reachable(w, this.s.gates)).length;
                 if (reach !== floor) console.error('Explore: после Шевеления ко входу ведут ' + reach + ' из ' + floor + ' клеток');
             }
         }
-    }
-
-    // «∞ Гнилец ↔ Кострище закроется · ∞ Тайник ↔ Склад откроется»
-    pairLine(closed, opened, done) {
-        const name = (id) => {
-            const g = this.world.gates.find(x => x.id === id);
-            return g ? g.rooms.map(r => (this.world.rooms[r] || {}).short || r).join(' ↔ ') : id;
-        };
-        return closed.map(id => '∞ ' + name(id) + (done ? ' закрылся' : ' закроется'))
-            .concat(opened.map(id => '∞ ' + name(id) + (done ? ' открылся' : ' откроется'))).join(' · ');
     }
 
     rumble(volume) {
@@ -257,10 +250,28 @@ class ExploreScene {
         this.refresh();
     }
 
-    // --- Pointer: the lit floor ahead and the door ----------------------------------------
+    // --- Loot (#59): a click on it, in reach ------------------------------------------------
+
+    lootClick(id) {
+        if (!this.canAct()) return;
+        const l = this.world.loot.find(x => x.source === id);
+        const can = Explore.lootReach(this.world, this.s, l);
+        if (!can.ok) { this.seal('Не взять: ' + can.reason + '.'); return; }
+        this.takeLoot(l);
+    }
+
+    // The gym only opens it; the sortie pays (SortieScene).
+    takeLoot(l) {
+        this.arches.takeLoot(l.source);
+        try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
+        this.seal('Гим: открыто.');
+        this.refresh();
+    }
+
+    // --- Pointer: the lit floor ahead, the door, the loot -----------------------------------
 
     makeMarker() {
-        const ring = BABYLON.MeshBuilder.CreateTorus('step-marker', { diameter: 210, thickness: 5, tessellation: 40 }, this.dungeon.scene);
+        const ring = BABYLON.MeshBuilder.CreateTorus('step-marker', { diameter: 210 * this.dungeon.c.cell / 400, thickness: 5, tessellation: 40 }, this.dungeon.scene);
         const m = new BABYLON.StandardMaterial('step-marker', this.dungeon.scene);
         m.disableLighting = true;
         m.emissiveColor = World3D.hexColor3(0xe0a35a);
@@ -280,14 +291,17 @@ class ExploreScene {
         canvas.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 || this.dead || this.locked) return;
             this.hoverAt(e.offsetX, e.offsetY);
-            if (this.hover === 'floor' || this.hover === 'door') this.forward();
+            if (this.hover === 'loot') this.lootClick(this.hoverLoot);
+            else if (this.hover === 'floor' || this.hover === 'door') this.forward();
         });
     }
 
-    // What is under the cursor: the door ahead, or the floor of the cell ahead if it can be entered.
+    // What is under the cursor: loot, the door ahead, or the floor of the cell ahead if it can be entered.
     hoverAt(px, py) {
         if (!this.canAct() || this.queue.length) { this.setHover(''); return; }
         const s = this.s, [dx, dy] = Explore.DIRS[s.facing], ai = s.i + dx, aj = s.j + dy;
+        const loot = this.arches.pickLoot(px, py);
+        if (loot) { this.hoverLoot = loot; this.setHover('loot'); return; }
         const door = Explore.doorAhead(this.world, s);
         if (door && this.arches.pickDoor(px, py) === door.id) { this.setHover('door'); return; }
         const r = this.dungeon.scene.pick(px, py, (m) => m === this.dungeon.floor);
@@ -302,6 +316,9 @@ class ExploreScene {
     setHover(kind) {
         this.hover = kind;
         if (this.canvas) this.canvas.style.cursor = kind ? 'pointer' : '';
+        // The loot glows when a click would take it.
+        const l = kind === 'loot' ? this.world.loot.find(x => x.source === this.hoverLoot) : null;
+        this.arches.glowLoot(l && Explore.lootReach(this.world, this.s, l).ok ? l.source : '');
         this.placeMarker();
     }
 
@@ -343,15 +360,12 @@ class ExploreScene {
         const s = this.s, w = this.world;
         const room = w.rooms[s.room];
         this.text('roomName', room ? room.name : 'Коридор');
-        // What lies right ahead through an arch, or what this room is.
+        // #59: no omens — what lies ahead is seen, not read.
         const [dx, dy] = Explore.DIRS[s.facing];
-        const a = Explore.arch(w, s.i, s.j, s.i + dx, s.j + dy);
-        const ahead = a ? Explore.omenFace(w, a, a.room === s.room) : null;
-        this.text('roomOmens', ahead ? 'Впереди: ' + this.omenLine(ahead) : room ? this.omenLine(Explore.omensOf(w, s.room)) : '');
+        this.text('roomOmens', '');
         const door = Explore.doorAhead(w, s);
         const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
-        this.text('doorHint', g && !s.gates[g.id] ? 'Проход замурован: шов пары ∞ — откроется при Шевелении'
-            : door ? 'Дверь: ' + this.omenLine(Explore.omenFace(w, door, false)) + ' — клик по двери, чтобы открыть' : '');
+        this.text('doorHint', g && !s.gates[g.id] ? 'Проход завален камнем' : door ? 'Дверь — клик, чтобы открыть' : '');
         // Гнёт and the Шевеление warning.
         const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
         this.text('gnetTitle', 'Гнёт ' + s.gnet + ' / ' + max);
@@ -359,15 +373,14 @@ class ExploreScene {
         if (bar) bar.setValue(s.gnet / max);
         const sh = w.shift;
         if (sh && s.shift.phase === 'warn') {
-            const closing = sh.pair.filter(id => s.gates[id]), opening = sh.pair.filter(id => !s.gates[id]);
             this.text('shiftTitle', s.shift.left > 0 ? 'Шевеление через ' + s.shift.left + ' ' + (s.shift.left === 1 ? 'действие' : 'действия') : 'Шевеление ждёт: отойдите от шва');
-            this.text('shiftText', this.pairLine(closing, opening, false));
+            this.text('shiftText', 'Где-то сдвинется камень: один проход закроется, другой откроется');
             this.text('shiftExit', 'Выход: ' + Explore.exitDirection(w, s) + ' · считаются шаги, двери и Привал');
             this.show('shiftPanel', true);
         } else if (sh && s.shift.phase === 'done' && this.shiftShownT > 0) {
             this.text('shiftTitle', 'Шевеление прошло');
-            this.text('shiftText', this.pairLine(sh.pair.filter(id => !s.gates[id]), sh.pair.filter(id => s.gates[id]), true));
-            this.text('shiftExit', 'Выход: ' + Explore.exitDirection(w, s) + ' · изменённое на карте — «не проверен»');
+            this.text('shiftText', 'Где-то сдвинулся камень');
+            this.text('shiftExit', 'Выход: ' + Explore.exitDirection(w, s));
             this.show('shiftPanel', true);
         } else this.show('shiftPanel', false);
         const restRoom = room && room.kind === 'rest';

@@ -37,6 +37,10 @@ class FirstPerson {
         this.shakeT = 0;
         const c = FirstPerson.cfg();
         this.c = c;
+        // A step over a bigger cell takes a little longer (#59: 8 m halls), not twice as long.
+        this.stepSec = c.stepSec * Math.sqrt(dungeon.c.cell / 400);
+        this.fov = c.fov;
+        this.fovTarget = c.fov;
         this.camera.fov = c.fov * Math.PI / 180;
         this.camera.minZ = 5;
         this.camera.maxZ = 6000;
@@ -58,7 +62,7 @@ class FirstPerson {
             stepSec: typeof FP_STEP_SEC !== U ? FP_STEP_SEC : 0.35,
             turnSec: typeof FP_TURN_SEC !== U ? FP_TURN_SEC : 0.25,
             bob: typeof FP_BOB !== U ? FP_BOB : 3,
-            fov: typeof CAMERA_FOV_DEG !== U ? CAMERA_FOV_DEG : 60,
+            fov: typeof FP_FOV_DEG !== U ? FP_FOV_DEG : typeof CAMERA_FOV_DEG !== U ? CAMERA_FOV_DEG : 60,
             sealIntensity: typeof DUNGEON_SEAL_LIGHT_INTENSITY !== U ? DUNGEON_SEAL_LIGHT_INTENSITY : 0.35,
             sealRange: typeof DUNGEON_SEAL_LIGHT_RANGE !== U ? DUNGEON_SEAL_LIGHT_RANGE : 450
         };
@@ -107,18 +111,20 @@ class FirstPerson {
             this.j += dy;
             this.stats.steps++;
             const p = this.dungeon.cellCenter(this.i, this.j);
-            this.move = { kind: 'step', t: 0, dur: this.c.stepSec, x0: this.x, y0: this.y, x1: p.x, y1: p.y,
+            this.move = { kind: 'step', t: 0, dur: this.stepSec, x0: this.x, y0: this.y, x1: p.x, y1: p.y,
                 yaw0: this.yaw, yaw1: this.yaw };
         }
         this.publish();
     }
 
     // Lean the eye toward the facing: the duel camera (GDD §8.1 + art bible: enemy ~2 m away);
-    // dropPx — the eye sinks that much (the fight stance, M18).
-    setAdvance(px, pitchDeg, dropPx) {
+    // dropPx — the eye sinks that much (the fight stance, M18); fovDeg — the fight's narrower view
+    // (none — back to the walk's).
+    setAdvance(px, pitchDeg, dropPx, fovDeg) {
         this.advanceTarget = px;
         this.pitchTarget = (pitchDeg || 0) * Math.PI / 180;
         this.dropTarget = dropPx || 0;
+        this.fovTarget = fovDeg || this.c.fov;
     }
 
     // A camera reaction to a hit: amplitude in px, decays to zero over `sec`.
@@ -132,6 +138,8 @@ class FirstPerson {
         this.advance += (this.advanceTarget - this.advance) * (1 - Math.exp(-dt * 8));
         this.pitch += (this.pitchTarget - this.pitch) * (1 - Math.exp(-dt * 8));
         this.drop += (this.dropTarget - this.drop) * (1 - Math.exp(-dt * 8));
+        this.fov += (this.fovTarget - this.fov) * (1 - Math.exp(-dt * 8));
+        this.camera.fov = this.fov * Math.PI / 180;
         if (this.shakeAmp > 0) {
             this.shakeT += dt;
             if (this.shakeT >= this.shakeDur) this.shakeAmp = 0;

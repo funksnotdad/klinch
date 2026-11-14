@@ -3,14 +3,17 @@
 // where a room cell meets a corridor cell, a DOOR on the arches the level lists (room.doors — the
 // rooms behind them; PT-07: not every passage) and OMENS: an arch has two faces — from the corridor it names THIS room,
 // from inside the room it names the room at the other end of the corridor (GDD: "the nearest room
-// behind it, not the whole branch"). All omens of P0 are true.
+// behind it, not the whole branch"). All omens of P0 are true. #59: omens stay data, nothing shows
+// them before the hero walks in — a room is a surprise. LOOT stands in cells (level.loot): taken by a
+// click from its room, or from its cell or a neighbour in a corridor, never past a living enemy.
 // The state is plain data (saves, M08): hero cell and facing, inked cells, open doors, seen
 // arches, rooms entered, defeated enemies. Commands return events for the view.
 // M04 (GDD §8.4): Гнёт 0…6 grows from decisions — +1 at the first start of each fight, +1 for
 // the one Привал; at the first 3 a warning names the PAIR of seams (gates on arches, level.gates)
 // and counts 3 world actions (step, door, Привал — not turns, reading or duel turns); then the
 // pair switches atomically, after the action and before its fight; never while the hero stands
-// at a seam that closes. Changed seams are hatched «не проверен» until seen. Гнёт 6 — no Привал.
+// at a seam that closes. #59: the hero knows a seam as he last saw it (gateSaw) — the map and the
+// autopath trust that; a closed one is found by walking into it. Гнёт 6 — no Привал.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -51,7 +54,9 @@ const Explore = {
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
         const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
-            exit: (level.rooms || []).find(r => r.kind === 'exit') || null };
+            exit: (level.rooms || []).find(r => r.kind === 'exit') || null,
+            /** @type {Record<string, any>[]} loot in cells, with the room it stands in ('' — a corridor) */
+            loot: (level.loot || []).map(l => Object.assign({ room: roomAt[l.j] ? roomAt[l.j][l.i] || '' : '' }, l)) };
         for (const r of level.rooms || []) {
             for (let j = r.j; j < r.j + r.h; j++) {
                 for (let i = r.i; i < r.i + r.w; i++) {
@@ -75,7 +80,17 @@ const Explore = {
     },
 
     isFloor(world, i, j) {
-        return j >= 0 && j < world.h && i >= 0 && i < world.w && world.rows[j][i] === '.';
+        const ch = j >= 0 && j < world.h && i >= 0 && i < world.w ? world.rows[j][i] : '#';
+        return ch === '.' || ch === ',';
+    },
+
+    // Can the hero take this loot from where he stands? A room's — from anywhere in that room, a
+    // corridor's — from its cell or a neighbour; never while the room's enemy lives.
+    lootReach(world, s, l) {
+        if (!l) return { ok: false, reason: 'нечего брать' };
+        if (this.hostile(world, s, l.room)) return { ok: false, reason: 'сначала враг' };
+        const near = l.room ? s.room === l.room : Math.max(Math.abs(s.i - l.i), Math.abs(s.j - l.j)) <= 1;
+        return near ? { ok: true, reason: '' } : { ok: false, reason: 'далеко — подойдите' };
     },
 
     // The room at the other end of the arch's corridor: walk the corridor cells from the arch.
@@ -139,6 +154,8 @@ const Explore = {
             hatch: {},
             /** @type {Record<string, boolean>} */
             gateSeen: {},
+            /** @type {Record<string, boolean>} seam id → open, as the hero last saw it */
+            gateSaw: {},
             shift: { phase: 'idle', left: 0 }    // idle → warn → done
         };
         for (const g of world.gates) s.gates[g.id] = !!g.open;
@@ -170,7 +187,7 @@ const Explore = {
         s.room = room;
         // A seam next to the hero is seen: on the map, and a changed one is checked now.
         for (const g of world.gates) {
-            if ((g.i === s.i && g.j === s.j) || (g.ni === s.i && g.nj === s.j)) { s.gateSeen[g.id] = true; delete s.hatch[g.id]; }
+            if ((g.i === s.i && g.j === s.j) || (g.ni === s.i && g.nj === s.j)) { s.gateSeen[g.id] = true; s.gateSaw[g.id] = !!s.gates[g.id]; delete s.hatch[g.id]; }
         }
         return ev;
     },
@@ -357,9 +374,9 @@ const Explore = {
         return !!(roomId && world.enemies[roomId] && !s.defeated[roomId]);
     },
 
-    // Autopath: the shortest way over INKED cells only, through open doors, never into a room with a
-    // living enemy (the room the hero stands in is fine — he may leave it). [] — already there;
-    // null — no known way.
+    // Autopath: the shortest way over INKED cells only, through open doors and seams open when last
+    // seen, never into a room with a living enemy (the room the hero stands in is fine — he may
+    // leave it). [] — already there; null — no known way.
     route(world, s, ti, tj) {
         if (!s.inked[this.key(ti, tj)]) return null;
         const start = this.key(s.i, s.j), goal = this.key(ti, tj);
@@ -375,7 +392,7 @@ const Explore = {
                 const a = this.arch(world, i, j, ni, nj);
                 if (a && a.door && !s.open[a.id]) continue;
                 const g = this.gate(world, i, j, ni, nj);
-                if (g && !s.gates[g.id]) continue;
+                if (g && !(g.id in s.gateSaw ? s.gateSaw[g.id] : s.gates[g.id])) continue;
                 const room = world.roomAt[nj][ni];
                 if (room !== s.room && this.hostile(world, s, room)) continue;
                 from[k] = this.key(i, j);

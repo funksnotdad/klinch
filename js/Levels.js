@@ -1,6 +1,6 @@
 // Levels.js — level records: the map, the hero's start, warm lights, stand-ins. Data, not code:
 // Dungeon3D builds the view from a record and the rules read the same record (invariant 4).
-// Map: '#' — rock, '.' — floor. Cell (i, j): column i, row j; row 0 is the north edge.
+// Map: '#' — rock, '.' — floor, ',' — floor of a narrow tunnel (4 m wide, a lower vault, #59). Cell (i, j): column i, row j; row 0 is the north edge.
 // Facing: 0 — north, 1 — east, 2 — south, 3 — west. Light dx/dy — px from the cell center,
 // h — px above the floor.
 
@@ -52,25 +52,31 @@ const LEVEL_DUEL = {
     ]
 };
 
-// M03 gym (?scene=explore): layout A of the P0 sortie (Материалы/04) — 8 rooms on a 4 m grid,
-// joined by short corridors: A–B, B–C, C–D, D–F, F–H, B–E, E–G, G–H. Rock is left free between
+// M03 gym (?scene=explore): layout A of the P0 sortie (Материалы/04) — 8 rooms on an 8 m grid
+// (#59: the corridors are halls as wide as the old rooms, the hero walks their middle; ',' — a
+// narrow 4 m tunnel, not often), joined by short corridors: A–B, B–C, C–D, D–F, F–H, B–E, E–G, G–H. Rock is left free between
 // E and F: the M04 pair (a corridor sealed at E's seam). Rooms are rects of cells; the rules (Explore.js) derive the arches
-// and omens from them. kind: exit | fork | fight | rest | stash | stairs; extra — a second omen;
+// and omens from them (#59: omens stay data — no plaques, a room is a surprise). kind: exit | fork |
+// fight | rest | stash | stairs; extra — a second omen;
 // doors — the rooms behind this room's arches that get a door (PT-07: not every passage). One
-// warm candle per room, the corridors are dark (art bible). Vaults 4.5 m (PT-07: not cramped).
+// warm candle per room, the corridors are dark (art bible). Vaults 6 m.
 /** @type {LevelDef} */
 const LEVEL_EXPLORE = {
     name: 'explore',
-    ceiling: 450,
+    cell: 800,
+    ceiling: 600,
+    fogDensity: 0.00035,
+    torchRange: 1800,
+    fillIntensity: 0.26,
     map: [
         '####################',
         '####################',
         '##..#####...#####..#',
-        '##.................#',
-        '##.######...######.#',
-        '##.#######.#######.#',
-        '##.#######.#######.#',
-        '##.#######.#######.#',
+        '##..........,,,,,..#',
+        '##,######...######.#',
+        '##,#######.#######.#',
+        '##,#######.#######.#',
+        '##,#######.#######.#',
         '##..######.######..#',
         '##..######.........#',
         '###.######.#########',
@@ -89,9 +95,9 @@ const LEVEL_EXPLORE = {
         { id: 'B', name: 'Развилка', short: 'Развилка', kind: 'fork', i: 5, j: 11, w: 3, h: 3 },
         { id: 'C', name: 'Погреб Гнильца', short: 'Гнилец', kind: 'fight', doors: ['B'], i: 2, j: 8, w: 2, h: 2 },
         { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 2, j: 2, w: 2, h: 2 },
-        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', loot: 'cache_e', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
-        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', loot: 'contract_f', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
-        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', loot: 'cache_g', chain: true, i: 17, j: 8, w: 2, h: 2 },
+        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
+        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
+        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', chain: true, i: 17, j: 8, w: 2, h: 2 },
         { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 17, j: 2, w: 2, h: 2 }
     ],
     // M04: the Шевеление pair of layout A — seams on C's north arch (open) and E's north arch
@@ -106,15 +112,26 @@ const LEVEL_EXPLORE = {
         { i: 10, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
         { i: 18, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
     ],
+    // #59: loot stands in the world — a chest by the wall of a hall, the contract crate in F's corner,
+    // the raider's sack in G, two chests in the wide corridors; a click on it takes it.
+    loot: [
+        { source: 'cache_e', look: 'chest', i: 10, j: 9, dx: 0.4, dy: 0.36, facing: 3 },
+        { source: 'contract_f', look: 'crate', i: 11, j: 2, dx: 0.3, dy: -0.3, facing: 2 },
+        { source: 'cache_g', look: 'sack', i: 18, j: 9, dx: 0.3, dy: 0.3, facing: 3 },
+        { source: 'chest_a', look: 'chest', i: 6, j: 3, dy: -0.36, facing: 2 },
+        { source: 'chest_b', look: 'chest', i: 13, j: 9, dy: 0.36, facing: 0 }
+    ],
     lights: [
-        { i: 5, j: 17, dx: -150, h: 140 },
-        { i: 6, j: 11, dy: -150, h: 150 },
-        { i: 2, j: 9, dx: -150, h: 140 },
-        { i: 2, j: 2, dx: 200, dy: 200, h: 45 },     // the campfire of D
-        { i: 10, j: 9, dy: -150, h: 140 },
-        { i: 10, j: 2, dy: -150, h: 160 },
-        { i: 18, j: 9, dx: 150, h: 140 },
-        { i: 18, j: 2, dx: 150, h: 140 }
+        { i: 5, j: 17, dx: -300, h: 140 },
+        { i: 6, j: 11, dy: -300, h: 150 },
+        { i: 2, j: 9, dx: -300, h: 140 },
+        { i: 2, j: 2, dx: 400, dy: 400, h: 45 },     // the campfire of D
+        { i: 10, j: 9, dy: -300, h: 140 },
+        { i: 10, j: 2, dy: -300, h: 160 },
+        { i: 18, j: 9, dx: 300, h: 140 },
+        { i: 18, j: 2, dx: 300, h: 140 },
+        { i: 6, j: 3, dy: -370, h: 150, scale: 0.6 },     // over chest_a
+        { i: 13, j: 9, dy: 370, h: 150, scale: 0.6 }      // over chest_b
     ]
 };
 
@@ -123,20 +140,24 @@ const LEVEL_EXPLORE = {
 /** @type {LevelDef} */
 const LEVEL_LAYOUT_B = {
     name: 'layout-b',
-    ceiling: 450,
+    cell: 800,
+    ceiling: 600,
+    fogDensity: 0.00035,
+    torchRange: 1800,
+    fillIntensity: 0.26,
     map: [
         '####################',
         '####################',
         '########...####..###',
-        '####.............###',
+        '####.......,,,,..###',
         '####.###...#####.###',
         '####.#####.#####.###',
         '####.#####...###.###',
         '###..#######.###.###',
-        '###...######.##..###',
-        '#####.######.#...###',
-        '#####.######.#.#####',
-        '#####.##...#...#####',
+        '###..,######.##..###',
+        '#####,######.#...###',
+        '#####,######.#.#####',
+        '#####,##...#...#####',
         '#####.........######',
         '########...#########',
         '#########.##########',
@@ -151,9 +172,9 @@ const LEVEL_LAYOUT_B = {
         { id: 'B', name: 'Развилка', short: 'Развилка', kind: 'fork', i: 8, j: 11, w: 3, h: 3 },
         { id: 'C', name: 'Погреб Гнильца', short: 'Гнилец', kind: 'fight', doors: ['B'], i: 12, j: 11, w: 2, h: 2 },
         { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 3, j: 7, w: 2, h: 2 },
-        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', loot: 'cache_e', doors: ['B'], i: 5, j: 12, w: 1, h: 1 },
-        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', loot: 'contract_f', doors: ['D'], i: 8, j: 2, w: 3, h: 3 },
-        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', loot: 'cache_g', chain: true, i: 15, j: 8, w: 2, h: 2 },
+        { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', doors: ['B'], i: 5, j: 12, w: 1, h: 1 },
+        { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', doors: ['D'], i: 8, j: 2, w: 3, h: 3 },
+        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', chain: true, i: 15, j: 8, w: 2, h: 2 },
         { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 15, j: 2, w: 2, h: 2 }
     ],
     gates: [
@@ -166,15 +187,24 @@ const LEVEL_LAYOUT_B = {
         { i: 9, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
         { i: 16, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
     ],
+    loot: [
+        { source: 'cache_e', look: 'chest', i: 5, j: 12, dx: -0.4, dy: 0.36, facing: 1 },
+        { source: 'contract_f', look: 'crate', i: 10, j: 2, dx: 0.3, dy: -0.3, facing: 2 },
+        { source: 'cache_g', look: 'sack', i: 16, j: 9, dx: 0.3, dy: 0.3, facing: 3 },
+        { source: 'chest_a', look: 'chest', i: 6, j: 3, dy: -0.36, facing: 2 },
+        { source: 'chest_b', look: 'chest', i: 12, j: 8, dx: 0.36, facing: 3 }
+    ],
     lights: [
-        { i: 8, j: 17, dx: -150, h: 140 },
-        { i: 9, j: 11, dy: -150, h: 150 },
-        { i: 13, j: 12, dx: 150, h: 140 },
-        { i: 3, j: 7, dx: 200, dy: 200, h: 45 },     // the campfire of D
-        { i: 5, j: 12, dx: -150, h: 140 },
-        { i: 9, j: 2, dy: -150, h: 160 },
-        { i: 16, j: 9, dx: 150, h: 140 },
-        { i: 16, j: 2, dx: 150, h: 140 }
+        { i: 8, j: 17, dx: -300, h: 140 },
+        { i: 9, j: 11, dy: -300, h: 150 },
+        { i: 13, j: 12, dx: 300, h: 140 },
+        { i: 3, j: 7, dx: 400, dy: 400, h: 45 },     // the campfire of D
+        { i: 5, j: 12, dx: -300, h: 140 },
+        { i: 9, j: 2, dy: -300, h: 160 },
+        { i: 16, j: 9, dx: 300, h: 140 },
+        { i: 16, j: 2, dx: 300, h: 140 },
+        { i: 6, j: 3, dy: -370, h: 150, scale: 0.6 },     // over chest_a
+        { i: 12, j: 8, dx: 370, h: 150, scale: 0.6 }      // over chest_b
     ]
 };
 

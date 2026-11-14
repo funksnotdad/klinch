@@ -22,8 +22,15 @@ interface Window {
 /** A dungeon level record (Levels.js). Cells: i — column, j — row; facing 0..3 = N, E, S, W. */
 interface LevelDef {
     name: string;
-    /** Rows of the map: '#' — rock, '.' — floor. */
+    /** Rows of the map: '#' — rock, '.' — floor, ',' — floor of a narrow tunnel (4 m, lower vault). */
     map: string[];
+    /** px: this level's grid cell instead of DUNGEON_CELL (#59: the sortie walks 8 m halls). */
+    cell?: number;
+    /** px: candle reach on this level instead of DUNGEON_TORCH_RANGE (big rooms need more). */
+    torchRange?: number;
+    /** Loot in the world (#59): a reward source (Sortie.js) as a chest, a crate or a sack in a cell —
+     *  dx/dy in cells from its centre, facing — where its front looks; clicked to be taken. */
+    loot?: { source: string; look: string; i: number; j: number; dx?: number; dy?: number; facing?: number }[];
     start: { i: number; j: number; facing: number };
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor. */
     lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number }[];
@@ -36,7 +43,7 @@ interface LevelDef {
     dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string; room?: string }[];
     /** Exploration (M03): rooms as rects of cells — id, name, kind (exit | fork | fight | rest |
      *  stash | stairs) and an optional second omen `extra`. Arches, doors and omens follow from them. */
-    rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; loot?: string; chain?: boolean; i: number; j: number; w: number; h: number }[];
+    rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; chain?: boolean; i: number; j: number; w: number; h: number }[];
     /** M04 seams: a gate on the boundary between cells (i, j) and (ni, nj), open at the start or
      *  sealed; rooms — the two rooms the passage joins (named in the warning). */
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[] }[];

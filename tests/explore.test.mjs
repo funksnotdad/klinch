@@ -131,7 +131,7 @@ test('смена ждёт, пока герой стоит у закрывающ�
   s.i = 2; s.facing = 0;
   assert.equal(Explore.canStep(world, s, false).reason, 'проход замурован');
   let floor = 0;
-  for (const row of level.map) for (const ch of row) if (ch === '.') floor++;
+  for (const row of level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;    // ',' — a narrow tunnel (#59)
   assert.equal(Object.keys(Explore.reachable(world, { CD: true, EF: false })).length, floor, 'до смены: каждая клетка ведёт ко входу');
   assert.equal(Object.keys(Explore.reachable(world, { CD: false, EF: true })).length, floor, 'после смены: тоже');
 });
@@ -144,9 +144,41 @@ test('планировка B (M06): граф Материалы/04, пара E�
   const pairs = new Set(world.arches.map(a => [a.room, a.far].sort().join('–')));
   assert.deepEqual([...pairs].sort(), ['A–B', 'B–C', 'B–E', 'C–F', 'C–G', 'D–E', 'D–F', 'F–H', 'G–H']);
   let floor = 0;
-  for (const row of level.map) for (const ch of row) if (ch === '.') floor++;
+  for (const row of level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;    // ',' — a narrow tunnel (#59)
   assert.equal(Object.keys(Explore.reachable(world, { ED: true, CF: false })).length, floor);
   assert.equal(Object.keys(Explore.reachable(world, { ED: false, CF: true })).length, floor);
   const st = Explore.start(world, level);
   assert.equal(world.roomAt[st.j][st.i], 'A');
+});
+
+test('добыча в мире (#59): сундук в коридоре — со своей клетки или соседней, в комнате — из комнаты и не при живом враге', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  const chest = world.loot.find(l => l.source === 'chest_a'), crate = world.loot.find(l => l.source === 'contract_f');
+  assert.equal(chest.room, '', 'сундук стоит в коридоре');
+  Object.assign(s, { i: 4, j: 3, room: '' });
+  assert.equal(Explore.lootReach(world, s, chest).reason, 'далеко — подойдите');
+  s.i = 5;
+  assert.equal(Explore.lootReach(world, s, chest).ok, true, 'соседняя клетка — можно');
+  Object.assign(s, { i: 9, j: 3, room: 'F' });
+  assert.equal(Explore.lootReach(world, s, crate).reason, 'сначала враг');
+  s.defeated.F = true;
+  assert.equal(Explore.lootReach(world, s, crate).ok, true, 'после победы — из любой клетки комнаты');
+});
+
+test('шов без знака (#59): герой знает его таким, каким видел; закрылся за спиной — автопуть ведёт, проход встречает завалом', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  Object.assign(s, { i: 2, j: 8, room: 'C' });
+  s.defeated.C = true;
+  Explore.arrive(world, s);
+  assert.equal(s.gateSaw.CD, true, 'у шва — видел открытым');
+  for (const k of ['2,7', '2,9', '3,8', '3,9']) s.inked[k] = true;
+  Object.assign(s, { i: 3, j: 9 });
+  s.gates.CD = false;                                        // Шевеление закрыло его, пока герой не смотрел
+  assert.ok(Explore.route(world, s, 2, 7), 'карта верит в открытый проход');
+  Object.assign(s, { i: 2, j: 8, facing: 0 });
+  assert.equal(Explore.canStep(world, s, false).reason, 'проход замурован', 'дошёл — а там закрыто');
+  Explore.arrive(world, s);
+  assert.equal(Explore.route(world, s, 2, 7), null, 'теперь знает');
 });

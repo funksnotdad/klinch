@@ -108,7 +108,7 @@ const explore = [
   p('roomPlate', '', 'top-center', 0, 16, 460, 68),
   t('roomName', 'roomPlate', 'top-center', 0, 8, 'Вход', 22, { color: '#f0dcb4' }),
   t('roomOmens', 'roomPlate', 'top-center', 0, 42, '⌂ Выход', 14, { color: '#e0a35a' }),
-  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик по полу впереди — шаг · клик по двери — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Гнёт · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
+  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик по полу впереди — шаг · клик по двери или сундуку — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Гнёт · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
   // M04: Гнёт and the Шевеление warning: which pair, in how many actions, where the exit is.
   p('gnetPanel', '', 'top-left', 16, 16, 250, 66),
   t('gnetTitle', 'gnetPanel', 'top-left', 12, 8, 'Гнёт 0 / 6', 17, { color: '#f0dcb4' }),

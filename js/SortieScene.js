@@ -33,10 +33,7 @@ class SortieScene extends ExploreScene {
             const r = this.world.rooms.G;
             this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
         }
-        for (const id of Object.keys(this.profile.taken)) {
-            const src = SORTIE_SOURCES[id];
-            if (src) this.arches.clearLoot(src.room);
-        }
+        for (const id of Object.keys(this.profile.taken)) this.arches.takeLoot(id, true);
         this.show('sortieHud', true);
         this.seal(this.profile.marauder ? 'Ваш мешок у Мародёра — комната отмечена на карте.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
         this.refresh();
@@ -113,24 +110,24 @@ class SortieScene extends ExploreScene {
         this.refresh();
     }
 
-    // --- Room actions: loot, the stairs, the exit, Привал ---------------------------------
+    // --- Room actions: the stairs, the exit, Привал; loot is clicked in the world (#59) ----------
 
     roomAction() {
         const r = this.world.rooms[this.s.room];
         if (!r || this.encounter) return null;
         if (r.kind === 'exit') return { label: 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
         if (r.kind === 'stairs' && !this.profile.depthOpen) return { label: 'Отметить спуск · глубина 2', fn: () => this.markStairs() };
-        if (r.loot && (!this.world.enemies[r.id] || this.s.defeated[r.id])) {
-            const can = Sortie.canTake(this.profile, r.loot), src = SORTIE_SOURCES[r.loot];
-            if (can.ok) return { label: src.item ? 'Взять пакет железа (контракт)' : 'Взять: ' + src.name + ' · ' + src.coins + ' сер.', fn: () => this.take(r) };
-        }
         return null;
     }
 
-    take(r) {
-        const got = Sortie.take(this.profile, this.sortie, r.loot);
+    // A click on loot in reach (#59): the source pays into the bag (the contract — bound to the hero).
+    takeLoot(l) {
+        const can = Sortie.canTake(this.profile, l.source);
+        if (!can.ok) { this.seal('Не взять: ' + can.reason + '.'); return; }
+        const got = Sortie.take(this.profile, this.sortie, l.source);
         if (!got) return;
-        this.arches.clearLoot(r.id);
+        this.arches.takeLoot(l.source);
+        if (l.look === 'chest') try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
         this.jingle(got.coins ? 0.9 : 0.4);
         this.seal(got.item ? 'Пакет железа для Радима — привязан к вам, смерть его не отнимет.' : '+' + got.coins + ' серебра в мешок. Мешок звенит громче.');
         this.refresh();
