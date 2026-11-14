@@ -177,7 +177,7 @@ class HubScene {
     }
 
     repay() {
-        const p = this.profile, amount = Math.min(10, p.debt, p.silver);
+        const p = this.profile, amount = Math.min(10, p.debt, Sortie.wallet(p));
         const can = Sortie.canRepay(p, amount);
         if (!can.ok) { this.seal(can.reason + '.'); return; }
         Sortie.repay(p, amount);
@@ -192,7 +192,7 @@ class HubScene {
     refresh() {
         const p = this.profile, sp = Sortie.params();
         this.text('hubSub', 'Луна ' + Klinch.roman(p.moon) + ' · 41 житель · ' + (p.forgeLit ? 'горн горит' : 'ночь'));
-        this.text('hubSilver', 'Серебро: ' + p.silver);
+        this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.deaths ? ' · смертей ' + p.deaths : ''));
         this.text('hubIron', 'Железо: ' + p.iron + ' · глубина 2: ' + (p.depthOpen ? 'открыта' : 'закрыта'));
         this.text('zQuote', p.deaths && !p.forgeLit ? HUB_LINES.zhdanDead : HUB_LINES.zhdan);

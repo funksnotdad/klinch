@@ -199,7 +199,7 @@ class SortieScene extends ExploreScene {
         const coins = Sortie.bagCoins(p), ip = Inventory.params();
         this.text('sBagText', 'Мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + (coins ? ' · ' + coins + ' сер.' : ''));
         this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.marauder ? '◉ ваш мешок — у Мародёра' : '');
-        this.text('sMoon', 'Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt + ' · серебро ' + p.silver);
+        this.text('sMoon', 'Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt);
         // M21: the tracked quest's current step in the corner
         const tl = this.game.heroWin ? this.game.heroWin.trackLine() : null;
         this.show('sQuest', !!tl);

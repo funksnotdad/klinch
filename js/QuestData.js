@@ -19,7 +19,7 @@ const QUESTS = [
         text: 'Телега Радима собрана: не загорится горн — он уедет, и в Кромке не будет кузни. Нужны железо и серебро на уголь.',
         steps: [
             { text: 'Отдать Радиму пакет железа', done: (p) => p.iron > 0 || p.forgeLit },
-            { text: 'Скопить 60 серебра', done: (p) => p.silver >= 60 || p.forgeLit, count: (p) => Math.min(p.silver, 60) + ' / 60' },
+            { text: 'Скопить 60 серебра', done: (p) => Sortie.wallet(p) >= 60 || p.forgeLit, count: (p) => Math.min(Sortie.wallet(p), 60) + ' / 60' },
             { text: 'Разжечь горн', done: (p) => p.forgeLit }
         ],
         reward: 'меч Радима'

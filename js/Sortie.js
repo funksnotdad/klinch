@@ -6,7 +6,9 @@
 //             the belt — slots of consumables, the bag — a grid of items that do not stack (a cache's
 //             coins are a pouch, the contract is the iron pack, bound);
 //   sortie  — one descent: HP. Fights left by a step back wait in profile.duels.
-// Money is silver. A container (a chest, a crate, a sack) opens into its own grid next to the bag
+// Money is silver in PURSES (#63, as gold in Dark and Darker): no wallet apart from them — what the
+// bag and the stash hold is what the hero has; the town takes payment from the bag, then the stash.
+// A container (a chest, a crate, a sack) opens into its own grid next to the bag
 // (#61): its things are taken, and the hero may leave his own there — it all stays until a new Moon
 // rebuilds the Vault and closes the chests again (#58); the contract crate holds its pack once per
 // profile. Rewards and gifts go into the bag (#61) — the hero decides what to put on. Pouches keep
@@ -53,7 +55,7 @@ const Sortie = {
 
     newProfile() {
         return {
-            silver: 0, debt: 0, deaths: 0,
+            debt: 0, deaths: 0,
             moon: 1, layout: 'A',
             /** @type {Record<string, any> | null} the ink map of this Moon (Explore memory) */
             map: null,
@@ -108,10 +110,49 @@ const Sortie = {
         return { ok: true, reason: '', healed };
     },
 
-    // A descent: full HP (the town heals for free); the gear goes as it is (the profile's).
+    // A descent: full HP (the town heals for free); the gear goes as it is (the profile's). The
+    // silver the hero takes down is not income when he brings it back (#63).
     begin(profile) {
         const p = this.params();
-        return { hp: p.heroHp, hpMax: p.heroHp, moon: profile.moon };
+        return { hp: p.heroHp, hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile) };
+    },
+
+    // --- Silver (#63): purses in the bag and the stash ------------------------------------------
+
+    stashCoins(profile) {
+        return profile.stash.pages.reduce((a, pg) => a + pg.items.reduce((b, it) => b + (it.coins || 0), 0), 0);
+    },
+
+    // All the silver the hero has: the bag's purses and the stash's.
+    wallet(profile) {
+        return Inventory.coins(profile) + this.stashCoins(profile);
+    },
+
+    // Pay n: from the bag's purses first, then the stash's; an emptied purse is gone. false — not enough.
+    pay(profile, n) {
+        if (n <= 0) return true;
+        if (this.wallet(profile) < n) return false;
+        let left = n;
+        for (const list of [profile.bag, ...profile.stash.pages.map(pg => pg.items)]) {
+            for (const it of list.slice()) {
+                if (!left) break;
+                if (!(it.coins > 0)) continue;
+                const k = Math.min(left, it.coins);
+                it.coins -= k;
+                left -= k;
+                if (it.coins <= 0) list.splice(list.indexOf(it), 1);
+            }
+        }
+        return true;
+    },
+
+    // Silver received: a purse into the bag (it joins a purse there), no room — into the stash.
+    // Returns where: 'bag' | 'stash' | ''.
+    earn(profile, n, source) {
+        if (n <= 0) return '';
+        if (Inventory.add(profile, 'silver_pouch', { coins: n, source: source || 'town' })) return 'bag';
+        for (const pg of profile.stash.pages) if (Inventory.addIn(profile, Inventory.boxGrid(pg), 'silver_pouch', { coins: n, source: source || 'town' })) return 'stash';
+        return '';
     },
 
     // Silver in the bag's pouches, not settled yet.
@@ -164,22 +205,24 @@ const Sortie = {
         return true;
     },
 
-    // A live exit at the entrance: the pouches and the iron pack become income, the debt takes its
-    // share once, the rest goes to the wallet. The belt and the rest of the bag come home as they are.
+    // A live exit at the entrance: the silver brought out (over what was taken down) and the iron pack
+    // are income, the debt takes its share once — out of the bag's purses; the contract's pay comes
+    // as a purse into the bag (#63: the hero carries it to the stash himself). The belt and the rest
+    // of the bag come home as they are.
     settle(profile, sortie) {
-        const p = this.params();
-        const pouches = profile.bag.filter(x => x.coins > 0), pack = this.carried(profile);
-        const coins = pouches.reduce((a, x) => a + x.coins, 0);
+        const p = this.params(), pack = this.carried(profile);
+        const coins = Math.max(0, Inventory.coins(profile) - ((sortie && sortie.startCoins) || 0));
         const contract = pack ? p.contractPay : 0;
         const income = coins + contract;
         const withheld = Math.min(profile.debt, Math.floor(income * p.withhold));
         profile.debt -= withheld;
-        profile.silver += income - withheld;
+        profile.bag = profile.bag.filter(x => x.id !== 'iron_pack');
+        const where = this.earn(profile, contract, 'contract');
+        this.pay(profile, withheld);
         profile.settlements++;
         let iron = 0;
         if (pack) { profile.contract = 'done'; profile.iron += 1; iron = 1; }
-        profile.bag = profile.bag.filter(x => !(x.coins > 0) && x.id !== 'iron_pack');
-        const result = { coins, contract, income, withheld, paid: income - withheld, iron, sources: pouches.map(x => x.source), belt: Inventory.beltCount(profile.belt) };
+        const result = { coins, contract, income, withheld, paid: income - withheld, iron, where, belt: Inventory.beltCount(profile.belt) };
         profile.log.push('Выход: доход ' + income + ', удержано ' + withheld + ', вам ' + (income - withheld) + '.');
         return result;
     },
@@ -238,7 +281,7 @@ const Sortie = {
     // Ждан sells consumables (#56): onto a free belt slot, else into the bag (M20).
     canBuy(profile, item) {
         if (!(item.heal > 0)) return { ok: false, reason: 'это не снадобье' };
-        if (profile.silver < (item.price || 0)) return { ok: false, reason: 'нужно ' + item.price + ' серебра' };
+        if (this.wallet(profile) < (item.price || 0)) return { ok: false, reason: 'нужно ' + item.price + ' серебра' };
         if (profile.belt.indexOf('') < 0 && !Inventory.spot(profile.bag, item.id)) return { ok: false, reason: 'пояс и мешок полны' };
         return { ok: true, reason: '' };
     },
@@ -249,7 +292,7 @@ const Sortie = {
         const k = profile.belt.indexOf('');
         let where = '';
         if (k >= 0) { profile.belt[k] = item.id; where = 'belt'; } else if (Inventory.add(profile, item.id)) where = 'bag';
-        if (where) profile.silver -= item.price || 0;
+        if (where) this.pay(profile, item.price || 0);
         return where;
     },
 
@@ -271,7 +314,7 @@ const Sortie = {
         const p = this.params();
         if (profile.forgeLit) return { ok: false, reason: 'горн уже горит' };
         if (profile.iron < p.forgeIron) return { ok: false, reason: 'нужен пакет железа' };
-        if (profile.silver < p.forgeSilver) return { ok: false, reason: 'нужно ' + p.forgeSilver + ' серебра' };
+        if (this.wallet(profile) < p.forgeSilver) return { ok: false, reason: 'нужно ' + p.forgeSilver + ' серебра' };
         if (!Inventory.spot(profile.bag, SORTIE_FORGE_GIFT)) return { ok: false, reason: 'освободите в мешке место для меча' };
         return { ok: true, reason: '' };
     },
@@ -279,7 +322,7 @@ const Sortie = {
     buildForge(profile) {
         if (!this.canBuildForge(profile).ok) return false;
         const p = this.params();
-        profile.silver -= p.forgeSilver;
+        this.pay(profile, p.forgeSilver);
         profile.iron -= p.forgeIron;
         profile.forgeLit = true;
         Inventory.add(profile, SORTIE_FORGE_GIFT);
@@ -291,14 +334,14 @@ const Sortie = {
     canRepay(profile, amount) {
         if (!profile.forgeLit) return { ok: false, reason: 'Сначала исполним заказ Радима' };
         if (profile.debt <= 0) return { ok: false, reason: 'долга нет' };
-        if (amount <= 0 || amount > profile.silver) return { ok: false, reason: 'не хватает серебра' };
+        if (amount <= 0 || amount > this.wallet(profile)) return { ok: false, reason: 'не хватает серебра' };
         return { ok: true, reason: '' };
     },
 
     repay(profile, amount) {
-        const a = Math.min(amount, profile.debt, profile.silver);
+        const a = Math.min(amount, profile.debt, this.wallet(profile));
         if (!this.canRepay(profile, a).ok) return 0;
-        profile.silver -= a;
+        this.pay(profile, a);
         profile.debt -= a;
         return a;
     }

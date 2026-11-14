@@ -45,7 +45,8 @@ class KlinchGame {
         const p = this.profile;
         this.greeted = true;
         p.met.zhdan = true;
-        Object.assign(p, { silver: 45, debt: 40, deaths: 1, moon: 2, layout: 'B' });
+        Object.assign(p, { debt: 40, deaths: 1, moon: 2, layout: 'B' });
+        Inventory.addIn(p, Inventory.boxGrid(p.stash.pages[0]), 'silver_pouch', { coins: 45, source: 'gym' });
         p.hands = { r: 'shovel', l: 'shovel' };
         for (const id of ['iron_sword', 'knife', 'shield', 'axe', 'old_sword2h', 'axe2h', 'draught']) Inventory.add(p, id);
         Inventory.add(p, 'silver_pouch', { coins: 20, source: 'cache_e' });
@@ -123,7 +124,7 @@ class KlinchGame {
         this.report('Вы вышли живым', [
             'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
-            'Вам: ' + r.paid + ' · кошелёк ' + p.silver + ' · долг ' + p.debt,
+            'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
             (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами'
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.', () => this.toHub());
     }
@@ -172,7 +173,7 @@ class KlinchGame {
         if (this.dungeon) this.dungeon.update(dt);
         window.__metrics = Object.assign(window.__metrics || {}, {
             mode: this.scene instanceof HubScene ? 'hub' : 'sortie',
-            profile: { silver: this.profile.silver, debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
+            profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
                 marauder: this.profile.marauder ? this.profile.marauder.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),
                 bag: this.profile.bag.map(x => x.id + '@' + x.x + ',' + x.y + (x.rot ? 'r' : '')), coins: Sortie.bagCoins(this.profile) },

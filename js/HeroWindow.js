@@ -193,7 +193,7 @@ class HeroWindow {
         }
         const so = this.game.sortie, hp = so && this.game.scene instanceof SortieScene ? so.hp : Sortie.params().heroHp;
         const coins = Inventory.coins(p);
-        this.text('hwStats', 'HP ' + hp + ' / ' + Sortie.params().heroHp + '\nСеребро: ' + p.silver + (coins ? ' · в кошелях ' + coins : '') + '\nДолг Печати: ' + p.debt);
+        this.text('hwStats', 'HP ' + hp + ' / ' + Sortie.params().heroHp + '\nСеребро: в мешке ' + coins + ' · в кладовой ' + Sortie.stashCoins(p) + '\nДолг Печати: ' + p.debt);
         // the middle column: the combos, or the open container (#61)
         const boxOn = !!this.box;
         for (const id of ['hwCombosHead', 'hwKitName']) this.show(id, !boxOn);
