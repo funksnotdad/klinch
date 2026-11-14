@@ -1,6 +1,6 @@
 @echo off
 rem ==========================================================================
-rem  Klinch - M01 duel gym: dev server (port 8080) + browser on ?scene=duel
+rem  Klinch - M18 fight gym «Distance»: dev server (port 8080) + browser on ?scene=duel
 rem  If 8080 is busy the server takes the next port - open that one with ?scene=duel.
 rem ==========================================================================
 setlocal

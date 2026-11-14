@@ -143,25 +143,25 @@ const Fight = {
             if (h.hp >= this.heroMax(s)) return this.no('HP полны');
             return { ok: true, reason: '' };
         }
-        if (s.counter) return this.no('Встречный — на весь ход');
-        if (act === 'counter' && h.breath < p.breath) return this.no('только с начала хода');
+        if (s.counter) return this.no('ход занят');
+        if (act === 'counter' && h.breath < p.breath) return this.no('с начала хода');
         if (a.cost > h.breath) return this.no('нет Дыхания');
         switch (act) {
             case 'forward': return s.d === 1 ? this.no('уже вплотную') : { ok: true, reason: '' };
-            case 'strike': return s.d === 3 ? this.no('далеко — не достать') : { ok: true, reason: '' };
+            case 'strike': return s.d === 3 ? this.no('далеко') : { ok: true, reason: '' };
             case 'push':
                 if (s.d === 3) return this.no('и так далеко');
-                if (e.heavy) return this.no('тяжёлый — не сдвинуть');
+                if (e.heavy) return this.no('тяжёлый');
                 return { ok: true, reason: '' };
             case 'grab':
-                if (s.d !== 1) return this.no('только в Клинче');
-                if (e.heavy) return this.no('тяжёлый — не удержать');
+                if (s.d !== 1) return this.no('не в Клинче');
+                if (e.heavy) return this.no('тяжёлый');
                 if (f.held) return this.no('уже держите');
                 return { ok: true, reason: '' };
             case 'lamp':
                 if (s.lamp === 'none') return this.no('лампы нет');
                 if (s.lamp !== 'hang') return this.no('лампа уже упала');
-                if (s.d !== 3) return this.no('висит над «Далеко»');
+                if (s.d !== 3) return this.no('враг не под ней');
                 return { ok: true, reason: '' };
             default: return { ok: true, reason: '' };
         }
@@ -371,6 +371,7 @@ const Fight = {
     resume(s) {
         if (s.phase !== 'retreated') return [];
         s.phase = 'hero';
+        s.undo = [];
         s.d = this.params().startDist;
         s.foe.held = false;
         s.foe.stunned = false;

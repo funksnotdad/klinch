@@ -209,11 +209,82 @@ const report = [
   b('reportBtn', 'reportPanel', 'bottom-center', 0, 18, 260, 48, 'В Кромку', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
 ];
 
-// Every scene shows its own container: the duel — duelHud, walking — exploreHud (+ sortieHud in
-// the game), the town — hubHud; gameHud holds the reports over all of them.
+// The «Дистанция» fight (M18): the enemy and its intent on top, the line of three distances with
+// red cells above the hero's actions, the turn's end and the bag on the right. The centre column
+// belongs to the enemy figure. Cells, their red/gold covers and markers are fixed records.
+const RED = '#b8321f', GOLD = '#e0a35a', DARK = '#1a1310';
+const cell = (d, x) => {
+  const id = 'fCell' + d;
+  return [
+    p(id, 'fStrip', 'middle-left', x, 0, 156, 60, { fill: '#241f1c', border: '#6b5a42', radius: 6, alpha: 0.92 }),
+    p(id + 'Red', id, 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: RED, border: '', radius: 4, alpha: 0.62, visible: 0 }),
+    p(id + 'Gold', id, 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: GOLD, border: '', radius: 4, alpha: 0.42, visible: 0 }),
+    t(id + 'Name', id, 'top-left', 10, 6, ['', 'Клинч', 'Рядом', 'Далеко'][d], 15, { color: '#f0dcb4' }),
+    t(id + 'Dmg', id, 'bottom-left', 10, 6, '', 14, { color: '#ffe2cc' }),
+    t(id + 'Foe', id, 'middle-right', 12, 0, '', 26, { color: '#f0dcb4' }),
+  ];
+};
+const act = (id, k, text) => b(id, '', 'bottom-center', (k - 3) * 112, 16, 104, 62, text, { fontSize: 14 });
+const fight = [
+  p('fHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
+  // Enemy (top-left)
+  p('fEnemyPanel', '', 'top-left', 16, 16, 330, 104),
+  t('fEnemyName', 'fEnemyPanel', 'top-left', 12, 8, 'Гоблин-налётчик', 18),
+  bar('fEnemyHp', 'fEnemyPanel', 12, 38, 200, HP),
+  t('fEnemyHpText', 'fEnemyPanel', 'top-left', 222, 35, 'HP 8 / 8', 13, { color: '#c9b89a' }),
+  t('fEnemyTraits', 'fEnemyPanel', 'top-left', 12, 58, 'быстрый · нож вплотную', 12, { color: '#bfae90' }),
+  t('fEnemyState', 'fEnemyPanel', 'top-left', 12, 78, '', 13, { color: GOLD }),
+  t('fFoeHit', '', 'top-left', 300, 124, '−2', 30, { color: '#f0dcb4', visible: 0 }),
+  // Intent (top-center): what, how much, where it reaches
+  p('fIntentPanel', '', 'top-center', 0, 16, 540, 108, { border: '#8e3a24' }),
+  t('fIntentTitle', 'fIntentPanel', 'top-center', 0, 6, 'НАМЕРЕНИЕ ВРАГА', 11, { color: '#8a7c6a' }),
+  t('fIntentName', 'fIntentPanel', 'top-center', 0, 22, '⇥ Рывок · 3', 26, { color: '#f0dcb4' }),
+  t('fIntentDesc', 'fIntentPanel', 'top-center', 0, 58, 'бросается вплотную и бьёт ножом', 14, { color: '#bfae90' }),
+  t('fIntentReach', 'fIntentPanel', 'top-center', 0, 82, 'достанет: Клинч · Рядом · Далеко', 13, { color: '#e2483f' }),
+  // Log and the gym's keys (top-right)
+  p('fLogPanel', '', 'top-right', 16, 16, 360, 86, { alpha: 0.75 }),
+  t('fLog1', 'fLogPanel', 'top-left', 10, 8, '', 12, { color: '#bfae90' }),
+  t('fLog2', 'fLogPanel', 'top-left', 10, 34, '', 12, { color: '#bfae90' }),
+  t('fLog3', 'fLogPanel', 'top-left', 10, 60, '', 12, { color: '#e6d5b8' }),
+  t('fGymHint', '', 'top-right', 16, 108, 'ГИМ M18 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  // Hero (bottom-left, above the action row)
+  p('fHeroPanel', '', 'bottom-left', 16, 96, 230, 92),
+  t('fHeroTitle', 'fHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
+  bar('fHeroHp', 'fHeroPanel', 12, 36, 130, HP),
+  t('fHeroHpText', 'fHeroPanel', 'top-left', 150, 33, 'HP 20 / 20', 13, { color: '#c9b89a' }),
+  t('fHeroPotions', 'fHeroPanel', 'top-left', 12, 62, 'Зелья: 2', 12, { color: '#d8c8a8' }),
+  t('fHeroHit', '', 'bottom-left', 258, 140, '−3', 30, { color: '#e2483f', visible: 0 }),
+  t('fSeal', '', 'bottom-left', 16, 198, '', 14, { color: '#c9a07a' }),
+  // The line of distances: you on the left, then Клинч, Рядом, Далеко; ◆ — where the enemy is
+  p('fStrip', '', 'bottom-center', 0, 84, 570, 66, { fill: '', border: '', radius: 0, alpha: 1 }),
+  t('fStripYou', 'fStrip', 'middle-left', 0, 0, 'ВЫ ▸', 17, { color: '#f0dcb4' }),
+  ...cell(1, 74), ...cell(2, 240), ...cell(3, 406),
+  t('fCell3Lamp', 'fCell3', 'top-right', 10, 6, '☼ лампа', 12, { color: GOLD, visible: 0 }),
+  t('fOutcome', '', 'bottom-center', 0, 160, '', 15, { color: '#f0dcb4' }),
+  // The hero's actions: 5 constant + the lamp by place
+  act('fForward', 0, 'Вперёд'), act('fBack', 1, 'Назад'), act('fStrike', 2, 'Удар'), act('fPush', 3, 'Толчок'),
+  act('fCounter', 4, 'Встречный'), act('fGrab', 5, 'Захват'), act('fLamp', 6, 'Лампа'),
+  // The turn (bottom-right): end, undo, the potion, Дыхание
+  b('fEnd', '', 'bottom-right', 24, 16, 210, 66, 'Конец хода', { fontSize: 17, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  b('fUndo', '', 'bottom-right', 24, 92, 210, 40, 'Отменить · Z', { fontSize: 14 }),
+  b('fPotion', '', 'bottom-right', 24, 140, 210, 48, 'Зелье ×2', { fontSize: 14 }),
+  t('fBreath', '', 'bottom-right', 24, 196, 'Дыхание ●●', 18, { color: '#f0dcb4' }),
+  // Result
+  p('fResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
+  p('fResultPanel', 'fResultDim', 'middle-center', 0, 0, 500, 236, { alpha: 1 }),
+  t('fResultTitle', 'fResultPanel', 'top-center', 0, 20, 'Победа', 28, { color: '#f0dcb4' }),
+  t('fResultText', 'fResultPanel', 'top-center', 0, 74, '', 15, { color: '#d8c8a8' }),
+  t('fResultSeal', 'fResultPanel', 'top-center', 0, 106, '', 14, { color: '#c9a07a' }),
+  b('fResultA', 'fResultPanel', 'bottom-center', -120, 24, 220, 48, 'Ещё бой', { fontSize: 17, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  b('fResultB', 'fResultPanel', 'bottom-center', 120, 24, 220, 48, 'Следующий враг'),
+];
+
+// Every scene shows its own container: the fight — fightHud, the old duel (still in the sortie
+// until M18 is embedded) — duelHud, walking — exploreHud (+ sortieHud in the game), the town —
+// hubHud; gameHud holds the reports over all of them.
 const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible });
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
-const elements = [scene('duelHud', 1), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
+const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
   scene('gameHud', 1), ...inScene(report, 'gameHud')];
 

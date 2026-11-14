@@ -30,9 +30,9 @@ function startGame() {
     updateLoadingProgress(40);
     if (!World3D.init(canvas)) { showBootError('3D недоступен: нет libs/babylon.js или WebGL'); return; }
 
-    // ?scene=game — the game loop of P0 (Кромка ↔ sorties, M05–M07); ?scene=duel — the duel gym
-    // (M01–M02); ?scene=explore — the exploration gym (M03–M04, layout A); anything else — the
-    // walkable hello level. ?seed=N — duel seed.
+    // ?scene=game — the game loop of P0 (Кромка ↔ sorties, M05–M07); ?scene=duel — the fight gym
+    // «Дистанция» (M18, replaces the M01–M02 duel); ?scene=explore — the exploration gym (M03–M04,
+    // layout A); anything else — the walkable hello level. ?seed=N — fight seed.
     const params = new URLSearchParams(window.location.search);
     const scene = params.get('scene') || 'hello';
     if (scene === 'game') {
@@ -57,14 +57,14 @@ function startGame() {
     window.app = { dungeon, hero };
     if (scene === 'duel') {
         UI.init(canvas);
-        window.app.duel = new DuelScene({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
+        window.app.fight = new FightScene({ dungeon, hero }, level, { seed: Number(params.get('seed')) || 1 });
     } else if (scene === 'explore') {
         UI.init(canvas);
         window.app.explore = new ExploreScene({ dungeon, hero }, level);
     } else {
         hero.attach(canvas);
     }
-    const gym = window.app.duel || window.app.explore || null;
+    const gym = window.app.fight || window.app.explore || null;
     console.log('Клинч: сцена «' + level.name + '», ' + dungeon.w + '×' + dungeon.h + ' клеток.');
     updateLoadingProgress(70);
 

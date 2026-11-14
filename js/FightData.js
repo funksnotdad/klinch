@@ -25,11 +25,11 @@ const FIGHT_INTENTS = {
         desc: 'шагает вплотную и колет' },
     g_hop: { name: 'Отскок', icon: '↥', move: -1, pose: 'neutral',
         desc: 'отпрыгивает назад, не бьёт' },
-    g_cut: { name: 'Режет', icon: '⚔', reach: [1], dmg: 'goblinCut', pose: 'crouch', anim: 'chop_right',
+    g_cut: { name: 'Режет', icon: '⚔', reach: [1], dmg: 'goblinCut', pose: 'weight_right', anim: 'chop_right',
         desc: 'режет вплотную' },
-    g_cutHop: { name: 'Полоснул и прочь', icon: '⚔↥', reach: [1], dmg: 'goblinCutHop', after: -2, pose: 'crouch', anim: 'chop_left',
+    g_cutHop: { name: 'Полоснул и прочь', icon: '⚔↥', reach: [1], dmg: 'goblinCutHop', after: -2, pose: 'neutral', anim: 'chop_left',
         desc: 'полоснёт вплотную и отскочит на «Далеко»' },
-    g_chase: { name: 'Режет вдогон', icon: '⚔↧', move: 1, reach: [1], dmg: 'goblinChase', pose: 'crouch', anim: 'chop_right',
+    g_chase: { name: 'Режет вдогон', icon: '⚔↧', move: 1, reach: [1], dmg: 'goblinChase', pose: 'weight_right', anim: 'chop_right',
         desc: 'режет вплотную; отступите на шаг — догонит' },
 
     // Гнилец: viscous and heavy — slow, the sword sticks in it, a wide swing after a wind-up.

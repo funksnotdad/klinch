@@ -160,6 +160,49 @@ const DUEL_EXACT_SHADOW = 1;           // 1 — only the real attack's shadow is
 const DUEL_CAMERA_ADVANCE = 180;       // px: in a duel the eye steps toward the enemy (~2.2 m apart: it fills about half the frame)
 const DUEL_CAMERA_PITCH_DEG = 18;       // °: in a duel the eye looks down at the enemy's chest
 
+// --- FIGHT «Дистанция» (Fight.js, M18; replaces the DUEL_* duel). Distance: 1 Клинч, 2 Рядом,
+// 3 Далеко. Intents and the enemies' choice tables — FightData.js. Balance: a bot sim
+// (DESIGN.md M18), not a playtest yet. ---
+const FIGHT_HERO_HP = 20;               // hero HP (carried between fights of a sortie)
+const FIGHT_BREATH = 2;                 // Дыхание per turn: every action costs 1, Встречный and Захват — 2
+const FIGHT_START_DIST = 3;             // a fight (and a return after a retreat) starts at this distance
+const FIGHT_SWORD_DMG = 2;              // Удар at «Рядом»: the sword
+const FIGHT_HILT_DMG = 1;               // Удар in «Клинч»: the hilt (the sword cannot swing)
+const FIGHT_COUNTER_DMG = 3;            // Встречный: the hero strikes first when the enemy closes in
+const FIGHT_LAMP_DMG = 3;               // the lamp on a chain over «Далеко»: damage, and the enemy loses its turn
+const FIGHT_POTIONS = 2;                // healing potions per fight in the gym (a sortie carries its own)
+const FIGHT_POTION_TICK_HP = 2;         // HP per portion: one now, one at the start of each next turn
+const FIGHT_POTION_TICKS = 3;           // portions in one potion
+const FIGHT_GOBLIN_HP = 8;              // goblin raider
+const FIGHT_GOBLIN_DASH = 3;            // «Рывок»: from anywhere into «Клинч», the knife
+const FIGHT_GOBLIN_THROW = 2;           // «Метает нож»: hits «Рядом» and «Далеко»
+const FIGHT_GOBLIN_STEP = 2;            // «Подшаг»: one step in, the knife in «Клинч»
+const FIGHT_GOBLIN_CUT = 3;             // «Режет»: in «Клинч»
+const FIGHT_GOBLIN_CUT_HOP = 1;         // «Полоснул и прочь»: in «Клинч», then hops to «Далеко»
+const FIGHT_GOBLIN_CHASE = 2;           // «Режет вдогон»: follows one step, the knife in «Клинч»
+const FIGHT_ROTTER_HP = 12;             // Гнилец, heavy: Толчок and Захват do not work
+const FIGHT_ROTTER_SWORD = 1;           // the sword sticks in it (Удар at «Рядом» and Встречный)
+const FIGHT_ROTTER_HILT = 3;            // the hilt in «Клинч» hurts it
+const FIGHT_ROTTER_SPIT = 2;            // «Плевок гнилью»: «Рядом» and «Далеко»
+const FIGHT_ROTTER_SWING = 5;           // «Размах» after «Замах»: «Клинч» and «Рядом»
+const FIGHT_ROTTER_BITE = 2;            // «Хватка»: reaches one step, bites in «Клинч»
+const FIGHT_ROTTER_ROT = 1;             // «Хватка»: Гниль — max HP lost until Привал
+const FIGHT_MARAUDER_HP = 10;           // Мародёр (your bag)
+const FIGHT_MARAUDER_STRIKE = 3;        // «Широкий удар»: «Рядом» and «Клинч»
+const FIGHT_MARAUDER_LUNGE = 3;         // «Выпад» from «Далеко»: a step and a thrust, no guard
+const FIGHT_MARAUDER_HILT = 2;          // «Эфес» in «Клинч»
+const FIGHT_MARAUDER_SHOVE = 1;         // «Отпихивает»: in «Клинч», then the hero is at «Рядом»
+const FIGHT_MARAUDER_RIPOSTE = 3;       // Стойка: an Удар or Встречный into it is parried and answered with this
+const FIGHT_MARAUDER_FLEE_AT = 5;       // at this HP or lower he runs to «Далеко» and next turn leaves with the bag
+const FIGHT_CAMERA_ADVANCE = 40;        // px: the eye leans from the hero's cell centre toward the enemy
+const FIGHT_EYE_DROP = 25;              // px: in a fight the hero crouches — the eye sinks (a short enemy stays above the HUD)
+const FIGHT_DIST_CLINCH_PX = 120;       // px from the eye to the enemy in «Клинч»
+const FIGHT_DIST_NEAR_PX = 190;         // px in «Рядом»
+const FIGHT_DIST_FAR_PX = 290;          // px in «Далеко»
+const FIGHT_PITCH_CLINCH_DEG = 18;      // °: the eye looks down at a close enemy
+const FIGHT_PITCH_NEAR_DEG = 20;
+const FIGHT_PITCH_FAR_DEG = 18;
+
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---
 // One sun for the whole world. Azimuth — WHERE the shadow falls on the map (0 — right, 90 — down).

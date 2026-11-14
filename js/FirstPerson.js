@@ -30,6 +30,8 @@ class FirstPerson {
         this.advanceTarget = 0;
         this.pitch = 0;            // rad, look down (a duel: toward the enemy's chest)
         this.pitchTarget = 0;
+        this.drop = 0;             // px the eye sinks (a fight: the hero crouches)
+        this.dropTarget = 0;
         this.shakeAmp = 0;         // px, decays over shakeDur
         this.shakeDur = 0.12;
         this.shakeT = 0;
@@ -111,10 +113,12 @@ class FirstPerson {
         this.publish();
     }
 
-    // Lean the eye toward the facing: the duel camera (GDD §8.1 + art bible: enemy ~2 m away).
-    setAdvance(px, pitchDeg) {
+    // Lean the eye toward the facing: the duel camera (GDD §8.1 + art bible: enemy ~2 m away);
+    // dropPx — the eye sinks that much (the fight stance, M18).
+    setAdvance(px, pitchDeg, dropPx) {
         this.advanceTarget = px;
         this.pitchTarget = (pitchDeg || 0) * Math.PI / 180;
+        this.dropTarget = dropPx || 0;
     }
 
     // A camera reaction to a hit: amplitude in px, decays to zero over `sec`.
@@ -127,6 +131,7 @@ class FirstPerson {
     update(dt) {
         this.advance += (this.advanceTarget - this.advance) * (1 - Math.exp(-dt * 8));
         this.pitch += (this.pitchTarget - this.pitch) * (1 - Math.exp(-dt * 8));
+        this.drop += (this.dropTarget - this.drop) * (1 - Math.exp(-dt * 8));
         if (this.shakeAmp > 0) {
             this.shakeT += dt;
             if (this.shakeT >= this.shakeDur) this.shakeAmp = 0;
@@ -157,7 +162,7 @@ class FirstPerson {
         // Shake: a decaying sine pair, no randomness (frames stay repeatable).
         const k = this.shakeAmp > 0 ? this.shakeAmp * (1 - this.shakeT / this.shakeDur) : 0;
         const jx = k * Math.sin(this.shakeT * 90), jy = k * Math.sin(this.shakeT * 67 + 1.3);
-        const h = this.c.eye + this.bob + jy;
+        const h = this.c.eye - this.drop + this.bob + jy;
         const ex = this.x + sx * this.advance - sy * jx, ey = this.y + sy * this.advance + sx * jx;
         this.camera.position.set(ex, h, ey);
         this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch) * 100, ey + sy * 100));
