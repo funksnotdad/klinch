@@ -47,7 +47,8 @@ const Brawl = {
     },
 
     // A fresh fight. opts: { seed?, hero? — carried over from a series { hp }, kit? — BRAWL_KITS id
-    // (default: a sword, the other hand free), script? — forced enemy orders (tests):
+    // (default: a sword, the other hand free), hands? — the items in the hands (default: each of the
+    // kit's refs — the item itself, or its group's first item), script? — forced enemy orders (tests):
     // [{ act, strikes: [{ zone, dmg, heavy? }], block, half?, windup? }] }.
     start(enemyId, opts) {
         const o = opts || {}, p = this.params(), e = BRAWL_ENEMIES[enemyId];
@@ -57,7 +58,9 @@ const Brawl = {
             enemyId, phase: 'choose', round: 1, rng: (o.seed >>> 0) || 1,
             hero: {
                 hp: c ? Math.min(c.hp, p.heroHp) : p.heroHp, hpMax: p.heroHp, timeouts: 0,
-                kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['sword+fist'] ? 'sword+fist' : Object.keys(BRAWL_KITS)[0],
+                kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['swords+fists'] ? 'swords+fists' : Object.keys(BRAWL_KITS)[0],
+                /** @type {string[]} the items in the hands: they strike with their own numbers */
+                items: [],
                 /** @type {Record<string, number>} stance id → exchanges before it is ready again */
                 cool: {},
                 skip: 0                    // exchanges the hero sits out (after «Всем весом»)
@@ -72,6 +75,8 @@ const Brawl = {
             history: [],
             taken: 0, dealt: 0, mutual: false, limit: false
         };
+        const kit = BRAWL_KITS[s.hero.kit];
+        s.hero.items = o.hands && o.hands.length ? o.hands.filter(Boolean).slice(0, 2) : kit ? kit.hands.map(r => (BRAWL_ITEMS[r] ? r : BRAWL_GROUP_BASE[r] || r)) : [];
         this.plan(s);
         return s;
     },
@@ -97,18 +102,31 @@ const Brawl = {
 
     // --- The hero's kit -----------------------------------------------------------------
 
-    // The kit for two hands (BRAWL_ITEMS ids; '' — empty, 'fist'): a two-handed item alone,
-    // otherwise the kit whose two hands are these (in any order). A pair the editor has no kit for
-    // gets a plain one — a blow of the stronger item and a guard — made here and kept.
+    // How many hands an item (or a group) takes: 1, 2; 0 — not a weapon.
+    handsOf(ref) {
+        const g = BRAWL_GROUPS[ref] || (BRAWL_ITEMS[ref] && BRAWL_GROUPS[BRAWL_ITEMS[ref].group]);
+        return g ? g.hands : 0;
+    },
+
+    // The kit for two hands (BRAWL_ITEMS ids; '' — empty, 'fist'): the most exact one — the two very
+    // items, then an item with the other one's group, then the two groups; a two-handed item alone
+    // (the item, then its group). A pair with no kit at all gets a plain one for its two groups — a
+    // blow of the stronger item and a guard — made here and kept.
     kitKey(right, left) {
-        const r = right || 'fist', l = left || 'fist', two = (id) => BRAWL_ITEMS[id] && BRAWL_ITEMS[id].hands === 2;
-        const want = two(r) ? [r] : two(l) ? [l] : [r, l].sort();
-        const same = (h) => h.length === want.length && h.slice().sort().every((x, i) => x === want[i]);
-        for (const k of Object.values(BRAWL_KITS)) if (same(k.hands)) return k.id;
-        const id = want.join('+'), name = (x) => (BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x);
-        const main = want.slice().sort((a, b) => ((BRAWL_ITEMS[b] || {}).dmg || 0) - ((BRAWL_ITEMS[a] || {}).dmg || 0))[0];
-        BRAWL_KITS[id] = { id, hands: want, name: want.map(name).join(' и '), trait: 'набора нет в редакторе: удар и блок',
-            stances: [{ id: 'a1b1', label: 'Удар и блок', a: 1, b: 1, blows: [{ w: main }] }] };
+        const fist = BRAWL_GROUP_BASE.fists || 'fist';
+        const r = right || fist, l = left || fist, grp = (x) => (BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].group : x);
+        const two = this.handsOf(r) === 2 ? r : this.handsOf(l) === 2 ? l : '';
+        const tries = two ? [[two], [grp(two)]] : [[r, l], [r, grp(l)], [grp(r), l], [grp(r), grp(l)]];
+        const key = (h) => h.slice().sort().join('+');
+        for (const want of tries) {
+            const k = Object.values(BRAWL_KITS).find(x => key(x.hands) === key(want));
+            if (k) return k.id;
+        }
+        const groups = two ? [grp(two)] : [grp(r), grp(l)], id = groups.join('+');
+        const main = (two ? [two] : [r, l]).sort((a, b) => ((BRAWL_ITEMS[b] || {}).dmg || 0) - ((BRAWL_ITEMS[a] || {}).dmg || 0))[0];
+        const name = (x) => (BRAWL_GROUPS[x] ? BRAWL_GROUPS[x].name : x);
+        BRAWL_KITS[id] = { id, hands: groups, name: groups.map(name).join(' и '), trait: 'набора нет в редакторе: удар и блок',
+            stances: [{ id: 'a1b1', label: 'Удар и блок', a: 1, b: 1, blows: [{ w: grp(main) }] }] };
         return id;
     },
 
@@ -142,11 +160,25 @@ const Brawl = {
         return BRAWL_ZONES.slice(start, start + n);
     },
 
-    // The i-th blow of a stance: { w — item, dmg — base after the stance's multiplier (unrounded),
-    // crit — % chance, critMul — ×, cleave — % through a guard (the blow's own pierce, or the item's) }.
-    blow(st, i) {
-        const b = st.blows[Math.min(i, st.blows.length - 1)], it = BRAWL_ITEMS[b.w] || {};
-        return { w: b.w, dmg: (it.dmg || 0) * (b.mul == null ? 1 : b.mul), crit: b.crit || 0, critMul: it.critMul || 2,
+    // The item that strikes the i-th blow: its ref is an item (that one) or a group — the item of
+    // that group in the hands; two of one group (two swords) take turns, the right hand first.
+    // items — what is in the hands (none — each group's first item).
+    blowItem(st, i, items) {
+        const ref = st.blows[Math.min(i, st.blows.length - 1)].w;
+        if (BRAWL_ITEMS[ref]) return ref;
+        const mine = (items || []).filter(x => BRAWL_ITEMS[x] && BRAWL_ITEMS[x].group === ref);
+        if (!mine.length) return BRAWL_GROUP_BASE[ref] || ref;
+        let n = 0;
+        for (let k = 0; k < i; k++) if (st.blows[Math.min(k, st.blows.length - 1)].w === ref) n++;
+        return mine[n % mine.length];
+    },
+
+    // The i-th blow of a stance with these items in the hands: { w — the item, dmg — its base after
+    // the stance's multiplier (unrounded), crit — % chance, critMul — ×, cleave — % through a guard
+    // (the blow's own pierce, or the item's) }.
+    blow(st, i, items) {
+        const b = st.blows[Math.min(i, st.blows.length - 1)], w = this.blowItem(st, i, items), it = BRAWL_ITEMS[w] || {};
+        return { w, dmg: (it.dmg || 0) * (b.mul == null ? 1 : b.mul), crit: b.crit || 0, critMul: it.critMul || 2,
             cleave: b.pierce != null ? b.pierce : it.cleave || 0 };
     },
 
@@ -158,7 +190,7 @@ const Brawl = {
 
     // What the stance's i-th blow does to this zone if it is not blocked (no crit, no bonus).
     strikeDmg(s, zone, st, i) {
-        const x = this.blow(st || this.stance(s, ''), i || 0);
+        const x = this.blow(st || this.stance(s, ''), i || 0, s.hero.items);
         return Math.round(x.dmg * this.zonePct(s, zone) / 100);
     },
 
@@ -284,7 +316,7 @@ const Brawl = {
         // the stance's bonus.
         const allIn = atk.length > 0 && atk.every(z => z !== foeGuard);
         const blows = atk.map((zone, i) => {
-            const b = this.blow(st, i), blocked = foeGuard === zone, sure = b.crit >= 100;
+            const b = this.blow(st, i, h.items), blocked = foeGuard === zone, sure = b.crit >= 100;
             let raw = b.dmg * this.zonePct(s, zone) / 100, crit = false;
             if (blocked) raw *= (sure ? b.critMul : 1) * b.cleave / 100;
             else if ((!st.critAll || allIn) && (sure || (b.crit > 0 && this.rand(s) * 100 < b.crit))) { crit = true; raw *= b.critMul; }
@@ -322,7 +354,7 @@ const Brawl = {
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({
             round: s.round, timeout,
-            hero: { kit: h.kit, stance: st ? st.id : '', skip: skipped, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
+            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, blows: foeBlows }
         });

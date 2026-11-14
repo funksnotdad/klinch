@@ -34,6 +34,9 @@ test('проверка отклоняет кривые записи до тог�
     'повтор идентификатора': (db) => { db.items[1].id = db.items[0].id; },
     'кириллица в идентификаторе': (db) => { db.items[0].id = 'меч'; },
     'нет категории': (db) => { db.items[0].category = 'nope'; },
+    'нет группы оружия': (db) => { db.items[0].group = 'nope'; },
+    'предмет назван как группа': (db) => { db.items[0].id = 'swords'; },
+    'рука — неизвестная группа': (db) => { db.kits[0].hands = ['spears', 'fists']; },
     'урон вне диапазона': (db) => { db.items[1].dmg = 500; },
     'рука — предмет, который не берётся в руку': (db) => { db.items.push({ id: 'coin', name: 'Монета', category: 'valuable' }); db.kits[0].hands = ['coin', 'fist']; },
     'удар предметом не из рук': (db) => { db.kits[0].stances[0].blows[0].w = 'axe'; },
@@ -54,14 +57,15 @@ test('сохранение: резервная копия старого фай�
   const original = fs.readFileSync(path.join(ROOT, 'js', 'ItemsData.js'), 'utf8');
   fs.writeFileSync(path.join(root, 'js', 'ItemsData.js'), original);
   const db = gameDb(root);
-  db.items.find(x => x.id === 'sword').dmg = 13;
+  const sword = db.items.find(x => x.group === 'swords').id;
+  db.items.find(x => x.id === sword).dmg = 13;
   db.items.push({ id: 'ruby', name: 'Рубин', category: 'valuable', desc: 'Красный камень.', price: 40, weight: 0.1 });
   const r = await saveItems(root, db);
   assert.equal(r.ok, true);
   assert.match(r.backup, /^_utils\/\.backups\/ItemsData-/);
   assert.equal(fs.readFileSync(path.join(root, r.backup), 'utf8'), original);
   const back = gameDb(root);
-  assert.equal(back.items.find(x => x.id === 'sword').dmg, 13);
+  assert.equal(back.items.find(x => x.id === sword).dmg, 13);
   assert.equal(back.items.find(x => x.id === 'ruby').price, 40);
   const same = await saveItems(root, back);
   assert.equal(same.same, true, 'без изменений — файл не трогаем');

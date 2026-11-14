@@ -46,7 +46,7 @@ class BrawlScene {
         /** @type {any} */
         this.s = null;
         /** What is in the hands (BRAWL_ITEMS ids; 'fist' — empty; a two-handed item fills both). */
-        this.hands = { r: 'sword', l: 'fist' };
+        this.hands = { r: BRAWL_GROUP_BASE.swords || BRAWL_ITEM_ORDER[0] || '', l: BRAWL_GROUP_BASE.fists || '' };
         /** Zones by how recently they were clicked (newest last): a stance takes the newest ones. */
         this.mem = { atk: ['legs', 'body', 'arms', 'head'], block: ['head', 'arms', 'legs', 'body'] };
         /** The hero's order: the stance and its zones, remembered from the last exchange. */
@@ -96,11 +96,16 @@ class BrawlScene {
         return Brawl.kitKey(this.hands.r, this.hands.l);
     }
 
+    // The items in the hands as the rules take them: a two-handed one alone.
+    handItems(r, l) {
+        return Brawl.handsOf(r) === 2 ? [r] : [r, l];
+    }
+
     // carry — the hero's HP from the previous fight (a series).
     start(enemyId, carry) {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
-        this.s = Brawl.start(enemyId, { seed: this.seed, hero: carry || null, kit: this.kitKey() });
+        this.s = Brawl.start(enemyId, { seed: this.seed, hero: carry || null, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l) });
         this.timeline = [];
         this.entries = [];
         this.times = [];
@@ -425,7 +430,7 @@ class BrawlScene {
     // An item into the chosen hand (then the other hand is chosen). A two-handed item fills both;
     // a one-handed one pushes a two-handed item out of both; the last one of a kind moves over.
     invItem(id) {
-        const inv = this.inv, it = BRAWL_ITEMS[id], two = (x) => BRAWL_ITEMS[x] && BRAWL_ITEMS[x].hands === 2;
+        const inv = this.inv, it = BRAWL_ITEMS[id], two = (x) => Brawl.handsOf(x) === 2;
         if (!inv || !it) return;
         this.invInfo = id;
         if (two(id)) { inv.r = id; inv.l = id; inv.hand = 'r'; }
@@ -450,7 +455,7 @@ class BrawlScene {
         const inv = this.inv;
         if (!inv) return;
         const name = (id) => id === 'fist' ? 'пусто (кулак)' : BRAWL_ITEMS[id] ? BRAWL_ITEMS[id].name : id;
-        const two = BRAWL_ITEMS[inv.r] && BRAWL_ITEMS[inv.r].hands === 2;
+        const two = Brawl.handsOf(inv.r) === 2;
         this.text('bInvHandR', 'ПРАВАЯ РУКА\n' + name(inv.r));
         this.text('bInvHandL', 'ЛЕВАЯ РУКА\n' + (two ? '(' + name(inv.r).toLowerCase() + ')' : name(inv.l)));
         this.show('bInvHandRSel', inv.hand === 'r');
@@ -461,7 +466,7 @@ class BrawlScene {
             this.show('bInvItem' + k + 'Use', !!it && (inv.r === id || inv.l === id));
             if (!it) continue;
             const stats = ['урон ' + (it.dmg || 0)];
-            if (it.hands === 2) stats.push('2 руки');
+            if (Brawl.handsOf(id) === 2) stats.push('2 руки');
             if (it.cleave) stats.push('сквозь ' + it.cleave + '%');
             this.text('bInvItem' + k, (id === 'fist' ? 'Пусто — кулак' : it.name + ((it.count || 1) > 1 ? '  ×' + it.count : '')) + '\n' + stats.join(' · '));
         }
@@ -472,7 +477,7 @@ class BrawlScene {
         this.text('bInvKitTrait', this.wrap(kit.trait || '', 56, '').join('\n'));
         for (let k = 0; k < 4; k++) {
             const x = kit.stances[k];
-            this.text('bInvSt' + k, x ? BRAWL_STANCE_LETTERS[k] + ' · ' + x.label + '\n      ' + this.stanceNote(x, true) : '');
+            this.text('bInvSt' + k, x ? BRAWL_STANCE_LETTERS[k] + ' · ' + x.label + '\n      ' + this.stanceNote(x, true, this.handItems(inv.r, inv.l)) : '');
         }
     }
 
@@ -510,14 +515,14 @@ class BrawlScene {
         return out;
     }
 
-    // A stance in a few words: its blows (item and damage; a sweep — into adjacent zones), a
-    // knife's crit, the bonus, its guard, its rest and the turn it costs; long — also how much a
-    // blow cuts through his guard.
-    stanceNote(st, long) {
+    // A stance in a few words with the items in the hands (default — the fight's): its blows (item
+    // and damage; a sweep — into adjacent zones), a knife's crit, the bonus, its guard, its rest and
+    // the turn it costs; long — also how much a blow cuts through his guard.
+    stanceNote(st, long, items) {
         const parts = [];
         if (st.a) {
             const bl = [];
-            for (let i = 0; i < st.a; i++) bl.push(Brawl.blow(st, i));
+            for (let i = 0; i < st.a; i++) bl.push(Brawl.blow(st, i, items || (this.s ? this.s.hero.items : [])));
             const name = (x) => ((BRAWL_ITEMS[x.w] || {}).short || x.w) + ' ' + Math.round(x.dmg);
             const blows = bl.every(x => name(x) === name(bl[0])) ? (st.a > 1 ? st.a + '×' : '') + name(bl[0]) : bl.map(name).join(' + ');
             parts.push(st.span ? blows + ' в соседние' : blows);
@@ -646,8 +651,9 @@ class BrawlScene {
         const skip = live && this.skipping();
         const o = played ? { stance: last.hero.stance, atk: last.hero.atk, block: last.hero.block } : skip ? { stance: this.order.stance, atk: [], block: [] } : this.order;
         const kit = Brawl.kit(s), st = Brawl.stance(s, o.stance);
+        this.text('bKitTitle', 'В РУКАХ · ' + s.hero.items.map(x => (BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x)).join(' + '));
         this.text('bKitName', kit.name);
-        this.text('bKitTrait', this.wrap(kit.trait, 36, '').join('\n'));
+        this.text('bKitTrait', this.wrap(kit.trait || '', 36, '').join('\n'));
         for (let k = 0; k < 4; k++) {
             const x = kit.stances[k];
             this.show('bSt' + k, !!x);

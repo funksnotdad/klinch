@@ -77,38 +77,48 @@ const BRAWL_SEAL_LINES = {
 };
 
 // --- The hero's kit (PT-12): what is in the hands sets the stances of an exchange -----------
-// The items and the kits live in ItemsData.js (ITEM_DB, the items editor writes it); here — the
-// indexes the rules read. brawlIndex() rebuilds them in place: the items editor calls it after an
-// edit to simulate fights with numbers that are not saved yet.
+// The items, the weapon groups and the kits live in ItemsData.js (ITEM_DB, the items editor writes
+// it); here — the indexes the rules read. A kit names groups (any sword with any shield) or a very
+// item; Brawl.kitKey() takes the most exact one. brawlIndex() rebuilds the indexes in place: the
+// items editor calls it after an edit to simulate fights with numbers that are not saved yet.
 
-/** Items that go into a hand (hands 1 or 2), by id: { id, name, short, dmg, critMul, cleave, count, hands, desc }. */
-/** @type {Record<string, any>} */
+/** Weapon groups by id: { id, name, hands: 1 | 2, desc }. @type {Record<string, any>} */
+const BRAWL_GROUPS = {};
+/** Items that go into a hand (they have a group), by id: { id, name, group, short, dmg, critMul,
+ *  cleave, count, desc }. @type {Record<string, any>} */
 const BRAWL_ITEMS = {};
 /** Their order in the inventory (as in ITEM_DB). @type {string[]} */
 const BRAWL_ITEM_ORDER = [];
-/** Kits by id: { id, hands, name, trait, stances }. A stance: a — blows (into different zones), b —
- *  zones covered, span — the blows go into adjacent zones, blows — [{ w, mul, crit, pierce }] (the
- *  last one repeats), guard — % of an enemy blow a covered zone stops, all — × on every blow when
- *  none is blocked, critAll — a crit only when none is blocked, rest — exchanges before it is
- *  ready again, skip — exchanges the hero sits out after it. @type {Record<string, any>} */
+/** A group's first item (ITEM_DB order): it stands for the group where no item is named — the
+ *  gym's quick cycle, the tests, the editor's previews. @type {Record<string, string>} */
+const BRAWL_GROUP_BASE = {};
+/** Kits by id: { id, hands: refs (group or item ids), name, trait, stances }. A stance: a — blows
+ *  (into different zones), b — zones covered, span — the blows go into adjacent zones, blows —
+ *  [{ w — a ref of the kit's hands, mul, crit, pierce }] (the last one repeats), guard — % of an
+ *  enemy blow a covered zone stops, all — × on every blow when none is blocked, critAll — a crit
+ *  only when none is blocked, rest — exchanges before it is ready again, skip — exchanges the hero
+ *  sits out after it. @type {Record<string, any>} */
 const BRAWL_KITS = {};
-/** The gym's quick cycle (G): every kit's hands, in ITEM_DB order. @type {string[][]} */
+/** The gym's quick cycle (G): every kit's hands as items, in ITEM_DB order. @type {string[][]} */
 const BRAWL_KIT_CYCLE = [];
 
 function brawlIndex(db) {
-    for (const k of Object.keys(BRAWL_ITEMS)) delete BRAWL_ITEMS[k];
-    for (const k of Object.keys(BRAWL_KITS)) delete BRAWL_KITS[k];
+    for (const map of [BRAWL_GROUPS, BRAWL_ITEMS, BRAWL_GROUP_BASE, BRAWL_KITS]) for (const k of Object.keys(map)) delete map[k];
     BRAWL_ITEM_ORDER.length = 0;
     BRAWL_KIT_CYCLE.length = 0;
+    for (const g of db.groups || []) BRAWL_GROUPS[g.id] = g;
     for (const it of db.items) {
-        if (!(it.hands > 0)) continue;
+        if (!BRAWL_GROUPS[it.group]) continue;
         BRAWL_ITEMS[it.id] = it;
         BRAWL_ITEM_ORDER.push(it.id);
+        if (!BRAWL_GROUP_BASE[it.group]) BRAWL_GROUP_BASE[it.group] = it.id;
     }
+    const item = (ref) => (BRAWL_ITEMS[ref] ? ref : BRAWL_GROUP_BASE[ref] || '');
     for (const k of db.kits) {
         BRAWL_KITS[k.id] = k;
-        BRAWL_KIT_CYCLE.push(k.hands.length === 1 ? [k.hands[0], k.hands[0]] : k.hands.slice());
+        const hands = k.hands.map(item);
+        if (hands.every(Boolean)) BRAWL_KIT_CYCLE.push(hands.length === 1 ? [hands[0], hands[0]] : hands);
     }
 }
 
-brawlIndex(typeof ITEM_DB !== 'undefined' ? ITEM_DB : { categories: [], items: [], kits: [] });
+brawlIndex(typeof ITEM_DB !== 'undefined' ? ITEM_DB : { categories: [], groups: [], items: [], kits: [] });

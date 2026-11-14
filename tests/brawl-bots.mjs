@@ -9,7 +9,7 @@ export { kitBot, simKit } from '../tools/brawl-sim.mjs';
 export const load = () => {
   const { get } = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Brawl.js']);
   return { Brawl: get('Brawl'), ZONES: get('BRAWL_ZONES'), ENEMIES: get('BRAWL_ENEMIES'), KITS: get('BRAWL_KITS'), CYCLE: get('BRAWL_KIT_CYCLE'),
-    ITEMS: get('BRAWL_ITEMS'), DB: get('ITEM_DB'), index: get('brawlIndex') };
+    ITEMS: get('BRAWL_ITEMS'), DB: get('ITEM_DB'), index: get('brawlIndex'), BASE: get('BRAWL_GROUP_BASE') };
 };
 
 const ZONES = ['head', 'arms', 'body', 'legs'];

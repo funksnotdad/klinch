@@ -2,17 +2,22 @@
 // no Node imports, so the items editor page (_utils/items) and the server's save
 // (save-items.mjs) and the tests share it.
 //
-// ITEM_DB = { categories, items, kits }:
+// ITEM_DB = { categories, groups, items, kits }:
 //   category — { id, name, desc, fields: [item field keys shown for its items] }
-//   item     — { id, name, category, desc, ...fields } (FIELDS below: hands, dmg, critMul,
+//   group    — { id, name, hands: 1 | 2, desc }: a weapon group (Мечи, Ножи, Щиты…) — an item
+//              in it goes into a hand and takes the group's kits
+//   item     — { id, name, category, desc, ...fields } (FIELDS below: group, dmg, critMul,
 //              cleave, short, count, price, weight; unknown keys are kept as they are)
-//   kit      — { id, hands: [item, item] | [two-handed item], name, trait, stances: [...] }
+//   kit      — { id, hands: [ref, ref] | [two-handed ref], name, trait, stances: [...] }; a ref is
+//              a group id (any item of the group) or an item id (a kit of that very item); the
+//              game takes the most exact kit: two items, an item and a group, two groups
 //   stance   — { id, label, a, b, span, blows: [{ w, mul, crit, pierce }], guard, all, critAll,
-//              rest, skip } (STANCE_FIELDS below)
+//              rest, skip } (STANCE_FIELDS below); w — one of the kit's refs: the item in that hand
+//              strikes with its own numbers
 
 /** Item fields the editor knows: key → label, kind, range, hint. A category picks which it shows. */
 export const FIELDS = {
-    hands: { label: 'Руки', kind: 'select', options: [[0, 'не берётся в руку'], [1, 'одна рука'], [2, 'обе руки']], def: 0, hint: 'в чём держат: 1 — одноручное (или щит), 2 — двуручное; 0 — не оружие' },
+    group: { label: 'Группа оружия', kind: 'group', def: '', hint: 'в какие наборы входит и сколько рук занимает; пусто — в руку не берётся' },
     dmg: { label: 'Урон', kind: 'number', min: 0, max: 99, step: 1, def: 0, hint: 'базовый урон одного удара; стойка умножает его' },
     critMul: { label: 'Крит ×', kind: 'number', min: 1, max: 5, step: 0.1, def: 2, hint: 'во сколько раз крит сильнее обычного удара (шанс — на стойке)' },
     cleave: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'сколько удара проходит, если враг закрыл эту зону (топор)' },
@@ -41,8 +46,9 @@ export const BLOW_FIELDS = {
     pierce: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: null, hint: 'пусто — как у предмета' }
 };
 
-export const ITEMS_HEADER = `// ItemsData.js — the item database: categories, items (weapons, shields, valuables, ingredients,
-// materials…) and the hand kits with their stances for the «Зоны» exchange (M19, BrawlData.js).
+export const ITEMS_HEADER = `// ItemsData.js — the item database: categories, weapon groups, items (weapons, shields, valuables,
+// ingredients, materials…) and the hand kits with their stances for the «Зоны» exchange (M19,
+// BrawlData.js): a kit names two groups (any sword with any shield) or a very item.
 // Written by the items editor (items.bat -> /_utils/items/): edit it there — this file is
 // rewritten whole on save, a backup goes to _utils/.backups/. Numbers: dmg — a blow's damage,
 // mul — a stance's multiplier, crit / pierce / guard / cleave — percent.
@@ -59,8 +65,8 @@ const bad = (where, error) => ({ ok: false, code: 'bad_items', error, where });
 
 /** Checks the database; { ok: true } or the first problem. */
 export function validateItems(db) {
-    if (!db || !Array.isArray(db.categories) || !Array.isArray(db.items) || !Array.isArray(db.kits)) return bad('', 'нет списков categories / items / kits');
-    const cats = new Set(), items = new Map(), kits = new Set(), pairs = new Map();
+    if (!db || !Array.isArray(db.categories) || !Array.isArray(db.groups) || !Array.isArray(db.items) || !Array.isArray(db.kits)) return bad('', 'нет списков categories / groups / items / kits');
+    const cats = new Set(), groups = new Map(), items = new Map(), kits = new Set(), pairs = new Map();
     for (const c of db.categories) {
         const w = 'категория ' + (c && c.id);
         if (!c || !ID.test(c.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
@@ -70,31 +76,42 @@ export function validateItems(db) {
         if (!Array.isArray(c.fields) || c.fields.some(f => !FIELDS[f])) return bad(w, 'неизвестное поле');
         cats.add(c.id);
     }
+    for (const g of db.groups) {
+        const w = 'группа ' + (g && g.id);
+        if (!g || !ID.test(g.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
+        if (groups.has(g.id)) return bad(w, 'идентификатор повторяется');
+        if (!text(g.name, 60) || !g.name.trim()) return bad(w, 'нет названия');
+        if (g.hands !== 1 && g.hands !== 2) return bad(w, 'рук — 1 или 2');
+        if (g.desc != null && !text(g.desc, 400)) return bad(w, 'описание слишком длинное или с запретными символами');
+        groups.set(g.id, g);
+    }
     for (const it of db.items) {
         const w = 'предмет ' + (it && it.id);
         if (!it || !ID.test(it.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
         if (items.has(it.id)) return bad(w, 'идентификатор повторяется');
         if (!text(it.name, 60) || !it.name.trim()) return bad(w, 'нет названия');
         if (!cats.has(it.category)) return bad(w, 'нет такой категории: ' + it.category);
+        if (groups.has(it.id)) return bad(w, 'так уже называется группа оружия — нужен другой идентификатор');
         if (it.desc != null && !text(it.desc, 400)) return bad(w, 'описание слишком длинное или с запретными символами');
         for (const [k, f] of Object.entries(FIELDS)) {
             if (it[k] == null) continue;
             if (f.kind === 'text' && !text(it[k], 40)) return bad(w, f.label + ': текст до 40 знаков');
             if (f.kind === 'number' && (!num(it[k]) || it[k] < f.min || it[k] > f.max)) return bad(w, f.label + ': число от ' + f.min + ' до ' + f.max);
-            if (f.kind === 'select' && !f.options.some(([v]) => v === it[k])) return bad(w, f.label + ': нет такого значения');
+            if (f.kind === 'group' && !groups.has(it[k])) return bad(w, f.label + ': нет такой группы: ' + it[k]);
         }
         items.set(it.id, it);
     }
-    const hold = (id) => items.has(id) && (items.get(id).hands || 0) > 0;
+    // How many hands a ref takes: a group's own, an item's group's; 0 — not a weapon (or unknown).
+    const handsOf = (ref) => groups.has(ref) ? groups.get(ref).hands : items.has(ref) && groups.has(items.get(ref).group) ? groups.get(items.get(ref).group).hands : 0;
     for (const k of db.kits) {
         const w = 'набор ' + (k && k.id);
         if (!k || !KIT_ID.test(k.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ и +');
         if (kits.has(k.id)) return bad(w, 'идентификатор повторяется');
         if (!text(k.name, 60) || !k.name.trim()) return bad(w, 'нет названия');
         if (k.trait != null && !text(k.trait, 200)) return bad(w, 'черта слишком длинная или с запретными символами');
-        if (!Array.isArray(k.hands) || k.hands.length < 1 || k.hands.length > 2 || !k.hands.every(hold)) return bad(w, 'руки — один двуручный или два предмета, которые берутся в руку');
+        if (!Array.isArray(k.hands) || k.hands.length < 1 || k.hands.length > 2 || !k.hands.every(handsOf)) return bad(w, 'руки — группы оружия или предметы с группой');
         const two = k.hands.length === 1;
-        if (two !== (items.get(k.hands[0]).hands === 2) || (!two && k.hands.some(h => items.get(h).hands === 2))) return bad(w, 'двуручный предмет — один в наборе, одноручных — два');
+        if (two !== (handsOf(k.hands[0]) === 2) || (!two && k.hands.some(r => handsOf(r) === 2))) return bad(w, 'двуручное — одно в наборе, одноручного — два');
         const pair = k.hands.slice().sort().join('+');
         if (pairs.has(pair)) return bad(w, 'такие руки уже есть в наборе ' + pairs.get(pair));
         pairs.set(pair, k.id);
@@ -117,7 +134,7 @@ export function validateItems(db) {
             if (st.span && a < 2) return bad(ws, 'смежные зоны — от двух ударов');
             if (!Array.isArray(st.blows) || (a > 0 && !st.blows.length)) return bad(ws, 'у стойки с ударами нужен хотя бы один удар в списке');
             for (const bl of st.blows) {
-                if (!bl || !k.hands.includes(bl.w)) return bad(ws, 'удар — предметом из рук набора');
+                if (!bl || !k.hands.includes(bl.w)) return bad(ws, 'удар — тем, что в руках набора');
                 for (const [key, f] of Object.entries(BLOW_FIELDS)) {
                     const v = bl[key];
                     if (v == null) continue;
@@ -156,6 +173,8 @@ export function formatItems(db) {
     const ind = '    ';
     const out = [ITEMS_HEADER, '/** @type {any} */', 'const ITEM_DB = {', ind + 'categories: ['];
     db.categories.forEach((c, i) => out.push(ind + ind + line(c, ['id', 'name', 'desc', 'fields']) + (i < db.categories.length - 1 ? ',' : '')));
+    out.push(ind + '],', ind + 'groups: [');
+    db.groups.forEach((g, i) => out.push(ind + ind + line(g, ['id', 'name', 'hands', 'desc']) + (i < db.groups.length - 1 ? ',' : '')));
     out.push(ind + '],', ind + 'items: [');
     db.items.forEach((it, i) => out.push(ind + ind + line(it, ['id', 'name', 'category', 'desc', ...Object.keys(FIELDS)]) + (i < db.items.length - 1 ? ',' : '')));
     out.push(ind + '],', ind + 'kits: [');

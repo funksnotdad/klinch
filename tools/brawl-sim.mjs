@@ -63,14 +63,15 @@ export const kitBot = (Brawl, enemy, main, seed) => {
 };
 
 // Many fights with one kit against one enemy, for every main stance; the best one —
-// { stance, win, hpLost, rounds }, and all of them in `all`.
-export function simKit(Brawl, enemy, kit, n = 200) {
+// { stance, win, hpLost, rounds }, and all of them in `all`. hands — the items in the hands
+// (default: the kit's own items, or each group's first item).
+export function simKit(Brawl, enemy, kit, n = 200, hands) {
     let best = null;
     const all = [];
     for (const st of Brawl.kit({ hero: { kit } }).stances) {
         let won = 0, lost = 0, rounds = 0;
         for (let k = 1; k <= n; k++) {
-            const s = Brawl.start(enemy, { seed: k, kit });
+            const s = Brawl.start(enemy, { seed: k, kit, hands });
             const bot = kitBot(Brawl, enemy, st.id, k * 7 + 1);
             let guard = 0;
             while (s.phase === 'choose' && guard++ < 100) Brawl.resolve(s, bot(s));
