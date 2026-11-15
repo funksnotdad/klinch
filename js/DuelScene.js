@@ -16,7 +16,7 @@
 // The tuning panel and the overlay are debug DOM, not game HUD (the HUD is UILayout.js only).
 // Keys (physical codes): W/A/D — block top/left/right, S — dodge, F — shove, I — inspect,
 // Space — «Быстрое действие» (the bag and the pause), Q — potion, C — the chain, X — retreat,
-// Enter — finisher, R — restart, 1 — goblin, 2 — rotter, G — a gauntlet of 4 goblins without
+// Enter — finisher, R — restart, 1 — shnyr, 2 — rotter, G — a gauntlet of 4 shnyrs without
 // rest, H — attack shadows (debug, off), T — slow motion ×0.25, Tab — tuning, P — copy tuning,
 // O — overlay.
 
@@ -49,7 +49,7 @@ class DuelScene {
         this.view.shadowsOn = false;   // PT-03: the pose alone tells the attack
         const chainDef = this.embedded ? null : (level.env || []).find(e => e.kind === 'chain') || null;
         /** @type {Chain3D | null} */
-        this.chain = chainDef ? new Chain3D(this.dungeon, chainDef, this.chainHit('goblin')) : null;
+        this.chain = chainDef ? new Chain3D(this.dungeon, chainDef, this.chainHit('shnyr')) : null;
         this.seed = (opts.seed >>> 0) || 1;
         /** @type {any} */
         this.s = null;
@@ -76,14 +76,14 @@ class DuelScene {
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
-        if (!this.embedded) this.start('goblin');
+        if (!this.embedded) this.start('shnyr');
     }
 
     // --- Duel flow -------------------------------------------------------------
 
     // The sortie: a duel in the cell before the hero. opts: { carry — hero HP, Стойкость, potions,
     // potion courses; resume — the state a retreat left; chain — the room has the lamp; look —
-    // 'marauder' (the goblin carrying your bag, M14) }.
+    // 'shade' (the shnyr carrying your bag, M14) }.
     engage(enemyId, cell, heroFacing, opts) {
         const o = opts || {};
         this.cell = cell;
@@ -413,9 +413,9 @@ class DuelScene {
         if (s.phase === 'won' && this.gauntlet > 1) {
             const left = this.gauntlet - 1, h = s.hero;
             this.seed++;
-            this.start('goblin', { hp: h.hp, posture: h.posture, potions: h.potions, courses: h.courses });
+            this.start('shnyr', { hp: h.hp, posture: h.posture, potions: h.potions, courses: h.courses });
             this.gauntlet = left;
-            this.seal('Серия: без отдыха, осталось гоблинов — ' + this.gauntlet + '.');
+            this.seal('Серия: без отдыха, осталось Шнырей — ' + this.gauntlet + '.');
             return;
         }
         this.restart();
@@ -423,14 +423,14 @@ class DuelScene {
 
     onResultSwitch() {
         if (this.s.phase === 'retreated') { this.restart(); return; }
-        this.restart(this.s.enemyId === 'goblin' ? 'rotter' : 'goblin');
+        this.restart(this.s.enemyId === 'shnyr' ? 'rotter' : 'shnyr');
     }
 
     startGauntlet() {
         this.seed++;
         this.gauntlet = 4;
-        this.start('goblin');
-        this.seal('Серия из 4 гоблинов: HP, Стойкость и зелья не восстанавливаются, заряды — да.');
+        this.start('shnyr');
+        this.seal('Серия из 4 Шнырей: HP, Стойкость и зелья не восстанавливаются, заряды — да.');
     }
 
     // The answers that take the least HP, then the least Posture, of what is available now.
@@ -515,7 +515,7 @@ class DuelScene {
     refreshNumbers(hpLag) {
         const s = this.s, h = s.hero, e = s.enemy, p = Duel.params();
         const hp = h.hp + (hpLag || 0);
-        this.text('enemyName', this.view.look === 'marauder' ? 'Мародёр — ваш мешок' : DUEL_ENEMIES[s.enemyId].name);
+        this.text('enemyName', this.view.look === 'shade' ? 'Тень — ваш мешок' : DUEL_ENEMIES[s.enemyId].name);
         this.bar('enemyHp', e.hp / e.hpMax);
         this.text('enemyHpText', 'HP ' + e.hp + ' / ' + e.hpMax);
         this.bar('enemyPosture', e.posture / e.postureMax);
@@ -665,7 +665,7 @@ class DuelScene {
             if (e.repeat || !this.active) return;
             const gym = this.embedded ? {} : {
                 KeyR: () => this.restart(),
-                Digit1: () => this.restart('goblin'),
+                Digit1: () => this.restart('shnyr'),
                 Digit2: () => this.restart('rotter'),
                 KeyG: () => this.startGauntlet(),
                 KeyH: () => { this.view.shadowsOn = !this.view.shadowsOn; this.seal('Тени удара (отладка): ' + (this.view.shadowsOn ? 'вкл' : 'выкл')); this.refresh(); },
@@ -709,8 +709,8 @@ class DuelScene {
             ['potions', 'Зелья на дуэль', 0, 5, 1], ['potionTickHp', 'Зелье: HP за порцию', 1, 20, 1],
             ['potionTicks', 'Зелье: порций (ходов)', 1, 5, 1], ['potionNoStrike', 'Зелье отменяет удар (1/0)', 0, 1, 1],
             ['chainPosture', 'Цепь: Ст. врагу', 4, 40, 1], ['chainNoStrike', 'Цепь вместо удара (1/0)', 0, 1, 1],
-            ['goblinHp', 'Гоблин: HP', 20, 120, 2], ['goblinPosture', 'Гоблин: Ст.', 10, 80, 2],
-            ['goblinDmg', 'Гоблин: урон', 4, 24, 1], ['rotterHp', 'Гнилец: HP', 10, 80, 2],
+            ['shnyrHp', 'Шнырь: HP', 20, 120, 2], ['shnyrPosture', 'Шнырь: Ст.', 10, 80, 2],
+            ['shnyrDmg', 'Шнырь: урон', 4, 24, 1], ['rotterHp', 'Гнилец: HP', 10, 80, 2],
             ['rotterPosture', 'Гнилец: Ст.', 8, 60, 2], ['rotterDmg', 'Гнилец: урон', 2, 20, 1]
         ];
     }

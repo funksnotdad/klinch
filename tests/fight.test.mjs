@@ -30,26 +30,26 @@ test('превью = настоящему ходу врага: каждое на
   }
 });
 
-test('Встречный: рывок гоблина сорван (−3, стоит Рядом); сближение Мародёра в Стойке — отбит, ответ 3', () => {
+test('Встречный: рывок Шныря сорван (−3, стоит Рядом); сближение Тени в Стойке — отбита, ответ 3', () => {
   const { Fight } = load();
-  const s = Fight.start('goblin', { script: ['g_dash'] });
+  const s = Fight.start('shnyr', { script: ['g_dash'] });
   assert.equal(s.d, 3);
   Fight.act(s, 'counter');
   assert.equal(s.hero.breath, 0);
   Fight.endTurn(s);
   assert.deepEqual([s.foe.hp, s.hero.hp, s.d], [5, 20, 2]);
-  const m = Fight.start('marauder', { script: ['m_approach'] });
+  const m = Fight.start('shade', { script: ['m_approach'] });
   Fight.act(m, 'counter');
   Fight.endTurn(m);
   assert.deepEqual([m.foe.hp, m.hero.hp, m.d], [10, 17, 2]);
-  const late = Fight.start('goblin', { script: ['g_dash'] });
+  const late = Fight.start('shnyr', { script: ['g_dash'] });
   Fight.act(late, 'forward');
   assert.equal(Fight.can(late, 'counter').ok, false, 'Встречный — только с начала хода');
 });
 
 test('Стойка: удар отбит с ответом 3; Захват в Клинче ломает её, враг не действует, следующий удар ×2', () => {
   const { Fight } = load();
-  const s = Fight.start('marauder', { script: ['m_stance', 'm_hilt'], dist: 1 });
+  const s = Fight.start('shade', { script: ['m_stance', 'm_hilt'], dist: 1 });
   Fight.act(s, 'strike');
   assert.deepEqual([s.foe.hp, s.hero.hp], [10, 17], 'удар в Стойку');
   assert.equal(Fight.undo(s), true);
@@ -82,8 +82,8 @@ test('Гнилец: меч вязнет (1), эфес 3; Хватка тянет
 
 test('лампа: только на «Далеко», 3 урона и пропуск хода, раз за бой, не откатывается', () => {
   const { Fight } = load();
-  const s = Fight.start('goblin', { script: ['g_dash', 'g_dash'], lamp: true });
-  assert.equal(Fight.can(Fight.start('goblin', { dist: 2, lamp: true }), 'lamp').ok, false);
+  const s = Fight.start('shnyr', { script: ['g_dash', 'g_dash'], lamp: true });
+  assert.equal(Fight.can(Fight.start('shnyr', { dist: 2, lamp: true }), 'lamp').ok, false);
   Fight.act(s, 'lamp');
   assert.equal(s.foe.hp, 5);
   assert.equal(Fight.undo(s), false);
@@ -92,10 +92,10 @@ test('лампа: только на «Далеко», 3 урона и пропу
   assert.equal(Fight.can(s, 'lamp').ok, false, 'лампа уже упала');
 });
 
-test('Мародёр бежит при HP ≤ 5 и уходит, если вы не вплотную; в Клинче — загнан', () => {
+test('Тень бежит при HP ≤ 5 и уходит, если вы не вплотную; в Клинче — загнан', () => {
   const { Fight } = load();
   const run = (catchHim) => {
-    const s = Fight.start('marauder', { script: ['m_stance'], dist: 2 });
+    const s = Fight.start('shade', { script: ['m_stance'], dist: 2 });
     s.foe.hp = 5;
     Fight.endTurn(s);
     assert.equal(s.foe.intent, 'm_flee');
@@ -137,14 +137,14 @@ test('баланс: бездействие проигрывает каждому
     reader: (s) => { let best = null; for (const x of lines(Fight.clone(s), 2, [], [])) { const v = value(s, x.s); if (!best || v > best.v) best = { v, seq: x.seq }; } return best.seq; }
   };
   const play = (enemy, bot, seed) => {
-    const s = Fight.start(enemy, { seed, lamp: enemy === 'marauder' });
+    const s = Fight.start(enemy, { seed, lamp: enemy === 'shade' });
     for (let k = 0; s.phase === 'hero' && k < 40; k++) {
       for (const a of bots[bot](s)) if (s.phase === 'hero') Fight.act(s, a);
       if (s.phase === 'hero') Fight.endTurn(s);
     }
     return s;
   };
-  for (const enemy of ['goblin', 'rotter', 'marauder']) {
+  for (const enemy of ['shnyr', 'rotter', 'shade']) {
     const N = 40, sum = { idle: 0, greedy: 0, reader: 0 }, turns = [];
     for (let k = 1; k <= N; k++) {
       assert.equal(play(enemy, 'idle', k * 97).phase, 'lost', enemy + ': бездействие должно проигрывать');

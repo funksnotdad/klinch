@@ -4,7 +4,7 @@
 // browser) both use it. The bot sees only what the hero sees: past exchanges and the enemy's tell.
 
 const ZONES = ['head', 'arms', 'body', 'legs'];
-export const ENEMIES = ['goblin', 'rotter', 'marauder'];
+export const ENEMIES = ['shnyr', 'rotter', 'shade'];
 
 // The bot's own dice: seeded, separate from the fight's.
 export const dice = (seed) => {
@@ -26,7 +26,7 @@ const ranked = (first, r) => [...new Set([...first, ...shuffle(r, ZONES)])];
 
 // The enemy's reading as ranked zones: where to strike first, what to cover first.
 const READ = {
-    goblin: (Brawl, s, r) => {
+    shnyr: (Brawl, s, r) => {
         const last = s.history[s.history.length - 1];
         return { atk: ranked(last && last.foe.block ? [last.foe.block] : [], r), block: ['legs', 'body', 'arms', 'head'] };
     },
@@ -35,9 +35,9 @@ const READ = {
         const block = v.act === 'swing' ? ranked(shuffle(r, v.half === 'high' ? ['head', 'arms'] : ['body', 'legs']), r) : shuffle(r, ZONES);
         return { atk: [...shuffle(r, ['head', 'arms', 'legs']), 'body'], block };
     },
-    marauder: (Brawl, s, r) => {
+    shade: (Brawl, s, r) => {
         const v = Brawl.visible(s), last = s.history[s.history.length - 1], f = s.foe, p = Brawl.params();
-        const nearFlee = !f.fleeing && (f.hp - Brawl.strikeDmg(s, 'head')) * 100 <= f.hpMax * p.marauderFleePct;
+        const nearFlee = !f.fleeing && (f.hp - Brawl.strikeDmg(s, 'head')) * 100 <= f.hpMax * p.shadeFleePct;
         const fresh = shuffle(r, ZONES.filter(z => (!last || !last.hero.atk.includes(z)) && !(nearFlee && z === 'legs')));
         const atk = v.act === 'back' ? ranked(['legs'], r) : ranked(fresh, r);
         const count = { head: 0, arms: 0, body: 0, legs: 0 };

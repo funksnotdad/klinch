@@ -23,11 +23,11 @@
 // No timer by default (BRAWL_WINDOW_SEC = 0); the panel can turn a ≤10-s window back on — then the
 // clock is the wall clock and a window that runs out covers the body without a blow (BB-01 §5.2).
 // Keys (physical codes): A/S/D/F — strike head/arms/body/legs, J/K/L/; — cover (again — off),
-// Q/W/E — the belt, Space or Enter — «Размен». Gym: 1 goblin, 2 rotter, 3 marauder, 4 series, R restart, I inventory,
+// Q/W/E — the belt, Space or Enter — «Размен». Gym: 1 shnyr, 2 rotter, 3 shade, 4 series, R restart, I inventory,
 // G the next kit, T slow motion ×0.25 (the reveal), Tab tuning (a running window waits while it is
 // open), P copy tuning, O overlay. The panel and the overlay are debug DOM, not game HUD.
 
-const BRAWL_ORDER = ['goblin', 'rotter', 'marauder'];
+const BRAWL_ORDER = ['shnyr', 'rotter', 'shade'];
 /** Zone → its letter in the HUD ids (bAH, bDL…). @type {Record<string, string>} */
 const BRAWL_ZONE_ID = { head: 'H', arms: 'A', body: 'B', legs: 'L' };
 const BRAWL_KEYS_ATK = ['KeyA', 'KeyS', 'KeyD', 'KeyF'];
@@ -81,7 +81,7 @@ class BrawlScene {
         this.timeline = [];
         this.clock = 0;
         this.timeScale = 1;
-        /** @type {{ k: number } | null} a gym series: goblin → rotter → marauder without rest */
+        /** @type {{ k: number } | null} a gym series: shnyr → rotter → shade without rest */
         this.series = null;
         /** @type {Record<string, boolean>} */
         this.met = {};
@@ -108,7 +108,7 @@ class BrawlScene {
         this.bindKeys();
         this.bindPointer();
         this.show('brawlHud', !this.embedded);
-        if (!this.embedded) this.start('goblin');
+        if (!this.embedded) this.start('shnyr');
     }
 
     // The sortie: a fight in front of the hero. at — his cell and facing; opts: { hero — { hp, belt },
@@ -212,7 +212,7 @@ class BrawlScene {
         this.series = { k: 0 };
         this.beltSlots = BrawlScene.gymBelt();
         this.start(BRAWL_ORDER[0]);
-        this.seal('Серия: гоблин → Гнилец → Мародёр, HP не восстанавливается.');
+        this.seal('Серия: Шнырь → Гнилец → Тень, HP не восстанавливается.');
     }
 
     // A new kit in the hands: the fight (or the series) starts again with it.
@@ -485,7 +485,7 @@ class BrawlScene {
         if (s.phase === 'retreated') st.retreats++;
         const clean = s.phase === 'won' && s.taken === 0;
         const title = s.phase === 'won' ? (clean ? 'Победа · Чисто' : 'Победа') : s.phase === 'lost' ? (s.mutual ? 'Взаимный нокаут' : 'Гибель')
-            : s.phase === 'fled' ? 'Мародёр ушёл с мешком' : s.limit ? 'Отход: 24 размена' : 'Отход';
+            : s.phase === 'fled' ? 'Тень ушла с мешком' : s.limit ? 'Отход: 24 размена' : 'Отход';
         this.text('bResultTitle', title);
         this.text('bResultText', 'Разменов: ' + s.history.length + ' · получено урона ' + s.taken + ' · нанесено ' + s.dealt + ' · HP ' + h.hp + ' / ' + h.hpMax);
         const t = this.times;
@@ -756,7 +756,7 @@ class BrawlScene {
     refreshNumbers() {
         const s = this.s, h = s.hero, f = s.foe, e = BRAWL_ENEMIES[s.enemyId], q = this.disp;
         const hp = q ? Math.max(0, q.heroHp) : h.hp, foeHp = q ? Math.max(0, q.foeHp) : f.hp;
-        this.text('bEnemyName', e.look === 'marauder' ? 'Мародёр — ваш мешок' : e.name);
+        this.text('bEnemyName', e.look === 'shade' ? 'Тень — ваш мешок' : e.name);
         this.bar('bEnemyHp', foeHp / f.hpMax);
         this.text('bEnemyHpText', 'HP ' + foeHp + ' / ' + f.hpMax);
         this.text('bEnemyAtk', 'Бьёт: ' + e.attack);
@@ -905,9 +905,9 @@ class BrawlScene {
             }
             const gym = this.embedded ? { KeyI: () => this.openInv(), Backspace: () => this.retreat() } : {
                 KeyR: () => this.restart(),
-                Digit1: () => this.restart('goblin'),
+                Digit1: () => this.restart('shnyr'),
                 Digit2: () => this.restart('rotter'),
-                Digit3: () => this.restart('marauder'),
+                Digit3: () => this.restart('shade'),
                 Digit4: () => this.startSeries(),
                 KeyI: () => this.openInv(),
                 KeyG: () => this.cycleKit(),
@@ -933,11 +933,11 @@ class BrawlScene {
         return [
             ['windowSec', 'Окно решения, с (0 — без таймера, не больше 10)', 0, 10, 1], ['revealSec', 'Раскрытие, с', 0.6, 3, 0.1],
             ['heroHp', 'HP героя', 30, 150, 5],
-            ['goblinHp', 'Гоблин: HP', 10, 100, 2], ['goblinKnife', 'Гоблин: нож', 1, 15, 1], ['goblinHopPct', 'Гоблин: защита прыгает, %', 0, 100, 5],
+            ['shnyrHp', 'Шнырь: HP', 10, 100, 2], ['shnyrKnife', 'Шнырь: нож', 1, 15, 1], ['shnyrHopPct', 'Шнырь: защита прыгает, %', 0, 100, 5],
             ['rotterHp', 'Гнилец: HP', 10, 120, 2], ['rotterBodyPct', 'Гнилец: брюхо берёт, % удара', 0, 100, 5], ['rotterSpit', 'Гнилец: плевок', 0, 15, 1],
             ['rotterSwing', 'Гнилец: размах', 6, 40, 1], ['rotterWindupPct', 'Гнилец: замах, %', 0, 100, 5],
-            ['marauderHp', 'Мародёр: HP', 10, 120, 2], ['marauderSword', 'Мародёр: меч', 1, 20, 1], ['marauderReadPct', 'Мародёр: читает вас, %', 0, 100, 5],
-            ['marauderFleePct', 'Мародёр: бежит при % HP', 0, 80, 5]
+            ['shadeHp', 'Тень: HP', 10, 120, 2], ['shadeSword', 'Тень: меч', 1, 20, 1], ['shadeReadPct', 'Тень: читает вас, %', 0, 100, 5],
+            ['shadeFleePct', 'Тень: бежит при % HP', 0, 80, 5]
         ];
     }
 

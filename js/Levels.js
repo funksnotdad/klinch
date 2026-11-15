@@ -24,7 +24,7 @@ const LEVEL_HELLO = {
         { i: 3, j: 2, dx: -40, dy: 80, h: 110 }  // free-standing candle: warm side key on the enemy
     ],
     dummies: [
-        { i: 4, j: 2, facing: 2, kind: 'goblin', pose: 'overhead' }   // goblin stand-in facing the corridor
+        { i: 4, j: 2, facing: 2, kind: 'shnyr', pose: 'overhead' }   // shnyr stand-in facing the corridor
     ]
 };
 
@@ -97,11 +97,11 @@ const LEVEL_EXPLORE = {
         { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 2, j: 2, w: 2, h: 2 },
         { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', doors: ['B'], i: 10, j: 9, w: 1, h: 1 },
         { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', doors: ['D'], i: 9, j: 2, w: 3, h: 3 },
-        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', chain: true, i: 17, j: 8, w: 2, h: 2 },
+        { id: 'G', name: 'Логово Шныря', short: 'Запас', kind: 'fight', extra: 'stash', chain: true, i: 17, j: 8, w: 2, h: 2 },
         { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 17, j: 2, w: 2, h: 2 }
     ],
     // M04: the Шевеление pair of layout A — seams on C's north arch (open) and E's north arch
-    // (sealed). At Гнёт 3 a warning, 3 world actions later both flip: C–D closes, E–F opens.
+    // (sealed). At Чутьё 3 a warning, 3 world actions later both flip: C–D closes, E–F opens.
     gates: [
         { id: 'CD', i: 2, j: 8, ni: 2, nj: 7, open: true, rooms: ['C', 'D'] },
         { id: 'EF', i: 10, j: 9, ni: 10, nj: 8, open: false, rooms: ['E', 'F'] }
@@ -109,15 +109,15 @@ const LEVEL_EXPLORE = {
     shift: { warnAt: 3, countdown: 3, pair: ['CD', 'EF'] },
     dummies: [
         { i: 3, j: 8, facing: 2, kind: 'rotter', pose: 'hunch', room: 'C' },
-        { i: 10, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
-        { i: 18, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
+        { i: 10, j: 3, facing: 3, kind: 'shnyr', pose: 'overhead', room: 'F' },
+        { i: 18, j: 9, facing: 3, kind: 'shnyr', pose: 'weight_right', room: 'G' }
     ],
     // #59: loot stands in the world — a chest by the wall of a hall, the contract crate in F's corner,
     // the raider's sack in G, two chests in the wide corridors; a click on it takes it.
-    // M17 (#66): a goblin walks the G–E corridor past the chest and on through E's door (shut at
-    // the start — then it turns back in E; open it, and the goblin comes out toward B).
+    // M17 (#66): a shnyr walks the G–E corridor past the chest and on through E's door (shut at
+    // the start — then it turns back in E; open it, and the shnyr comes out toward B).
     patrols: [
-        { id: 'P1', kind: 'goblin', pose: 'weight_right', start: 8, route: [[10, 11], [10, 10], [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [15, 9], [16, 9]] }
+        { id: 'P1', kind: 'shnyr', pose: 'weight_right', start: 8, route: [[10, 11], [10, 10], [10, 9], [11, 9], [12, 9], [13, 9], [14, 9], [15, 9], [16, 9]] }
     ],
     loot: [
         { source: 'cache_e', look: 'chest', i: 10, j: 9, dx: 0.4, dy: 0.36, facing: 3 },
@@ -179,7 +179,7 @@ const LEVEL_LAYOUT_B = {
         { id: 'D', name: 'Кострище', short: 'Кострище', kind: 'rest', i: 3, j: 7, w: 2, h: 2 },
         { id: 'E', name: 'Тайник', short: 'Тайник', kind: 'stash', doors: ['B'], i: 5, j: 12, w: 1, h: 1 },
         { id: 'F', name: 'Склад с контрактом', short: 'Склад', kind: 'fight', extra: 'contract', doors: ['D'], i: 8, j: 2, w: 3, h: 3 },
-        { id: 'G', name: 'Запас налётчика', short: 'Запас', kind: 'fight', extra: 'stash', chain: true, i: 15, j: 8, w: 2, h: 2 },
+        { id: 'G', name: 'Логово Шныря', short: 'Запас', kind: 'fight', extra: 'stash', chain: true, i: 15, j: 8, w: 2, h: 2 },
         { id: 'H', name: 'Лестница вниз', short: 'Лестница', kind: 'stairs', doors: ['F'], i: 15, j: 2, w: 2, h: 2 }
     ],
     gates: [
@@ -189,13 +189,13 @@ const LEVEL_LAYOUT_B = {
     shift: { warnAt: 3, countdown: 3, pair: ['ED', 'CF'] },
     dummies: [
         { i: 13, j: 12, facing: 3, kind: 'rotter', pose: 'hunch', room: 'C' },
-        { i: 9, j: 3, facing: 3, kind: 'goblin', pose: 'overhead', room: 'F' },
-        { i: 16, j: 9, facing: 3, kind: 'goblin', pose: 'weight_right', room: 'G' }
+        { i: 9, j: 3, facing: 3, kind: 'shnyr', pose: 'overhead', room: 'F' },
+        { i: 16, j: 9, facing: 3, kind: 'shnyr', pose: 'weight_right', room: 'G' }
     ],
-    // M17 (#66): a goblin walks the narrow tunnel from D's corridor down through the seam into E and
+    // M17 (#66): a shnyr walks the narrow tunnel from D's corridor down through the seam into E and
     // on through E's door (shut at the start) toward B.
     patrols: [
-        { id: 'P1', kind: 'goblin', pose: 'weight_right', start: 6, route: [[7, 12], [6, 12], [5, 12], [5, 11], [5, 10], [5, 9], [5, 8]] }
+        { id: 'P1', kind: 'shnyr', pose: 'weight_right', start: 6, route: [[7, 12], [6, 12], [5, 12], [5, 11], [5, 10], [5, 9], [5, 8]] }
     ],
     loot: [
         { source: 'cache_e', look: 'chest', i: 5, j: 12, dx: -0.4, dy: 0.36, facing: 1 },

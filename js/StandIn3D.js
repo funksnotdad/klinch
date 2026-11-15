@@ -36,11 +36,11 @@ const STANDIN_STRIKES = {
 class StandIn3D {
     /**
      * @param {View3D} view
-     * @param {string} kind 'goblin' | 'rotter'
+     * @param {string} kind 'shnyr' | 'rotter'
      * @param {number} x map px
      * @param {number} y map px
      * @param {number} heading rad, atan2(vy, vx) on the map
-     * @param {string} [look] 'marauder' — a goblin carrying the hero's bag on a strap (M14)
+     * @param {string} [look] 'shade' — a shnyr carrying the hero's bag on a strap (M14)
      */
     constructor(view, kind, x, y, heading, look) {
         const s = view.scene, M = BABYLON.MeshBuilder;
@@ -97,7 +97,7 @@ class StandIn3D {
         part(M.CreateCylinder('armL', { height: 44, diameter: 8, tessellation: 8 }, s), this.skin, this.shoulderL, 0, -22, 0);
         part(M.CreateSphere('handL', { diameter: 10, segments: 6 }, s), this.skin, this.shoulderL, 0, -44, 0);
         part(M.CreateBox('blade', { width: 3, height: 46, depth: 7 }, s), this.steel, this.shoulderR, 0, -70, 0);
-        if (look === 'marauder') {
+        if (look === 'shade') {
             // YOUR bag: the same canvas sack on its back, a leather strap across the chest (M14).
             const sackMat = mat('standin-sack', 0x6b5a42, 0.05), strapMat = mat('standin-strap', 0x2b1d14, 0.1);
             this.mats.push(sackMat, strapMat);

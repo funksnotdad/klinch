@@ -1,12 +1,12 @@
 // SortieScene.js — one descent (M05–M06): ExploreScene walking layout A or B of this Moon, the fight
 // «Зоны» (BrawlScene, embedded, #52/#56) right in the room — the enemy steps in front of the hero,
 // the hands and the belt come from the town — the loot of the rooms, Привал that heals, the exit at
-// the entrance and the Marauder with your bag. Money and death are Sortie.js; the flow between the
+// the entrance and the Shade with your bag. Money and death are Sortie.js; the flow between the
 // town and the Vault is KlinchGame.
 // sortieHud: the hero's HP, the belt, the bag (M12: it rings on every step), the room action (mark
 // the stairs, go up), the tracked quest (M21). M20: the gear is the profile's (Inventory.js) — loot
 // goes into the bag where it fits, the fight takes the belt's slots and gives back what is left; the
-// Marauder's bag comes back into yours, what does not fit lies in G as a sack.
+// Shade's bag comes back into yours, what does not fit lies in G as a sack.
 
 class SortieScene extends ExploreScene {
     /**
@@ -20,16 +20,16 @@ class SortieScene extends ExploreScene {
         this.profile = game.profile;
         this.sortie = game.sortie;
         this.fight = new BrawlScene(app, level, { embedded: true, onEnd: (kind, bs) => this.onFightEnd(kind, bs) });
-        // Beaten enemies of this Moon lie where they fell; the Marauder carries your bag in G (M14).
+        // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in G (M14).
         for (const room of Object.keys(this.enemies)) {
             if (this.profile.defeated[room]) this.enemies[room].setPose('dead', 0);
         }
-        const mar = this.profile.marauder;
+        const mar = this.profile.shade;
         if (mar && this.enemies.G && !this.profile.defeated.G) {
             const old = this.enemies.G, d = (level.dummies || []).find(x => x.room === 'G');
             old.root.setEnabled(false);
             const p = this.dungeon.cellCenter(d.i, d.j);
-            const m = new StandIn3D(this.dungeon.view, 'goblin', p.x, p.y, Dungeon3D.headingOf(d.facing), 'marauder');
+            const m = new StandIn3D(this.dungeon.view, 'shnyr', p.x, p.y, Dungeon3D.headingOf(d.facing), 'shade');
             m.setPose(d.pose || 'overhead', 0);
             this.dungeon.dummies.push(m);
             this.enemies.G = m;
@@ -41,13 +41,13 @@ class SortieScene extends ExploreScene {
         // Containers opened this Moon (#61): chests stand open, emptied crates and sacks are gone.
         for (const [id, box] of Object.entries(this.profile.containers)) {
             if (!box) continue;
-            if (id === 'marauder_sack') { if (box.items.length) this.dropSack(); continue; }
+            if (id === 'shade_sack') { if (box.items.length) this.dropSack(); continue; }
             this.arches.openLoot(id, true);
             if (box.look !== 'chest' && !box.items.length) this.arches.hideLoot(id);
         }
         this.show('sortieHud', true);
-        const sack = this.profile.containers.marauder_sack;
-        this.seal(mar ? 'Ваш мешок у Мародёра — он побежит: загоните его в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Мародёра.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
+        const sack = this.profile.containers.shade_sack;
+        this.seal(mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
         this.refresh();
     }
 
@@ -56,12 +56,12 @@ class SortieScene extends ExploreScene {
         this.fight.active = false;
     }
 
-    // The beaten Marauder's sack lies in his room: a container to open (#61).
+    // The beaten Shade's sack lies in his room: a container to open (#61).
     dropSack() {
-        if (this.world.loot.some(l => l.source === 'marauder_sack')) return;
+        if (this.world.loot.some(l => l.source === 'shade_sack')) return;
         const d = (this.level.dummies || []).find(x => x.room === 'G');
         if (!d) return;
-        const l = { source: 'marauder_sack', look: 'sack', i: d.i, j: d.j, dx: -0.25, dy: 0.25, facing: 0, room: 'G' };
+        const l = { source: 'shade_sack', look: 'sack', i: d.i, j: d.j, dx: -0.25, dy: 0.25, facing: 0, room: 'G' };
         this.world.loot.push(l);
         this.arches.addLoot(l);
     }
@@ -88,18 +88,18 @@ class SortieScene extends ExploreScene {
         }
         const dummy = this.enemies[room];
         if (dummy) dummy.root.setEnabled(false);
-        const so = this.sortie, marauder = room === 'G' && !!this.profile.marauder;
+        const so = this.sortie, shade = room === 'G' && !!this.profile.shade;
         this.locked = true;
         this.setHover('');
         this.show('exploreHud', false);
         this.show('sortieHud', false);
-        this.fight.engage(marauder ? 'marauder' : enemy === 'rotter' ? 'rotter' : 'goblin', { i: s.i, j: s.j, facing: s.facing },
+        this.fight.engage(shade ? 'shade' : enemy === 'rotter' ? 'rotter' : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
             { hero: { hp: so.hp, belt: this.profile.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null });
-        if (marauder) this.fight.seal('Мародёр. На нём ваш мешок — тот самый ремень.');
+        if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
     }
 
     // The fight is over: 'won' | 'lost' | 'retreated' (a step back, the enemy waits) | 'fled' (the
-    // Marauder ran with your bag: gone this descent, back in his room the next one).
+    // Shade ran with your bag: gone this descent, back in his room the next one).
     onFightEnd(kind, bs) {
         const room = this.encounter, so = this.sortie, h = bs.hero;
         so.hp = h.hp;
@@ -115,11 +115,11 @@ class SortieScene extends ExploreScene {
             delete this.profile.duels[room];
             this.fight.view.detach();
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
-            if (room === 'G' && this.profile.marauder) {
+            if (room === 'G' && this.profile.shade) {
                 Sortie.dropBag(this.profile);
                 this.map.marks = [];
                 this.dropSack();
-                line = 'Мародёр повержен. Ваш мешок лежит здесь — откройте его.';
+                line = 'Тень повержена. Ваш мешок лежит здесь — откройте его.';
                 this.jingle(1);
             }
             this.seal(line);
@@ -129,7 +129,7 @@ class SortieScene extends ExploreScene {
             delete this.profile.duels[room];
             if (this.fight.view.figure) this.fight.view.figure.dispose();
             this.fight.view.detach();
-            this.seal('Мародёр ушёл с вашим мешком. К следующему спуску он снова будет на своём месте.');
+            this.seal('Тень ушла с вашим мешком. К следующему спуску она снова будет на своём месте.');
         }
         if (kind === 'retreated') {
             this.profile.duels[room] = bs;
@@ -175,13 +175,13 @@ class SortieScene extends ExploreScene {
         this.refresh();
     }
 
-    // Привал heals too: HP and Стойкость to the maximum, once a Moon (Sortie) and +1 Гнёт (Explore).
+    // Привал heals too: HP and Стойкость to the maximum, once a Moon (Sortie) and +1 Чутьё (Explore).
     rest() {
         const before = this.s.rested;
         super.rest();
         if (!before && this.s.rested) {
             Sortie.rest(this.profile, this.sortie);
-            this.seal('Привал: HP полны. Гнёт растёт. Кострище этой Луны погасло.');
+            this.seal('Привал: HP полны. Чутьё растёт. Кострище этой Луны погасло.');
             this.refresh();
         }
     }
@@ -208,7 +208,7 @@ class SortieScene extends ExploreScene {
         p.belt.forEach((id, k) => { const it = id ? BRAWL_ITEM_DB[id] : null; this.text('sBelt' + k, (k + 1) + ' · ' + (it ? (it.short || it.name) + ' +' + it.heal : '—')); });
         const coins = Sortie.bagCoins(p), ip = Inventory.params();
         this.text('sBagText', 'Мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + (coins ? ' · ' + coins + ' сер.' : ''));
-        this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.marauder ? '◉ ваш мешок — у Мародёра' : '');
+        this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.shade ? '◉ ваш мешок — у Тени' : '');
         this.text('sMoon', 'Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt);
         // M21: the tracked quest's current step in the corner
         const tl = this.game.heroWin ? this.game.heroWin.trackLine() : null;

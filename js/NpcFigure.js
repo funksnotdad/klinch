@@ -1,13 +1,13 @@
 // NpcFigure.js — a person of the town (#69), greybox like the enemies' stand-ins: legs, a coat, an
 // upper body, arms, a head with a hat, and the thing in hand (Ждан — a shovel, Радим — a hammer,
-// Агафья — a mug). Every part carries { npc: id } so a click on it starts the talk; glow(on) — a
+// Карма — a mug). Every part carries { npc: id } so a click on it starts the talk; glow(on) — a
 // warm tint under the cursor; it breathes. 1 px = 1 cm.
 
 /** Looks by person: colors and the tool; big — a broad build. */
 const NPC_LOOKS = {
     zhdan: { coat: 0x4a4339, upper: 0x3c362e, skin: 0xc4a184, hat: 0x2c2823, tool: 'shovel', long: true },
     radim: { coat: 0x3d3128, upper: 0x6a4428, skin: 0xb88a68, hat: 0x2a211b, tool: 'hammer', big: true, apron: 0x5a3a22 },
-    agafya: { coat: 0x5e3434, upper: 0x6a3d3a, skin: 0xd2ad8e, hat: 0xb9a37a, tool: 'mug', dress: true }
+    karma: { coat: 0x5e3434, upper: 0x6a3d3a, skin: 0xd2ad8e, hat: 0xb9a37a, tool: 'mug', dress: true }
 };
 
 class NpcFigure {
@@ -71,7 +71,7 @@ class NpcFigure {
         armL.rotation.z = -0.12;
         part(M.CreateBox('npc-arm', { width: 13, height: 62, depth: 13 }, s), upper, 0, -31, 0, armL);
         part(M.CreateSphere('npc-hand', { diameter: 13, segments: 6 }, s), skin, 0, -64, 0, armL);
-        // the head and the hat (a hood for Агафья)
+        // the head and the hat (a hood for Карма)
         this.head = new BABYLON.TransformNode('npc-head', s);
         this.head.parent = this.root;
         this.head.position.set(0, 186, 0);

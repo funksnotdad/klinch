@@ -64,6 +64,9 @@ class KlinchGame {
 
     // A saved profile over a fresh one: fields added since the save get their defaults.
     static profileFrom(saved) {
+        // Lore rename (2026-11-15): ids in older saves map to the new ones.
+        saved = JSON.parse(JSON.stringify(saved).replace(/goblin/g, 'shnyr').replace(/marauder/g, 'shade')
+            .replace(/agafya/g, 'karma').replace(/gnet/g, 'pressure'));
         const p = Object.assign(Sortie.newProfile(), saved);
         if (!p.stash || !Array.isArray(p.stash.pages)) p.stash = Sortie.newStash();
         const slots = Inventory.params().belt;
@@ -221,13 +224,13 @@ class KlinchGame {
         const carried = Sortie.carried(this.profile);
         const d = Sortie.die(this.profile, this.sortie);
         this.save('town');                  // a death is final: a reload under the report does not undo it
-        const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'marauder' ? 'Мародёр' : e.name) : 'враг';
+        const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
         this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
             'Долг Печати +' + d.debtAdded + ' → ' + d.debt + ' / ' + Sortie.params().debtMax,
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
-            d.marauder ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Мародёра в «Запасе налётчика»' + (d.lostOld ? '; прежний мешок потерян' : '')
-                : 'Мешок пуст — Мародёра нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
+            d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')
+                : 'Мешок пуст — Тени нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
             (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
         ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
     }
@@ -269,7 +272,7 @@ class KlinchGame {
             mode: this.scene instanceof TownScene ? 'town:' + this.place : 'sortie',
             profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
-                marauder: this.profile.marauder ? this.profile.marauder.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),
+                shade: this.profile.shade ? this.profile.shade.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),
                 bag: this.profile.bag.map(x => x.id + '@' + x.x + ',' + x.y + (x.rot ? 'r' : '')), coins: Sortie.bagCoins(this.profile) },
             sortie: this.sortie ? { hp: this.sortie.hp } : null
         });

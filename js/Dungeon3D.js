@@ -298,7 +298,7 @@ class Dungeon3D {
     // A greybox enemy stand-in (StandIn3D) on a cell, turned to `facing`, holding a pose.
     addDummy(d) {
         const p = this.cellCenter(d.i, d.j);
-        const f = new StandIn3D(this.view, d.kind || 'goblin', p.x, p.y, Dungeon3D.headingOf(d.facing));
+        const f = new StandIn3D(this.view, d.kind || 'shnyr', p.x, p.y, Dungeon3D.headingOf(d.facing));
         f.setPose(d.pose || 'overhead', 0);
         this.dummies.push(f);
         return f;

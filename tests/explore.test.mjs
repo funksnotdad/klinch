@@ -83,30 +83,30 @@ test('автопуть: только по нанесённой туши, не в
   assert.deepEqual(Array.from(Explore.movesTo(0, 2)), ['right', 'right', 'forward']);
 });
 
-// M04 Гнёт и Шевеление (GDD §8.4): the pair must switch exactly when promised and never trap the hero.
+// M04 Чутьё и Шевеление (GDD §8.4): the pair must switch exactly when promised and never trap the hero.
 const TO_C_DOOR = ['F', 'F', 'F', 'F', 'F', 'L', 'F', 'F', 'F', 'R', 'F', 'F'];   // A → B → (3,10) facing C's door
 
-test('Гнёт: первый бой +1 один раз, Привал +1 один раз, при 6 Привал запрещён', () => {
+test('Чутьё: первый бой +1 один раз, Привал +1 один раз, при 6 Привал запрещён', () => {
   const { Explore, level, world } = load();
   const s = Explore.start(world, level);
   walk(Explore, world, s, TO_C_DOOR.concat(['O', 'F']));
-  assert.equal(s.gnet, 1, 'вход к Гнильцу — +1');
+  assert.equal(s.pressure, 1, 'вход к Гнильцу — +1');
   walk(Explore, world, s, ['B', 'F']);
-  assert.equal(s.gnet, 1, 'повтор того же боя не добавляет');
+  assert.equal(s.pressure, 1, 'повтор того же боя не добавляет');
   s.room = 'D';
   assert.equal(Explore.canRest(world, s).ok, true);
   Explore.rest(world, s);
-  assert.deepEqual([s.gnet, s.rested], [2, true]);
+  assert.deepEqual([s.pressure, s.rested], [2, true]);
   assert.equal(Explore.canRest(world, s).reason, 'кострище уже использовано');
-  s.rested = false; s.gnet = 6;
-  assert.equal(Explore.canRest(world, s).ok, false, 'Гнёт 6 — отдых запрещён');
+  s.rested = false; s.pressure = 6;
+  assert.equal(Explore.canRest(world, s).ok, false, 'Чутьё 6 — отдых запрещён');
 });
 
 test('Шевеление: порог 3 → предупреждение; отсчёт только действиями мира; смена раньше боя', () => {
   const { Explore, level, world } = load();
   const s = Explore.start(world, level);
   walk(Explore, world, s, TO_C_DOOR.slice(0, -1));          // (3,11), facing north
-  const warn = Explore.debugGnet(world, s, 3);
+  const warn = Explore.debugPressure(world, s, 3);
   assert.ok(warn.some(e => e.type === 'shiftWarn' && e.left === 3));
   Explore.turn(s, 1); Explore.turn(s, -1);
   assert.equal(s.shift.left, 3, 'повороты не тратят отсчёт');
@@ -250,7 +250,7 @@ test('Гнилец медлительный (#68): за героем — чер�
   assert.equal(p.facing, 3, 'лицом к герою');
 });
 
-test('Мародёр с мешком (#68) бежит от героя; двери закрыты — загнан в тупик (склад F) и дерётся', () => {
+test('Тень с мешком (#68) бежит от героя; двери закрыты — загнана в тупик (склад F) и дерётся', () => {
   const { Explore, level, world } = load();
   const s = Explore.start(world, level);
   s.defeated.P1 = true;

@@ -2,7 +2,7 @@
 // §9.1–9.5, §11–12), pure JS: no Babylon, no DOM. Two plain-data records:
 //   profile — what outlives a sortie: wallet, debt, deaths, the Moon and its layout (A/B), the map
 //             of this Moon, the CONTAINERS opened this Moon (#61), the contract, iron, the forge, the
-//             Marauder's bag, whom the hero has talked to and his GEAR (M20, Inventory.js): the hands,
+//             Shade's bag, whom the hero has talked to and his GEAR (M20, Inventory.js): the hands,
 //             the belt — slots of consumables, the bag — a grid of items that do not stack (a cache's
 //             coins are a pouch, the contract is the iron pack, bound);
 //   sortie  — one descent: HP. Fights left by a step back wait in profile.duels.
@@ -14,7 +14,7 @@
 // profile. Rewards and gifts go into the bag (#61) — the hero decides what to put on. Pouches keep
 // their source until a live exit settles them: the debt withholding is min(debt, ⌊25% of the new
 // income⌋), once per settlement. Death: +40 debt (max 120), a new Moon and the other layout,
-// everything unbound in the bag goes to the Marauder (replacing an older bag), bound items (the
+// everything unbound in the bag goes to the Shade (replacing an older bag), bound items (the
 // iron pack) stay, the belt is lost; a live exit keeps the belt and the rest of the bag. The town's
 // STASH «Кладовая» (#62) keeps whatever is left in it — death never reaches it. A bandage or a
 // draught may be used outside a fight too (useItem).
@@ -22,7 +22,7 @@
 /** Containers of P0 (Материалы/04): what lies in each and its grid (w × h cells). */
 const SORTIE_SOURCES = {
     cache_e: { room: 'E', name: 'Тайник', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 20 }, { id: 'bandage' }] },
-    cache_g: { room: 'G', name: 'Запас налётчика', look: 'sack', w: 4, h: 3, boss: 'axe', items: [{ id: 'silver_pouch', coins: 40 }] },   // the Marauder's: his axe
+    cache_g: { room: 'G', name: 'Логово Шныря', look: 'sack', w: 4, h: 3, boss: 'axe', items: [{ id: 'silver_pouch', coins: 40 }] },   // the Shade's: his axe
     contract_f: { room: 'F', name: 'Ящик с контрактом', look: 'crate', w: 4, h: 4, item: 'contract', items: [{ id: 'iron_pack', bound: true }] },
     chest_a: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }] },         // #59: in the corridors
     chest_b: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 12 }, { id: 'draught' }] }
@@ -39,8 +39,8 @@ const SORTIE_SHOPS = {
 /** What a chest may rarely hold (#56): the base weapons and shields. */
 const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h', 'axe2h'];
 
-/** The Marauder's sack, when he is beaten: your bag's things lie in it (6 wide, as tall as needed). */
-const SORTIE_SACK = { name: 'Мешок Мародёра', look: 'sack', w: 6, h: 7 };
+/** The Shade's sack, when he is beaten: your bag's things lie in it (6 wide, as tall as needed). */
+const SORTIE_SACK = { name: 'Мешок Тени', look: 'sack', w: 6, h: 7 };
 
 /** Radim's reward for the lit forge (#56): his first sword — into the bag (#61). */
 const SORTIE_FORGE_GIFT = 'iron_sword';
@@ -97,7 +97,7 @@ const Sortie = {
             forgeLit: false,
             depthOpen: false,
             /** @type {{ coins: number, items: Record<string, any>[], moon: number } | null} his bag (he carries it until beaten) */
-            marauder: null,
+            shade: null,
             settlements: 0,
             log: []
         };
@@ -224,7 +224,7 @@ const Sortie = {
         }
     },
 
-    // Привал: once per Moon (GDD §9.2) — HP to the maximum. Гнёт is Explore's.
+    // Привал: once per Moon (GDD §9.2) — HP to the maximum. Чутьё is Explore's.
     canRest(profile) {
         return profile.restMoon === profile.moon ? { ok: false, reason: 'кострище этой Луны уже использовано' } : { ok: true, reason: '' };
     },
@@ -260,8 +260,8 @@ const Sortie = {
 
     // Death, one atomic result (GDD §9.3): +40 debt (max 120), a new Moon and the other layout with
     // its map hidden, fresh encounters and campfire and closed, refilled chests (#58, #61 — what was
-    // left in them is gone); everything unbound in the bag goes to the Marauder (a new bag replaces an
-    // old one; an empty bag creates no Marauder but the old bag is still lost); the iron pack is bound
+    // left in them is gone); everything unbound in the bag goes to the Shade (a new bag replaces an
+    // old one; an empty bag creates no Shade but the old bag is still lost); the iron pack is bound
     // and stays; the belt is lost; the hands keep what they hold.
     die(profile, sortie) {
         const p = this.params();
@@ -275,20 +275,20 @@ const Sortie = {
         profile.duels = {};
         profile.containers = {};
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
-        const lostOld = profile.marauder ? profile.marauder.coins : 0;
-        profile.marauder = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon } : null;
+        const lostOld = profile.shade ? profile.shade.coins : 0;
+        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon } : null;
         profile.bag = profile.bag.filter(x => x.bound);
         const beltLost = Inventory.beltCount(profile.belt);
         profile.belt = profile.belt.map(() => '');
         profile.log.push('Гибель: долг ' + debtBefore + ' → ' + profile.debt + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.');
         return { debtAdded: profile.debt - debtBefore, debt: profile.debt, moon: profile.moon, layout: profile.layout,
-            bagCoins: coins, marauder: !!profile.marauder, lostOld, beltLost, items: gone.length };
+            bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length };
     },
 
-    // The Marauder is beaten: your bag's things lie in his sack in his room — a container to take
+    // The Shade is beaten: your bag's things lie in his sack in his room — a container to take
     // them from (pouches stay unsettled: income at the next live exit). Returns the sack or null.
     dropBag(profile) {
-        const m = profile.marauder;
+        const m = profile.shade;
         if (!m) return null;
         const area = (x) => { const s = Inventory.size(x.id); return s.w * s.h; };
         let box = null;
@@ -302,8 +302,8 @@ const Sortie = {
             }
             if (ok) box = b;
         }
-        profile.containers.marauder_sack = box;
-        profile.marauder = null;
+        profile.containers.shade_sack = box;
+        profile.shade = null;
         return box;
     },
 

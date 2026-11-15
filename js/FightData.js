@@ -9,27 +9,27 @@
 //   reach  — the distances (after the move) the blow lands on; dmg — its Fight.params() key;
 //   after  — a distance change after the blow (+ the hero is shoved / the enemy hops away);
 //   stance — the enemy guards during the hero's turn: every Удар (and Встречный) is parried
-//            and answered with FIGHT_MARAUDER_RIPOSTE;
-//   next   — the intent forced on the next turn (a wind-up); flee / escape — the Marauder's run;
+//            and answered with FIGHT_SHADE_RIPOSTE;
+//   next   — the intent forced on the next turn (a wind-up); flee / escape — the Shade's run;
 //   rot    — max HP lost until Привал; ranged — a thrown thing to draw (knife | spit);
 //   pose / anim — the stand-in's silhouette while the intent shows and its blow (StandIn3D).
 
 /** @type {Record<string, any>} */
 const FIGHT_INTENTS = {
-    // Goblin raider: fast, a knife — lethal close, throws from afar.
-    g_dash: { name: 'Рывок', icon: '⇥', move: 2, reach: [1], dmg: 'goblinDash', pose: 'crouch', anim: 'thrust',
+    // Shnyr raider: fast, a knife — lethal close, throws from afar.
+    g_dash: { name: 'Рывок', icon: '⇥', move: 2, reach: [1], dmg: 'shnyrDash', pose: 'crouch', anim: 'thrust',
         desc: 'бросается вплотную и бьёт ножом' },
-    g_throw: { name: 'Метает нож', icon: '➶', reach: [2, 3], dmg: 'goblinThrow', ranged: 'knife', pose: 'weight_right', anim: 'chop_right',
+    g_throw: { name: 'Метает нож', icon: '➶', reach: [2, 3], dmg: 'shnyrThrow', ranged: 'knife', pose: 'weight_right', anim: 'chop_right',
         desc: 'нож долетит до «Рядом» и «Далеко»' },
-    g_step: { name: 'Подшаг', icon: '↧', move: 1, reach: [1], dmg: 'goblinStep', pose: 'crouch', anim: 'thrust',
+    g_step: { name: 'Подшаг', icon: '↧', move: 1, reach: [1], dmg: 'shnyrStep', pose: 'crouch', anim: 'thrust',
         desc: 'шагает вплотную и колет' },
     g_hop: { name: 'Отскок', icon: '↥', move: -1, pose: 'neutral',
         desc: 'отпрыгивает назад, не бьёт' },
-    g_cut: { name: 'Режет', icon: '⚔', reach: [1], dmg: 'goblinCut', pose: 'weight_right', anim: 'chop_right',
+    g_cut: { name: 'Режет', icon: '⚔', reach: [1], dmg: 'shnyrCut', pose: 'weight_right', anim: 'chop_right',
         desc: 'режет вплотную' },
-    g_cutHop: { name: 'Полоснул и прочь', icon: '⚔↥', reach: [1], dmg: 'goblinCutHop', after: -2, pose: 'neutral', anim: 'chop_left',
+    g_cutHop: { name: 'Полоснул и прочь', icon: '⚔↥', reach: [1], dmg: 'shnyrCutHop', after: -2, pose: 'neutral', anim: 'chop_left',
         desc: 'полоснёт вплотную и отскочит на «Далеко»' },
-    g_chase: { name: 'Режет вдогон', icon: '⚔↧', move: 1, reach: [1], dmg: 'goblinChase', pose: 'weight_right', anim: 'chop_right',
+    g_chase: { name: 'Режет вдогон', icon: '⚔↧', move: 1, reach: [1], dmg: 'shnyrChase', pose: 'weight_right', anim: 'chop_right',
         desc: 'режет вплотную; отступите на шаг — догонит' },
 
     // Гнилец: viscous and heavy — slow, the sword sticks in it, a wide swing after a wind-up.
@@ -44,18 +44,18 @@ const FIGHT_INTENTS = {
     r_grab: { name: 'Хватка', icon: '⊃', move: 1, reach: [1], dmg: 'rotterBite', rot: 'rotterRot', pose: 'hunch', anim: 'rot_bite',
         desc: 'тянется на шаг и вцепляется: укус и Гниль (−макс. HP до Привала)' },
 
-    // Мародёр: clever — a sword at «Рядом», the hilt close, a guard, and he runs with your bag.
+    // Тень: clever — a sword at «Рядом», the hilt close, a guard, and he runs with your bag.
     m_approach: { name: 'Сближается в Стойке', icon: '⛉↧', move: 1, stance: true, pose: 'crouch',
         desc: 'подходит на шаг под защитой: удар отобьёт' },
-    m_lunge: { name: 'Выпад', icon: '⇥', move: 1, reach: [1, 2], dmg: 'marauderLunge', pose: 'weight_right', anim: 'thrust',
+    m_lunge: { name: 'Выпад', icon: '⇥', move: 1, reach: [1, 2], dmg: 'shadeLunge', pose: 'weight_right', anim: 'thrust',
         desc: 'шагает и колет: достанет везде, без защиты' },
-    m_strike: { name: 'Широкий удар', icon: '⚔', reach: [1, 2], dmg: 'marauderStrike', pose: 'overhead', anim: 'chop_top',
+    m_strike: { name: 'Широкий удар', icon: '⚔', reach: [1, 2], dmg: 'shadeStrike', pose: 'overhead', anim: 'chop_top',
         desc: 'рубит наотмашь: достанет на «Рядом» и в «Клинче»' },
     m_stance: { name: 'Стойка', icon: '⛉', stance: true, pose: 'crouch',
         desc: 'ждёт удара: отобьёт и ответит' },
-    m_hilt: { name: 'Эфес', icon: '✊', reach: [1], dmg: 'marauderHilt', pose: 'weight_right', anim: 'thrust',
+    m_hilt: { name: 'Эфес', icon: '✊', reach: [1], dmg: 'shadeHilt', pose: 'weight_right', anim: 'thrust',
         desc: 'бьёт эфесом вплотную' },
-    m_shove: { name: 'Отпихивает', icon: '⇤', reach: [1], dmg: 'marauderShove', after: 1, pose: 'weight_right', anim: 'grab',
+    m_shove: { name: 'Отпихивает', icon: '⇤', reach: [1], dmg: 'shadeShove', after: 1, pose: 'weight_right', anim: 'grab',
         desc: 'толкнёт вплотную и отбросит на «Рядом»' },
     m_flee: { name: 'Бегство', icon: '↥↥', move: -2, flee: true, pose: 'neutral',
         desc: 'бежит на «Далеко» — следующим ходом уйдёт с мешком' },
@@ -65,16 +65,16 @@ const FIGHT_INTENTS = {
 
 /** Enemies. kind/look — the stand-in (StandIn3D); hp — Fight.params() key; sword/hilt/counter —
  *  the keys of the damage the hero's sword at «Рядом», the hilt in «Клинч» and Встречный deal
- *  to it; heavy — Толчок and Захват do not work; fleeAt — the Marauder runs at this HP or lower;
+ *  to it; heavy — Толчок and Захват do not work; fleeAt — the Shade runs at this HP or lower;
  *  ai — intent weights by the distance at the moment of choosing; first — the Seal's hint on
  *  the first meeting. */
 /** @type {Record<string, any>} */
 const FIGHT_ENEMIES = {
-    goblin: {
-        name: 'Гоблин-налётчик', kind: 'goblin', look: '', traits: 'быстрый · нож вплотную · метает',
-        hp: 'goblinHp', sword: 'swordDmg', hilt: 'hiltDmg', counter: 'counterDmg',
+    shnyr: {
+        name: 'Шнырь', kind: 'shnyr', look: '', traits: 'быстрый · нож вплотную · метает',
+        hp: 'shnyrHp', sword: 'swordDmg', hilt: 'hiltDmg', counter: 'counterDmg',
         ai: { 3: { g_dash: 3, g_throw: 2 }, 2: { g_step: 3, g_hop: 1, g_throw: 1 }, 1: { g_cut: 2, g_cutHop: 2, g_chase: 2 } },
-        first: 'Гоблин быстрый: рывком входит вплотную. Не гоняйтесь — встречайте.'
+        first: 'Шнырь быстрый: рывком входит вплотную. Не гоняйтесь — встречайте.'
     },
     rotter: {
         name: 'Гнилец', kind: 'rotter', look: '', traits: 'вязкий: меч −, эфес + · тяжёлый',
@@ -82,11 +82,11 @@ const FIGHT_ENEMIES = {
         ai: { 3: { r_spit: 3, r_shamble: 2 }, 2: { r_windup: 3, r_spit: 1, r_shamble: 1 }, 1: { r_grab: 3, r_windup: 2 } },
         first: 'Гнилец мягкий: меч вязнет. Лезьте под замах — бейте эфесом.'
     },
-    marauder: {
-        name: 'Мародёр', kind: 'goblin', look: 'marauder', traits: 'хитрый · Стойка · ваш мешок',
-        hp: 'marauderHp', sword: 'swordDmg', hilt: 'hiltDmg', counter: 'counterDmg', fleeAt: 'marauderFleeAt',
+    shade: {
+        name: 'Тень', kind: 'shnyr', look: 'shade', traits: 'хитрый · Стойка · ваш мешок',
+        hp: 'shadeHp', sword: 'swordDmg', hilt: 'hiltDmg', counter: 'counterDmg', fleeAt: 'shadeFleeAt',
         ai: { 3: { m_approach: 1, m_lunge: 1 }, 2: { m_strike: 3, m_stance: 1 }, 1: { m_hilt: 2, m_shove: 1, m_stance: 2 } },
-        first: 'Мародёр хитёр: в Стойку не бейте — хватайте или роняйте лампу. И не отпускайте.'
+        first: 'Тень хитра: в Стойку не бейте — хватайте или роняйте лампу. И не отпускайте.'
     }
 };
 
@@ -113,11 +113,11 @@ const FIGHT_SEAL_LINES = {
     death: 'Возврат оформлен. Расходы приложены.',
     retreat: 'Отход оформлен. Счёт не закрыт — враг ждёт.',
     back: 'Возврат в помещение. Счёт не закрыт.',
-    fled: 'Мародёр ушёл. Мешок списан в убыток.',
+    fled: 'Тень ушла. Мешок списан в убыток.',
     lamp: 'В описи помещения — лампа на цепи над «Далеко».',
     lampUsed: 'Имущество помещения применено. Без возврата.',
     potion: 'Зелье выдано. Действует в рассрочку.',
     parry: 'Удар в Стойку. Вносим в опись: ответ получен.',
     held: 'Захвачен. Следующий удар — вдвойне.',
-    caught: 'Мародёр загнан. Уйти не вышло.'
+    caught: 'Тень загнана. Уйти не вышло.'
 };

@@ -45,7 +45,7 @@ interface LevelDef {
     floorColor?: number;
     fogDensity?: number;
     fillIntensity?: number;
-    /** Greybox enemy stand-ins (StandIn3D): kind 'goblin' | 'rotter', pose — STANDIN_POSES id. */
+    /** Greybox enemy stand-ins (StandIn3D): kind 'shnyr' | 'rotter', pose — STANDIN_POSES id. */
     dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string; room?: string }[];
     /** Exploration (M03): rooms as rects of cells — id, name, kind (exit | fork | fight | rest |
      *  stash | stairs) and an optional second omen `extra`. Arches, doors and omens follow from them. */
@@ -53,7 +53,7 @@ interface LevelDef {
     /** M04 seams: a gate on the boundary between cells (i, j) and (ni, nj), open at the start or
      *  sealed; rooms — the two rooms the passage joins (named in the warning). */
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[] }[];
-    /** M04 Шевеление: at Гнёт warnAt a warning, `countdown` world actions later the pair flips. */
+    /** M04 Шевеление: at Чутьё warnAt a warning, `countdown` world actions later the pair flips. */
     shift?: { warnAt: number; countdown: number; pair: string[] };
     /** px: this level's ceiling instead of DUNGEON_CEILING (PT-07: the sortie vaults higher). */
     ceiling?: number;

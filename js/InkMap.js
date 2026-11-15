@@ -21,7 +21,7 @@ class InkMap {
         /** @type {string[]} route dot ids */
         this.dots = [];
         this.isOpen = false;
-        /** @type {{ i: number, j: number, text: string }[]} marks on the parchment (the Marauder's room, M06) */
+        /** @type {{ i: number, j: number, text: string }[]} marks on the parchment (the Shade's room, M06) */
         this.marks = [];
         this.buildMini();
     }
@@ -131,7 +131,7 @@ class InkMap {
             const e = this.place('mapOmen', lid, r.i, r.j, 4, 2);
             if (e) e.setText(Explore.omensOf(w, id).map(k => EXPLORE_OMENS[k].glyph).join(''));
         }
-        // Marks: known places not yet walked to (the Marauder with your bag — GDD §9.3).
+        // Marks: known places not yet walked to (the Shade with your bag — GDD §9.3).
         this.marks.forEach((m, k) => {
             const e = this.place('mapMark', 'mapK_' + k, m.i, m.j, 0, 4);
             if (e) e.setText(m.text);

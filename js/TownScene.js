@@ -1,6 +1,6 @@
 // TownScene.js — Кромка as places (#69, PT-17): the hero looks into one room at a time (LEVEL_TOWN[id];
 // no walking) — the crypt he wakes in (the stash chest, the door to the cemetery), the cemetery
-// (Ждан), the forge (Радим), the tavern (Агафья), the descent at the fissure. A click on a person
+// (Ждан), the forge (Радим), the tavern (Карма), the descent at the fissure. A click on a person
 // starts the talk (Talk.js; answers may do things: show the goods, light the forge, pay the debt); a
 // click on a door, the chest or the stairs does what it says. «Выйти в Кромку» (M) opens the plan of
 // the town (TownMap): a click on a place sends the hero's mark along the roads and opens that room;

@@ -8,12 +8,12 @@
 // click from its room, or from its cell or a neighbour in a corridor, never past a living enemy.
 // The state is plain data (saves, M08): hero cell and facing, inked cells, open doors, seen
 // arches, rooms entered, defeated enemies. Commands return events for the view.
-// M04 (GDD §8.4): Гнёт 0…6 grows from decisions — +1 at the first start of each fight, +1 for
+// M04 (GDD §8.4): Чутьё 0…6 grows from decisions — +1 at the first start of each fight, +1 for
 // the one Привал; at the first 3 a warning names the PAIR of seams (gates on arches, level.gates)
 // and counts 3 world actions (step, door, Привал — not turns, reading or duel turns); then the
 // pair switches atomically, after the action and before its fight; never while the hero stands
 // at a seam that closes. #59: the hero knows a seam as he last saw it (gateSaw) — the map and the
-// autopath trust that; a closed one is found by walking into it. Гнёт 6 — no Привал.
+// autopath trust that; a closed one is found by walking into it. Чутьё 6 — no Привал.
 // M17 (#66) PATROLS: an enemy walks its route (level.patrols, cells) back and forth, one cell for each
 // world action of the hero; a shut door or a sealed seam turns it back (it never opens doors); it
 // fights where it meets the hero — in his cell, or right in front of him when it faces him; after a
@@ -21,7 +21,7 @@
 // #68 — every enemy is a walker: a room's guard stands at its post (a route of one cell); whoever
 // notices the hero (EXPLORE_SIGHT cells by the way, through open doors) CHASES him one cell per
 // action and, losing him (EXPLORE_LEASH), walks back; the Gnilets is slow (every other action); the
-// Marauder with your bag (flee) RUNS from the hero — he is caught in a dead end or behind a shut door.
+// Shade with your bag (flee) RUNS from the hero — he is caught in a dead end or behind a shut door.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -56,9 +56,9 @@ const Explore = {
         }
         /** @type {Record<string, string>} enemy kind per room */
         const enemies = {};
-        for (const d of level.dummies || []) if (d.room) enemies[d.room] = d.kind || 'goblin';
+        for (const d of level.dummies || []) if (d.room) enemies[d.room] = d.kind || 'shnyr';
         // #68: the rooms' guards walk too — a route of one cell (their post), facing as placed
-        const guards = (level.dummies || []).filter(d => d.room).map(d => ({ id: d.room, kind: d.kind || 'goblin', guard: true, room: d.room, face: d.facing, route: [[d.i, d.j]] }));
+        const guards = (level.dummies || []).filter(d => d.room).map(d => ({ id: d.room, kind: d.kind || 'shnyr', guard: true, room: d.room, face: d.facing, route: [[d.i, d.j]] }));
         /** @type {Record<string, any>} seams by boundary (both ways) */
         const gateAt = {};
         const gates = (level.gates || []).map(g => Object.assign({}, g));
@@ -156,7 +156,7 @@ const Explore = {
             room: '',
             steps: 0,
             actions: 0,         // world actions: steps, opened doors, Привал
-            gnet: 0,
+            pressure: 0,
             /** @type {Record<string, boolean>} fights already started this sortie */
             fought: {},
             rested: false,
@@ -199,10 +199,10 @@ const Explore = {
             for (const a of world.arches) if (a.room === room) s.seen[a.id] = true;
             ev.push({ type: 'enterRoom', room, first: !s.entered[room] });
             s.entered[room] = true;
-            // the room's guard at its post fights at once (a guard out chasing — not here; the Marauder runs)
+            // the room's guard at its post fights at once (a guard out chasing — not here; the Shade runs)
             const g = s.patrols[room], home = !g || (world.roomAt[g.j][g.i] === room && !g.flee);
             if (world.enemies[room] && !s.defeated[room] && home) {
-                if (!s.fought[room]) { s.fought[room] = true; this.addGnet(world, s, 1, 'fight', ev); }
+                if (!s.fought[room]) { s.fought[room] = true; this.addPressure(world, s, 1, 'fight', ev); }
                 ev.push({ type: 'encounter', room, enemy: world.enemies[room] });
             }
         } else if (!room && s.room) {
@@ -220,24 +220,24 @@ const Explore = {
         return world.gateAt[i + ',' + j + '>' + ni + ',' + nj] || null;
     },
 
-    addGnet(world, s, n, by, ev) {
-        const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
-        const before = s.gnet;
-        s.gnet = Math.max(0, Math.min(max, s.gnet + n));
-        if (s.gnet !== before) ev.push({ type: 'gnet', gnet: s.gnet, by });
+    addPressure(world, s, n, by, ev) {
+        const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
+        const before = s.pressure;
+        s.pressure = Math.max(0, Math.min(max, s.pressure + n));
+        if (s.pressure !== before) ev.push({ type: 'pressure', pressure: s.pressure, by });
     },
 
     // After every world action: the countdown runs, the pair switches, a fresh threshold warns.
     // The action that crossed the threshold does not count (GDD §8.4).
-    afterAction(world, s, ev, gnetBefore) {
+    afterAction(world, s, ev, pressureBefore) {
         const sh = world.shift;
         if (!sh) return;
-        if (s.shift.phase === 'warn' && gnetBefore >= sh.warnAt) {
+        if (s.shift.phase === 'warn' && pressureBefore >= sh.warnAt) {
             if (s.shift.left > 0) s.shift.left--;
             if (s.shift.left === 0) this.trySwitch(world, s, ev);
             else ev.push({ type: 'shiftTick', left: s.shift.left });
         }
-        if (s.shift.phase === 'idle' && gnetBefore < sh.warnAt && s.gnet >= sh.warnAt) this.warn(world, s, ev);
+        if (s.shift.phase === 'idle' && pressureBefore < sh.warnAt && s.pressure >= sh.warnAt) this.warn(world, s, ev);
     },
 
     warn(world, s, ev) {
@@ -264,13 +264,13 @@ const Explore = {
         ev.push({ type: 'shift', closed, opened });
     },
 
-    // Привал: in a rest room, once a sortie, not at the top Гнёт; +1 Гнёт, a world action.
+    // Привал: in a rest room, once a sortie, not at the top Чутьё; +1 Чутьё, a world action.
     canRest(world, s) {
         const r = world.rooms[s.room];
-        const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
+        const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
         if (!r || r.kind !== 'rest') return { ok: false, reason: 'здесь не кострище' };
         if (s.rested) return { ok: false, reason: 'кострище уже использовано' };
-        if (s.gnet >= max) return { ok: false, reason: 'Гнёт ' + max + ' — отдых запрещён' };
+        if (s.pressure >= max) return { ok: false, reason: 'Чутьё ' + max + ' — отдых запрещён' };
         return { ok: true, reason: '' };
     },
 
@@ -278,24 +278,24 @@ const Explore = {
         /** @type {Record<string, any>[]} */
         const ev = [];
         if (!this.canRest(world, s).ok) return ev;
-        const before = s.gnet;
+        const before = s.pressure;
         s.rested = true;
         s.actions++;
         ev.push({ type: 'rest' });
-        this.addGnet(world, s, 1, 'rest', ev);
+        this.addPressure(world, s, 1, 'rest', ev);
         this.afterAction(world, s, ev, before);
         this.patrolTurn(world, s, ev);
         this.patrolContact(world, s, ev);
         return ev;
     },
 
-    // Gym accelerators: +n Гнёт as if from a decision, and the switch now.
-    debugGnet(world, s, n) {
+    // Gym accelerators: +n Чутьё as if from a decision, and the switch now.
+    debugPressure(world, s, n) {
         /** @type {Record<string, any>[]} */
         const ev = [];
-        const before = s.gnet;
-        this.addGnet(world, s, n, 'debug', ev);
-        if (world.shift && s.shift.phase === 'idle' && before < world.shift.warnAt && s.gnet >= world.shift.warnAt) this.warn(world, s, ev);
+        const before = s.pressure;
+        this.addPressure(world, s, n, 'debug', ev);
+        if (world.shift && s.shift.phase === 'idle' && before < world.shift.warnAt && s.pressure >= world.shift.warnAt) this.warn(world, s, ev);
         return ev;
     },
 
@@ -357,7 +357,7 @@ const Explore = {
     step(world, s, back) {
         const can = this.canStep(world, s, back);
         if (!can.ok) return [{ type: 'blocked', reason: can.reason, arch: can.arch ? can.arch.id : '' }];
-        const before = s.gnet;
+        const before = s.pressure;
         s.i = can.ni;
         s.j = can.nj;
         s.steps++;
@@ -388,7 +388,7 @@ const Explore = {
     openDoor(world, s) {
         const a = this.doorAhead(world, s);
         if (!a) return [];
-        const before = s.gnet;
+        const before = s.pressure;
         s.open[a.id] = true;
         s.seen[a.id] = true;
         s.actions++;
@@ -411,7 +411,7 @@ const Explore = {
     closeDoor(world, s, archId) {
         const a = this.canCloseDoor(world, s, archId);
         if (!a) return [];
-        const before = s.gnet;
+        const before = s.pressure;
         delete s.open[a.id];
         s.actions++;
         /** @type {Record<string, any>[]} */
@@ -477,7 +477,7 @@ const Explore = {
         ev.push({ type: 'patrolMove', id, i: ps.i, j: ps.j, facing: ps.facing });
     },
 
-    // The Marauder with your bag (#68): to the neighbour cell farthest from the hero; none farther —
+    // The Shade with your bag (#68): to the neighbour cell farthest from the hero; none farther —
     // cornered: he turns to face him.
     fleeStep(world, s, pt, ps, d, ev) {
         let best = null, bestD = d;
@@ -495,7 +495,7 @@ const Explore = {
     },
 
     // Every walker that is free takes its step (#66, #68): one that noticed the hero chases him (or
-    // runs, the Marauder), one that lost him walks back, the rest keep their round — a patrol on along
+    // runs, the Shade), one that lost him walks back, the rest keep their round — a patrol on along
     // its route, back at its ends, a shut way turning it round; a guard stands. Events: patrolMove.
     patrolTurn(world, s, ev) {
         const P = this.aiParams();
@@ -550,17 +550,17 @@ const Explore = {
     },
 
     // A patrol meets the hero (in his cell, or facing him from the next one): a fight — the first
-    // start of it adds Гнёт, as a room's does. Pushes into `out` (the encounter goes last).
+    // start of it adds Чутьё, as a room's does. Pushes into `out` (the encounter goes last).
     patrolContact(world, s, out) {
         for (const pt of world.patrols) {
             const ps = s.patrols[pt.id];
             if (!ps || s.defeated[pt.id]) continue;
-            // the fleeing Marauder is caught once the hero gets right next to him (#68: he cannot keep away)
+            // the fleeing Shade is caught once the hero gets right next to him (#68: he cannot keep away)
             const beside = Math.abs(ps.i - s.i) + Math.abs(ps.j - s.j) === 1 && this.passable(world, s, ps.i, ps.j, s.i, s.j);
             if (!((ps.i === s.i && ps.j === s.j) || this.facesHero(world, s, ps) || (ps.flee && beside))) continue;
             delete s.waiting[pt.id];
-            if (!s.fought[pt.id]) { s.fought[pt.id] = true; this.addGnet(world, s, 1, 'fight', out); }
-            out.push({ type: 'encounter', room: pt.id, enemy: pt.kind || 'goblin', patrol: true });
+            if (!s.fought[pt.id]) { s.fought[pt.id] = true; this.addPressure(world, s, 1, 'fight', out); }
+            out.push({ type: 'encounter', room: pt.id, enemy: pt.kind || 'shnyr', patrol: true });
             return;
         }
     },

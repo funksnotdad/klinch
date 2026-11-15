@@ -8,14 +8,14 @@
 // action tells its outcome (Fight.previewAct), the line of distances always shows where the turn
 // may end safely (Fight.preview).
 // Keys (physical codes): W Вперёд, S Назад, Space Удар, F Толчок, C Встречный, G Захват, L лампа,
-// Q зелье, Z or Backspace отменить, Enter конец хода. Gym: 1 goblin, 2 rotter, 3 marauder, 4 a
+// Q зелье, Z or Backspace отменить, Enter конец хода. Gym: 1 shnyr, 2 rotter, 3 shade, 4 a
 // series of all three without rest, R restart, T slow motion ×0.25, Tab tuning, P copy tuning,
 // O overlay. The tuning panel and the overlay are debug DOM, not game HUD.
 
 /** HUD button id → action. @type {[string, string][]} */
 const FIGHT_BUTTONS = [['fForward', 'forward'], ['fBack', 'back'], ['fStrike', 'strike'], ['fPush', 'push'],
     ['fCounter', 'counter'], ['fGrab', 'grab'], ['fLamp', 'lamp']];
-const FIGHT_ORDER = ['goblin', 'rotter', 'marauder'];
+const FIGHT_ORDER = ['shnyr', 'rotter', 'shade'];
 
 class FightScene {
     /**
@@ -43,7 +43,7 @@ class FightScene {
         this.timeline = [];
         this.clock = 0;
         this.timeScale = 1;
-        /** @type {{ k: number } | null} a gym series: goblin → rotter → marauder without rest */
+        /** @type {{ k: number } | null} a gym series: shnyr → rotter → shade without rest */
         this.series = null;
         /** @type {Record<string, boolean>} */
         this.met = {};
@@ -70,7 +70,7 @@ class FightScene {
         this.bindPointer();
         if (!this.embedded) {
             this.show('fightHud', true);
-            this.start('goblin');
+            this.start('shnyr');
         }
     }
 
@@ -104,7 +104,7 @@ class FightScene {
     startSeries() {
         this.series = { k: 0 };
         this.start(FIGHT_ORDER[0]);
-        this.log('Серия: гоблин → Гнилец → Мародёр, HP и зелья не восстанавливаются.');
+        this.log('Серия: Шнырь → Гнилец → Тень, HP и зелья не восстанавливаются.');
         this.refresh();
     }
 
@@ -266,11 +266,11 @@ class FightScene {
                     t += 0.1;
                     break;
                 case 'caught':
-                    this.later(t, () => { this.log('Мародёр загнан — уйти не вышло.'); this.seal(FIGHT_SEAL_LINES.caught); });
+                    this.later(t, () => { this.log('Тень загнана — уйти не вышло.'); this.seal(FIGHT_SEAL_LINES.caught); });
                     t += 0.1;
                     break;
                 case 'fled':
-                    this.later(t, () => { v.leave(0.6); v.sound('step'); this.log('Мародёр ушёл с вашим мешком.'); });
+                    this.later(t, () => { v.leave(0.6); v.sound('step'); this.log('Тень ушла с вашим мешком.'); });
                     t += 0.7;
                     break;
                 case 'victory':
@@ -361,7 +361,7 @@ class FightScene {
             if (s.phase === 'fled') this.stats.fled++;
         }
         const clean = s.phase === 'won' && s.taken === 0;
-        const title = { won: clean ? 'Победа · Чисто' : 'Победа', lost: 'Гибель', fled: 'Мародёр ушёл с мешком', retreated: 'Отступили' }[s.phase];
+        const title = { won: clean ? 'Победа · Чисто' : 'Победа', lost: 'Гибель', fled: 'Тень ушла с мешком', retreated: 'Отступили' }[s.phase];
         this.text('fResultTitle', title);
         this.text('fResultText', s.phase === 'retreated'
             ? e.name + ' ждёт: HP ' + s.foe.hp + ' / ' + s.foe.hpMax + ' · у вас HP ' + h.hp + ' · зелья ' + h.potions
@@ -474,7 +474,7 @@ class FightScene {
     refreshNumbers() {
         const s = this.s, h = s.hero, f = s.foe, e = FIGHT_ENEMIES[s.enemyId], p = Fight.params(), q = this.disp;
         const hp = q ? Math.max(0, q.heroHp) : h.hp, foeHp = q ? Math.max(0, q.foeHp) : f.hp, rot = q ? q.rot : h.rot;
-        this.text('fEnemyName', e.look === 'marauder' ? 'Мародёр — ваш мешок' : e.name);
+        this.text('fEnemyName', e.look === 'shade' ? 'Тень — ваш мешок' : e.name);
         this.bar('fEnemyHp', foeHp / f.hpMax);
         this.text('fEnemyHpText', 'HP ' + foeHp + ' / ' + f.hpMax);
         this.text('fEnemyTraits', e.traits);
@@ -503,7 +503,7 @@ class FightScene {
         this.refreshNumbers();
         // The enemy's state and intent.
         const state = [];
-        if (Fight.guarding(s)) state.push('⛉ Стойка: удар отобьёт, ответ ' + p.marauderRiposte);
+        if (Fight.guarding(s)) state.push('⛉ Стойка: удар отобьёт, ответ ' + p.shadeRiposte);
         if (f.held) state.push('✊ держите: этот ход не действует');
         if (f.grabbed) state.push('следующий удар ×2');
         if (f.flee === 'running') state.push('⇡ уходит с мешком');
@@ -631,9 +631,9 @@ class FightScene {
             if (e.repeat || !this.active) return;
             const gym = this.embedded ? {} : {
                 KeyR: () => this.restart(),
-                Digit1: () => this.restart('goblin'),
+                Digit1: () => this.restart('shnyr'),
                 Digit2: () => this.restart('rotter'),
-                Digit3: () => this.restart('marauder'),
+                Digit3: () => this.restart('shade'),
                 Digit4: () => this.startSeries(),
                 KeyT: () => { this.timeScale = this.timeScale === 1 ? 0.25 : 1; this.seal('Скорость анимации ×' + this.timeScale); },
                 Tab: () => this.togglePanel(),
@@ -659,15 +659,15 @@ class FightScene {
             ['swordDmg', 'Меч (Рядом)', 0, 6, 1], ['hiltDmg', 'Эфес (Клинч)', 0, 6, 1],
             ['counterDmg', 'Встречный', 0, 8, 1], ['lampDmg', 'Лампа', 0, 8, 1],
             ['potions', 'Зелья', 0, 5, 1], ['potionTickHp', 'Зелье: HP за порцию', 1, 6, 1], ['potionTicks', 'Зелье: порций', 1, 5, 1],
-            ['goblinHp', 'Гоблин: HP', 2, 30, 1], ['goblinDash', 'Гоблин: рывок', 0, 8, 1], ['goblinThrow', 'Гоблин: нож броском', 0, 8, 1],
-            ['goblinStep', 'Гоблин: подшаг', 0, 8, 1], ['goblinCut', 'Гоблин: режет', 0, 8, 1], ['goblinCutHop', 'Гоблин: полоснул', 0, 8, 1],
-            ['goblinChase', 'Гоблин: вдогон', 0, 8, 1],
+            ['shnyrHp', 'Шнырь: HP', 2, 30, 1], ['shnyrDash', 'Шнырь: рывок', 0, 8, 1], ['shnyrThrow', 'Шнырь: нож броском', 0, 8, 1],
+            ['shnyrStep', 'Шнырь: подшаг', 0, 8, 1], ['shnyrCut', 'Шнырь: режет', 0, 8, 1], ['shnyrCutHop', 'Шнырь: полоснул', 0, 8, 1],
+            ['shnyrChase', 'Шнырь: вдогон', 0, 8, 1],
             ['rotterHp', 'Гнилец: HP', 2, 30, 1], ['rotterSword', 'Гнилец: меч по нему', 0, 6, 1], ['rotterHilt', 'Гнилец: эфес по нему', 0, 8, 1],
             ['rotterSpit', 'Гнилец: плевок', 0, 8, 1], ['rotterSwing', 'Гнилец: размах', 0, 12, 1], ['rotterBite', 'Гнилец: хватка', 0, 8, 1],
             ['rotterRot', 'Гнилец: Гниль', 0, 4, 1],
-            ['marauderHp', 'Мародёр: HP', 2, 30, 1], ['marauderStrike', 'Мародёр: широкий удар', 0, 8, 1], ['marauderLunge', 'Мародёр: выпад', 0, 8, 1],
-            ['marauderHilt', 'Мародёр: эфес', 0, 8, 1], ['marauderShove', 'Мародёр: отпихивает', 0, 8, 1],
-            ['marauderRiposte', 'Мародёр: ответ из Стойки', 0, 8, 1], ['marauderFleeAt', 'Мародёр: бежит при HP', 0, 20, 1]
+            ['shadeHp', 'Тень: HP', 2, 30, 1], ['shadeStrike', 'Тень: широкий удар', 0, 8, 1], ['shadeLunge', 'Тень: выпад', 0, 8, 1],
+            ['shadeHilt', 'Тень: эфес', 0, 8, 1], ['shadeShove', 'Тень: отпихивает', 0, 8, 1],
+            ['shadeRiposte', 'Тень: ответ из Стойки', 0, 8, 1], ['shadeFleeAt', 'Тень: бежит при HP', 0, 20, 1]
         ];
     }
 

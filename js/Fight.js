@@ -6,7 +6,7 @@
 // Дыхание — every action applies at once and can be undone until «Конец хода»; then the enemy
 // carries the intent out at the distance the hero left it at, and picks the next one.
 // Distance s.d: 1 — Клинч, 2 — Рядом, 3 — Далеко. Phases: 'hero' — the hero's turn; 'won' |
-// 'lost' | 'retreated' (resume() goes on) | 'fled' (the Marauder ran with the bag) — over.
+// 'lost' | 'retreated' (resume() goes on) | 'fled' (the Shade ran with the bag) — over.
 // Preview = the same enemyAct() run on a copy of the state: red cells cannot lie (research M18).
 // Numbers — Fight.params() (Constants.js FIGHT_*, or Fight.tuning from the gym's panel); tables —
 // FightData.js.
@@ -31,13 +31,13 @@ const Fight = {
             potions: typeof FIGHT_POTIONS !== U ? FIGHT_POTIONS : 2,
             potionTickHp: typeof FIGHT_POTION_TICK_HP !== U ? FIGHT_POTION_TICK_HP : 2,
             potionTicks: typeof FIGHT_POTION_TICKS !== U ? FIGHT_POTION_TICKS : 3,
-            goblinHp: typeof FIGHT_GOBLIN_HP !== U ? FIGHT_GOBLIN_HP : 8,
-            goblinDash: typeof FIGHT_GOBLIN_DASH !== U ? FIGHT_GOBLIN_DASH : 3,
-            goblinThrow: typeof FIGHT_GOBLIN_THROW !== U ? FIGHT_GOBLIN_THROW : 2,
-            goblinStep: typeof FIGHT_GOBLIN_STEP !== U ? FIGHT_GOBLIN_STEP : 2,
-            goblinCut: typeof FIGHT_GOBLIN_CUT !== U ? FIGHT_GOBLIN_CUT : 3,
-            goblinCutHop: typeof FIGHT_GOBLIN_CUT_HOP !== U ? FIGHT_GOBLIN_CUT_HOP : 1,
-            goblinChase: typeof FIGHT_GOBLIN_CHASE !== U ? FIGHT_GOBLIN_CHASE : 2,
+            shnyrHp: typeof FIGHT_SHNYR_HP !== U ? FIGHT_SHNYR_HP : 8,
+            shnyrDash: typeof FIGHT_SHNYR_DASH !== U ? FIGHT_SHNYR_DASH : 3,
+            shnyrThrow: typeof FIGHT_SHNYR_THROW !== U ? FIGHT_SHNYR_THROW : 2,
+            shnyrStep: typeof FIGHT_SHNYR_STEP !== U ? FIGHT_SHNYR_STEP : 2,
+            shnyrCut: typeof FIGHT_SHNYR_CUT !== U ? FIGHT_SHNYR_CUT : 3,
+            shnyrCutHop: typeof FIGHT_SHNYR_CUT_HOP !== U ? FIGHT_SHNYR_CUT_HOP : 1,
+            shnyrChase: typeof FIGHT_SHNYR_CHASE !== U ? FIGHT_SHNYR_CHASE : 2,
             rotterHp: typeof FIGHT_ROTTER_HP !== U ? FIGHT_ROTTER_HP : 12,
             rotterSword: typeof FIGHT_ROTTER_SWORD !== U ? FIGHT_ROTTER_SWORD : 1,
             rotterHilt: typeof FIGHT_ROTTER_HILT !== U ? FIGHT_ROTTER_HILT : 3,
@@ -45,13 +45,13 @@ const Fight = {
             rotterSwing: typeof FIGHT_ROTTER_SWING !== U ? FIGHT_ROTTER_SWING : 5,
             rotterBite: typeof FIGHT_ROTTER_BITE !== U ? FIGHT_ROTTER_BITE : 2,
             rotterRot: typeof FIGHT_ROTTER_ROT !== U ? FIGHT_ROTTER_ROT : 1,
-            marauderHp: typeof FIGHT_MARAUDER_HP !== U ? FIGHT_MARAUDER_HP : 10,
-            marauderStrike: typeof FIGHT_MARAUDER_STRIKE !== U ? FIGHT_MARAUDER_STRIKE : 3,
-            marauderLunge: typeof FIGHT_MARAUDER_LUNGE !== U ? FIGHT_MARAUDER_LUNGE : 3,
-            marauderHilt: typeof FIGHT_MARAUDER_HILT !== U ? FIGHT_MARAUDER_HILT : 2,
-            marauderShove: typeof FIGHT_MARAUDER_SHOVE !== U ? FIGHT_MARAUDER_SHOVE : 1,
-            marauderRiposte: typeof FIGHT_MARAUDER_RIPOSTE !== U ? FIGHT_MARAUDER_RIPOSTE : 3,
-            marauderFleeAt: typeof FIGHT_MARAUDER_FLEE_AT !== U ? FIGHT_MARAUDER_FLEE_AT : 5
+            shadeHp: typeof FIGHT_SHADE_HP !== U ? FIGHT_SHADE_HP : 10,
+            shadeStrike: typeof FIGHT_SHADE_STRIKE !== U ? FIGHT_SHADE_STRIKE : 3,
+            shadeLunge: typeof FIGHT_SHADE_LUNGE !== U ? FIGHT_SHADE_LUNGE : 3,
+            shadeHilt: typeof FIGHT_SHADE_HILT !== U ? FIGHT_SHADE_HILT : 2,
+            shadeShove: typeof FIGHT_SHADE_SHOVE !== U ? FIGHT_SHADE_SHOVE : 1,
+            shadeRiposte: typeof FIGHT_SHADE_RIPOSTE !== U ? FIGHT_SHADE_RIPOSTE : 3,
+            shadeFleeAt: typeof FIGHT_SHADE_FLEE_AT !== U ? FIGHT_SHADE_FLEE_AT : 5
         };
     },
 
@@ -203,8 +203,8 @@ const Fight = {
             case 'strike':
                 if (this.guarding(s)) {
                     f.grabbed = false;
-                    ev.push({ type: 'parry', dmg: p.marauderRiposte });
-                    this.hurtHero(s, p.marauderRiposte, ev);
+                    ev.push({ type: 'parry', dmg: p.shadeRiposte });
+                    this.hurtHero(s, p.shadeRiposte, ev);
                     break;
                 }
                 {
@@ -300,8 +300,8 @@ const Fight = {
                 if (s.counter && to <= 2) {
                     if (it.stance) {
                         // Встречный into a guarded approach: parried and answered; he comes on.
-                        ev.push({ type: 'parry', dmg: p.marauderRiposte, counter: true });
-                        this.hurtHero(s, p.marauderRiposte, ev);
+                        ev.push({ type: 'parry', dmg: p.shadeRiposte, counter: true });
+                        this.hurtHero(s, p.shadeRiposte, ev);
                         ev.push({ type: 'move', by: 'foe', from: s.d, to });
                         s.d = to;
                     } else {

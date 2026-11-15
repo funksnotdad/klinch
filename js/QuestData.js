@@ -26,11 +26,11 @@ const QUESTS = [
         reward: 'меч Радима'
     },
     {
-        id: 'bag', title: 'Ваш мешок', giver: 'Мародёр',
-        text: 'Там, где вы упали, Мародёр подобрал ваш мешок. Он ждёт в «Запасе налётчика» — и мешок при нём.',
-        when: (p) => !!p.marauder || !!(p.containers.marauder_sack && p.containers.marauder_sack.items.length),
-        steps: [{ text: 'Победить Мародёра', done: (p) => !p.marauder },
-            { text: 'Забрать своё из его мешка', done: (p) => !p.marauder && !(p.containers.marauder_sack && p.containers.marauder_sack.items.length) }],
+        id: 'bag', title: 'Ваш мешок', giver: 'Тень',
+        text: 'Там, где вы упали, от вас оторвалась Тень и подобрала ваш мешок. Она ждёт в «Логове Шныря» — и мешок при ней.',
+        when: (p) => !!p.shade || !!(p.containers.shade_sack && p.containers.shade_sack.items.length),
+        steps: [{ text: 'Победить Тени', done: (p) => !p.shade },
+            { text: 'Забрать своё из его мешка', done: (p) => !p.shade && !(p.containers.shade_sack && p.containers.shade_sack.items.length) }],
         reward: 'ваши вещи и серебро'
     },
     {

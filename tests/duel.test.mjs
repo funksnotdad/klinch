@@ -12,7 +12,7 @@ const snap = (s) => [s.enemy.hp, s.enemy.posture, s.hero.hp, s.hero.posture, s.h
 // The protocol's control duel (GDD v0.4) with the PT-01 change: «Присмотреться» also costs a charge.
 test('контрольная дуэль протокола: 48/24 → 48/28 → 36/9 → 24/0 → победа, герой 100/36', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { seed: 7, script: ['chop_top', 'thrust', 'grab', 'feint'] });
+  const s = Duel.start('shnyr', { seed: 7, script: ['chop_top', 'thrust', 'grab', 'feint'] });
   assert.equal(s.poseId, 'overhead');
   Duel.clash(s, B('top'));
   assert.deepEqual(snap(s), [48, 24, 100, 50, 3], 'ход 1: Удар + Блок Верх против Рубящего Верха');
@@ -37,7 +37,7 @@ test('контрольная дуэль протокола: 48/24 → 48/28 → 
 
 test('Толчок: при Стойкости 10 нельзя, при 11 — платит 10 и остаётся с 1 до атаки', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['thrust'] });
+  const s = Duel.start('shnyr', { script: ['thrust'] });
   s.hero.posture = 10;
   assert.equal(Duel.canRespond(s, SHOVE).ok, false);
   s.hero.posture = 11;
@@ -47,7 +47,7 @@ test('Толчок: при Стойкости 10 нельзя, при 11 — п�
 
 test('неверный Блок против рубящего D12: 7 HP и 7 Стойкости', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['chop_top'] });
+  const s = Duel.start('shnyr', { script: ['chop_top'] });
   const o = Duel.outcome(s, 'chop_top', B('left'));
   assert.equal(o.heroHp, 7);
   assert.equal(o.heroPosture, 7);
@@ -56,7 +56,7 @@ test('неверный Блок против рубящего D12: 7 HP и 7 С�
 
 test('Захват D12 против Уклона: 12 HP + 32 Стойкости, заряд расходуется', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['grab'] });
+  const s = Duel.start('shnyr', { script: ['grab'] });
   s.poseId = 'crouch';
   Duel.clash(s, DODGE);
   assert.equal(s.hero.hp, 88);
@@ -66,7 +66,7 @@ test('Захват D12 против Уклона: 12 HP + 32 Стойкости,
 
 test('Уклон без зарядов недоступен; заряд тратится и при неудаче', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['chop_top', 'chop_top', 'chop_top', 'chop_top'] });
+  const s = Duel.start('shnyr', { script: ['chop_top', 'chop_top', 'chop_top', 'chop_top'] });
   for (let i = 0; i < 3; i++) Duel.clash(s, DODGE);
   assert.equal(s.hero.charges, 0);
   assert.equal(Duel.canRespond(s, DODGE).ok, false);
@@ -74,14 +74,14 @@ test('Уклон без зарядов недоступен; заряд трат
 
 test('HP героя 0 завершает ход до его удара; HP врага 0 — победа без хода возможности', () => {
   const Duel = load();
-  const a = Duel.start('goblin', { script: ['thrust'] });
+  const a = Duel.start('shnyr', { script: ['thrust'] });
   a.hero.hp = 5;
   const enemyHp = a.enemy.hp;
   Duel.clash(a, B('top'));
   assert.equal(a.phase, 'lost');
   assert.equal(a.enemy.hp, enemyHp, 'мёртвый герой не бьёт');
 
-  const b = Duel.start('goblin', { script: ['chop_top'] });
+  const b = Duel.start('shnyr', { script: ['chop_top'] });
   b.enemy.hp = 10;
   b.enemy.posture = 2;
   Duel.clash(b, B('top'));
@@ -90,7 +90,7 @@ test('HP героя 0 завершает ход до его удара; HP вр�
 
 test('сбитый с равновесия: своего удара нет, в конце хода +20 вместо регенерации', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['grab'] });
+  const s = Duel.start('shnyr', { script: ['grab'] });
   s.hero.posture = 20;
   const enemyHp = s.enemy.hp;
   const ev = Duel.clash(s, B('top'));   // grab vs block: 12 HP + 32 Posture -> 0
@@ -101,7 +101,7 @@ test('сбитый с равновесия: своего удара нет, в �
 
 test('ход возможности: враг пережил добивание — 40% Стойкости, не меньше 1', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['feint'] });
+  const s = Duel.start('shnyr', { script: ['feint'] });
   s.enemy.hp = 60;
   s.enemy.posture = 5;
   s.hero.posture = 50;
@@ -116,7 +116,7 @@ test('ход возможности: враг пережил добивание 
 test('намерение фиксируется до показа позы: тот же seed — те же атаки, просмотр не перебрасывает', () => {
   const Duel = load();
   const run = (seed) => {
-    const s = Duel.start('goblin', { seed });
+    const s = Duel.start('shnyr', { seed });
     const seen = [];
     for (let i = 0; i < 6 && s.phase === 'choose'; i++) {
       Duel.variants(s);
@@ -127,7 +127,7 @@ test('намерение фиксируется до показа позы: то
     return seen;
   };
   assert.deepEqual(run(42), run(42));
-  const s = Duel.start('goblin', { seed: 3 });
+  const s = Duel.start('shnyr', { seed: 3 });
   const before = s.intent;
   Duel.inspect(s);
   assert.equal(s.intent, before);
@@ -145,7 +145,7 @@ test('Гнилец: свои атаки; первый ход — точный у
 
 test('тени: по умолчанию видна только настоящая атака; режим 50/50 — обе до осмотра', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { seed: 9 });
+  const s = Duel.start('shnyr', { seed: 9 });
   assert.deepEqual(Array.from(Duel.variants(s), v => v.attackId), [s.intent]);
   Duel.tuning = Object.assign({}, Duel.params(), { exactShadow: 0 });
   assert.deepEqual(Array.from(Duel.variants(s), v => v.chance), [0.5, 0.5]);
@@ -156,7 +156,7 @@ test('тени: по умолчанию видна только настояща
 
 test('«Присмотреться» тратит заряд; без зарядов недоступно', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['chop_top', 'chop_top'] });
+  const s = Duel.start('shnyr', { script: ['chop_top', 'chop_top'] });
   s.hero.charges = 1;
   assert.equal(Duel.inspect(s), true);
   assert.equal(s.hero.charges, 0);
@@ -168,11 +168,11 @@ test('«Присмотреться» тратит заряд; без заряд�
 
 test('таймер вышел — сшибка без защиты: полный урон, у захвата ещё −20 Ст.', () => {
   const Duel = load();
-  const a = Duel.start('goblin', { script: ['chop_top'] });
+  const a = Duel.start('shnyr', { script: ['chop_top'] });
   Duel.clash(a, { kind: 'none' });
   assert.equal(a.hero.hp, 88);
   assert.equal(a.hero.posture, 38);
-  const g = Duel.start('goblin', { script: ['grab'] });
+  const g = Duel.start('shnyr', { script: ['grab'] });
   const o = Duel.outcome(g, 'grab', { kind: 'none' });
   assert.equal(o.heroHp, 12);
   assert.equal(o.heroPosture, 32);
@@ -181,7 +181,7 @@ test('таймер вышел — сшибка без защиты: полный
 // M02: the healing potion (portions over turns), the chain, the retreat (GDD §5.2 + decisions #24–#28).
 test('зелье: +5 сразу и по +5 в начале двух следующих ходов; удар остаётся; одно за ход; потолок HP', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['chop_top', 'chop_top', 'chop_top', 'chop_top'] });
+  const s = Duel.start('shnyr', { script: ['chop_top', 'chop_top', 'chop_top', 'chop_top'] });
   s.hero.hp = 70;
   assert.equal(Duel.drink(s).length, 1);
   assert.equal(s.hero.hp, 75, 'первая порция сразу');
@@ -203,7 +203,7 @@ test('зелье: +5 сразу и по +5 в начале двух следую
 
 test('цепь: −16 Ст.; обрушила до 0 — атака отменена и сразу ход возможности; иначе враг без регенерации', () => {
   const Duel = load();
-  const a = Duel.start('goblin', { env: { chain: 1 }, script: ['thrust', 'chop_top'] });
+  const a = Duel.start('shnyr', { env: { chain: 1 }, script: ['thrust', 'chop_top'] });
   a.enemy.posture = 14;
   const ev = Duel.pullChain(a);
   assert.ok(ev.some(e => e.type === 'attackCancelled'));
@@ -211,7 +211,7 @@ test('цепь: −16 Ст.; обрушила до 0 — атака отмене
   assert.deepEqual([a.hero.hp, a.hero.posture, a.enemy.hp], [100, 50, 60], 'тычок не прошёл, своего удара нет');
   assert.equal(Duel.canChain(a).ok, false, 'один раз за дуэль');
 
-  const b = Duel.start('goblin', { env: { chain: 1 }, script: ['thrust'] });
+  const b = Duel.start('shnyr', { env: { chain: 1 }, script: ['thrust'] });
   Duel.pullChain(b);
   assert.equal(b.enemy.posture, 24);
   assert.equal(Duel.canInspect(b).ok, false, 'действие хода уже занято цепью');
@@ -221,7 +221,7 @@ test('цепь: −16 Ст.; обрушила до 0 — атака отмене
 
 test('отступление: пережить атаку без удара → вернуться в ту же дуэль; на ходе возможности — уход без атаки', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['chop_top', 'chop_right'] });
+  const s = Duel.start('shnyr', { script: ['chop_top', 'chop_right'] });
   Duel.retreat(s);
   assert.equal(s.action, 'retreat');
   Duel.retreat(s);
@@ -236,7 +236,7 @@ test('отступление: пережить атаку без удара → 
   assert.equal(s.poseId, 'weight_right', 'цикл поз продолжается');
   assert.deepEqual([s.hero.charges, s.hero.potions], [1, 2], 'возврат не пополняет заряды и зелья');
 
-  const o = Duel.start('goblin', { script: ['feint'] });
+  const o = Duel.start('shnyr', { script: ['feint'] });
   o.enemy.posture = 5;
   Duel.clash(o, SHOVE);
   assert.equal(o.phase, 'opportunity');
@@ -249,7 +249,7 @@ test('отступление: пережить атаку без удара → 
 
 test('PT-05: одно быстрое действие за ход — зелье или отступление; отмена отступления возвращает право', () => {
   const Duel = load();
-  const s = Duel.start('goblin', { script: ['chop_top', 'chop_top'] });
+  const s = Duel.start('shnyr', { script: ['chop_top', 'chop_top'] });
   s.hero.hp = 60;
   Duel.drink(s);
   assert.equal(Duel.canRetreat(s).ok, false, 'после зелья отступить в этот ход нельзя');

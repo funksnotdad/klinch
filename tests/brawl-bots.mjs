@@ -26,7 +26,7 @@ const dice = (seed) => {
 };
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
-// Least-covered zone of the hero's last three exchanges (what the Marauder strikes).
+// Least-covered zone of the hero's last three exchanges (what the Shade strikes).
 const leastCovered = (s, r) => {
   const count = { head: 0, arms: 0, body: 0, legs: 0 };
   for (const x of s.history.slice(-3)) for (const z of x.hero.block) count[z]++;
@@ -43,8 +43,8 @@ export const BOTS = {
     return () => ({ atk: pick(r, ZONES), block: pick(r, ZONES) });
   },
 
-  // Goblin key: cover the legs (his first knife, never the head), strike what he covered last.
-  goblin: (Brawl, seed) => {
+  // Shnyr key: cover the legs (his first knife, never the head), strike what he covered last.
+  shnyr: (Brawl, seed) => {
     const r = dice(seed);
     return (s) => {
       const last = s.history[s.history.length - 1];
@@ -63,14 +63,14 @@ export const BOTS = {
     };
   },
 
-  // Marauder key: cover the zone you covered least lately (he strikes there), never strike the
+  // Shade key: cover the zone you covered least lately (he strikes there), never strike the
   // same zone twice (he covers it), cut the legs when he backs away.
-  marauder: (Brawl, seed) => {
+  shade: (Brawl, seed) => {
     const r = dice(seed);
     return (s) => {
       const v = Brawl.visible(s), last = s.history[s.history.length - 1], p = Brawl.params(), f = s.foe;
       // One blow from backing away: keep the legs fresh — he covers your last blow's zone.
-      const nearFlee = !f.fleeing && (f.hp - Brawl.strikeDmg(s, 'head')) * 100 <= f.hpMax * p.marauderFleePct;
+      const nearFlee = !f.fleeing && (f.hp - Brawl.strikeDmg(s, 'head')) * 100 <= f.hpMax * p.shadeFleePct;
       const fresh = ZONES.filter(z => (!last || !last.hero.atk.includes(z)) && !(nearFlee && z === 'legs'));
       const atk = v.act === 'back' ? 'legs' : pick(r, fresh);
       return { atk, block: leastCovered(s, r) };

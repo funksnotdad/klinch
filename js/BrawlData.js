@@ -27,14 +27,14 @@ const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'кор
  *  first — the Seal's hint on the first meeting. */
 /** @type {Record<string, any>} */
 const BRAWL_ENEMIES = {
-    // Goblin raider: short, two knives — two zones an exchange, never the head; a hopping guard.
-    goblin: {
-        name: 'Гоблин-налётчик', short: 'Гоблин', kind: 'goblin', look: '', ai: 'goblin', hp: 'goblinHp', armor: {},
+    // Shnyr raider: short, two knives — two zones an exchange, never the head; a hopping guard.
+    shnyr: {
+        name: 'Шнырь', short: 'Шнырь', kind: 'shnyr', look: '', ai: 'shnyr', hp: 'shnyrHp', armor: {},
         reach: ['arms', 'body', 'legs'], knife1: { legs: 4, body: 2, arms: 1 },
         pose: 'crouch', poses: { crouch: 'Пригнулся, ножи держит низко' },
         attack: 'два ножа — в две зоны за размен; низкий: до головы не достаёт',
         defense: 'вертлявый: одно и то же дважды подряд не закрывает',
-        first: 'Гоблин низкий: ножом до головы не дотянется. Смотрите, что он закрывал.'
+        first: 'Шнырь низкий: ножом до головы не дотянется. Смотрите, что он закрывал.'
     },
     // Гнилец: slow and big — a spit, or a wind-up that shows the half of the next exchange's swing.
     rotter: {
@@ -45,14 +45,14 @@ const BRAWL_ENEMIES = {
         defense: 'брюхо вязкое — в корпус вполсилы; на замахе не закрывается',
         first: 'Гнилец медленный: руки заносит заранее. Брюхо вязкое — меч в нём вязнет.'
     },
-    // Мародёр: reads you — covers where you struck, strikes where you seldom cover; runs with the bag.
-    marauder: {
-        name: 'Мародёр', short: 'Мародёр', kind: 'goblin', look: 'marauder', ai: 'marauder', hp: 'marauderHp', armor: {},
+    // Тень: reads you — covers where you struck, strikes where you seldom cover; runs with the bag.
+    shade: {
+        name: 'Тень', short: 'Тень', kind: 'shnyr', look: 'shade', ai: 'shade', hp: 'shadeHp', armor: {},
         reach: ['head', 'arms', 'body', 'legs'],
         pose: 'neutral', poses: { neutral: 'Стоит ровно, меч наготове', stagger: 'Пятится к выходу' },
         attack: 'меч, достаёт везде; бьёт, где вы давно не закрывались',
         defense: 'закрывает, куда вы били в прошлый раз; ранен — удирает',
-        first: 'Мародёр помнит, куда вы били и что закрывали. Не повторяйтесь.'
+        first: 'Тень помнит, куда вы били и что закрывали. Не повторяйтесь.'
     }
 };
 
@@ -66,14 +66,14 @@ const BRAWL_SEAL_LINES = {
     clean: 'Чисто. Ни одной царапины в описи.',
     death: 'Возврат оформлен. Расходы приложены.',
     mutual: 'Взаимный расчёт. Награды нет, расходы есть.',
-    fled: 'Мародёр ушёл. Мешок списан в убыток.',
+    fled: 'Тень ушла. Мешок списан в убыток.',
     retreat: 'Отход оформлен. Награды нет.',
     limit: 'Двадцать четыре размена. Бой снят с учёта.',
     timeout: 'Время вышло. Закрыт корпус, удара нет.',
     timeout2: 'Второй пропуск подряд. Оформляем отход.',
     caught: 'Подрезан. Мешок остаётся в помещении.',
     windup: 'Замах занесён. Размах — следующим разменом.',
-    flee: 'Мародёр пятится к выходу. С вашим мешком. Ноги — его слабое место.'
+    flee: 'Тень пятится к выходу. С вашим мешком. Ноги — её слабое место.'
 };
 
 // --- The hero's kit (PT-12): what is in the hands sets the stances of an exchange -----------

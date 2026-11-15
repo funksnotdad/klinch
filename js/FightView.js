@@ -129,7 +129,7 @@ class FightView {
         this.eye(d);
     }
 
-    // The Marauder leaves with the bag: back past «Далеко» into the dark, then gone.
+    // The Shade leaves with the bag: back past «Далеко» into the dark, then gone.
     leave(sec) {
         this.slide = { from: this.pos, to: this.distS(3) + 260, t: 0, dur: sec };
     }

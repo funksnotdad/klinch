@@ -18,9 +18,9 @@ class DuelView {
         this.cell = cell;
         /** @type {StandIn3D | null} */
         this.figure = null;
-        this.enemyId = 'goblin';
+        this.enemyId = 'shnyr';
         this.facing = 2;               // the enemy faces the hero: the gym hero looks north
-        this.look = '';                // 'marauder' — the goblin with your bag (M14)
+        this.look = '';                // 'shade' — the shnyr with your bag (M14)
         /** @type {BABYLON.Mesh[]} */
         this.strokes = [];
         this.exposure = 0;
@@ -34,8 +34,8 @@ class DuelView {
             m.backFaceCulling = false;
             return m;
         };
-        /** Shadow tint per enemy: the goblin's parchment, the rotter's sickly green. */
-        this.mats = { goblin: mk('shadow-goblin', 0xe8d6b0), rotter: mk('shadow-rotter', 0xb9c79a) };
+        /** Shadow tint per enemy: the shnyr's parchment, the rotter's sickly green. */
+        this.mats = { shnyr: mk('shadow-shnyr', 0xe8d6b0), rotter: mk('shadow-rotter', 0xb9c79a) };
     }
 
     spawn(enemyId) {
@@ -67,7 +67,7 @@ class DuelView {
     showShadows(variants) {
         this.clearShadows();
         if (!this.shadowsOn || !this.figure) return;
-        const mat = this.mats[this.enemyId] || this.mats.goblin;
+        const mat = this.mats[this.enemyId] || this.mats.shnyr;
         for (const v of variants) {
             if (v.chance <= 0) continue;
             for (const piece of DuelView.shape(DUEL_ATTACKS[v.attackId])) {

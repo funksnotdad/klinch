@@ -8,10 +8,10 @@
 // arrows and «Назад» are always on screen; «Карта» opens the parchment, a click on an inked cell
 // draws a route, «Идти» walks it step by step, «Стоп» halts. A room with a living enemy stops the
 // hero; the duel joins the sortie in M05 — here «Победить (гим)» skips it.
-// M04: Гнёт on the HUD; at 3 the Шевеление warning (pair, countdown, exit direction), dust at both
+// M04: Чутьё on the HUD; at 3 the Шевеление warning (pair, countdown, exit direction), dust at both
 // seams, then the slabs switch; «Привал» in the campfire room.
 // Keys (physical codes): W — forward, S — back, A/Q — left, D/E — right, M — map, Space — stop,
-// Escape — close the map, G — +1 Гнёт, K — the switch now, R — restart the sortie, O — overlay.
+// Escape — close the map, G — +1 Чутьё, K — the switch now, R — restart the sortie, O — overlay.
 
 class ExploreScene {
     /**
@@ -46,7 +46,7 @@ class ExploreScene {
             // a room's guard (#68) walks in its own figure; a patrol gets one
             let fig = pt.guard ? this.enemies[pt.id] : null;
             if (!fig) {
-                fig = new StandIn3D(this.dungeon.view, pt.kind === 'rotter' ? 'rotter' : 'goblin', p.x, p.y, h, pt.look);
+                fig = new StandIn3D(this.dungeon.view, pt.kind === 'rotter' ? 'rotter' : 'shnyr', p.x, p.y, h, pt.look);
                 fig.setPose(pt.pose || 'overhead', 0);
                 this.dungeon.dummies.push(fig);
                 this.enemies[pt.id] = fig;
@@ -158,25 +158,25 @@ class ExploreScene {
         this.encounterIn(ev);
     }
 
-    // Привал at the campfire: +1 Гнёт, once a sortie (HP and Стойкость return with the sortie, M05).
+    // Привал at the campfire: +1 Чутьё, once a sortie (HP and Стойкость return with the sortie, M05).
     rest() {
         if (!this.canAct()) return;
         const can = Explore.canRest(this.world, this.s);
         if (!can.ok) { this.seal('Привал нельзя: ' + can.reason + '.'); return; }
         const ev = Explore.rest(this.world, this.s);
         this.stats.rests++;
-        this.seal('Привал. Огонь погас до следующей Луны. Гнёт растёт.');
+        this.seal('Привал. Огонь погас до следующей Луны. Чутьё растёт.');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
     }
 
-    // M04 events of any world action: Гнёт, the warning, the countdown, the switch; M17 — patrols walk.
+    // M04 events of any world action: Чутьё, the warning, the countdown, the switch; M17 — patrols walk.
     handle(ev) {
         const w = this.world, sh = w.shift;
         for (const e of ev) {
             if (e.type === 'patrolMove') this.walk(e);
-            if (e.type === 'gnet') this.seal(e.by === 'fight' ? 'Новый бой — Гнёт ' + e.gnet + '.' : e.by === 'rest' ? 'Привал — Гнёт ' + e.gnet + '.' : 'Гнёт ' + e.gnet + '.');
+            if (e.type === 'pressure') this.seal(e.by === 'fight' ? 'Новый бой — Чутьё ' + e.pressure + '.' : e.by === 'rest' ? 'Привал — Чутьё ' + e.pressure + '.' : 'Чутьё ' + e.pressure + '.');
             if (e.type === 'shiftWarn') {
                 this.queue = [];
                 this.arches.setDust(0.3);
@@ -227,7 +227,7 @@ class ExploreScene {
     showEncounter(room, enemy) {
         this.queue = [];
         this.encounter = room;
-        this.text('encTitle', 'Бой: ' + (enemy === 'rotter' ? 'Гнилец' : 'Гоблин-налётчик'));
+        this.text('encTitle', 'Бой: ' + (enemy === 'rotter' ? 'Гнилец' : 'Шнырь'));
         this.show('encPanel', true);
         this.seal('Враг заметил вас. Движение остановлено до боя.');
     }
@@ -419,11 +419,11 @@ class ExploreScene {
         const door = Explore.doorAhead(w, s);
         const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
         this.text('doorHint', g && !s.gates[g.id] ? 'Проход завален камнем' : door ? 'Дверь — клик, чтобы открыть' : '');
-        // Гнёт and the Шевеление warning.
-        const max = typeof EXPLORE_GNET_MAX !== 'undefined' ? EXPLORE_GNET_MAX : 6;
-        this.text('gnetTitle', 'Гнёт ' + s.gnet + ' / ' + max);
-        const bar = UI.get('gnetBar');
-        if (bar) bar.setValue(s.gnet / max);
+        // Чутьё and the Шевеление warning.
+        const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
+        this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);
+        const bar = UI.get('pressureBar');
+        if (bar) bar.setValue(s.pressure / max);
         const sh = w.shift;
         if (sh && s.shift.phase === 'warn') {
             this.text('shiftTitle', s.shift.left > 0 ? 'Шевеление через ' + s.shift.left + ' ' + (s.shift.left === 1 ? 'действие' : 'действия') : 'Шевеление ждёт: отойдите от шва');
@@ -439,7 +439,7 @@ class ExploreScene {
         const restRoom = room && room.kind === 'rest';
         const rest = Explore.canRest(w, s);
         this.show('restBtn', !!restRoom && !this.encounter);
-        if (restRoom) this.text('restBtn', rest.ok ? 'Привал · +1 Гнёт' : s.rested ? 'Привал: использован' : 'Привал: Гнёт ' + max);
+        if (restRoom) this.text('restBtn', rest.ok ? 'Привал · +1 Чутьё' : s.rested ? 'Привал: использован' : 'Привал: Чутьё ' + max);
         this.show('stopBtn', this.queue.length > 0);
         this.map.drawMini(s);
         if (this.map.isOpen) this.map.drawFull(s);
@@ -497,7 +497,7 @@ class ExploreScene {
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
             if (e.repeat || this.dead || this.locked) return;
             const gym = !this.gym ? {} : {
-                KeyG: () => { this.handle(Explore.debugGnet(this.world, this.s, 1)); this.refresh(); },
+                KeyG: () => { this.handle(Explore.debugPressure(this.world, this.s, 1)); this.refresh(); },
                 KeyK: () => { this.handle(Explore.debugShift(this.world, this.s)); this.refresh(); },
                 KeyR: () => window.location.reload(),
                 KeyO: () => this.toggleOverlay()

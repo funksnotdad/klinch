@@ -12,7 +12,7 @@ const order = (blows, block, extra) => Object.assign({ act: 'strike', strikes: O
 
 test('размен: удар мимо блока проходит, в блок — нет; оба удара одновременно', () => {
   const { Brawl } = load();
-  const s = Brawl.start('marauder', { script: [order({ body: 10 }, 'arms'), order({ legs: 10 }, 'head')] });
+  const s = Brawl.start('shade', { script: [order({ body: 10 }, 'arms'), order({ legs: 10 }, 'head')] });
   Brawl.resolve(s, { atk: 'head', block: 'body' });
   assert.deepEqual([s.hero.hp, s.foe.hp], [100, 66 - 12], 'его удар в блок, мой — прошёл');
   Brawl.resolve(s, { atk: 'head', block: 'body' });
@@ -23,17 +23,17 @@ test('размен: удар мимо блока проходит, в блок �
 
 test('взаимный нокаут — поражение без награды', () => {
   const { Brawl } = load();
-  const s = Brawl.start('marauder', { hero: { hp: 5 }, script: [order({ head: 10 }, 'legs')] });
+  const s = Brawl.start('shade', { hero: { hp: 5 }, script: [order({ head: 10 }, 'legs')] });
   s.foe.hp = 5;
   Brawl.resolve(s, { atk: 'arms', block: 'body' });
   assert.deepEqual([s.phase, s.mutual], ['lost', true]);
 });
 
-test('гоблин: два ножа в разные зоны, до головы не достаёт; не закрывает одно и то же дважды почти никогда', () => {
+test('Шнырь: два ножа в разные зоны, до головы не достаёт; не закрывает одно и то же дважды почти никогда', () => {
   const { Brawl } = load();
   let repeats = 0, n = 0;
   for (let seed = 1; seed <= 200; seed++) {
-    const s = Brawl.start('goblin', { seed });
+    const s = Brawl.start('shnyr', { seed });
     for (let k = 0; k < 6 && s.phase === 'choose'; k++) {
       const pl = s.foe.plan, zones = pl.strikes.map(x => x.zone);
       assert.equal(zones.length, 2);
@@ -62,11 +62,11 @@ test('Гнилец: удар в корпус вязнет (вполсилы: 12 
   }
 });
 
-test('Мародёр: при 30% HP пятится 1–2 размена и уходит; удар по ногам ловит — дальше бьётся до конца', () => {
+test('Тень: при 30% HP пятится 1–2 размена и уходит; удар по ногам ловит — дальше бьётся до конца', () => {
   const { Brawl } = load();
   const counts = new Set();
   for (let seed = 1; seed <= 40; seed++) {
-    const s = Brawl.start('marauder', { seed, script: [order({ head: 10 }, 'arms')] });
+    const s = Brawl.start('shade', { seed, script: [order({ head: 10 }, 'arms')] });
     s.foe.hp = 31;
     Brawl.resolve(s, { atk: 'head', block: 'body' });
     assert.equal(s.foe.hp, 19, '19 из 66 — меньше 30%');
@@ -80,7 +80,7 @@ test('Мародёр: при 30% HP пятится 1–2 размена и ух�
     assert.ok(['fled', 'won'].includes(s.phase), 'не подрезали — ушёл (или добит): ' + s.phase);
   }
   assert.deepEqual([...counts].sort(), [1, 2]);
-  const t = Brawl.start('marauder', { seed: 3, script: [order({ head: 10 }, 'arms'), { act: 'back', strikes: [], block: 'head', open: true }] });
+  const t = Brawl.start('shade', { seed: 3, script: [order({ head: 10 }, 'arms'), { act: 'back', strikes: [], block: 'head', open: true }] });
   t.foe.hp = 31;
   Brawl.resolve(t, { atk: 'head', block: 'body' });
   t.foe.flee = 1;
@@ -91,14 +91,14 @@ test('Мародёр: при 30% HP пятится 1–2 размена и ух�
 
 test('боты: стоять на месте и случайные зоны теряют больше, чем чтение; у каждого врага свой ключ', () => {
   const { Brawl } = load();
-  for (const enemy of ['goblin', 'rotter', 'marauder']) {
+  for (const enemy of ['shnyr', 'rotter', 'shade']) {
     const own = sim(Brawl, enemy, enemy, 300), still = sim(Brawl, enemy, 'still', 300), random = sim(Brawl, enemy, 'random', 300);
     const tag = enemy + ': чтение ' + own.hpLost.toFixed(1) + ' HP, ' + (own.win * 100).toFixed(0) + '%';
     assert.ok(own.win >= 0.95, tag);
     assert.ok(own.hpLost <= 40, tag);
     assert.ok(own.hpLost <= random.hpLost * 0.75, tag + ' против случайных ' + random.hpLost.toFixed(1));
     assert.ok(still.hpLost > own.hpLost + 8 || still.win < own.win - 0.2, tag + ' против стоящего ' + still.hpLost.toFixed(1));
-    for (const other of ['goblin', 'rotter', 'marauder']) {
+    for (const other of ['shnyr', 'rotter', 'shade']) {
       if (other === enemy) continue;
       const x = sim(Brawl, enemy, other, 300);
       assert.ok(x.hpLost > own.hpLost + 10 || x.win < own.win - 0.2, tag + ': ключ «' + other + '» — ' + x.hpLost.toFixed(1) + ' HP');
@@ -110,7 +110,7 @@ test('боты: стоять на месте и случайные зоны те
 
 // One exchange with a kit against a forced enemy order: the history entry.
 const once = (Brawl, kit, ord, foe, enemy) => {
-  const s = Brawl.start(enemy || 'marauder', { seed: 1, kit, script: [foe] });
+  const s = Brawl.start(enemy || 'shade', { seed: 1, kit, script: [foe] });
   Brawl.resolve(s, ord);
   return s.history[0];
 };
@@ -151,7 +151,7 @@ test('группы: новое оружие сразу в наборах сво�
   assert.equal(Brawl.kitKey(BASE.axes, 'steel_sword'), 'swords+axes');
   assert.equal(Brawl.kitKey('dagger', 'dagger'), 'knives+knives');
   const hit = (kit, hands, ord, foe) => {
-    const s = Brawl.start('marauder', { seed: 1, kit, hands, script: [foe] });
+    const s = Brawl.start('shade', { seed: 1, kit, hands, script: [foe] });
     Brawl.resolve(s, ord);
     return JSON.stringify(s.history[0].hero.blows.map(b => b.w + ':' + b.dmg));
   };
@@ -194,7 +194,7 @@ test('два ножа (#50): крит только если ни один уда
   assert.equal(dmgs(once(Brawl, 'knives+knives', { stance: 'a4', atk: ['head', 'arms', 'body', 'legs'] }, order({}, 'body'))), '[5,5,0,5]');
   let both = 0, half = 0;
   for (let seed = 1; seed <= 300; seed++) {
-    const s = Brawl.start('marauder', { seed, kit: 'knives+knives', script: [open, order({}, 'legs')] });
+    const s = Brawl.start('shade', { seed, kit: 'knives+knives', script: [open, order({}, 'legs')] });
     Brawl.resolve(s, { stance: 'a2b1', atk: ['head', 'arms'], block: 'body' });
     both += s.history[0].hero.blows.filter(b => b.crit).length;
     Brawl.resolve(s, { stance: 'a2b1', atk: ['head', 'legs'], block: 'body' });
@@ -222,7 +222,7 @@ test('двуручный меч (#50): удар 15 и блок; размах п�
   assert.deepEqual(['head', 'arms', 'body', 'legs'].map(z => Brawl.spanFrom(z, 2).join(' ')), ['head arms', 'arms body', 'body legs', 'body legs']);
   const open = { act: 'strike', strikes: [], block: '' };
   assert.equal(once(Brawl, 'swords2h', { stance: 'a1b1', atk: 'head', block: 'body' }, open).hero.dmg, 15);
-  const s = Brawl.start('marauder', { seed: 2, kit: 'swords2h', script: [open, open, open] });
+  const s = Brawl.start('shade', { seed: 2, kit: 'swords2h', script: [open, open, open] });
   Brawl.resolve(s, { stance: 'sweep', atk: ['legs'], block: 'head' });
   assert.equal(JSON.stringify([s.history[0].hero.atk, s.history[0].hero.blows.map(b => b.dmg)]), JSON.stringify([['arms', 'body', 'legs'], [5, 5, 5]]));
   assert.equal(Brawl.ready(s, 'sweep'), false, 'следующий размен — размах отдыхает');
@@ -237,7 +237,7 @@ test('двуручный топор (#50): две соседние зоны по
   const { Brawl } = load();
   const x = once(Brawl, 'axes2h', { stance: 'a2b1', atk: ['arms'], block: 'head' }, order({}, 'body'));
   assert.equal(JSON.stringify([x.hero.atk, x.hero.blows.map(b => b.dmg)]), JSON.stringify([['arms', 'body'], [9, 0]]));
-  const s = Brawl.start('marauder', { seed: 2, kit: 'axes2h', script: [order({}, 'legs'), order({ head: 10 }, 'arms'), order({ head: 10 }, 'arms')] });
+  const s = Brawl.start('shade', { seed: 2, kit: 'axes2h', script: [order({}, 'legs'), order({ head: 10 }, 'arms'), order({ head: 10 }, 'arms')] });
   Brawl.resolve(s, { stance: 'heavy', atk: ['body'], block: 'head' });
   assert.equal(JSON.stringify(s.history[0].hero.blows.map(b => b.zone + ':' + b.dmg)), JSON.stringify(['body:10', 'legs:3']));
   assert.equal(s.hero.skip, 1);
@@ -248,13 +248,13 @@ test('двуручный топор (#50): две соседние зоны по
   assert.deepEqual([s.history[2].hero.skip, s.history[2].foe.dmg, s.history[2].hero.atk.length], [false, 0, 2], 'дальше — снова в бою');
 });
 
-test('Гнилец: брюхо берёт половину любого удара; Мародёр закрывает одну из зон прошлых ударов', () => {
+test('Гнилец: брюхо берёт половину любого удара; Тень закрывает одну из зон прошлых ударов', () => {
   const { Brawl } = load();
   assert.equal(once(Brawl, 'fists+fists', { stance: 'a1b1', atk: 'body', block: 'legs' }, order({}, 'head'), 'rotter').hero.dmg, 2);
   assert.equal(once(Brawl, 'axes+fists', { stance: 'a1b1', atk: 'body', block: 'legs' }, order({}, 'head'), 'rotter').hero.dmg, 7);
   let read = 0;
   for (let seed = 1; seed <= 200; seed++) {
-    const s = Brawl.start('marauder', { seed, kit: 'swords+swords' });
+    const s = Brawl.start('shade', { seed, kit: 'swords+swords' });
     Brawl.resolve(s, { stance: 'a2', atk: ['head', 'legs'] });
     if (['head', 'legs'].includes(s.foe.plan.block)) read++;
   }
@@ -265,29 +265,29 @@ test('Гнилец: брюхо берёт половину любого удар
 
 test('пояс: бинт лечит до его удара и вместо своего, блок по стойке; лишнее срезается; при полном HP не тратится', () => {
   const { Brawl } = load();
-  const s = Brawl.start('marauder', { seed: 1, hero: { hp: 10 }, script: [order({ head: 20 }, 'legs'), order({ arms: 10 }, 'legs'), order({}, 'legs')] });
+  const s = Brawl.start('shade', { seed: 1, hero: { hp: 10 }, script: [order({ head: 20 }, 'legs'), order({ arms: 10 }, 'legs'), order({}, 'legs')] });
   assert.equal(s.hero.belt.bandage, 2);
   Brawl.resolve(s, { stance: 'a1b1', atk: 'head', block: 'body', use: 'bandage' });
   const x = s.history[0];
   assert.deepEqual([x.hero.use, x.hero.healed, x.hero.atk.length, s.hero.hp, s.phase, s.foe.hp], ['bandage', 15, 0, 5, 'choose', 66], 'бинт +15 до удара 20: 10 → 25 → 5 — жив; своего удара нет');
   Brawl.resolve(s, { stance: 'a1b1', atk: 'head', block: 'arms', use: 'draught' });
   assert.deepEqual([s.history[1].hero.healed, s.hero.hp, s.hero.belt.draught], [25, 30, 0], 'настой +25, его удар в закрытые руки');
-  const full = Brawl.start('marauder', { seed: 1, script: [order({}, 'legs')] });
+  const full = Brawl.start('shade', { seed: 1, script: [order({}, 'legs')] });
   Brawl.resolve(full, { stance: 'a1b1', atk: 'head', block: 'body', use: 'bandage' });
   assert.deepEqual([full.history[0].hero.use, full.hero.belt.bandage, full.history[0].hero.atk.length], ['', 2, 1], 'полное HP: бинт не тратится, удар есть');
-  const top = Brawl.start('marauder', { seed: 1, hero: { hp: 95 }, script: [order({}, 'legs')] });
+  const top = Brawl.start('shade', { seed: 1, hero: { hp: 95 }, script: [order({}, 'legs')] });
   Brawl.resolve(top, { stance: 'a1b1', atk: 'head', block: 'body', use: 'bandage' });
   assert.deepEqual([top.history[0].hero.healed, top.hero.hp], [5, 100], 'лишнее сверх 100 пропадает');
 });
 
 test('пояс: в серии не пополняется; пустой слот и пропуск хода — без лечения', () => {
   const { Brawl } = load();
-  const a = Brawl.start('goblin', { seed: 1, hero: { hp: 50 }, script: [order({}, 'legs')] });
+  const a = Brawl.start('shnyr', { seed: 1, hero: { hp: 50 }, script: [order({}, 'legs')] });
   Brawl.resolve(a, { stance: 'a1b1', atk: 'head', block: 'body', use: 'draught' });
   const b = Brawl.start('rotter', { seed: 1, hero: { hp: a.hero.hp, belt: a.hero.belt }, script: [order({}, 'legs')] });
   Brawl.resolve(b, { stance: 'a1b1', atk: 'head', block: 'body', use: 'draught' });
   assert.deepEqual([b.history[0].hero.use, b.hero.belt.draught, b.history[0].hero.atk.length], ['', 0, 1], 'настой уже выпит в прошлом бою серии');
-  const s = Brawl.start('marauder', { seed: 2, kit: 'axes2h', hero: { hp: 40 }, script: [order({}, 'legs'), order({ head: 10 }, 'arms')] });
+  const s = Brawl.start('shade', { seed: 2, kit: 'axes2h', hero: { hp: 40 }, script: [order({}, 'legs'), order({ head: 10 }, 'arms')] });
   Brawl.resolve(s, { stance: 'heavy', atk: ['body'], block: 'head' });
   Brawl.resolve(s, { stance: 'a2b1', atk: ['head'], block: 'head', use: 'bandage' });
   assert.deepEqual([s.history[1].hero.skip, s.history[1].hero.use, s.hero.belt.bandage], [true, '', 2], 'пропуск хода: и бинт не наложить');
@@ -308,28 +308,28 @@ const clicks = (Brawl, s, list) => {
 
 test('зоны выбирают стойку: нож — третий удар снимает блок, блок снимает старый удар; снова нажать — снять', () => {
   const { Brawl } = load();
-  const s = Brawl.start('marauder', { kit: 'knives+fists' });
+  const s = Brawl.start('shade', { kit: 'knives+fists' });
   assert.deepEqual(clicks(Brawl, s, ['a:head', 'a:arms', 'b:body', 'a:legs', 'b:body', 'a:legs', 'b:head']),
     ['head||a1b1', 'head,arms||a2b1', 'head,arms|body|a2b1', 'head,arms,legs||a3', 'arms,legs|body|a2b1', 'arms|body|a1b1', 'arms|head|a1b1']);
-  const two = Brawl.start('marauder', { kit: 'knives+knives' });
+  const two = Brawl.start('shade', { kit: 'knives+knives' });
   assert.deepEqual(clicks(Brawl, two, ['a:head', 'a:arms', 'a:body', 'a:legs', 'b:head']).slice(-2), ['head,arms,body,legs||a4', 'body,legs|head|a2b1']);
 });
 
 test('зоны выбирают стойку: меч — два удара, два блока, удар и блок; лишняя зона вытесняет старую', () => {
   const { Brawl } = load();
-  const s = Brawl.start('marauder', { kit: 'swords+fists' });
+  const s = Brawl.start('shade', { kit: 'swords+fists' });
   assert.deepEqual(clicks(Brawl, s, ['a:head', 'a:arms', 'a:body', 'b:legs', 'b:head', 'a:body', 'b:arms']),
     ['head||a1b1', 'head,arms||a2', 'arms,body||a2', 'body|legs|a1b1', '|legs,head|b2', 'body|head|a1b1', '|head,arms|b2']);
-  const sh = Brawl.start('marauder', { kit: 'swords+shields' });
+  const sh = Brawl.start('shade', { kit: 'swords+shields' });
   assert.deepEqual(clicks(Brawl, sh, ['b:head', 'b:body', 'a:legs', 'a:arms']), ['|head|a1b2', '|head,body|a1b2', 'legs|head,body|a1b2', 'legs,arms|body|a2b1']);
 });
 
 test('зоны выбирают стойку: двуручные — соседние зоны вокруг клика; «Всем весом» — без блока; отдыхающий размах не набрать', () => {
   const { Brawl } = load();
-  const ax = Brawl.start('marauder', { kit: 'axes2h' });
+  const ax = Brawl.start('shade', { kit: 'axes2h' });
   assert.deepEqual(clicks(Brawl, ax, ['a:arms', 'b:head', 'a:legs', 'b:head', 'a:body']),
     ['arms,body||heavy', 'arms,body|head|a2b1', 'body,legs|head|a2b1', 'body,legs||heavy', '||heavy']);
-  const sw = Brawl.start('marauder', { kit: 'swords2h', script: [{ act: 'strike', strikes: [], block: '' }, { act: 'strike', strikes: [], block: '' }] });
+  const sw = Brawl.start('shade', { kit: 'swords2h', script: [{ act: 'strike', strikes: [], block: '' }, { act: 'strike', strikes: [], block: '' }] });
   assert.deepEqual(clicks(Brawl, sw, ['a:head', 'a:body', 'b:legs', 'a:legs', 'a:arms']),
     ['head||a1b1', 'head,arms,body||sweep', 'head,arms,body|legs|sweep', 'arms,body,legs|legs|sweep', '|legs|a1b1']);
   Brawl.resolve(sw, { atk: ['head', 'arms', 'body'], block: ['legs'] });
@@ -339,7 +339,7 @@ test('зоны выбирают стойку: двуручные — сосед�
 
 test('пояс не платит цену стойки (M20): бинт с лопатой без отмеченных зон — без пропуска хода и без перезарядки', () => {
   const { Brawl } = load();
-  const s = Brawl.start('goblin', { seed: 3, kit: 'shovel', hands: ['shovel'], hero: { hp: 50, belt: { bandage: 1 } } });
+  const s = Brawl.start('shnyr', { seed: 3, kit: 'shovel', hands: ['shovel'], hero: { hp: 50, belt: { bandage: 1 } } });
   const ev = Brawl.resolve(s, { stance: '', atk: [], block: [], use: 'bandage' });
   assert.ok(ev.some(e => e.type === 'heal'), 'бинт сработал');
   assert.deepEqual([s.hero.skip, Object.keys(s.hero.cool).length], [0, 0]);

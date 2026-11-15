@@ -34,18 +34,18 @@ const Brawl = {
             revealSec: typeof BRAWL_REVEAL_SEC !== U ? BRAWL_REVEAL_SEC : 1.4,
             heroHp: typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100,
             roundLimit: typeof BRAWL_ROUND_LIMIT !== U ? BRAWL_ROUND_LIMIT : 24,
-            goblinHp: typeof BRAWL_GOBLIN_HP !== U ? BRAWL_GOBLIN_HP : 40,
-            goblinKnife: typeof BRAWL_GOBLIN_KNIFE !== U ? BRAWL_GOBLIN_KNIFE : 7,
-            goblinHopPct: typeof BRAWL_GOBLIN_HOP_PCT !== U ? BRAWL_GOBLIN_HOP_PCT : 90,
+            shnyrHp: typeof BRAWL_SHNYR_HP !== U ? BRAWL_SHNYR_HP : 40,
+            shnyrKnife: typeof BRAWL_SHNYR_KNIFE !== U ? BRAWL_SHNYR_KNIFE : 7,
+            shnyrHopPct: typeof BRAWL_SHNYR_HOP_PCT !== U ? BRAWL_SHNYR_HOP_PCT : 90,
             rotterHp: typeof BRAWL_ROTTER_HP !== U ? BRAWL_ROTTER_HP : 72,
             rotterBodyPct: typeof BRAWL_ROTTER_BODY_PCT !== U ? BRAWL_ROTTER_BODY_PCT : 50,
             rotterSpit: typeof BRAWL_ROTTER_SPIT !== U ? BRAWL_ROTTER_SPIT : 6,
             rotterSwing: typeof BRAWL_ROTTER_SWING !== U ? BRAWL_ROTTER_SWING : 22,
             rotterWindupPct: typeof BRAWL_ROTTER_WINDUP_PCT !== U ? BRAWL_ROTTER_WINDUP_PCT : 50,
-            marauderHp: typeof BRAWL_MARAUDER_HP !== U ? BRAWL_MARAUDER_HP : 66,
-            marauderSword: typeof BRAWL_MARAUDER_SWORD !== U ? BRAWL_MARAUDER_SWORD : 10,
-            marauderReadPct: typeof BRAWL_MARAUDER_READ_PCT !== U ? BRAWL_MARAUDER_READ_PCT : 85,
-            marauderFleePct: typeof BRAWL_MARAUDER_FLEE_PCT !== U ? BRAWL_MARAUDER_FLEE_PCT : 30
+            shadeHp: typeof BRAWL_SHADE_HP !== U ? BRAWL_SHADE_HP : 66,
+            shadeSword: typeof BRAWL_SHADE_SWORD !== U ? BRAWL_SHADE_SWORD : 10,
+            shadeReadPct: typeof BRAWL_SHADE_READ_PCT !== U ? BRAWL_SHADE_READ_PCT : 85,
+            shadeFleePct: typeof BRAWL_SHADE_FLEE_PCT !== U ? BRAWL_SHADE_FLEE_PCT : 30
         };
     },
 
@@ -314,7 +314,7 @@ const Brawl = {
         return { st, atk: use ? [] : atk, block: list(order.block).slice(0, st.b), use };
     },
 
-    // Can this enemy's weapon reach the zone at all (a short goblin never reaches the head)?
+    // Can this enemy's weapon reach the zone at all (a short shnyr never reaches the head)?
     reaches(s, zone) {
         return BRAWL_ENEMIES[s.enemyId].reach.includes(zone);
     },
@@ -336,21 +336,21 @@ const Brawl = {
             if (x.windup) s.foe.windup = x.windup;
             pl = Object.assign({ act: 'strike', strikes: [], block: '', pose: e.pose, tell: '', open: false }, x);
             pl.strikes = (x.strikes || []).map(k => Object.assign({}, k));
-        } else if (e.ai === 'goblin') pl = this.planGoblin(s);
+        } else if (e.ai === 'shnyr') pl = this.planShnyr(s);
         else if (e.ai === 'rotter') pl = this.planRotter(s);
-        else pl = this.planMarauder(s);
+        else pl = this.planShade(s);
         s.foe.plan = pl;
     },
 
     // Two knives into two different zones he can reach (the first mostly low). The guard hops:
-    // what he covered last exchange stays open (goblinHopPct), otherwise any zone.
-    planGoblin(s) {
-        const p = this.params(), f = s.foe, e = BRAWL_ENEMIES.goblin;
+    // what he covered last exchange stays open (shnyrHopPct), otherwise any zone.
+    planShnyr(s) {
+        const p = this.params(), f = s.foe, e = BRAWL_ENEMIES.shnyr;
         const k1 = this.pickW(s, e.knife1);
         const k2 = this.pick(s, e.reach.filter(z => z !== k1));
-        const hop = f.lastBlock && this.rand(s) * 100 < p.goblinHopPct;
+        const hop = f.lastBlock && this.rand(s) * 100 < p.shnyrHopPct;
         const block = this.pick(s, hop ? BRAWL_ZONES.filter(z => z !== f.lastBlock) : BRAWL_ZONES);
-        return { act: 'strike', strikes: [{ zone: k1, dmg: p.goblinKnife }, { zone: k2, dmg: p.goblinKnife }], block, pose: e.pose, tell: '', open: false };
+        return { act: 'strike', strikes: [{ zone: k1, dmg: p.shnyrKnife }, { zone: k2, dmg: p.shnyrKnife }], block, pose: e.pose, tell: '', open: false };
     },
 
     // Slow: a spit with a random guard, or a wind-up — no blow, no guard, the pose tells the half
@@ -377,12 +377,12 @@ const Brawl = {
     },
 
     // Reads the hero: covers where the hero struck last exchange (one of those zones), strikes where
-    // the hero covered least over the last three (marauderReadPct, otherwise at random). Wounded (flee set), he backs
+    // the hero covered least over the last three (shadeReadPct, otherwise at random). Wounded (flee set), he backs
     // away: no blows, the same guard, gone when the count runs out — unless his legs are cut.
-    planMarauder(s) {
+    planShade(s) {
         const p = this.params(), f = s.foe;
         const hist = s.history.slice(-3), last = hist[hist.length - 1];
-        const read = () => this.rand(s) * 100 < p.marauderReadPct;
+        const read = () => this.rand(s) * 100 < p.shadeReadPct;
         const struck = last ? last.hero.atk : [];
         const block = struck.length && read() ? (struck.length === 1 ? struck[0] : this.pick(s, struck)) : this.pick(s, BRAWL_ZONES);
         if (f.flee > 0) {
@@ -394,7 +394,7 @@ const Brawl = {
         for (const x of hist) for (const z of x.hero.block) count[z]++;
         const least = Math.min(...BRAWL_ZONES.map(z => count[z]));
         const zone = hist.length && read() ? this.pick(s, BRAWL_ZONES.filter(z => count[z] === least)) : this.pick(s, BRAWL_ZONES);
-        return { act: 'strike', strikes: [{ zone, dmg: p.marauderSword }], block, pose: 'neutral', tell: '', open: false };
+        return { act: 'strike', strikes: [{ zone, dmg: p.shadeSword }], block, pose: 'neutral', tell: '', open: false };
     },
 
     // --- The exchange -------------------------------------------------------------------
@@ -495,9 +495,9 @@ const Brawl = {
         else if (s.round >= p.roundLimit) { s.phase = 'retreated'; s.limit = true; }
         if (s.phase !== 'choose') { ev.push({ type: 'end', phase: s.phase, mutual: s.mutual, limit: s.limit }); return ev; }
 
-        // Wounded to marauderFleePct of his HP, the Marauder starts backing away: gone in 1 or 2
+        // Wounded to shadeFleePct of his HP, the Shade starts backing away: gone in 1 or 2
         // exchanges (shown), unless a blow to the legs lands first. Once — a cut leg ends it.
-        if (e.ai === 'marauder' && !f.fleeing && f.hp * 100 <= f.hpMax * p.marauderFleePct) {
+        if (e.ai === 'shade' && !f.fleeing && f.hp * 100 <= f.hpMax * p.shadeFleePct) {
             f.fleeing = true;
             f.flee = this.rand(s) < 0.5 ? 1 : 2;
             ev.push({ type: 'backing', n: f.flee });

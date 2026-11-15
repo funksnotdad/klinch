@@ -37,8 +37,8 @@ const DUEL_POSES = {
 /** Enemies: the pose cycle, each pose hides one of two attacks (weights 1:1, GDD §5.1);
  *  tutorialFirst — the exact attack of the very first turn. Numbers — Constants.js. */
 const DUEL_ENEMIES = {
-    goblin: {
-        name: 'Гоблин-налётчик', tutorialFirst: '',
+    shnyr: {
+        name: 'Шнырь', tutorialFirst: '',
         cycle: [
             { pose: 'overhead', a: 'chop_top', b: 'feint' },
             { pose: 'weight_right', a: 'chop_right', b: 'thrust' },

@@ -30,7 +30,7 @@ const bar = (id, parent, x, y, w, style) =>
 const duel = [
   // Enemy (top-left)
   p('enemyPanel', '', 'top-left', 16, 16, 300, 86),
-  t('enemyName', 'enemyPanel', 'top-left', 12, 8, 'Гоблин-налётчик', 18),
+  t('enemyName', 'enemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
   bar('enemyHp', 'enemyPanel', 12, 38, 190, HP),
   t('enemyHpText', 'enemyPanel', 'top-left', 210, 35, 'HP 60 / 60', 12, { color: '#c9b89a' }),
   bar('enemyPosture', 'enemyPanel', 12, 60, 190, POSTURE),
@@ -110,17 +110,17 @@ const explore = [
   p('roomPlate', '', 'top-center', 0, 16, 460, 68),
   t('roomName', 'roomPlate', 'top-center', 0, 8, 'Вход', 22, { color: '#f0dcb4' }),
   t('roomOmens', 'roomPlate', 'top-center', 0, 42, '⌂ Выход', 14, { color: '#e0a35a' }),
-  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик по полу впереди — шаг · клик по двери или сундуку — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Гнёт · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
-  // M04: Гнёт and the Шевеление warning: which pair, in how many actions, where the exit is.
-  p('gnetPanel', '', 'top-left', 16, 16, 250, 66),
-  t('gnetTitle', 'gnetPanel', 'top-left', 12, 8, 'Гнёт 0 / 6', 17, { color: '#f0dcb4' }),
-  bar('gnetBar', 'gnetPanel', 12, 36, 226, { value: 0, color: '#a0452a', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 1 }),
-  t('gnetNote', 'gnetPanel', 'top-left', 12, 50, 'бой +1 · Привал +1 · шаги бесплатны', 11, { color: '#8a7c6a' }),
+  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик по полу впереди — шаг · клик по двери или сундуку — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Чутьё · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
+  // M04: Чутьё and the Шевеление warning: which pair, in how many actions, where the exit is.
+  p('pressurePanel', '', 'top-left', 16, 16, 250, 66),
+  t('pressureTitle', 'pressurePanel', 'top-left', 12, 8, 'Чутьё 0 / 6', 17, { color: '#f0dcb4' }),
+  bar('pressureBar', 'pressurePanel', 12, 36, 226, { value: 0, color: '#a0452a', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 1 }),
+  t('pressureNote', 'pressurePanel', 'top-left', 12, 50, 'бой +1 · Привал +1 · шаги бесплатны', 11, { color: '#8a7c6a' }),
   p('shiftPanel', '', 'top-center', 0, 112, 600, 92, { border: '#e0a35a', alpha: 0.94, visible: 0 }),
   t('shiftTitle', 'shiftPanel', 'top-center', 0, 8, 'Шевеление через 3 действия', 19, { color: '#f0dcb4' }),
   t('shiftText', 'shiftPanel', 'top-center', 0, 38, '', 14, { color: '#e0a35a' }),
   t('shiftExit', 'shiftPanel', 'top-center', 0, 64, '', 13, { color: '#bfae90' }),
-  b('restBtn', '', 'bottom-right', 24, 96, 170, 50, 'Привал · +1 Гнёт', { fontSize: 15, visible: 0 }),
+  b('restBtn', '', 'bottom-right', 24, 96, 170, 50, 'Привал · +1 Чутьё', { fontSize: 15, visible: 0 }),
   t('doorHint', '', 'bottom-center', 0, 164, '', 15, { color: '#e0a35a' }),
   t('exSeal', '', 'bottom-left', 16, 112, '', 14, { color: '#c9a07a' }),
   // Movement: the arrows are always on screen; forward is a click on the floor ahead.
@@ -278,7 +278,7 @@ const fight = [
   p('fHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
   // Enemy (top-left)
   p('fEnemyPanel', '', 'top-left', 16, 16, 330, 104),
-  t('fEnemyName', 'fEnemyPanel', 'top-left', 12, 8, 'Гоблин-налётчик', 18),
+  t('fEnemyName', 'fEnemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
   bar('fEnemyHp', 'fEnemyPanel', 12, 38, 200, HP),
   t('fEnemyHpText', 'fEnemyPanel', 'top-left', 222, 35, 'HP 8 / 8', 13, { color: '#c9b89a' }),
   t('fEnemyTraits', 'fEnemyPanel', 'top-left', 12, 58, 'быстрый · нож вплотную', 12, { color: '#bfae90' }),
@@ -295,7 +295,7 @@ const fight = [
   t('fLog1', 'fLogPanel', 'top-left', 10, 8, '', 12, { color: '#bfae90' }),
   t('fLog2', 'fLogPanel', 'top-left', 10, 34, '', 12, { color: '#bfae90' }),
   t('fLog3', 'fLogPanel', 'top-left', 10, 60, '', 12, { color: '#e6d5b8' }),
-  t('fGymHint', '', 'top-right', 16, 108, 'ГИМ M18 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  t('fGymHint', '', 'top-right', 16, 108, 'ГИМ M18 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Hero (bottom-left, above the action row)
   p('fHeroPanel', '', 'bottom-left', 16, 96, 230, 92),
   t('fHeroTitle', 'fHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
@@ -370,7 +370,7 @@ const brawl = [
   p('bHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
   // Enemy (top-left): name, HP, how he attacks and how he defends
   p('bEnemyPanel', '', 'top-left', 16, 16, 450, 128),
-  t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Гоблин-налётчик', 18),
+  t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
   bar('bEnemyHp', 'bEnemyPanel', 12, 38, 280, HP),
   t('bEnemyHpText', 'bEnemyPanel', 'top-left', 302, 35, 'HP 40 / 40', 13, { color: '#c9b89a' }),
   t('bEnemyAtk', 'bEnemyPanel', 'top-left', 12, 60, 'Бьёт: два ножа', 12, { color: '#e2b796' }),
@@ -417,7 +417,7 @@ const brawl = [
     b('bBelt' + k, '', 'bottom-left', 16 + k * 88, 92, 82, 40, '', { fontSize: 12, visible: 0 }),
   ]),
   t('bSeal', '', 'bottom-left', 16, 152, '', 14, { color: '#c9a07a' }),
-  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 гоблин · 2 Гнилец · 3 Мародёр · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('bResultPanel', 'bResultDim', 'middle-center', 0, 0, 560, 262, { alpha: 1 }),
