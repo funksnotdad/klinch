@@ -17,7 +17,11 @@
 // M17 (#66) PATROLS: an enemy walks its route (level.patrols, cells) back and forth, one cell for each
 // world action of the hero; a shut door or a sealed seam turns it back (it never opens doors); it
 // fights where it meets the hero — in his cell, or right in front of him when it faces him; after a
-// step back (retreat) it waits in place (s.waiting) until met again.
+// step back (retreat) it waits in place (s.waiting), turning to the hero when he comes near.
+// #68 — every enemy is a walker: a room's guard stands at its post (a route of one cell); whoever
+// notices the hero (EXPLORE_SIGHT cells by the way, through open doors) CHASES him one cell per
+// action and, losing him (EXPLORE_LEASH), walks back; the Gnilets is slow (every other action); the
+// Marauder with your bag (flee) RUNS from the hero — he is caught in a dead end or behind a shut door.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -53,13 +57,15 @@ const Explore = {
         /** @type {Record<string, string>} enemy kind per room */
         const enemies = {};
         for (const d of level.dummies || []) if (d.room) enemies[d.room] = d.kind || 'goblin';
+        // #68: the rooms' guards walk too — a route of one cell (their post), facing as placed
+        const guards = (level.dummies || []).filter(d => d.room).map(d => ({ id: d.room, kind: d.kind || 'goblin', guard: true, room: d.room, face: d.facing, route: [[d.i, d.j]] }));
         /** @type {Record<string, any>} seams by boundary (both ways) */
         const gateAt = {};
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
         const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
             /** @type {Record<string, any>[]} M17: enemies walking their routes */
-            patrols: (level.patrols || []).map(p => Object.assign({}, p)),
+            patrols: guards.concat((level.patrols || []).map(p => Object.assign({}, p))),
             exit: (level.rooms || []).find(r => r.kind === 'exit') || null,
             /** @type {Record<string, any>[]} loot in cells, with the room it stands in ('' — a corridor) */
             loot: (level.loot || []).map(l => Object.assign({ room: roomAt[l.j] ? roomAt[l.j][l.i] || '' : '' }, l)) };
@@ -163,15 +169,17 @@ const Explore = {
             /** @type {Record<string, boolean>} seam id → open, as the hero last saw it */
             gateSaw: {},
             shift: { phase: 'idle', left: 0 },   // idle → warn → done
-            /** @type {Record<string, { k: number, dir: number, i: number, j: number, facing: number }>} M17: where each patrol is */
+            /** @type {Record<string, { k: number, dir: number, i: number, j: number, facing: number, mode?: string, lost?: number, flee?: boolean }>} M17: where each walker is, what it does (#68) */
             patrols: {},
             /** @type {Record<string, boolean>} patrols waiting after the hero stepped back from their fight */
             waiting: {}
         };
         for (const g of world.gates) s.gates[g.id] = !!g.open;
         for (const pt of world.patrols) {
-            const k = pt.start || 0, dir = k >= pt.route.length - 1 ? -1 : 1, [i, j] = pt.route[k], [ni, nj] = pt.route[k + dir];
-            s.patrols[pt.id] = { k, dir, i, j, facing: this.dirTo(i, j, ni, nj) };
+            const k = pt.start || 0, [i, j] = pt.route[k];
+            if (pt.route.length < 2) { s.patrols[pt.id] = { k: 0, dir: 1, i, j, facing: pt.face || 0, mode: 'idle', lost: 0 }; continue; }
+            const dir = k >= pt.route.length - 1 ? -1 : 1, [ni, nj] = pt.route[k + dir];
+            s.patrols[pt.id] = { k, dir, i, j, facing: this.dirTo(i, j, ni, nj), mode: 'idle', lost: 0 };
         }
         this.arrive(world, s);
         return s;
@@ -191,7 +199,9 @@ const Explore = {
             for (const a of world.arches) if (a.room === room) s.seen[a.id] = true;
             ev.push({ type: 'enterRoom', room, first: !s.entered[room] });
             s.entered[room] = true;
-            if (world.enemies[room] && !s.defeated[room]) {
+            // the room's guard at its post fights at once (a guard out chasing — not here; the Marauder runs)
+            const g = s.patrols[room], home = !g || (world.roomAt[g.j][g.i] === room && !g.flee);
+            if (world.enemies[room] && !s.defeated[room] && home) {
                 if (!s.fought[room]) { s.fought[room] = true; this.addGnet(world, s, 1, 'fight', ev); }
                 ev.push({ type: 'encounter', room, enemy: world.enemies[room] });
             }
@@ -422,12 +432,102 @@ const Explore = {
         return !(g && !s.gates[g.id]);
     },
 
-    // Every patrol that is free takes its step: on along its route, back at its ends; a shut way
-    // turns it round where it stands. Events: patrolMove { id, i, j, facing }.
+    aiParams() {
+        const U = 'undefined';
+        return {
+            sight: typeof EXPLORE_SIGHT !== U ? EXPLORE_SIGHT : 3,
+            leash: typeof EXPLORE_LEASH !== U ? EXPLORE_LEASH : 7,
+            flee: typeof EXPLORE_FLEE !== U ? EXPLORE_FLEE : 4
+        };
+    },
+
+    // The shortest way between two cells over floor a walker may pass (doors and seams as they are):
+    // the cells after the start, up to max steps; null — no way that short.
+    pathTo(world, s, fi, fj, ti, tj, max) {
+        if (fi === ti && fj === tj) return [];
+        const start = this.key(fi, fj), goal = this.key(ti, tj);
+        /** @type {Record<string, string>} */
+        const from = { [start]: '' };
+        let frontier = [[fi, fj]];
+        for (let d = 0; d < max && frontier.length; d++) {
+            const next = [];
+            for (const [i, j] of frontier) {
+                for (const [dx, dy] of this.DIRS) {
+                    const ni = i + dx, nj = j + dy, k = this.key(ni, nj);
+                    if (k in from || !this.isFloor(world, ni, nj) || !this.passable(world, s, i, j, ni, nj)) continue;
+                    from[k] = this.key(i, j);
+                    if (k === goal) {
+                        const path = [];
+                        for (let c = goal; c !== start; c = from[c]) path.unshift(c.split(',').map(Number));
+                        return path;
+                    }
+                    next.push([ni, nj]);
+                }
+            }
+            frontier = next;
+        }
+        return null;
+    },
+
+    // A walker steps into a neighbour cell, facing where it goes.
+    moveWalker(ps, cell, id, ev) {
+        ps.facing = this.dirTo(ps.i, ps.j, cell[0], cell[1]);
+        ps.i = cell[0];
+        ps.j = cell[1];
+        ev.push({ type: 'patrolMove', id, i: ps.i, j: ps.j, facing: ps.facing });
+    },
+
+    // The Marauder with your bag (#68): to the neighbour cell farthest from the hero; none farther —
+    // cornered: he turns to face him.
+    fleeStep(world, s, pt, ps, d, ev) {
+        let best = null, bestD = d;
+        for (const [dx, dy] of this.DIRS) {
+            const ni = ps.i + dx, nj = ps.j + dy;
+            if (!this.isFloor(world, ni, nj) || !this.passable(world, s, ps.i, ps.j, ni, nj) || (ni === s.i && nj === s.j)) continue;
+            const p = this.pathTo(world, s, s.i, s.j, ni, nj, 30), dd = p ? p.length : 99;
+            if (dd > bestD) { bestD = dd; best = [ni, nj]; }
+        }
+        if (best) this.moveWalker(ps, best, pt.id, ev);
+        else {
+            const p = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, 2);
+            if (p && p.length === 1) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
+        }
+    },
+
+    // Every walker that is free takes its step (#66, #68): one that noticed the hero chases him (or
+    // runs, the Marauder), one that lost him walks back, the rest keep their round — a patrol on along
+    // its route, back at its ends, a shut way turning it round; a guard stands. Events: patrolMove.
     patrolTurn(world, s, ev) {
+        const P = this.aiParams();
+        s.tick = (s.tick || 0) + 1;
         for (const pt of world.patrols) {
             const ps = s.patrols[pt.id];
-            if (!ps || s.defeated[pt.id] || s.waiting[pt.id] || this.facesHero(world, s, ps)) continue;
+            if (!ps || s.defeated[pt.id]) continue;
+            const toHero = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, Math.max(P.leash, P.flee) + 1);
+            const d = toHero ? toHero.length : Infinity;
+            if (s.waiting[pt.id]) {                       // waits — but turns to the hero beside it
+                if (d === 1 && !this.facesHero(world, s, ps)) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
+                continue;
+            }
+            if (this.facesHero(world, s, ps)) continue;
+            if (pt.kind === 'rotter' && s.tick % 2) continue;   // the Gnilets is slow
+            if (ps.flee) { if (d <= P.flee) this.fleeStep(world, s, pt, ps, d, ev); continue; }
+            if (d <= P.sight) { ps.mode = 'chase'; ps.lost = 0; }
+            if (ps.mode === 'chase') {
+                if (d <= P.leash) { this.moveWalker(ps, toHero[0], pt.id, ev); continue; }
+                if (++ps.lost >= 2) ps.mode = 'home';
+                else continue;
+            }
+            if (ps.mode === 'home') {
+                const [hi, hj] = pt.route[ps.k];
+                if (ps.i === hi && ps.j === hj) { ps.mode = 'idle'; if (pt.guard) ps.facing = pt.face || 0; }
+                else {
+                    const back = this.pathTo(world, s, ps.i, ps.j, hi, hj, 40);
+                    if (back) { this.moveWalker(ps, back[0], pt.id, ev); continue; }
+                    ps.mode = 'idle';
+                }
+            }
+            if (pt.route.length < 2) continue;          // a guard at its post
             let next = ps.k + ps.dir;
             if (next < 0 || next >= pt.route.length) { ps.dir = -ps.dir; next = ps.k + ps.dir; }
             const [ni, nj] = pt.route[next];
@@ -455,7 +555,9 @@ const Explore = {
         for (const pt of world.patrols) {
             const ps = s.patrols[pt.id];
             if (!ps || s.defeated[pt.id]) continue;
-            if (!((ps.i === s.i && ps.j === s.j) || this.facesHero(world, s, ps))) continue;
+            // the fleeing Marauder is caught once the hero gets right next to him (#68: he cannot keep away)
+            const beside = Math.abs(ps.i - s.i) + Math.abs(ps.j - s.j) === 1 && this.passable(world, s, ps.i, ps.j, s.i, s.j);
+            if (!((ps.i === s.i && ps.j === s.j) || this.facesHero(world, s, ps) || (ps.flee && beside))) continue;
             delete s.waiting[pt.id];
             if (!s.fought[pt.id]) { s.fought[pt.id] = true; this.addGnet(world, s, 1, 'fight', out); }
             out.push({ type: 'encounter', room: pt.id, enemy: pt.kind || 'goblin', patrol: true });

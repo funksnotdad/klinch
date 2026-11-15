@@ -33,6 +33,8 @@ class SortieScene extends ExploreScene {
             m.setPose(d.pose || 'overhead', 0);
             this.dungeon.dummies.push(m);
             this.enemies.G = m;
+            if (this.walkers.G) this.walkers.G.fig = m;          // he walks — and runs (#68)
+            if (this.s.patrols.G) this.s.patrols.G.flee = true;
             const r = this.world.rooms.G;
             this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
         }
@@ -45,7 +47,7 @@ class SortieScene extends ExploreScene {
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.marauder_sack;
-        this.seal(mar ? 'Ваш мешок у Мародёра — комната отмечена на карте.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Мародёра.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
+        this.seal(mar ? 'Ваш мешок у Мародёра — он побежит: загоните его в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Мародёра.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
         this.refresh();
     }
 
@@ -74,7 +76,8 @@ class SortieScene extends ExploreScene {
         // A patrol (M17): the hero turns to it — or, in his own cell, toward where it came from.
         let [dx, dy] = Explore.DIRS[s.facing];
         const ps = s.patrols[room];
-        if (ps) {
+        const near = ps && (ps.i === s.i && ps.j === s.j || Math.abs(ps.i - s.i) + Math.abs(ps.j - s.j) === 1);
+        if (near) {
             const want = ps.i === s.i && ps.j === s.j ? (ps.facing + 2) % 4 : Explore.dirTo(s.i, s.j, ps.i, ps.j);
             const d = (want - s.facing + 4) % 4;
             if (d) { Explore.turn(s, d); this.hero.command(d === 3 ? 'left' : 'right'); if (d === 2) this.hero.command('right'); }

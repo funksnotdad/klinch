@@ -212,3 +212,60 @@ test('патруль (M17, #66): ходит по маршруту на кажд�
   Explore.patrolContact(world, s, none);
   assert.equal(none.length, 0, 'побеждённый не дерётся');
 });
+
+// A world action of the hero standing still: the walkers take their step, a meeting is a fight.
+const tick = (Explore, world, s) => { const ev = [], out = []; Explore.patrolTurn(world, s, ev); Explore.patrolContact(world, s, out); return out.find(e => e.type === 'encounter') || null; };
+
+test('погоня (#68): страж замечает героя в 3 клетках, выходит из комнаты и догоняет; потерял — возвращается на пост', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  s.defeated.P1 = true;
+  Object.assign(s, { i: 15, j: 9, facing: 1 });
+  const g = s.patrols.G;
+  assert.deepEqual([g.i, g.j, g.mode], [18, 9, 'idle']);
+  assert.equal(tick(Explore, world, s), null);
+  assert.deepEqual([g.i, g.j, g.mode], [17, 9, 'chase'], 'заметил — вышел навстречу');
+  const enc = tick(Explore, world, s);
+  assert.deepEqual([g.i, g.j, enc && enc.room], [16, 9, 'G'], 'догнал — бой');
+  Object.assign(s, { i: 2, j: 3 });                 // the hero is far away now
+  for (let k = 0; k < 3; k++) tick(Explore, world, s);
+  assert.equal(g.mode, 'home', 'потерял — идёт назад');
+  for (let k = 0; k < 4; k++) tick(Explore, world, s);
+  assert.deepEqual([g.i, g.j, g.mode], [18, 9, 'idle'], 'снова на посту');
+});
+
+test('Гнилец медлительный (#68): за героем — через ход; ожидающий после отступления враг поворачивается к герою', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  s.open[world.arches.find(a => a.room === 'C' && a.door).id] = true;
+  Object.assign(s, { i: 3, j: 11, facing: 0 });
+  const r = s.patrols.C, seen = [r.i + ',' + r.j];
+  for (let k = 0; k < 4; k++) { tick(Explore, world, s); seen.push(r.i + ',' + r.j); }
+  assert.equal(seen.filter((x, k) => k && x !== seen[k - 1]).length, 2, 'за 4 действия — 2 шага: ' + seen.join(' '));
+  const p = s.patrols.P1;
+  Object.assign(p, { i: 13, j: 9, facing: 1 });
+  s.waiting.P1 = true;
+  Object.assign(s, { i: 12, j: 9 });
+  assert.equal(tick(Explore, world, s).room, 'P1', 'герой рядом — повернулся и бой продолжается');
+  assert.equal(p.facing, 3, 'лицом к герою');
+});
+
+test('Мародёр с мешком (#68) бежит от героя; двери закрыты — загнан в тупик (склад F) и дерётся', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  s.defeated.P1 = true;
+  const m = s.patrols.G;
+  m.flee = true;
+  Object.assign(s, { i: 15, j: 9, facing: 1 });
+  let enc = null, far = 0;
+  for (let k = 0; k < 60 && !enc; k++) {
+    const way = Explore.pathTo(world, s, s.i, s.j, m.i, m.j, 40);
+    if (way && way.length) { s.i = way[0][0]; s.j = way[0][1]; }
+    const met = []; Explore.patrolContact(world, s, met);   // the hero's step itself may corner him
+    if (met.length) { enc = met.find(e => e.type === 'encounter'); break; }
+    enc = tick(Explore, world, s);
+    far = Math.max(far, Math.abs(m.j - 9));
+  }
+  assert.ok(enc && enc.room === 'G', 'пойман');
+  assert.ok(far >= 5, 'сначала убегал на север, к H и F');
+});

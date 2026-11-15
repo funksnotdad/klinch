@@ -43,10 +43,14 @@ class ExploreScene {
         this.walkers = {};
         for (const pt of this.world.patrols) {
             const ps = this.s.patrols[pt.id], p = this.dungeon.cellCenter(ps.i, ps.j), h = Dungeon3D.headingOf(ps.facing);
-            const fig = new StandIn3D(this.dungeon.view, pt.kind === 'rotter' ? 'rotter' : 'goblin', p.x, p.y, h, pt.look);
-            fig.setPose(pt.pose || 'overhead', 0);
-            this.dungeon.dummies.push(fig);
-            this.enemies[pt.id] = fig;
+            // a room's guard (#68) walks in its own figure; a patrol gets one
+            let fig = pt.guard ? this.enemies[pt.id] : null;
+            if (!fig) {
+                fig = new StandIn3D(this.dungeon.view, pt.kind === 'rotter' ? 'rotter' : 'goblin', p.x, p.y, h, pt.look);
+                fig.setPose(pt.pose || 'overhead', 0);
+                this.dungeon.dummies.push(fig);
+                this.enemies[pt.id] = fig;
+            }
             if (this.s.defeated[pt.id]) fig.setPose('dead', 0);
             this.walkers[pt.id] = { fig, x0: p.x, y0: p.y, x1: p.x, y1: p.y, h0: h, h1: h, t: 1 };
         }
