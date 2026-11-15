@@ -1,4 +1,4 @@
-// KlinchGame.js — the game loop of P0 (?scene=game): Кромка (HubScene) ↔ a sortie (SortieScene) on
+// KlinchGame.js — the game loop of P0 (?scene=game): Кромка (TownScene: its places, #69) ↔ a sortie (SortieScene) on
 // layout A or B of the current Moon. One profile lives across them (Sortie.js); every move between
 // the town and the Vault rebuilds the 3D scene (one View3D at a time). A live exit and a death end
 // with a report — what happened and what it cost — before the town (GDD §9.3: consequences are
@@ -27,7 +27,7 @@ class KlinchGame {
         this.profile = Sortie.newProfile();
         /** @type {any} */
         this.sortie = null;
-        /** @type {any} HubScene | SortieScene */
+        /** @type {any} TownScene | SortieScene */
         this.scene = null;
         /** @type {Dungeon3D | null} */
         this.dungeon = null;
@@ -133,7 +133,7 @@ class KlinchGame {
     canOpenWindow() {
         const sc = this.scene;
         if (this.afterReport || !sc || sc.dead) return false;
-        if (sc instanceof HubScene) return !sc.talk.open;
+        if (sc instanceof TownScene) return !sc.talk.open && !sc.mapOpen;
         if (sc instanceof SortieScene) return !sc.encounter && !sc.fight.active && !sc.map.isOpen && !sc.locked;
         return false;
     }
@@ -160,13 +160,19 @@ class KlinchGame {
         return { dungeon: this.dungeon, hero: this.hero };
     }
 
+    // Back from below (a live exit, a death) or the game's start: the hero wakes in the crypt (#69).
     toHub(line) {
+        this.toTown('crypt', line || HUB_LINES.sealWake);
+    }
+
+    // A place of Кромка (#69): its room, its person; the plan between places.
+    toTown(place, line) {
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
-        const app = this.build(LEVEL_HUB);
+        const app = this.build(LEVEL_TOWN[place] || LEVEL_TOWN.crypt);
         this.sortie = null;
-        this.scene = new HubScene(app, this);
+        this.place = place;
+        this.scene = new TownScene(app, this, place);
         if (line) this.scene.seal(line);
-        else this.scene.seal(HUB_LINES.sealHub);
         if (this.inMenu) this.show('hubHud', false);
         this.save('town');
     }
@@ -260,7 +266,7 @@ class KlinchGame {
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);
         window.__metrics = Object.assign(window.__metrics || {}, {
-            mode: this.scene instanceof HubScene ? 'hub' : 'sortie',
+            mode: this.scene instanceof TownScene ? 'town:' + this.place : 'sortie',
             profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
                 marauder: this.profile.marauder ? this.profile.marauder.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),

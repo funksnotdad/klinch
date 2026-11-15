@@ -1,0 +1,503 @@
+// TownScene.js — Кромка as places (#69, PT-17): the hero looks into one room at a time (LEVEL_TOWN[id];
+// no walking) — the crypt he wakes in (the stash chest, the door to the cemetery), the cemetery
+// (Ждан), the forge (Радим), the tavern (Агафья), the descent at the fissure. A click on a person
+// starts the talk (Talk.js; answers may do things: show the goods, light the forge, pay the debt); a
+// click on a door, the chest or the stairs does what it says. «Выйти в Кромку» (M) opens the plan of
+// the town (TownMap): a click on a place sends the hero's mark along the roads and opens that room;
+// shut places stand on the plan. The forge lit: the fire and its light, the cart gone.
+
+class TownScene {
+    /**
+     * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
+     * @param {KlinchGame} game
+     * @param {string} place TOWN_PLACES id
+     */
+    constructor(app, game, place) {
+        this.dungeon = app.dungeon;
+        this.scene = app.dungeon.scene;
+        this.hero = app.hero;
+        this.game = game;
+        this.profile = game.profile;
+        this.place = place;
+        this.dead = false;
+        this.mapOpen = false;
+        /** @type {any} the hero's mark walking on the plan */
+        this.walk = null;
+        /** @type {string[]} the plan's runtime copies */
+        this.made = [];
+        /** @type {(() => void) | null} what to do when the talk ends (a shop opens after it) */
+        this.after = null;
+        /** @type {NpcFigure | null} */
+        this.npc = null;
+        /** @type {Record<string, BABYLON.StandardMaterial[]>} materials of each clickable thing (its glow) */
+        this.actMats = {};
+        this.hoverKey = '';
+        this.hero.setAdvance(-110, 7);
+        this.mats();
+        this.build();
+        this.show('hubHud', true);
+        this.show('tmDim', false);
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
+        this.bindUI();
+        this.bindPointer();
+        this.seal('');                  // the last place's word stays there
+        this.refresh();
+        // The first talk with Ждан (#58): the first time the hero comes out to the cemetery.
+        if (place === 'cemetery' && !this.profile.met.zhdan && !game.inMenu) this.talkTo();
+    }
+
+    get info() { return TOWN_PLACES[this.place]; }
+
+    mats() {
+        const s = this.scene;
+        const mat = (name, hex, spec) => {
+            const m = new BABYLON.StandardMaterial(name, s);
+            m.diffuseColor = World3D.hexColor3(hex);
+            m.specularColor = new BABYLON.Color3(spec, spec, spec);
+            m.maxSimultaneousLights = 6;
+            return m;
+        };
+        this.m = {
+            stone: this.dungeon.wallMat, wood: mat('town-wood', 0x4a3426, 0.05), darkWood: mat('town-dwood', 0x2c1f17, 0.05),
+            iron: mat('town-iron', 0x2f2c29, 0.4), earth: mat('town-earth', 0x3a3024, 0.02), grave: mat('town-grave', 0x6a655a, 0.08),
+            cloth: mat('town-cloth', 0x8a7a5e, 0.02), pit: mat('town-pit', 0x050505, 0), glow: mat('town-glow', 0xc98a45, 0)
+        };
+        this.m.pit.disableLighting = true;
+        this.m.glow.disableLighting = true;
+        this.m.glow.emissiveColor = World3D.hexColor3(0xc98a45);
+        this.fireMat = new BABYLON.StandardMaterial('town-fire', this.scene);
+        this.fireMat.disableLighting = true;
+        this.fireMat.emissiveColor = World3D.hexColor3(0xffa040);
+    }
+
+    // A mesh into the room; act — what a click on it does (its own material copy, to glow).
+    put(mesh, material, x, y, z, act) {
+        if (act) {
+            const m = material.clone(material.name + '-' + act);
+            (this.actMats[act] || (this.actMats[act] = [])).push(m);
+            mesh.material = m;
+            mesh.metadata = { act };
+        } else {
+            mesh.material = material;
+            mesh.isPickable = false;
+        }
+        mesh.position.set(x, y, z);
+        World3D.addObject(this.dungeon.view, mesh, 'prop', { castShadow: false, ink: false, outline: false });
+        return mesh;
+    }
+
+    // Cell (i, j) centre + offsets, in map px.
+    at(i, j, dx, dy) {
+        const p = this.dungeon.cellCenter(i, j);
+        return { x: p.x + (dx || 0), y: p.y + (dy || 0) };
+    }
+
+    // --- The rooms -------------------------------------------------------------------------------
+
+    build() {
+        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent }[this.place];
+        if (f) f.call(this);
+        const npc = this.info.npc;
+        if (npc) {
+            const at = this.npcAt || this.at(3, 1);
+            this.npc = new NpcFigure(this.dungeon.view, npc, at.x, at.y, Math.PI / 2);   // he looks south — at the hero
+        }
+    }
+
+    // A chest in the room (the stash in the crypt).
+    chest(x, z, act) {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        this.put(M.CreateBox('chest', { width: 100, height: 54, depth: 62 }, s), this.m.wood, x, 27, z, act);
+        this.put(M.CreateBox('chest-lid', { width: 104, height: 16, depth: 66 }, s), this.m.darkWood, x, 62, z, act);
+        for (const dx of [-34, 34]) this.put(M.CreateBox('chest-band', { width: 8, height: 72, depth: 68 }, s), this.m.iron, x + dx, 36, z, act);
+    }
+
+    // A door in a wall (a frame and a plank leaf), act — where it leads.
+    door(x, z, act, w, h) {
+        const M = BABYLON.MeshBuilder, s = this.scene, W = w || 150, H = h || 250;
+        this.put(M.CreateBox('door-frame', { width: W + 40, height: H + 26, depth: 30 }, s), this.m.darkWood, x, (H + 26) / 2, z + 6);
+        this.put(M.CreateBox('door', { width: W, height: H, depth: 12 }, s), this.m.wood, x, H / 2, z - 6, act);
+        for (const y of [50, H - 60]) this.put(M.CreateBox('door-band', { width: W, height: 10, depth: 15 }, s), this.m.iron, x, y, z - 8, act);
+        this.put(M.CreateSphere('door-ring', { diameter: 16, segments: 8 }, s), this.m.iron, x + W / 2 - 30, H / 2, z - 16, act);
+    }
+
+    buildCrypt() {
+        const M = BABYLON.MeshBuilder, s = this.scene, c = this.dungeon.c.cell;
+        // a small vault: the bier he woke on (right), the niches of the nameless dead, the door out
+        // ahead between two candles, the stash chest at the left wall
+        const b = this.at(3, 1, 10, -10);
+        this.put(M.CreateBox('bier', { width: 120, height: 70, depth: 220 }, s), this.m.grave, b.x, 35, b.y);
+        this.put(M.CreateBox('bier-cloth', { width: 110, height: 6, depth: 180 }, s), this.m.cloth, b.x, 73, b.y);
+        for (const [i, dx, h] of [[1, -60, 150], [1, 90, 240], [3, -90, 240], [3, 60, 150]]) {
+            const n = this.at(i, 1, dx, -c / 2 + 8);
+            this.put(M.CreateBox('niche', { width: 110, height: 64, depth: 14 }, s), this.m.pit, n.x, h, n.y);
+        }
+        const d = this.at(2, 1, 0, -c / 2 + 18);
+        this.door(d.x, d.y, 'door:cemetery', 150, 240);
+        const ch = this.at(1, 1, 30, 10);
+        this.chest(ch.x, ch.y, 'stash');
+    }
+
+    buildCemetery() {
+        const M = BABYLON.MeshBuilder, s = this.scene, r = TownMap.rng(7);
+        // graves in rows, crosses among them, a fresh pit where Ждан works
+        for (let k = 0; k < 26; k++) {
+            const i = 1 + Math.floor(r() * 7), j = 1 + Math.floor(r() * 3), p = this.at(i, j, (r() - 0.5) * 260, (r() - 0.5) * 220);
+            if (Math.abs(p.x - this.at(4, 2).x) < 260 && p.y > this.at(4, 1).y) continue;   // the middle stays clear
+            if (Math.abs(p.x - this.at(1, 1, 140).x) < 260 && Math.abs(p.y - this.at(1, 1, 0, 40).y) < 280) continue;   // the crypt's place
+            if (r() < 0.45) {
+                this.put(M.CreateBox('cross-v', { width: 12, height: 90, depth: 12 }, s), this.m.darkWood, p.x, 45, p.y);
+                this.put(M.CreateBox('cross-h', { width: 50, height: 10, depth: 10 }, s), this.m.darkWood, p.x, 66, p.y);
+            } else {
+                const st = this.put(M.CreateBox('stone', { width: 50 + r() * 20, height: 60 + r() * 30, depth: 14 }, s), this.m.grave, p.x, 34, p.y);
+                st.rotation.z = (r() - 0.5) * 0.2;
+            }
+        }
+        const pit = this.at(5, 2, -40, 60);
+        this.put(M.CreateBox('pit', { width: 90, height: 2, depth: 170 }, s), this.m.pit, pit.x, 1, pit.y);
+        this.put(M.CreateSphere('mound', { diameter: 120, segments: 8 }, s), this.m.earth, pit.x + 110, -18, pit.y).scaling.y = 0.45;
+        // the crypt: a stone hut on the slope, its door back in
+        const h = this.at(1, 1, 140, 40);
+        this.put(M.CreateBox('crypt-hut', { width: 300, height: 260, depth: 300 }, s), this.m.stone, h.x, 130, h.y);
+        this.put(M.CreateBox('crypt-roof', { width: 330, height: 40, depth: 330 }, s), this.m.grave, h.x, 278, h.y);
+        this.door(h.x, h.y + 162, 'door:crypt', 110, 190);           // on its south face, toward the hero
+        // a lantern on a post by the path
+        const l = this.at(6, 3, 120, 40);
+        this.put(M.CreateCylinder('post', { height: 170, diameter: 10, tessellation: 8 }, s), this.m.darkWood, l.x, 85, l.y);
+        this.put(M.CreateBox('lantern', { width: 20, height: 26, depth: 20 }, s), this.m.glow, l.x, 176, l.y);
+        this.npcAt = this.at(4, 2, -60, -40);
+    }
+
+    buildForge() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const hf = this.at(1, 1, 20, 0);
+        this.put(M.CreateBox('forge', { width: 180, height: 100, depth: 140 }, s), this.m.stone, hf.x, 50, hf.y);
+        this.put(M.CreateBox('chimney', { width: 100, height: 320, depth: 90 }, s), this.m.stone, hf.x, 260, hf.y - 30);
+        this.fire = this.put(M.CreateCylinder('forge-fire', { height: 40, diameterTop: 6, diameterBottom: 70, tessellation: 12 }, s), this.fireMat, hf.x, 115, hf.y + 10);
+        const an = this.at(4, 2, -80, 40);
+        this.put(M.CreateBox('anvil', { width: 80, height: 22, depth: 36 }, s), this.m.iron, an.x, 70, an.y);
+        this.put(M.CreateBox('anvil-foot', { width: 34, height: 60, depth: 30 }, s), this.m.iron, an.x, 30, an.y);
+        // the cart, packed to leave: gone once the forge burns
+        const ca = this.at(4, 1, 130, 40);
+        this.cart = [
+            this.put(M.CreateBox('cart-bed', { width: 200, height: 26, depth: 110 }, s), this.m.wood, ca.x, 60, ca.y),
+            this.put(M.CreateBox('cart-load', { width: 130, height: 70, depth: 90 }, s), this.m.cloth, ca.x - 20, 108, ca.y)
+        ];
+        for (const [dx, dz] of [[-70, -60], [70, -60], [-70, 60], [70, 60]]) {
+            const wh = this.put(M.CreateCylinder('cart-wheel', { height: 8, diameter: 66, tessellation: 16 }, s), this.m.wood, ca.x + dx, 33, ca.y + dz);
+            wh.rotation.x = Math.PI / 2;
+            this.cart.push(wh);
+        }
+        // tools on the wall
+        for (let k = 0; k < 4; k++) { const t = this.at(3, 1, -90 + k * 60, -180); this.put(M.CreateBox('tool', { width: 8, height: 70, depth: 6 }, s), this.m.iron, t.x, 180, t.y); }
+        this.npcAt = this.at(3, 1, 30, 40);
+        this.applyForge();
+    }
+
+    // The forge's state on screen: fire, its light (the room's last candle) and the cart.
+    applyForge() {
+        if (!this.fire) return;
+        const lit = this.profile.forgeLit, c = this.dungeon.candles[this.dungeon.candles.length - 1];
+        this.fire.setEnabled(lit);
+        if (c) { c.scale = lit ? 3 : 0; c.flame.setEnabled(lit); }
+        for (const m of this.cart) m.setEnabled(!lit);
+    }
+
+    buildTavern() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const bar = this.at(3, 1, 0, 70);
+        this.put(M.CreateBox('counter', { width: 360, height: 100, depth: 60 }, s), this.m.wood, bar.x, 50, bar.y);
+        for (const [i, j, dx, dy] of [[2, 2, -60, 20], [4, 2, 60, 20]]) {
+            const t = this.at(i, j, dx, dy);
+            this.put(M.CreateCylinder('table', { height: 8, diameter: 110, tessellation: 16 }, s), this.m.darkWood, t.x, 72, t.y);
+            this.put(M.CreateCylinder('table-leg', { height: 70, diameter: 14, tessellation: 8 }, s), this.m.darkWood, t.x, 35, t.y);
+            for (const a of [0, 2.1, 4.2]) this.put(M.CreateCylinder('stool', { height: 45, diameter: 34, tessellation: 10 }, s), this.m.wood, t.x + Math.cos(a) * 80, 22, t.y + Math.sin(a) * 80);
+        }
+        for (const k of [0, 1, 2]) { const bl = this.at(4, 1, 60 + k * 64, -130); this.put(M.CreateCylinder('barrel', { height: 90, diameter: 60, tessellation: 14 }, s), this.m.wood, bl.x, 45, bl.y); }
+        const h = this.at(1, 1, -40, -60);
+        this.put(M.CreateBox('hearth', { width: 160, height: 120, depth: 60 }, s), this.m.stone, h.x, 60, h.y);
+        this.put(M.CreateCylinder('hearth-fire', { height: 30, diameterTop: 6, diameterBottom: 60, tessellation: 12 }, s), this.fireMat, h.x, 40, h.y + 20);
+        this.npcAt = this.at(3, 1, 0, -10);
+    }
+
+    buildDescent() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        // the broken cellar: a dark pit with steps going down, a lantern and a rope
+        const p = this.at(3, 1, 0, 60);
+        this.put(M.CreateGround('pit', { width: 260, height: 220 }, s), this.m.pit, p.x, 2, p.y, 'descend');
+        for (let k = 0; k < 5; k++) this.put(M.CreateBox('step', { width: 200, height: 18, depth: 36 }, s), this.m.stone, p.x, -8 - k * 26, p.y + 80 - k * 34, 'descend');
+        for (const [dx, dz, w, d] of [[0, -118, 290, 18], [0, 118, 290, 18], [-140, 0, 18, 236], [140, 0, 18, 236]]) this.put(M.CreateBox('rim', { width: w, height: 22, depth: d }, s), this.m.stone, p.x + dx, 11, p.y + dz);
+        const l = this.at(2, 2, 0, 0);
+        this.put(M.CreateCylinder('post', { height: 160, diameter: 10, tessellation: 8 }, s), this.m.darkWood, l.x, 80, l.y);
+        this.put(M.CreateBox('lantern', { width: 20, height: 26, depth: 20 }, s), this.m.glow, l.x, 170, l.y);
+        // the fissure's edge to the east: a dark gap
+        const e = this.at(5, 2, 120, 0);
+        this.put(M.CreateGround('fissure', { width: 220, height: 1200 }, s), this.m.pit, e.x, 3, e.y);
+    }
+
+    // --- Talks -----------------------------------------------------------------------------------
+
+    talkTo() {
+        const p = this.profile, who = this.info.npc;
+        if (!who) return;
+        const id = who === 'zhdan' ? (p.met.zhdan ? 'zhdan' : 'zhdan_first') : who === 'radim' ? (p.forgeLit ? 'radim_lit' : 'radim') : who;
+        this.showChrome(false);
+        this.talk.start(id);
+    }
+
+    talkEnded() {
+        if (this.dead) return;
+        this.showChrome(true);
+        this.refresh();
+        const f = this.after;
+        this.after = null;
+        if (f) f();
+    }
+
+    // An answer may show only when it can be done.
+    when(c) {
+        const p = this.profile;
+        if (c === 'canRepay') return Sortie.canRepay(p, Math.min(10, p.debt, Sortie.wallet(p))).ok;
+        if (c === 'canForge') return Sortie.canBuildForge(p).ok;
+        if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
+        return true;
+    }
+
+    // What a line or an answer does; returns what was given, in words (the talk shows it).
+    deed(d) {
+        const p = this.profile;
+        if (d === 'zhdanGift') {
+            const g = Sortie.zhdanGift(p);
+            if (!g) return '';
+            try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+            this.refresh();
+            return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' — в мешке. Снаряжение (I): ПКМ по лопате — в руки, по бинту — на пояс';
+        }
+        if (d.startsWith('take:')) {
+            const q = QUESTS.find(x => x.id === d.slice(5));
+            if (!q || p.took[q.id]) return '';
+            p.took[q.id] = true;
+            try { Sound3D.play('assets/sounds/step.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+            this.game.save('town');
+            return 'задание «' + q.title + '» — в журнале (J)';
+        }
+        if (d.startsWith('shop:')) { const id = d.slice(5); this.after = () => this.game.heroWin.openShop(id); return ''; }
+        if (d === 'repay') {
+            const a = Sortie.repay(p, Math.min(10, p.debt, Sortie.wallet(p)));
+            this.seal(a ? 'Погашено ' + a + '. Долг ' + p.debt + '.' : 'Нечем гасить.');
+            this.refresh();
+            return a ? 'долг −' + a : '';
+        }
+        if (d === 'forge') {
+            if (!Sortie.buildForge(p)) { this.seal('Горн ждёт: ' + Sortie.canBuildForge(p).reason + '.'); return ''; }
+            this.applyForge();
+            this.hero.shake(4, 0.3);
+            try { Sound3D.play('assets/sounds/strike_sword.mp3', { volume: 0.7 }); } catch (e) { /* no audio */ }
+            this.seal(HUB_LINES.sealForge);
+            this.refresh();
+            return 'Железный меч — в мешке (наденьте: I)';
+        }
+        return '';
+    }
+
+    // --- Clicks in the room ------------------------------------------------------------------------
+
+    busy() {
+        return this.dead || this.talk.open || this.mapOpen || this.game.heroWin.isOpen || !!this.game.afterReport || this.game.inMenu;
+    }
+
+    bindPointer() {
+        const canvas = this.scene.getEngine().getRenderingCanvas();
+        if (!canvas) return;
+        this.canvas = canvas;
+        this.onMove = (e) => { if (!this.dead) this.hoverAt(this.busy() ? null : this.pickAt(e.offsetX, e.offsetY)); };
+        this.onDown = (e) => {
+            if (e.button !== 0 || this.busy()) return;
+            const k = this.pickAt(e.offsetX, e.offsetY);
+            if (k) this.act(k);
+        };
+        canvas.addEventListener('pointermove', this.onMove);
+        canvas.addEventListener('pointerdown', this.onDown);
+    }
+
+    // What is clickable under the point: 'npc' or an act ('door:…', 'stash', 'descend'), or ''.
+    pickAt(px, py) {
+        const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && !!(m.metadata && (m.metadata.npc || m.metadata.act)));
+        if (!r || !r.hit || !r.pickedMesh) return '';
+        return r.pickedMesh.metadata.npc ? 'npc' : r.pickedMesh.metadata.act;
+    }
+
+    hoverAt(k) {
+        if (k === this.hoverKey) return;
+        this.hoverKey = k || '';
+        if (this.canvas) this.canvas.style.cursor = k ? 'pointer' : '';
+        if (this.npc) this.npc.glow(k === 'npc');
+        for (const a in this.actMats) for (const m of this.actMats[a]) m.emissiveColor = a === k ? new BABYLON.Color3(0.25, 0.16, 0.07) : new BABYLON.Color3(0, 0, 0);
+        const p = TALK_PEOPLE[this.info.npc];
+        this.text('hubHint', k === 'npc' && p ? p.name + ' — поговорить' : k === 'stash' ? 'Сундук — кладовая (K)' : k === 'descend' ? 'Спуститься в Хранилище'
+            : k && k.startsWith('door:') ? 'Дверь — ' + TOWN_PLACES[k.slice(5)].short.toLowerCase() : this.hintLine());
+    }
+
+    act(k) {
+        this.hoverAt('');
+        if (k === 'npc') this.talkTo();
+        else if (k === 'stash') this.game.heroWin.openStash();
+        else if (k === 'descend') this.game.descend();
+        else if (k.startsWith('door:')) {
+            try { Sound3D.play('assets/sounds/door.wav', { volume: 0.6 }); } catch (e) { /* no audio */ }
+            this.game.toTown(k.slice(5));
+        }
+    }
+
+    hintLine() {
+        const p = TALK_PEOPLE[this.info.npc];
+        return p ? 'Кликните по человеку — поговорить · «Выйти в Кромку» — план города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
+    }
+
+    // --- The plan of the town -------------------------------------------------------------------
+
+    bindUI() {
+        const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(() => { if (!this.dead) fn(); }); };
+        on('hubMapBtn', () => { if (!this.busy()) this.openMap(); });
+        on('hubAct', () => { if (this.busy()) return; const a = this.placeAct(); if (a) a.fn(); });
+        on('tmClose', () => this.closeMap());
+        this.onKey = (e) => {
+            if (this.dead || e.repeat) return;
+            if (e.code === 'KeyM' && !this.talk.open && !this.game.heroWin.isOpen && !this.game.inMenu) { e.preventDefault(); if (this.mapOpen) this.closeMap(); else this.openMap(); }
+            else if (e.code === 'Escape' && this.mapOpen && !this.walk) { e.preventDefault(); this.closeMap(); }
+        };
+        window.addEventListener('keydown', this.onKey);
+    }
+
+    // The room's second way out by a button: the crypt ↔ the cemetery, the stairs down.
+    placeAct() {
+        if (this.place === 'crypt') return { label: 'Выйти на кладбище', fn: () => this.act('door:cemetery') };
+        if (this.place === 'cemetery') return { label: 'Войти в склеп', fn: () => this.act('door:crypt') };
+        if (this.place === 'descent') return { label: 'Спуститься в Хранилище', fn: () => this.game.descend() };
+        return null;
+    }
+
+    clearMade() {
+        for (const id of this.made) UI.remove(id);
+        this.made = [];
+    }
+
+    addCopy(tpl, id, patch) {
+        const d = UI.def(tpl);
+        if (!d) return null;
+        const e = UI.add(Object.assign({}, d, { id, visible: 1 }, patch || {}));
+        if (e) this.made.push(id);
+        return e;
+    }
+
+    openMap() {
+        this.mapOpen = true;
+        this.hoverAt('');
+        this.show('tmDim', true);
+        const img = UI.get('tmImg');
+        if (img) img.setImage(TownMap.image());
+        this.text('tmSub', 'Луна ' + Klinch.roman(this.profile.moon) + ' · 41 житель · вы — ' + this.info.short.toLowerCase());
+        this.clearMade();
+        const nd = UI.def('tmNode');
+        for (const id of Object.keys(TOWN_PLACES)) {
+            const p = TOWN_PLACES[id], shut = p.open === false, here = id === this.place;
+            const e = this.addCopy(shut ? 'tmNodeShut' : here ? 'tmNodeHere' : 'tmNode', 'tmN_' + id, { x: p.x - nd.w / 2, y: p.y - 22 - nd.h, text: p.short });
+            if (e) e.onClick(() => { if (shut) this.text('tmHint', p.name + ' — закрыто. Позже здесь будет жизнь.'); else this.travel(id); });
+        }
+        const pt = TOWN_PLACES[this.place], hd = UI.def('tmHero');
+        this.addCopy('tmHero', 'tmHeroNow', { x: pt.x - hd.w / 2, y: pt.y - hd.h / 2 });
+        this.text('tmHint', 'Выберите место — герой пойдёт туда. Серые — закрыты.');
+    }
+
+    closeMap() {
+        if (this.walk) return;
+        this.mapOpen = false;
+        this.clearMade();
+        this.show('tmDim', false);
+    }
+
+    // The hero's mark walks the roads (through the square, except on the slope), then the room opens.
+    travel(id) {
+        if (this.walk) return;
+        if (id === this.place) { this.closeMap(); return; }
+        const a = TOWN_PLACES[this.place], b = TOWN_PLACES[id];
+        const pts = a.slope && b.slope ? [[a.x, a.y], [b.x, b.y]] : [[a.x, a.y], [TOWN_SQUARE.x, TOWN_SQUARE.y], [b.x, b.y]];
+        let len = 0;
+        for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+        this.walk = { id, pts, len, d: 0 };
+        this.text('tmHint', 'Идём: ' + b.name + '…');
+        try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.4 }); } catch (e) { /* no audio */ }
+    }
+
+    stepWalk(dt) {
+        const w = this.walk, e = UI.get('tmHeroNow');
+        if (!w || !e) return;
+        w.d = Math.min(w.len, w.d + dt * 300);
+        let left = w.d, x = w.pts[0][0], y = w.pts[0][1];
+        for (let k = 1; k < w.pts.length; k++) {
+            const seg = Math.hypot(w.pts[k][0] - w.pts[k - 1][0], w.pts[k][1] - w.pts[k - 1][1]);
+            const t = seg ? Math.min(1, left / seg) : 1;
+            x = w.pts[k - 1][0] + (w.pts[k][0] - w.pts[k - 1][0]) * t;
+            y = w.pts[k - 1][1] + (w.pts[k][1] - w.pts[k - 1][1]) * t;
+            if (left <= seg) break;
+            left -= seg;
+        }
+        e.def.x = x - e.def.w / 2;
+        e.def.y = y - e.def.h / 2;
+        e.apply();
+        if (w.d >= w.len) {
+            this.walk = null;
+            this.mapOpen = false;
+            this.clearMade();
+            this.show('tmDim', false);
+            this.game.toTown(w.id);
+        }
+    }
+
+    // --- HUD ---------------------------------------------------------------------------------------
+
+    text(id, v) { const e = UI.get(id); if (e) e.setText(v); }
+    show(id, on) { const e = UI.get(id); if (e) e.show(on); }
+    seal(line) { this.text('hubSeal', line ? 'Печать: ' + line : ''); }
+
+    // While someone talks, the room's buttons step aside.
+    showChrome(on) {
+        for (const id of ['hubStatus', 'hubSeal', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn', 'hubMapBtn', 'hubAct', 'hubHint']) this.show(id, on);
+        if (on) this.show('hubAct', !!this.placeAct());
+    }
+
+    refresh() {
+        this.game.save('town');             // M08: every deed in the town is written
+        const p = this.profile, sp = Sortie.params(), info = this.info;
+        this.text('hubTitle', info.name);
+        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : ''));
+        this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
+        this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.deaths ? ' · смертей ' + p.deaths : ''));
+        this.text('hubIron', 'Железо: ' + p.iron + ' · глубина 2: ' + (p.depthOpen ? 'открыта' : 'закрыта'));
+        const a = this.placeAct();
+        this.show('hubAct', !!a && !this.talk.open);
+        if (a) this.text('hubAct', a.label);
+        this.text('hubHint', this.hintLine());
+        this.applyForge();
+    }
+
+    update(dt) {
+        this.talk.update(dt);
+        if (this.npc) this.npc.update(dt);
+        if (this.walk) this.stepWalk(dt);
+    }
+
+    dispose() {
+        this.dead = true;
+        this.talk.dispose();
+        this.clearMade();
+        this.show('tmDim', false);
+        this.show('hubHud', false);
+        if (this.canvas) {
+            this.canvas.removeEventListener('pointermove', this.onMove);
+            this.canvas.removeEventListener('pointerdown', this.onDown);
+            this.canvas.style.cursor = '';
+        }
+        window.removeEventListener('keydown', this.onKey);
+    }
+}

@@ -180,40 +180,38 @@ const sortie = [
   b('sAct', '', 'bottom-right', 24, 96, 300, 50, 'Взять', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
 ];
 
-// Кромка (M07): the square stands, two working cards; the rest are signs «закрыто».
-const card = (id, anchor, h) => p(id, '', anchor, 16, 16, 440, h || 262, { alpha: 0.95 });
+// Кромка (#69): a place's room — its name on top, the status, the windows' buttons; «Выйти в Кромку»
+// opens the plan (tmDim): the drawn plan (TownMap), a label per place (copies of tmNode / tmNodeHere /
+// tmNodeShut over the picture), the hero's mark (a copy of tmHero, walking). hubAct — the room's own
+// way: out to the cemetery, into the crypt, down the stairs.
 const hub = [
-  t('hubTitle', '', 'top-center', 0, 14, 'Кромка', 32, { color: '#f0dcb4' }),
-  t('hubSub', '', 'top-center', 0, 58, 'Луна I · 41 житель · ночь', 14, { color: '#bfae90' }),
-  t('hubClosed', '', 'top-center', 0, 82, 'Таверна · Рынок · Алхимик — закрыто (после P0)', 12, { color: '#8a7c6a' }),
+  t('hubTitle', '', 'top-center', 0, 14, 'Кромка', 30, { color: '#f0dcb4' }),
+  t('hubSub', '', 'top-center', 0, 54, '', 13, { color: '#bfae90' }),
   p('hubStatus', '', 'top-left', 16, 16, 300, 86),
-  t('hubSilver', 'hubStatus', 'top-left', 12, 8, 'Серебро: 0', 16, { color: '#f0dcb4' }),
+  t('hubSilver', 'hubStatus', 'top-left', 12, 8, 'Серебро: 0', 15, { color: '#f0dcb4' }),
   t('hubDebt', 'hubStatus', 'top-left', 12, 34, 'Долг Печати: 0 / 120', 13, { color: '#c9a07a' }),
   t('hubIron', 'hubStatus', 'top-left', 12, 58, 'Железо: 0', 12, { color: '#bfae90' }),
-  card('cardZhdan', 'bottom-left', 330),
-  t('zTitle', 'cardZhdan', 'top-left', 16, 12, 'Подготовка · Ждан', 20, { color: '#f0dcb4' }),
-  b('zTalk', 'cardZhdan', 'top-right', 14, 10, 130, 30, 'Поговорить', { fontSize: 13 }),
-  t('zQuote', 'cardZhdan', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
-  t('zInfo1', 'cardZhdan', 'top-left', 16, 76, '', 12, { color: '#bfae90' }),
-  t('zInfo2', 'cardZhdan', 'top-left', 16, 98, '', 12, { color: '#e0a35a' }),
-  // The belt (#56): bandages and draughts for silver, up to SORTIE_BELT_MAX of each
-  t('zBelt', 'cardZhdan', 'top-left', 16, 122, 'Пояс: пусто', 12, { color: '#d8c8a8' }),
-  // the merchants (#65): their shops open in the hero window
-  b('zShop', 'cardZhdan', 'top-left', 16, 146, 408, 44, 'Лавка Ждана · бинты и настои', { fontSize: 14 }),
-  b('zDescend', 'cardZhdan', 'bottom-center', 0, 70, 400, 52, 'Спуститься в Хранилище', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
-  b('zRepay', 'cardZhdan', 'bottom-center', 0, 14, 400, 44, 'Погасить 10 серебра долга', { fontSize: 15, visible: 0 }),
-  card('cardRadim', 'bottom-right'),
-  t('rTitle', 'cardRadim', 'top-left', 16, 12, 'Горн · Радим', 20, { color: '#f0dcb4' }),
-  b('rTalk', 'cardRadim', 'top-right', 14, 10, 130, 30, 'Поговорить', { fontSize: 13 }),
-  t('rQuote', 'cardRadim', 'top-left', 16, 44, '', 13, { color: '#d8c8a8' }),
-  t('rContract', 'cardRadim', 'top-left', 16, 76, '', 12, { color: '#e0a35a' }),
-  t('rProject', 'cardRadim', 'top-left', 16, 98, '', 12, { color: '#bfae90' }),
-  b('rForge', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Разжечь горн', { fontSize: 16 }),
-  b('rShop', 'cardRadim', 'bottom-center', 0, 14, 400, 52, 'Кузня Радима · оружие и щиты', { fontSize: 16, visible: 0 }),
-  t('hubSeal', '', 'bottom-center', 0, 360, '', 15, { color: '#c9a07a' }),
   b('hubHeroBtn', '', 'top-right', 16, 16, 200, 38, 'Снаряжение · I', { fontSize: 14 }),
   b('hubQuestBtn', '', 'top-right', 16, 60, 200, 38, 'Журнал · J', { fontSize: 14 }),
   b('hubStashBtn', '', 'top-right', 16, 104, 200, 38, 'Кладовая · K', { fontSize: 14 }),
+  b('hubMapBtn', '', 'bottom-center', 0, 24, 320, 52, 'Выйти в Кромку · M', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  b('hubAct', '', 'bottom-center', 0, 86, 320, 44, '', { fontSize: 15, visible: 0 }),
+  t('hubHint', '', 'bottom-center', 0, 142, '', 13, { color: '#bfae90' }),
+  t('hubSeal', '', 'bottom-left', 20, 30, '', 14, { color: '#c9a07a' }),
+  // the plan of the town
+  p('tmDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('tmShade', 'tmDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.82 }),
+  b('tmBlock', 'tmDim', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
+  p('tmPanel', 'tmDim', 'middle-center', 0, 0, 960, 664, { alpha: 1 }),
+  t('tmTitle', 'tmPanel', 'top-left', 30, 14, 'Кромка · план', 24, { color: '#e0a35a' }),
+  t('tmSub', 'tmPanel', 'top-left', 250, 22, '', 13, { color: '#bfae90' }),
+  b('tmClose', 'tmPanel', 'top-right', 24, 12, 170, 36, 'Остаться · Esc', { fontSize: 14 }),
+  img('tmImg', 'tmPanel', 'top-left', 30, 58, 900, 560, { border: '#8f7a55', radius: 2 }),
+  b('tmNode', 'tmImg', 'top-left', 0, 0, 132, 30, '', { fontSize: 13, color: '#f0dcb4', fill: '#2c2420', border: '#a8803f', radius: 6, alpha: 0.95, visible: 0 }),
+  b('tmNodeHere', 'tmImg', 'top-left', 0, 0, 132, 30, '', { fontSize: 13, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 6, visible: 0 }),
+  b('tmNodeShut', 'tmImg', 'top-left', 0, 0, 132, 30, '', { fontSize: 12, color: '#8a7c6a', fill: '#3a3530', border: '#5a5045', radius: 6, alpha: 0.85, visible: 0 }),
+  p('tmHero', 'tmImg', 'top-left', 0, 0, 20, 20, { fill: '#e2483f', border: '#f0dcb4', radius: 10, alpha: 1, visible: 0 }),
+  t('tmHint', 'tmPanel', 'bottom-left', 30, 14, '', 13, { color: '#bfae90' }),
 ];
 
 // A talk with one of the town's people (#58), the visual-novel way (Talk.js): the world dims, the
@@ -226,13 +224,13 @@ const talk = [
   p('talkBody', 'talkDim', 'bottom-center', -330, 150, 260, 260, { fill: '#2c2420', border: '#a8803f', radius: 130, alpha: 1 }),
   p('talkHead', 'talkDim', 'bottom-center', -330, 392, 140, 150, { fill: '#2c2420', border: '#a8803f', radius: 70, alpha: 1 }),
   t('talkMark', 'talkHead', 'middle-center', 0, 0, 'Ж', 64, { color: '#e0a35a' }),
-  p('talkBox', 'talkDim', 'bottom-center', 0, 20, 940, 276, { alpha: 0.97 }),
+  p('talkBox', 'talkDim', 'bottom-center', 0, 20, 940, 336, { alpha: 0.97 }),
   b('talkSkip', 'talkBox', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
   t('talkWho', 'talkBox', 'top-left', 24, 12, 'Ждан', 22, { color: '#f0dcb4' }),
   t('talkRole', 'talkBox', 'top-left', 24, 40, '', 12, { color: '#8a7c6a' }),
   t('talkLine', 'talkBox', 'top-left', 24, 62, '', 19, { color: '#e6d5b8' }),
   t('talkGot', 'talkBox', 'top-left', 24, 134, '', 14, { color: '#e0a35a' }),
-  ...[0, 1, 2].map(k => b('talkOpt' + k, 'talkBox', 'top-center', 0, 158 + k * 36, 600, 30, '', { fontSize: 15, visible: 0 })),
+  ...[0, 1, 2, 3, 4].map(k => b('talkOpt' + k, 'talkBox', 'top-center', 0, 158 + k * 33, 600, 29, '', { fontSize: 15, visible: 0 })),
   t('talkHint', 'talkBox', 'bottom-right', 16, 8, '', 11, { color: '#8a7c6a' }),
 ];
 

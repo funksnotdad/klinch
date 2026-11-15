@@ -5,11 +5,11 @@
 // (TalkData.js); a node's deed goes to the scene (onDeed), which says what was given.
 
 /** Answer buttons in the box (UILayout: talkOpt0…). */
-const TALK_ANSWERS = 3;
+const TALK_ANSWERS = 5;
 
 class Talk {
     /**
-     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void }} hooks
+     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean }} hooks
      */
     constructor(hooks) {
         this.hooks = hooks || {};
@@ -19,6 +19,8 @@ class Talk {
         /** @type {any} */
         this.node = null;
         this.full = '';          // the line, wrapped
+        /** @type {any[][]} the node's answers that show now */
+        this.answers = [];
         this.shown = 0;          // letters of it on screen
         this.got = '';           // what the line's deed gave
         for (let k = 0; k < TALK_ANSWERS; k++) {
@@ -74,6 +76,8 @@ class Talk {
         this.full = Talk.wrap(n.say, this.params().wrap);
         this.shown = this.params().cps > 0 ? 0 : this.full.length;
         this.got = n.deed && this.hooks.onDeed ? this.hooks.onDeed(n.deed) || '' : '';
+        // an answer [text, next, deed?, when?]: does a thing (the scene's), shows only when it can (#69)
+        this.answers = n.answers.filter(a => !a[3] || !this.hooks.when || this.hooks.when(a[3]));
         this.draw();
     }
 
@@ -86,11 +90,13 @@ class Talk {
 
     answer(k) {
         if (!this.open || this.shown < this.full.length) return;
-        const a = this.node.answers[k];
+        const a = this.answers[k];
         if (!a) return;
         try { Sound3D.play('assets/sounds/step.wav', { volume: 0.25 }); } catch (e) { /* no audio */ }
-        if (a[1]) this.go(a[1]);
-        else this.end();
+        const got = a[2] && this.hooks.onDeed ? this.hooks.onDeed(a[2]) || '' : '';
+        if (!a[1]) { this.end(); return; }
+        this.go(a[1]);
+        if (got && !this.got) { this.got = got; this.draw(); }     // an answer's deed shows under the next line
     }
 
     end() {
@@ -108,11 +114,11 @@ class Talk {
 
     key(e) {
         if (!this.open || e.repeat) return;
-        const k = ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code);
+        const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5'].indexOf(e.code);
         if (k >= 0) { this.answer(k % TALK_ANSWERS); e.preventDefault(); return; }
         if (e.code === 'Space' || e.code === 'Enter') {
             if (this.shown < this.full.length) this.finishLine();
-            else if (this.node.answers.length === 1) this.answer(0);
+            else if (this.answers.length === 1) this.answer(0);
             e.preventDefault();
         } else if (e.code === 'Escape') this.end();
     }
@@ -128,11 +134,11 @@ class Talk {
         this.text('talkLine', this.full.slice(0, Math.floor(this.shown)));
         this.text('talkGot', done && this.got ? 'Получено: ' + this.got : '');
         for (let k = 0; k < TALK_ANSWERS; k++) {
-            const a = done && this.node.answers[k];
+            const a = done && this.answers[k];
             this.show('talkOpt' + k, !!a);
             if (a) this.text('talkOpt' + k, (k + 1) + '. ' + a[0]);
         }
-        this.text('talkHint', done ? (this.node.answers.length > 1 ? '1–' + this.node.answers.length + ' — ответ' : 'Пробел или 1 — дальше') + ' · Esc — уйти'
+        this.text('talkHint', done ? (this.answers.length > 1 ? '1–' + this.answers.length + ' — ответ' : 'Пробел или 1 — дальше') + ' · Esc — уйти'
             : 'Клик или Пробел — сразу всю реплику');
     }
 

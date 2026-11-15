@@ -28,6 +28,10 @@ interface LevelDef {
     cell?: number;
     /** px: candle reach on this level instead of DUNGEON_TORCH_RANGE (big rooms need more). */
     torchRange?: number;
+    /** A yard (#69): no vault, walls this high (px), the background and fog of this colour. */
+    noCeiling?: boolean;
+    wallHeight?: number;
+    fogColor?: number;
     /** Loot in the world (#59): a reward source (Sortie.js) as a chest, a crate or a sack in a cell —
      *  dx/dy in cells from its centre, facing — where its front looks; clicked to be taken. */
     loot?: { source: string; look: string; i: number; j: number; dx?: number; dy?: number; facing?: number }[];

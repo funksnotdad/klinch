@@ -67,7 +67,7 @@ class HeroWindow {
 
     // The town's stash «Кладовая» (#62): its current tab next to the bag.
     openStash() {
-        if (!this.game.canOpenWindow() || !(this.game.scene instanceof HubScene)) return false;
+        if (!this.game.canOpenWindow() || !(this.game.scene instanceof TownScene)) return false;
         const st = this.profile.stash;
         this.box = { source: 'stash', data: st.pages[st.tab], stash: true };
         this.open('hero');
@@ -76,7 +76,7 @@ class HeroWindow {
 
     // A merchant's shop (#65): his goods next to the bag.
     openShop(shopId) {
-        if (!this.game.canOpenWindow() || !(this.game.scene instanceof HubScene) || !SORTIE_SHOPS[shopId]) return false;
+        if (!this.game.canOpenWindow() || !(this.game.scene instanceof TownScene) || !SORTIE_SHOPS[shopId]) return false;
         this.box = { source: 'shop:' + shopId, shop: shopId, data: this.shopGrid(shopId) };
         this.open('hero');
         return true;
@@ -352,7 +352,8 @@ class HeroWindow {
 
     questList() {
         const p = this.profile;
-        const list = QUESTS.filter(q => !q.when || q.when(p)).map(q => ({ q, done: q.steps.every(s => s.done(p)) }));
+        const list = QUESTS.filter(q => (!q.when || q.when(p)) && (!q.take || (p.took && p.took[q.id]) || q.steps.every(s => s.done(p))))
+            .map(q => ({ q, done: q.steps.every(s => s.done(p)) }));
         const rank = (x) => (x.done ? 2 : x.q.main ? 0 : 1);
         return list.sort((a, b) => rank(a) - rank(b));
     }

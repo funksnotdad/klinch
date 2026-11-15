@@ -89,6 +89,8 @@ const Sortie = {
             buyback: {},
             /** @type {Record<string, boolean>} the town's people the hero has talked to (a first talk gives) */
             met: {},
+            /** @type {Record<string, boolean>} tasks taken in a talk (#69, QuestData take) */
+            took: {},
             restMoon: 0,                       // the Moon whose Привал is used
             contract: 'open',                  // open → carried → done
             iron: 0,

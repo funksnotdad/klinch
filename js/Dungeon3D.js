@@ -17,6 +17,7 @@ class Dungeon3D {
         if (level.floorColor != null) c.floorColor = level.floorColor;
         if (level.fogDensity != null) c.fogDensity = level.fogDensity;
         if (level.fillIntensity != null) c.fillIntensity = level.fillIntensity;
+        if (level.fogColor != null) c.fogColor = level.fogColor;     // a yard under the night sky (#69)
         this.c = c;
         this.level = level;
         this.rows = level.map;
@@ -109,14 +110,16 @@ class Dungeon3D {
         ceil.rotation.x = Math.PI;
         ceil.position.set(W / 2, c.ceiling, H / 2);
         ceil.material = ceilMat;
+        if (this.level.noCeiling) ceil.setEnabled(false);          // a yard: the night above
 
         const boxes = [];
         for (let j = 0; j < this.h; j++) {
             for (let i = 0; i < this.w; i++) {
                 if (!this.isWall(i, j) || !this.touchesFloor(i, j)) continue;
-                const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: c.cell, height: c.ceiling, depth: c.cell, faceUV: Dungeon3D.boxUV(c.cell, c.ceiling, c.cell), wrap: true }, s);
+                const wh = this.level.wallHeight || c.ceiling;      // a yard's low stone fence (#69)
+                const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: c.cell, height: wh, depth: c.cell, faceUV: Dungeon3D.boxUV(c.cell, wh, c.cell), wrap: true }, s);
                 const p = this.cellCenter(i, j);
-                b.position.set(p.x, c.ceiling / 2, p.y);
+                b.position.set(p.x, wh / 2, p.y);
                 boxes.push(b);
             }
         }

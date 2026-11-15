@@ -218,29 +218,40 @@ const LEVEL_LAYOUT_B = {
     ]
 };
 
-// M07: the square of Кромка — the town between sorties: Radim's forge (cold until «Первый огонь»),
-// his cart packed to leave, the stair down to the Crypt and the Vault, shut facades. Night sky —
-// a high dark vault; warm lanterns. The camera stands (HubScene).
-/** @type {LevelDef} */
-const LEVEL_HUB = {
-    name: 'hub',
-    ceiling: 900,
-    wallColor: 0x7a644c,          // limewashed timber and plaster, not the Vault's wet stone
-    floorColor: 0x5a4c3c,
-    fogDensity: 0.0004,
-    fillIntensity: 0.35,
-    map: [
-        '#######',
-        '#.....#',
-        '#.....#',
-        '#.....#',
-        '#######'
-    ],
-    start: { i: 3, j: 3, facing: 0 },
-    lights: [
-        { i: 1, j: 1, dx: -150, dy: 60, h: 260, scale: 2.2 },
-        { i: 5, j: 1, dx: 150, dy: 60, h: 260, scale: 2.2 },
-        { i: 3, j: 3, dy: 120, h: 300, scale: 1.6 },
-        { i: 1, j: 1, dx: 40, dy: -40, h: 130, off: true }   // the forge — lit by «Первый огонь»
-    ]
+// #69: the rooms of Кромка — one per place of the plan (TownScene builds what stands in it); the
+// hero looks from the start cell (no walking). Yards (the cemetery, the descent) have no vault.
+/** @type {Record<string, LevelDef>} */
+const LEVEL_TOWN = {
+    crypt: {
+        name: 'town-crypt', ceiling: 340, wallColor: 0x4b463e, floorColor: 0x37332d, fogDensity: 0.0006, fillIntensity: 0.2,
+        map: ['#####', '#...#', '#...#', '#####'],
+        start: { i: 2, j: 2, facing: 0 },
+        lights: [{ i: 2, j: 1, dx: -120, dy: -150, h: 150 }, { i: 2, j: 1, dx: 120, dy: -150, h: 150 }, { i: 1, j: 1, dx: 60, dy: 40, h: 120, scale: 0.8 }, { i: 3, j: 1, dx: -40, dy: 120, h: 110, scale: 0.6 }]
+    },
+    cemetery: {
+        name: 'town-cemetery', ceiling: 1600, noCeiling: true, wallHeight: 110, fogColor: 0x10151b, wallColor: 0x58534a, floorColor: 0x35352a,
+        fogDensity: 0.00045, fillIntensity: 0.34,
+        map: ['#########', '#.......#', '#.......#', '#.......#', '#.......#', '#########'],
+        start: { i: 4, j: 4, facing: 0 },
+        lights: [{ i: 6, j: 3, dx: 120, dy: 40, h: 176, scale: 1.4 }, { i: 1, j: 2, dx: 180, dy: 170, h: 150 }, { i: 4, j: 2, dx: -60, dy: 60, h: 200, scale: 0.7 }]
+    },
+    forge: {
+        name: 'town-forge', ceiling: 520, wallColor: 0x6a5642, floorColor: 0x45392d, fogDensity: 0.0006, fillIntensity: 0.3,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 4, j: 1, dx: 60, dy: -160, h: 200 }, { i: 2, j: 2, dy: 80, h: 180, scale: 0.7 }, { i: 3, j: 2, dy: -60, h: 200, scale: 0.8 }, { i: 1, j: 1, dx: 20, dy: 20, h: 130, off: true }]
+    },
+    tavern: {
+        name: 'town-tavern', ceiling: 420, wallColor: 0x6e5a44, floorColor: 0x4a3c2e, fogDensity: 0.0006, fillIntensity: 0.24,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 1, j: 1, dx: -40, dy: -20, h: 70, scale: 1.4 }, { i: 3, j: 1, dy: 170, h: 210 }, { i: 4, j: 3, dy: 20, h: 190, scale: 0.8 }]
+    },
+    descent: {
+        name: 'town-descent', ceiling: 1600, noCeiling: true, wallHeight: 220, fogColor: 0x10141a, wallColor: 0x4a463f, floorColor: 0x302d27,
+        fogDensity: 0.0005, fillIntensity: 0.3,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 2, j: 2, dx: 0, dy: 0, h: 170, scale: 1.3 }, { i: 3, j: 1, dy: 60, h: 40, scale: 0.5 }]
+    }
 };

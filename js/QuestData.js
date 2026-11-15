@@ -1,9 +1,10 @@
 // QuestData.js — the quest journal (M21, #60): who gave a task, why (two or three lines — not the
 // whole talk), its steps, the reward. A step is done by the profile's state (Sortie.js): done(p);
 // count(p) — progress shown next to it; when(p) — the task is in the journal only then. main — the
-// story's line, first in the list. Lines are placeholders until STORY.md.
+// story's line, first in the list. take — the task is given in a talk (TownScene deed take:<id>): in
+// the journal once taken or done. Lines are placeholders until STORY.md.
 
-/** @type {{ id: string, title: string, giver: string, main?: boolean, text: string, when?: (p: any) => boolean, steps: { text: string, done: (p: any) => boolean, count?: (p: any) => string }[], reward: string }[]} */
+/** @type {{ id: string, title: string, giver: string, main?: boolean, take?: boolean, text: string, when?: (p: any) => boolean, steps: { text: string, done: (p: any) => boolean, count?: (p: any) => string }[], reward: string }[]} */
 const QUESTS = [
     {
         id: 'iron', title: 'Железо для горна', giver: 'Радим, кузнец · через Ждана', main: true,
@@ -15,7 +16,7 @@ const QUESTS = [
         reward: '80 серебра · железо для горна'
     },
     {
-        id: 'fire', title: 'Первый огонь', giver: 'Радим, кузнец', main: true,
+        id: 'fire', title: 'Первый огонь', giver: 'Радим, кузнец', main: true, take: true,
         text: 'Телега Радима собрана: не загорится горн — он уедет, и в Кромке не будет кузни. Нужны железо и серебро на уголь.',
         steps: [
             { text: 'Отдать Радиму пакет железа', done: (p) => p.iron > 0 || p.forgeLit },
@@ -40,7 +41,7 @@ const QUESTS = [
         reward: 'чистый счёт'
     },
     {
-        id: 'down', title: 'Лестница вниз', giver: 'Ждан',
+        id: 'down', title: 'Лестница вниз', giver: 'Ждан', take: true,
         text: 'Говорят, под Хранилищем есть ещё ярус. Ждан просил отметить лестницу, если найдёте.',
         steps: [{ text: 'Найти лестницу и отметить спуск', done: (p) => p.depthOpen }],
         reward: 'путь на глубину 2'
