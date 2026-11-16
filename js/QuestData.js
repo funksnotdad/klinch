@@ -29,8 +29,8 @@ const QUESTS = [
         id: 'bag', title: 'Ваш мешок', giver: 'Тень',
         text: 'Там, где вы упали, от вас оторвалась Тень и подобрала ваш мешок. Она ждёт в «Логове Шныря» — и мешок при ней.',
         when: (p) => !!p.shade || !!(p.containers.shade_sack && p.containers.shade_sack.items.length),
-        steps: [{ text: 'Победить Тени', done: (p) => !p.shade },
-            { text: 'Забрать своё из его мешка', done: (p) => !p.shade && !(p.containers.shade_sack && p.containers.shade_sack.items.length) }],
+        steps: [{ text: 'Победить Тень', done: (p) => !p.shade },
+            { text: 'Забрать своё из её мешка', done: (p) => !p.shade && !(p.containers.shade_sack && p.containers.shade_sack.items.length) }],
         reward: 'ваши вещи и серебро'
     },
     {
