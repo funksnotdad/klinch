@@ -15,6 +15,7 @@ VERIFIED: yes
 | ImageMagick | 7.1.2 | палитры, контактные листы |
 | Blender | 4.5.10 LTS (`C:\Program Files\Blender Foundation\Blender 4.5\blender.exe`) | модели скриптами → GLB |
 | Google Chrome | установлен в системе | захват кадров через DevTools (`tools/capture.mjs`) |
+| Spine Professional | редактор 4.3.26, лаунчер 4.3.08 (`C:\Program Files\Spine\Spine.com` — CLI) | жители Кромки (#74, M26); веб-рантайм spine-ts 4.3.x — та же ветка 4.3 |
 | Arcadia Effector | `../Arcadia-Effects-main/Arcada Effects` (вне репозитория) | VFX → спрайт-атласы |
 
 ## Agent integrations
@@ -36,4 +37,5 @@ EDITOR: node _utils/editor/server.mjs --port=8090
 - `CAPTURE` без `--headed` уже идёт через настоящий GPU (ANGLE D3D11); `--headed` — только если понадобится видимое окно.
 - Шаблоны Blender в скилле рассчитаны на Blender 5: в 4.5 у нового материала нет узлов — в своих скриптах ставить `mat.use_nodes = True`.
 - envcheck скилла ждёт brew и Vite; на Windows с ArcEngine это не применимо (winget; tsc через npx и node --test).
+- Spine CLI всегда с `-u 4.3.26`. Проверено 2026-11-16: импорт JSON → `.spine` (`-i x.json -o p.spine -r`), экспорт `-e json+pack` (JSON + atlas + png, pma), сведения `-i p.spine`. Путь `-o` при экспорте считается от папки проекта, а не от текущей — давать абсолютный. Рантайм в игре — ветка 4.3 (spine-ts 4.3.13 на 2026-11-16), положить локально в libs/.
 - Скрипты скилла на Windows запускать с `PYTHONUTF8=1` и `PYTHONIOENCODING=utf-8`: иначе `status` падает на выводе проверок (cp1251), а кириллица ломается.
