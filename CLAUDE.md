@@ -247,6 +247,16 @@ changes files. Work on the task and return the contract from your role.
 - Where we are: `.gemdeff/STATE.md` and `studio.py status`. Remote: GitHub `klinch` (private); push with
   `git push origin main --tags` only when the user asks.
 
+## The user's boards in Obsidian (vault `..`)
+- `../Задачи — Клинч.md` — the Kanban board (obsidian-kanban) the user reads: whenever a task is
+  added, started, playtested or done in `.gemdeff/BACKLOG.md`, move or add the same card there
+  (lanes: В работе, Ждёт твоего плейтеста, stage lanes A/K/B/E/C/D/F, Потом, Готово). Keep the
+  file's front matter and the `%% kanban:settings` block.
+- `../Клинч — геймдизайн.canvas` — the game design board (JSON Canvas + Cult Canvas: stickies are
+  text nodes with `styleAttributes.gbKind: "sticky"`, shapes `styleAttributes.shape`, frames are
+  groups). Update its mechanics frame and decisions when a mechanic changes status or a big
+  decision lands.
+
 ## External skills (user-level, installed 2026-11-16)
 Load the matching one before designing that part; the engine skills in `claude/skills/` still
 come first for the code, and ArcEngine invariants win. Map: `.gemdeff/research/skills.md`.
