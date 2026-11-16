@@ -16,12 +16,16 @@ VERIFIED: yes
 | Blender | 4.5.10 LTS (`C:\Program Files\Blender Foundation\Blender 4.5\blender.exe`) | модели скриптами → GLB |
 | Google Chrome | установлен в системе | захват кадров через DevTools (`tools/capture.mjs`) |
 | Spine Professional | редактор 4.3.26, лаунчер 4.3.08 (`C:\Program Files\Spine\Spine.com` — CLI) | жители Кромки (#74, M26); веб-рантайм spine-ts 4.3.x — та же ветка 4.3 |
+| PhotoCraft (ArtCraft) | 0.23.1 (`C:\Program Files\PhotoCraft\photocraft-cli.exe`) | растровый редактор с PSD: слои персонажей для Spine, фоны мест по слоям глубины; MCP `photocraft` |
+| EffectCraft (ArtCraft) | 0.24.1 (`C:\Program Files\EffectCraft\effectcraft-cli.exe`), 308 эффектов | композитинг и VFX в духе After Effects: огонь, дым, искры → PNG-секвенции/WebM, монтаж катсцен; MCP `effectcraft` |
+| FigCraft (ArtCraft) | 0.18.1 (`C:\Program Files\ArtCraft\FigCraft\figcraft-cli.exe`) | дизайн интерфейса в духе Figma: меню, окно разговора, HUD, экспорт SVG/PNG; MCP `figcraft` |
 | Arcadia Effector | `../Arcadia-Effects-main/Arcada Effects` (вне репозитория) | VFX → спрайт-атласы |
 
 ## Agent integrations
 - MCP редактора нет: у ArcEngine его не существует; Playwright MCP пользователь не выбрал.
 - Глаза агента — `tools/capture.mjs`: Chrome без окна по протоколу DevTools через встроенный WebSocket Node, рисует на Radeon 780M (D3D11); проверено кадрами `captures/hello-*` и `Debug3D.bench()`.
 - Скиллы движка: `claude/skills/*/SKILL.md` (читать через Read перед правкой), правила — `CLAUDE.md`.
+- MCP ArtCraft (2026-11-16, scope user, `claude mcp list` — Connected): `photocraft` (headless, чтение и запись только в `C:\DDV\GemDeff\DC`), `figcraft` (headless, запись в `C:\DDV\GemDeff\DC`), `effectcraft` (headless, без ограничения папок — у CLI нет таких флагов). К открытому окну программы — режим моста: запустить приложение с `--control <порт>` и MCP с `--bridge`/`--attach`. Инструменты MCP видны в новой сессии Claude Code. Также установлены AniCraft (2D-анимация, альфа) и Craft Anything — не подключены.
 - Скилл gemdeff на Windows: `PYTHONPATH=C:\Users\lawcr\.gemdeff-winshim` для `refs.py` и `autopilot.py` (заглушка `fcntl`).
 
 ## Commands
