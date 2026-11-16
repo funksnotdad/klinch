@@ -247,6 +247,16 @@ changes files. Work on the task and return the contract from your role.
 - Where we are: `.gemdeff/STATE.md` and `studio.py status`. Remote: GitHub `klinch` (private); push with
   `git push origin main --tags` only when the user asks.
 
+## External skills (user-level, installed 2026-11-16)
+Load the matching one before designing that part; the engine skills in `claude/skills/` still
+come first for the code, and ArcEngine invariants win. Map: `.gemdeff/research/skills.md`.
+- talks and quests: `disciplines:dialogue-systems`, `genres:visual-novel`, `genres:rpg`;
+  texts and branches: `branching-diagnostics`, `dialogue-diagnostics`, story-skills
+- run and death: `genres:roguelike`; saves: `disciplines:save-systems`; layouts and seams:
+  `disciplines:level-design`; walkers: `disciplines:game-ai`
+- windows, menus, HUD: `disciplines:game-ui-ux`, `frontend-design`; hit juice:
+  `disciplines:game-feel`; sound mix: `disciplines:audio-design`
+
 ## Do not touch
 - Never edit the skill's files (`C:\Users\lawcr\.claude\skills\gemdeff/SKILL.md`, `references/`, `scripts/`).
   Found a better way — `learn.py propose`; `status` will show what was accepted.
