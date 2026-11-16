@@ -22,6 +22,12 @@
 //  The game's item database (Клинч, the items editor /_utils/items/, items.bat):
 //   - POST /api/save-items — js/ItemsData.js from a checked { categories, items, kits }
 //     (_utils/items/save-items.mjs); --open=/_utils/items/ opens that page instead.
+//
+//  The world bible (../Lore — the Obsidian vault; the wiki and quest tabs of /_utils/items/,
+//  _utils/wiki/lore-store.mjs): GET /api/lore/list, /api/lore/read?path=, /api/lore/images;
+//  POST /api/lore/save { path, text, mtime } (409 on a file changed since it was read),
+//  /api/lore/new { kind, title, id }, /api/lore/upload?name= (image bytes -> Lore/_иллюстрации);
+//  GET /vault/<path> — an image of the vault.
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -31,10 +37,11 @@ import url from 'node:url';
 import { execFile } from 'node:child_process';
 import { failure, isModelPath, isSoundPath, saveConstants, saveObjects, saveUI } from './save.mjs';
 import { saveItems } from '../items/save-items.mjs';
+import { listLore, readLore, saveLore, createLore, listImages, vaultImage, uploadImage } from '../wiki/lore-store.mjs';
 
 // Server contract version. Bump on EVERY change of the endpoints or the
 // response format — the client checks it against EDITOR_API_VERSION in schema.js.
-const EDITOR_API_VERSION = 22;
+const EDITOR_API_VERSION = 23;
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..', '..');
 const MODELS_DIR = path.join(ROOT, 'assets', 'models');
@@ -256,6 +263,40 @@ const server = http.createServer(async (req, res) => {
       console.log(`  ${C.red}model FAILED${C.r} ${e.message}`);
       return sendJson(res, e.code === 'too_large' ? 413 : 500, e.code === 'too_large' ? failure('too_large') : { ok: false, error: e.message });
     }
+  }
+
+  // --- The world bible (../Lore, the Obsidian vault): the wiki and quest tabs of /_utils/items/ ---
+  if (pathname.startsWith('/api/lore/')) {
+    const q = new URL(req.url, 'http://x').searchParams;
+    try {
+      if (pathname === '/api/lore/list') return sendJson(res, 200, await listLore(ROOT));
+      if (pathname === '/api/lore/images') return sendJson(res, 200, await listImages(ROOT));
+      if (pathname === '/api/lore/read') return sendJson(res, 200, await readLore(ROOT, q.get('path') || ''));
+      if (req.method !== 'POST') return send(res, 405, { 'Content-Type': 'text/plain' }, 'Method Not Allowed');
+      if (pathname === '/api/lore/upload') {
+        const r = await uploadImage(ROOT, q.get('name') || '', await readRaw(req, 31 * 1024 * 1024));
+        if (r.ok) console.log(`  ${C.grn}lore image${C.r} ${r.path}`);
+        return sendJson(res, r.ok ? 200 : 400, r);
+      }
+      const body = JSON.parse(await readRaw(req, 3 * 1024 * 1024).then(b => b.toString('utf8')));
+      let r;
+      if (pathname === '/api/lore/save') r = await saveLore(ROOT, body.path, body.text, body.mtime);
+      else if (pathname === '/api/lore/new') r = await createLore(ROOT, body.kind, body.title, body.id);
+      else return send(res, 404, { 'Content-Type': 'text/plain' }, 'Not found');
+      console.log(r.ok ? `  ${C.grn}lore${C.r} ${r.path}${r.same ? ' (unchanged)' : ''}` : `  ${C.ylw}lore refused${C.r} ${r.code}: ${r.error}`);
+      return sendJson(res, r.ok ? 200 : r.code === 'conflict' ? 409 : 400, r);
+    } catch (e) {
+      console.log(`  ${C.red}lore FAILED${C.r} ${e.message}`);
+      return sendJson(res, e.code === 'too_large' ? 413 : 500, { ok: false, code: e.code || 'error', error: e.message });
+    }
+  }
+  if (pathname.startsWith('/vault/')) {
+    const img = vaultImage(ROOT, pathname.slice('/vault/'.length));
+    if (!img) return send(res, 404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found');
+    const st = await fsp.stat(img.file);
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(img.file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': st.size });
+    if (req.method === 'HEAD') return res.end();
+    return fs.createReadStream(img.file).pipe(res);
   }
 
   // --- Static files from the project root ---

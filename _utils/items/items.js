@@ -8,6 +8,7 @@
 // over the group's): a new sword joins every sword kit at once and strikes with its own numbers.
 import { FIELDS, STANCE_FIELDS, BLOW_FIELDS, validateItems } from './items-format.mjs';
 import { simKit, ENEMIES } from '/tools/brawl-sim.mjs';
+import { Wiki } from '/_utils/wiki/wiki.js';
 
 // The game's classic scripts declare these with top-level const: they live in the global lexical
 // scope (a module sees the bare names), not on globalThis.
@@ -620,6 +621,10 @@ function render() {
     previews = [];
     main.textContent = '';
     for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('active', /** @type {HTMLElement} */ (b).dataset.tab === ui.tab);
+    const wiki = ui.tab === 'wiki' || ui.tab === 'quests';
+    for (const id of ['btn-save', 'btn-revert', 'status']) document.getElementById(id).style.display = wiki ? 'none' : '';
+    if (ui.tab === 'wiki') { Wiki.renderWiki(main); return; }
+    if (ui.tab === 'quests') { Wiki.renderQuests(main); return; }
     if (ui.tab === 'kits') renderKits(main);
     else if (ui.tab === 'cats') renderCats(main);
     else if (ui.tab === 'balance') renderBalance(main);
@@ -630,7 +635,8 @@ function render() {
 for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => setTab(/** @type {HTMLElement} */ (b).dataset.tab));
 document.getElementById('btn-save').addEventListener('click', save);
 document.getElementById('btn-revert').addEventListener('click', revert);
-window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); save(); } });
-window.addEventListener('beforeunload', (e) => { if (JSON.stringify(db) !== saved) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); if (ui.tab === 'wiki' || ui.tab === 'quests') Wiki.save(); else save(); } });
+window.addEventListener('beforeunload', (e) => { if (JSON.stringify(db) !== saved || Wiki.isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+Wiki.init({ setTab, toast });
 fetch('/api/status').then(r => r.json()).then(s => { ui.serverOk = !!s && s.api >= API_NEEDED; status(); }).catch(() => { ui.serverOk = false; status(); });
 render();

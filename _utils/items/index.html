@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Клинч — предметы и бой</title>
 <link rel="stylesheet" href="items.css">
+<link rel="stylesheet" href="/_utils/wiki/wiki.css">
 </head>
 <body>
 <!-- The items editor (Клинч): categories, items, hand kits and their stances, a balance table by
      bot fights. Saves js/ItemsData.js through the editor server (POST /api/save-items); start it
-     with items.bat. The game's scripts below give the rules for the stance previews and the sim. -->
+     with items.bat. The game's scripts below give the rules for the stance previews and the sim.
+     The «Библия мира» and «Задания» tabs (_utils/wiki/) edit the ../Lore markdown files; QuestData.js
+     is loaded for the check of quest ids. -->
 <header>
   <div class="brand">Клинч · предметы и бой</div>
   <nav id="tabs">
@@ -17,6 +20,8 @@
     <button data-tab="kits">Наборы и стойки</button>
     <button data-tab="cats">Категории и группы</button>
     <button data-tab="balance">Баланс</button>
+    <button data-tab="wiki">Библия мира</button>
+    <button data-tab="quests">Задания</button>
   </nav>
   <div id="status"></div>
   <button id="btn-revert">Отменить правки</button>
@@ -28,6 +33,7 @@
 <script src="/js/ItemsData.js"></script>
 <script src="/js/BrawlData.js"></script>
 <script src="/js/Brawl.js"></script>
+<script src="/js/QuestData.js"></script>
 <script type="module" src="items.js"></script>
 </body>
 </html>

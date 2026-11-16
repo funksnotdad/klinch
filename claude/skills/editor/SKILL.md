@@ -17,7 +17,7 @@ game: it does not go into the build (`BUILD_EXCLUDE`), and the game knows nothin
 
 | File | What |
 |---|---|
-| `server.mjs` | static files from the project ROOT (no-store) + `GET /api/status`, `POST /api/save-constants`, `/api/save-objects`, `/api/save-ui`, `/api/pick-model`, `/api/import-model`, `/api/save-items` (the game's item database — `_utils/items/save-items.mjs`; `--open=<path>` opens another page, `items.bat` — `/_utils/items/`). `EDITOR_API_VERSION` |
+| `server.mjs` | static files from the project ROOT (no-store) + `GET /api/status`, `POST /api/save-constants`, `/api/save-objects`, `/api/save-ui`, `/api/pick-model`, `/api/import-model`, `/api/save-items` (the game's item database — `_utils/items/save-items.mjs`; `--open=<path>` opens another page, `items.bat` — `/_utils/items/`), the world bible `/api/lore/*` and `GET /vault/<path>` (below). `EDITOR_API_VERSION` |
 | `save.mjs` | writing without HTTP: `patchScalar`, `saveConstants(root, changes)`, `formatObjects`, `saveObjects(root, objects)`, `formatUI`, `saveUI(root, elements)` (skill `ui`), backups, `ERRORS`/`failure`, `isModelPath`; covered by `tests/editor-save.test.mjs` and `tests/ui.test.mjs` |
 | `index.html` | header with the language switch `#lang-switch`, view toolbar, canvas `#view-canvas` with the floating chips over it (`#view-info`, `#view-hints`, `#view-speed` — the camera speed slider, bottom right), right pane with tabs `#pane-tabs` (`.pane-panel[data-tab]`: settings, objects, ui); script order: `i18n.js`, `schema.js`, `loader.js`, kit modules (`/libs/babylonjs.loaders.min.js`, `/js/Objects.js`, `/js/UILayout.js`, `/js/World3D.js` … `/js/Model3D.js`, `/js/Gltf3D.js`, `/js/Location3D.js`, `/js/UI.js`; no `Game.js` — the editor does not run the game), `inspector.js`, `objects-panel.js`, `sound-panel.js`, `ui-panel.js`, `lab.js`, `debug-tools.js`, `onboarding.js`, `main.js`. At the end of the body — the tour card `#onboarding` |
 | `i18n.js` | `I18N`: language (EN by default, choice in `localStorage` `arcengine.editor.lang`), dictionaries `STRINGS.en/ru`, `t(key, params)`, `pick({ en, ru })`, markup via `data-i18n*`, `lang-changed` event |
@@ -66,7 +66,7 @@ Checks: `model` — `assets/….fbx` or `….glb` in Latin characters without sp
 `falloffMin` and `falloffMax` ≥ 0 (0 — the common AUDIO_FALLOFF_* value, not written),
 numbers finite, scale > 0, `anim.axis` from `x -x y -y z -z`, `anim.speed` ≥ 0 (`bad_value`);
 object name, `anim.part`, `clip` and `tag` without quotes and control characters (`cleanName`); precision:
-position, angles and speed 0.1, scale 0.001, sound volume 0.01. An old server process silently drops new fields and rejects `.glb` with the old "must be ….fbx" text — restart `editor.bat` (the client warns when `api` < `EDITOR_API_VERSION`, now 21).
+position, angles and speed 0.1, scale 0.001, sound volume 0.01. An old server process silently drops new fields and rejects `.glb` with the old "must be ….fbx" text — restart `editor.bat` (the client warns when `api` < `EDITOR_API_VERSION`, now 23).
 
 ## Objects tab
 
@@ -199,3 +199,21 @@ step from the schema field, so the bounds live in one place.
 5. The game (`run.bat`) starts with the saved values and objects.
 6. A new tab, a renamed button or a changed shortcut — the tour slides (`onboarding.js`,
    `onb.*` in both dictionaries) still describe the editor as it is.
+
+## World bible and quests (`_utils/wiki/`, tabs of `/_utils/items/`)
+
+The items page has two more tabs: the world bible (wiki) and the quests. They edit the markdown of `../Lore`
+(the Obsidian vault next to the game; `KLINCH_LORE` overrides the folder) - the same files Obsidian and
+the story CLI use, nothing is copied. Illustrations come from the vault folders in `IMAGE_DIRS`
+(`lore-store.mjs`: the artbook folder and the Lore illustrations folder); archived images (the vault's
+archive folder, any `archive/`) resolve `![[name]]` but the gallery hides them.
+
+| File | What |
+|---|---|
+| `wiki-format.mjs` | shared by server and page: front matter subset parser, `[[links]]`, quest status tags (`STATUSES`: idea -> take into the game -> in progress -> implemented), line-level edits `setStatus`, `addListItem`, `removeListItem` that leave every other byte as it was, `isSafeRel`, `slugify`, templates of new entries |
+| `lore-store.mjs` | Node side: `listLore` (entries with front matter, links, images, quest branches), `readLore`, `saveLore(root, path, text, mtime)` - refuses a file changed on disk since it was read (`conflict`, HTTP 409) and keeps a backup in `_utils/.backups/lore/`; `createLore` from a template, then `story reindex` when the story CLI plugin is installed; `listImages`, `vaultImage`, `uploadImage` (into the Lore illustrations folder) |
+| `wiki.js`, `wiki.css` | the page: list and search, a page with properties, rendered markdown, illustrations and backlinks; editing with live preview, picking an illustration or a link; gallery with upload. Quests: a board by status (drag a card - the tag changes in the file), a link map (`leads_to`, branch labels from `- **label** -> [[id]]` lines), a check against `js/QuestData.js` ids (`game_id`) |
+
+Endpoints: `GET /api/lore/list`, `/api/lore/read?path=`, `/api/lore/images`; `POST /api/lore/save { path, text, mtime }`,
+`/api/lore/new { kind, title, id }`, `/api/lore/upload?name=` (image bytes); `GET /vault/<path>` - images only, only inside
+the vault. Paths are Lore-relative `.md` without `..` (`isSafeRel`). Tests: `tests/wiki.test.mjs`.
