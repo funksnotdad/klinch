@@ -19,6 +19,20 @@ const STANDIN_POSES = {
     dead: { hipsY: 14, hipsX: -30, torsoZ: 1.4, armRZ: 0.1, armRX: -0.6, armLZ: 0.1, armLX: 0.6 }
 };
 
+/** M23: the wind-up before each attack — the arm drawn back the other way, the body loaded; held
+ *  until the strike (the anticipation the player reads). */
+const STANDIN_WINDUPS = {
+    chop_top: { torsoZ: 0.25, armRZ: 3.3, armRX: -0.25, hipsX: -8 },
+    chop_right: { torsoX: 0.3, armRZ: 2.1, armRX: -1.2, hipsX: -6 },
+    chop_left: { torsoX: -0.3, armRZ: 2.1, armRX: 1.2, hipsX: -6 },
+    thrust: { torsoZ: 0.2, armRZ: 1.1, armRX: 0.1, hipsX: -12 },
+    grab: { hipsY: 34, torsoZ: 0.1, armLZ: 0.6, armLX: 0.4, hipsX: -10 },
+    rot_slam: { torsoZ: 0.35, armRZ: 3.4, armRX: -0.2, hipsX: -8 },
+    rot_lurch: { torsoZ: 0.3, hipsX: -14, armRZ: 0.9, armLZ: 0.9 },
+    rot_bite: { hipsY: 40, torsoZ: 0.2, hipsX: -10 },
+    rot_rake: { torsoX: -0.3, armRZ: 2.0, armRX: 1.0, hipsX: -6 }
+};
+
 /** The moment of each attack (screen-right is the figure's −Z side). */
 const STANDIN_STRIKES = {
     chop_top: [{ to: { torsoZ: -0.3, armRZ: 1.2, armRX: -0.1, hipsX: 10 }, dur: 0.18 }],
@@ -125,6 +139,13 @@ class StandIn3D {
     setPose(id, sec) {
         this.base = Object.assign({}, STANDIN_NEUTRAL, STANDIN_POSES[id] || {});
         this.track = [{ to: this.base, dur: sec == null ? 0.3 : sec }];
+        this.step = null;
+    }
+
+    // M23: the wind-up for an attack — drawn back over `sec` and held until attack() strikes from it.
+    windup(attackId, sec) {
+        const w = STANDIN_WINDUPS[attackId] || { torsoZ: 0.2, hipsX: -8 };
+        this.track = [{ to: Object.assign({}, this.base, w), dur: Math.max(0.05, sec) }];
         this.step = null;
     }
 

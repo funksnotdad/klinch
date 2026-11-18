@@ -13,6 +13,59 @@ const BRAWL_ZONE_MARKS = {
     legs: { node: 'root', x: 0, y: 22, d: 40 }
 };
 
+// M23: a burst of sparks where a blow meets a guard — thin glowing streaks flying apart and fading.
+// parent — a node (the hands) or null (the world); group — the render group to draw in.
+class Sparks3D {
+    /** @param {BABYLON.Scene} scene */
+    constructor(scene) {
+        this.scene = scene;
+        /** @type {{ parts: BABYLON.Mesh[], dirs: BABYLON.Vector3[], mat: BABYLON.StandardMaterial, core: BABYLON.Mesh, at: BABYLON.Vector3, size: number, t: number }[]} */
+        this.list = [];
+    }
+
+    burst(parent, at, group, size) {
+        const mat = new BABYLON.StandardMaterial('spark', this.scene);
+        mat.disableLighting = true;
+        mat.emissiveColor = new BABYLON.Color3(1, 0.92, 0.62);
+        mat.fogEnabled = false;
+        const parts = [], dirs = [];
+        for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * Math.PI * 2 + Math.random() * 0.5, up = (Math.random() - 0.3) * 1.2;
+            const d = new BABYLON.Vector3(Math.cos(a), up, Math.sin(a) * 0.6 - 0.4).normalize();
+            const m = BABYLON.MeshBuilder.CreateBox('spark-streak', { width: 0.9 * size, height: 6 * size, depth: 0.9 * size }, this.scene);
+            m.material = mat;
+            m.parent = parent;
+            m.isPickable = false;
+            m.renderingGroupId = group;
+            m.rotationQuaternion = Hands3D.alignY(d);
+            m.position.copyFrom(at);
+            parts.push(m);
+            dirs.push(d);
+        }
+        // the bright core of the hit: a flash that swells and fades
+        const core = BABYLON.MeshBuilder.CreateSphere('spark-core', { diameter: 1, segments: 8 }, this.scene);
+        core.material = mat;
+        core.parent = parent;
+        core.isPickable = false;
+        core.renderingGroupId = group;
+        core.position.copyFrom(at);
+        this.list.push({ parts, dirs, mat, core, at: at.clone(), size, t: 0 });
+    }
+
+    update(dt) {
+        for (const b of this.list) {
+            b.t += dt / 0.22;
+            const e = Math.min(1, b.t), r = (1 - (1 - e) * (1 - e)) * 9 * b.size;
+            b.parts.forEach((m, k) => { m.position.copyFrom(b.at.add(b.dirs[k].scale(r))); m.scaling.y = 1 - e * 0.8; });
+            const cs = b.size * (6 + 8 * e) * (1 - e * 0.7);
+            b.core.scaling.set(cs, cs, cs);
+            b.mat.alpha = e < 0.4 ? 1 : 1 - (e - 0.4) / 0.6;
+        }
+        for (const b of this.list.filter(x => x.t >= 1)) { for (const m of b.parts) m.dispose(); b.core.dispose(); b.mat.dispose(); }
+        this.list = this.list.filter(x => x.t < 1);
+    }
+}
+
 class BrawlView {
     /**
      * @param {Dungeon3D} dungeon
@@ -59,6 +112,7 @@ class BrawlView {
             this.rings[z] = r;
         }
         this.hands = new Hands3D(dungeon.view, hero.camera);
+        this.sparks = new Sparks3D(this.scene);
         this.guard = BABYLON.MeshBuilder.CreateDisc('brawl-guard', { radius: 17, tessellation: 28 }, this.scene);
         this.guard.material = this.mats.guard;
         this.guard.isPickable = false;
@@ -184,17 +238,46 @@ class BrawlView {
         this.guard.scaling.set(sc, sc, sc);
     }
 
-    // His blow at a zone: the stand-in's strike track.
+    // His blow at a zone — which strike track the stand-in plays for it.
+    static animFor(zone, act) {
+        return act === 'swing' ? 'rot_slam' : act === 'spit' ? 'rot_lurch' : BRAWL_STRIKE_ANIMS[zone] || 'thrust';
+    }
+
+    // His blow at a zone: the stand-in's strike track (from the wind-up, if he wound up).
     attack(zone, act) {
         if (!this.figure) return;
-        const anim = act === 'swing' ? 'rot_slam' : act === 'spit' ? 'rot_lurch' : BRAWL_STRIKE_ANIMS[zone] || 'thrust';
-        this.figure.attack(anim);
+        this.figure.attack(BrawlView.animFor(zone, act));
+    }
+
+    // M23 — the wind-up before the outcome: your striking hands draw back, he draws back for his
+    // first blow (none — he holds). sec — how long it takes.
+    windup(foeZone, act, sec) {
+        this.hands.windup();
+        if (this.figure && foeZone) this.figure.windup(BrawlView.animFor(foeZone, act), sec);
     }
 
     // The hero's blow at a zone: the eye lunges toward the enemy for a moment, the hand swings.
     strike(zone) {
         this.lunge = 34;
         this.hands.swing(zone);
+    }
+
+    // Your blow met his guard: sparks on him at that zone, your hand bounces back.
+    parried(zone) {
+        const at = this.zonePos(zone, 45);
+        if (at) this.sparks.burst(null, at, 0, 3);
+        this.hands.recoil(zone);
+    }
+
+    // His blow met your guard: the hand that covers takes it — sparks there.
+    guarded(zone) {
+        const at = this.hands.parry(zone);
+        if (at) this.sparks.burst(this.hands.root, at, HANDS_LAYER, 0.8);
+    }
+
+    // His blow got through: the covering hand lunges for the zone too late.
+    missedGuard(zone) {
+        this.hands.flinch(zone);
     }
 
     // A beat of the exchange: flash (0..1), camera shake (px), sound by name.
@@ -218,6 +301,7 @@ class BrawlView {
     update(dt) {
         if (this.figure) this.figure.update(dt);
         this.hands.update(dt);
+        this.sparks.update(dt);
         if (this.lunge) {
             this.lunge *= Math.exp(-dt * 9);
             if (Math.abs(this.lunge) < 0.5) this.lunge = 0;

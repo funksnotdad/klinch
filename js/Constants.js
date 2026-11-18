@@ -229,6 +229,8 @@ const FIGHT_PITCH_FAR_DEG = 18;
 // Стойкость yet. Habits, poses and texts — BrawlData.js. Balance: a bot sim (DESIGN.md M19). ---
 const BRAWL_WINDOW_SEC = 0;             // s: the decision window; 0 — no timer (PT-11); BB-01 allows up to 10
 const BRAWL_REVEAL_SEC = 1.4;           // s: the exchange plays out before the next choice (a click skips)
+const BRAWL_WINDUP_SEC = 0.45;          // s: M23 — both sides draw back before anything lands (the anticipation)
+const BRAWL_HITSTOP_SEC = 0.05;         // s: M23 — the exchange nearly stops on an impact (a crit or a heavy blow — twice that)
 const BRAWL_URGENT_SEC = 3;             // s: with the timer on — its last seconds turn red and tick
 const BRAWL_HERO_HP = 100;              // hero HP (does not grow: no levels)
 // The hero's weapons, stances and their numbers — js/ItemsData.js (the items editor, items.bat).

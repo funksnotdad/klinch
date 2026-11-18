@@ -41,7 +41,7 @@ class Hands3D {
         this.r = '';
         this.l = '';
         this.two = false;
-        /** @type {Record<string, { node: BABYLON.TransformNode, wrist: BABYLON.TransformNode, pos: BABYLON.Vector3, rot: BABYLON.Vector3, swing: number, item: string, group: string, second: number, atk?: string, goal?: { pos: BABYLON.Vector3, rot: BABYLON.Vector3 } }>} */
+        /** @type {Record<string, { node: BABYLON.TransformNode, wrist: BABYLON.TransformNode, pos: BABYLON.Vector3, rot: BABYLON.Vector3, swing: number, item: string, group: string, second: number, atk?: string, blk?: string, wind?: number, w?: number, knock?: number, late?: number, lateZone?: string, goal?: { pos: BABYLON.Vector3, rot: BABYLON.Vector3 } }>} */
         this.hands = {};
         /** @type {{ atk: string[], block: string[] }} */
         this.zones = { atk: [], block: [] };
@@ -200,11 +200,11 @@ class Hands3D {
             if (big) h.second = -16;
         } else if (group === 'shields') {
             const face = this.node('shield-face', n, 0, 4, -5);
-            this.part(M.CreateCylinder('shield', { height: 2.6, diameter: 38, tessellation: 28 }, S), 'shield', face, 0, 0, 0, Math.PI / 2);
-            this.part(M.CreateTorus('shield-rim', { diameter: 38, thickness: 2.4, tessellation: 32 }, S), 'iron', face, 0, 0, 0, Math.PI / 2);
-            const boss = this.part(M.CreateSphere('shield-boss', { diameter: 10, segments: 10 }, S), 'iron', face, 0, 0, -1.6);
+            this.part(M.CreateCylinder('shield', { height: 2.6, diameter: 32, tessellation: 28 }, S), 'shield', face, 0, 0, 0, Math.PI / 2);
+            this.part(M.CreateTorus('shield-rim', { diameter: 32, thickness: 2.4, tessellation: 32 }, S), 'iron', face, 0, 0, 0, Math.PI / 2);
+            const boss = this.part(M.CreateSphere('shield-boss', { diameter: 9, segments: 10 }, S), 'iron', face, 0, 0, -1.6);
             boss.scaling.z = 0.5;
-            for (const dx of [-9, 9]) this.part(M.CreateBox('shield-plank', { width: 0.8, height: 34, depth: 0.6 }, S), 'leather', face, dx, 0, -1.4);
+            for (const dx of [-7.5, 7.5]) this.part(M.CreateBox('shield-plank', { width: 0.8, height: 28, depth: 0.6 }, S), 'leather', face, dx, 0, -1.4);
         }
         return n;
     }
@@ -234,6 +234,8 @@ class Hands3D {
             if (!h) continue;
             const ro = role[k];
             h.atk = ro && ro[0] === 'atk' ? ro[1] : '';
+            h.blk = ro && ro[0] === 'block' ? ro[1] : '';
+            if (!h.atk) h.wind = 0;
             h.goal = this.target(h, k === 'r' ? 1 : -1, ro, c);
             if (now) { h.pos.copyFrom(h.goal.pos); h.rot.copyFrom(h.goal.rot); }
         }
@@ -248,7 +250,7 @@ class Hands3D {
         const pos = new BABYLON.Vector3(side * c.side, -c.drop, -c.forward);
         const rot = new BABYLON.Vector3(fist ? 0.1 : -1.05, 0, fist ? -side * 0.15 : -side * 0.3);
         if (big) { pos.set(4, -c.drop, -c.forward); rot.set(-1.2, 0, -0.3); }
-        if (shield) { pos.set(side * (c.side + 13), -c.drop - 6, -c.forward - 4); rot.set(0.15, side * 0.8, 0); }
+        if (shield) { pos.set(side * (c.side + 22), -c.drop - 9, -c.forward - 6); rot.set(0.15, side * 0.8, 0); }
         if (!ro) return { pos, rot };
         const z = HANDS_ZONE[ro[1]] || HANDS_ZONE.body;
         if (ro[0] === 'atk') {
@@ -258,9 +260,9 @@ class Hands3D {
             if (fist) rot.set(0.25, 0, -side * 0.3);
             else { rot.x = z.tilt; rot.z = -side * (big ? 0.35 : 0.45); }
         } else {
-            pos.x = side * (shield ? c.side + 9 : 4);
-            pos.y = shield ? -c.drop - 2 + (z.y - HANDS_ZONE.body.y) * 0.5 : z.y + (fist ? 1 : 2);
-            pos.z = -c.forward - (shield ? 6 : 3);
+            pos.x = side * (shield ? c.side + 15 : 4);
+            pos.y = shield ? -c.drop - 4 + (z.y - HANDS_ZONE.body.y) * 0.4 : z.y + (fist ? 1 : 2);
+            pos.z = -c.forward - (shield ? 8 : 3);
             if (shield) rot.set(0.05, side * 0.45, 0);
             else if (fist) rot.set(0.45, 0, -side * 0.1);
             else rot.set(-1, 0, side * z.roll);
@@ -268,11 +270,55 @@ class Hands3D {
         return { pos, rot };
     }
 
-    // The hero's blow at a zone: the hand that drew back for it swings through (the right, if none).
+    // M23 — the exchange on the hands. The hand that strikes a zone (the right, if none drew back for it).
+    striker(zone) {
+        return this.hands[['r', 'l'].find(k => this.hands[k] && this.hands[k].atk === zone) || 'r'] || null;
+    }
+
+    // The hands that cover something (a two-handed item covers with the right).
+    guards() {
+        return ['r', 'l'].map(k => this.hands[k]).filter(h => h && h.blk);
+    }
+
+    // The wind-up before the exchange: every striking hand draws further back and holds.
+    windup() {
+        for (const k of ['r', 'l']) { const h = this.hands[k]; if (h) h.wind = h.atk ? 1 : 0; }
+    }
+
+    // The hero's blow at a zone: the hand that drew back for it swings through.
     swing(zone) {
-        const pick = ['r', 'l'].find(k => this.hands[k] && this.hands[k].atk === zone) || 'r';
-        const h = this.hands[pick];
-        if (h) h.swing = 1;
+        const h = this.striker(zone);
+        if (h) { h.wind = 0; h.swing = 1; }
+    }
+
+    // His guard stopped that blow: the striking hand bounces back.
+    recoil(zone) {
+        const h = this.striker(zone);
+        if (h) h.knock = 1;
+    }
+
+    // His blow into your guard: the hand that covers the zone takes it — a jolt; returns where the
+    // blow met it (hands space, for the spark) or null when nothing covers it.
+    parry(zone) {
+        const g = this.guards(), h = g.find(x => x.blk === zone) || g[0] || this.hands.r;
+        if (!h) return null;
+        h.knock = 0.7;
+        return this.contact(h);
+    }
+
+    // His blow past your guard: the covering hand lunges for the zone — too late; no guard — both flinch.
+    flinch(zone) {
+        const g = this.guards();
+        if (!g.length) { for (const k of ['r', 'l']) if (this.hands[k]) this.hands[k].knock = 0.6; return; }
+        for (const h of g) { h.late = 1; h.lateZone = zone; }
+    }
+
+    // A point on what the hand holds where a blow meets it: up the blade or the haft, the shield's
+    // face, the knuckles.
+    contact(h) {
+        const w = h.wrist.rotation, m = BABYLON.Matrix.RotationYawPitchRoll(w.y, w.x, w.z);
+        const along = h.group === 'shields' ? new BABYLON.Vector3(4, 19, -6) : h.group === 'fists' && h.item !== 'shovel' ? new BABYLON.Vector3(0, 2, -6) : new BABYLON.Vector3(0, 20, -1);
+        return h.node.position.add(BABYLON.Vector3.TransformCoordinates(along, m));
     }
 
     update(dt) {
@@ -283,13 +329,25 @@ class Hands3D {
         for (const k of ['r', 'l']) {
             const h = this.hands[k];
             if (!h || !h.goal) continue;
-            const side = k === 'r' ? 1 : -1;
+            const side = k === 'r' ? 1 : -1, fist = h.group === 'fists' && h.item !== 'shovel';
             h.pos.addInPlace(h.goal.pos.subtract(h.pos).scale(ease));
             h.rot.addInPlace(h.goal.rot.subtract(h.rot).scale(ease));
-            let sw = 0;
+            h.w = (h.w || 0) + ((h.wind || 0) - (h.w || 0)) * (1 - Math.exp(-dt * 9));
+            let sw = 0, kn = 0, lt = 0, ly = 0, lx = 0;
             if (h.swing > 0) { h.swing = Math.max(0, h.swing - dt / c.swingSec); sw = Math.sin(Math.PI * (1 - h.swing)); }
-            h.node.position.set(h.pos.x + sway * 0.4 * side - sw * side * 5, h.pos.y + breath * 0.5 - sw * 3, h.pos.z - sw * 14);
-            h.wrist.rotation.set(h.rot.x - sw * 0.9, h.rot.y, h.rot.z + sw * side * 0.5);
+            if (h.knock > 0) { h.knock = Math.max(0, h.knock - dt / 0.22); kn = h.knock; }
+            if (h.late > 0) {
+                h.late = Math.max(0, h.late - dt / 0.32);
+                lt = Math.sin(Math.PI * (1 - h.late));
+                const z = HANDS_ZONE[h.lateZone] || HANDS_ZONE.body;
+                ly = (z.y + 2 - h.pos.y) * 0.75;
+                lx = -h.pos.x * 0.6;
+            }
+            const w = h.w;
+            h.node.position.set(h.pos.x + sway * 0.4 * side - sw * side * 5 + lt * lx,
+                h.pos.y + breath * 0.5 - sw * 3 + w * 2.5 + lt * ly,
+                h.pos.z - sw * 14 + w * 8 + kn * 6);
+            h.wrist.rotation.set(h.rot.x - sw * 0.9 + w * (fist ? -0.3 : 0.6) + kn * 0.45, h.rot.y, h.rot.z + sw * side * 0.5 - lt * side * 0.4);
         }
         // two hands on one item: the left one holds the grip below the right
         if (this.two && this.hands.r && this.hands.l) {

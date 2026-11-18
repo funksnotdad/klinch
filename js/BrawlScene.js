@@ -81,6 +81,8 @@ class BrawlScene {
         this.timeline = [];
         this.clock = 0;
         this.timeScale = 1;
+        this.stopT = 0;                  // s of a hit-stop left (M23), real time
+        this.ffwd = false;               // the rest of an exchange is being played at once (a click)
         /** @type {{ k: number } | null} a gym series: shnyr → rotter → shade without rest */
         this.series = null;
         /** @type {Record<string, boolean>} */
@@ -344,11 +346,14 @@ class BrawlScene {
         this.refresh();
     }
 
-    // The exchange on screen: both orders open at once on the zone columns and on the figure, then
-    // the blows land — yours first by a beat, one after another, his after — the log gets its
-    // lines, then the next choice.
+    // The exchange on screen (M23, PT-18): both orders open at once on the zone columns, then the
+    // WIND-UP — your striking hand draws back, he draws back for his blow — then HIS blows: into your
+    // guard (the covering hand takes it, sparks, a clang) or past it (the hand lunges too late, the
+    // eye shakes, the red edge), then YOURS: into his guard (sparks on him, your hand bounces back)
+    // or home (he reels, flashes); the log gets its lines, then the next choice.
     playReveal(ev, plan) {
         const s = this.s, v = this.view, p = Brawl.params(), k = p.revealSec / 1.4;
+        const W = (typeof BRAWL_WINDUP_SEC !== 'undefined' ? BRAWL_WINDUP_SEC : 0.45) * k;
         const last = s.history[s.history.length - 1];
         const heroEv = ev.filter(x => x.type === 'heroStrike'), foeEv = ev.filter(x => x.type === 'foeStrike');
         const timeout = ev.find(x => x.type === 'timeout');
@@ -371,18 +376,44 @@ class BrawlScene {
         }
         else if (s.hero.skip > 0) this.seal('Ударили всем весом: следующий размен пропускаете — он пройдёт сам.');
         v.sound('step');
-        // Your blows, a beat after the lock, one after another; the number over him adds up.
+        // The wind-up: nothing lands yet — both sides draw back (his first blow sets his pose).
+        v.windup(plan.strikes.length ? plan.strikes[0].zone : '', plan.act, W);
+        // His blows first: each swing starts from the wind-up and lands a beat later.
+        let taken = 0;
+        const foeAt = (i) => W + (0.12 + 0.2 * i) * k;
+        plan.strikes.forEach((st, i) => this.later(Math.max(0, foeAt(i) - 0.18 * k), () => v.attack(st.zone, plan.act)));
+        foeEv.forEach((x, i) => {
+            this.later(foeAt(i), () => {
+                taken += x.dmg;
+                if (x.blocked) v.guarded(x.zone);
+                else v.missedGuard(x.zone);
+                this.hitStop(!x.blocked && !!x.heavy);
+                if (x.blocked && !x.dmg) v.impact(0.08, 3, 'clash');
+                else {
+                    v.impact(x.blocked ? 0.25 : x.heavy ? 0.7 : 0.55, x.blocked ? 4 : x.heavy ? 12 : 8, x.blocked ? 'clash' : 'hit');
+                    if (this.disp) this.disp.heroHp -= x.dmg;
+                    this.hurtT = x.blocked ? 0.16 : 0.28;
+                    this.show('bHurt', true);
+                }
+                this.flash('bHeroHit', taken ? '−' + taken : 'блок');
+                this.refreshNumbers();
+            });
+        });
+        // Then yours, one after another: the swing, then the blow lands; the number over him adds up.
         let dealt = 0, crit = false;
+        const heroAt = (i) => W + (0.12 + 0.2 * foeEv.length + (foeEv.length ? 0.14 : 0) + 0.14 * i) * k;
         heroEv.forEach((x, i) => {
-            this.later((0.16 + 0.12 * i) * k, () => {
-                v.strike(x.zone);
+            this.later(Math.max(0, heroAt(i) - 0.1 * k), () => v.strike(x.zone));
+            this.later(heroAt(i), () => {
                 v.blow(x.zone, !x.blocked);
+                this.hitStop(!!x.crit);
                 dealt += x.dmg;
                 crit = crit || x.crit;
                 if (x.blocked) {
-                    if (v.figure) v.figure.jolt();
+                    v.parried(x.zone);
+                    if (v.figure) { if (x.dmg) v.figure.hit(); else v.figure.jolt(); }
                     v.showGuard(x.zone, 0.9 * k + 0.3);
-                    v.impact(0.1, 3, 'clash');
+                    v.impact(x.dmg ? 0.25 : 0.1, 3, 'clash');
                 } else {
                     if (v.figure) v.figure.hit();
                     v.impact(x.crit ? 0.5 : 0.3, x.crit ? 6 : 3, 'strike');
@@ -392,27 +423,8 @@ class BrawlScene {
                 this.refreshNumbers();
             });
         });
-        // His blows: the swing starts with yours and lands a moment later; the second knife follows.
-        if (plan.strikes.length) {
-            this.later(0.1 * k, () => v.attack(plan.strikes[0].zone, plan.act));
-            if (plan.strikes.length > 1) this.later(0.3 * k, () => v.attack(plan.strikes[1].zone, plan.act));
-            let taken = 0;
-            foeEv.forEach((x, i) => {
-                this.later((0.36 + 0.18 * i) * k, () => {
-                    taken += x.dmg;
-                    if (x.blocked && !x.dmg) v.impact(0.08, 3, 'clash');
-                    else {
-                        v.impact(x.blocked ? 0.25 : x.heavy ? 0.7 : 0.55, x.blocked ? 4 : x.heavy ? 12 : 8, x.blocked ? 'clash' : 'hit');
-                        if (this.disp) this.disp.heroHp -= x.dmg;
-                        this.hurtT = 0.16;
-                        this.show('bHurt', true);
-                    }
-                    this.flash('bHeroHit', taken ? '−' + taken : 'блок');
-                    this.refreshNumbers();
-                });
-            });
-        }
-        this.later(0.7 * k, () => {
+        const lastHit = Math.max(W, foeEv.length ? foeAt(foeEv.length - 1) : 0, heroEv.length ? heroAt(heroEv.length - 1) : 0);
+        this.later(lastHit + 0.3 * k, () => {
             for (const x of ev) {
                 if (x.type === 'caught') this.seal(BRAWL_SEAL_LINES.caught);
                 if (x.type === 'backing') this.seal(BRAWL_SEAL_LINES.flee);
@@ -422,11 +434,11 @@ class BrawlScene {
         });
         const end = ev.find(x => x.type === 'end');
         if (end) {
-            if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(0.8 * k, () => { if (v.figure) v.figure.setPose('dead', 0.5); });
-            if (end.phase === 'lost') this.later(0.75 * k, () => v.impact(1, 14, 'hit'));
-            if (end.phase === 'fled') this.later(0.8 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); });
-            this.later(1.6 * k + 0.2, () => this.finishFight());
-        } else this.later(p.revealSec, () => (this.leaving ? this.endEmbedded('retreated') : this.openWindow()));
+            if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('dead', 0.5); });
+            if (end.phase === 'lost') this.later(lastHit + 0.35 * k, () => v.impact(1, 14, 'hit'));
+            if (end.phase === 'fled') this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); });
+            this.later(lastHit + 1.2 * k + 0.2, () => this.finishFight());
+        } else this.later(Math.max(W + p.revealSec, lastHit + 0.7 * k), () => (this.leaving ? this.endEmbedded('retreated') : this.openWindow()));
     }
 
     // The log's lines for one exchange: each of your blows (−N, a crit, into his guard, cut through)
@@ -467,11 +479,14 @@ class BrawlScene {
     skip() {
         if (this.mode !== 'reveal' || !this.timeline.length) return;
         let guard = 0;
+        this.ffwd = true;
+        this.stopT = 0;
         while (this.timeline.length && guard++ < 50) {
             const due = this.timeline;
             this.timeline = [];
             for (const k of due) k.fn();
         }
+        this.ffwd = false;
     }
 
     finishFight() {
@@ -863,9 +878,19 @@ class BrawlScene {
         this.timeline.push({ t: this.clock + delay, fn });
     }
 
+    // M23 — a hit-stop on an impact: the exchange (its clock, the figures, the hands) nearly stops for
+    // a moment, in real seconds; the eye's shake runs on. big — a crit, a heavy blow, a death (×2).
+    // Overlapping stops keep the longer one; none while the rest of the exchange is skipped.
+    hitStop(big) {
+        if (this.ffwd || this.mode !== 'reveal') return;
+        const sec = (typeof BRAWL_HITSTOP_SEC !== 'undefined' ? BRAWL_HITSTOP_SEC : 0.05) * (big ? 2 : 1);
+        this.stopT = Math.max(this.stopT || 0, sec);
+    }
+
     update(dt) {
         if (!this.active) { this.view.update(dt); return; }
-        const d = dt * this.timeScale;
+        let d = dt * this.timeScale;
+        if (this.stopT > 0) { this.stopT -= dt; d *= 0.05; }     // a hit-stop (M23): the exchange holds its breath
         this.clock += d;
         const due = this.timeline.filter(k => k.t <= this.clock);
         this.timeline = this.timeline.filter(k => k.t > this.clock);
