@@ -1,6 +1,6 @@
 {
-  "title": "Клинч Подземелья — стиль, раунд 1",
-  "subtitle": "4 направления: из ваших референсов, концептов и реальных игр",
+  "title": "АРХИВ — Клинч Подземелья: стиль, раунд 1",
+  "subtitle": "Историческая подборка до нового Lore. Актуальные изображения: Артбук/Lore-2026-11-15/README.md",
   "question": "Какое направление ближе? Отметьте «Нравится» / «Не то» на картинках и напишите, что взять",
   "mode": "single",
   "options": [
@@ -25,20 +25,20 @@
       ],
       "media": [
         {
-          "src": "..\\..\\refs\\tush-kamen\\local-2e43ca0d.jpg",
-          "caption": "R01: тушевой контур по камню, грибы-светильники как ориентир, HUD карты справа",
+          "src": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/tush-kamen/local-2e43ca0d.jpg",
+          "caption": "Архивный образ, не канон Lore: R01: тушевой контур по камню, грибы-светильники как ориентир, HUD карты справа",
           "source": "",
           "credit": "",
           "license": "",
-          "generated": false
+          "generated": true
         },
         {
-          "src": "..\\..\\refs\\tush-kamen\\local-82be7f25.jpg",
-          "caption": "R02: гоблин крупно в коридоре — масштаб угрозы на расстоянии вытянутой руки",
+          "src": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/tush-kamen/local-82be7f25.jpg",
+          "caption": "Архивный образ, не канон Lore: R02: гоблин крупно в коридоре — масштаб угрозы на расстоянии вытянутой руки",
           "source": "",
           "credit": "",
           "license": "",
-          "generated": false
+          "generated": true
         },
         {
           "src": "..\\..\\refs\\tush-kamen\\steam-aa9c9693.jpg",
@@ -96,8 +96,8 @@
       ],
       "media": [
         {
-          "src": "..\\..\\refs\\zhivopis-pogreb\\gen-104cdab1.png",
-          "caption": "концепт №1: свеча против холодного свода, рука с Печатью и клинок в кадре",
+          "src": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/zhivopis-pogreb/gen-104cdab1.png",
+          "caption": "Архивный образ, не канон Lore: концепт №1: свеча против холодного свода, рука с Печатью и клинок в кадре",
           "source": "",
           "credit": "image generation",
           "license": "generated for the project",
@@ -199,8 +199,8 @@
           "generated": false
         },
         {
-          "src": "..\\..\\refs\\akvarel-kromka\\gen-4a152c1c.png",
-          "caption": "концепт №2: Кромка до и после горна — награда видна без цифр",
+          "src": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/akvarel-kromka/gen-4a152c1c.png",
+          "caption": "Архивный образ, не канон Lore: концепт №2: Кромка до и после горна — награда видна без цифр",
           "source": "",
           "credit": "image generation",
           "license": "generated for the project",

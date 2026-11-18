@@ -19,7 +19,7 @@
   ],
   "items": [
     {
-      "file": "gen-104cdab1.png",
+      "file": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/zhivopis-pogreb/gen-104cdab1.png",
       "url": "",
       "page": "",
       "title": "01-клинч-в-погребе",
@@ -28,7 +28,7 @@
       "api": "generated",
       "query": "",
       "generated": true,
-      "note": "концепт №1: свеча против холодного свода, рука с Печатью и клинок в кадре",
+      "note": "Архив до Lore 15.11.2026. концепт №1: свеча против холодного свода, рука с Печатью и клинок в кадре",
       "w": 1672,
       "h": 941,
       "sha1": "104cdab18a90480b33b1c465666039a6feac2594",
@@ -126,5 +126,6 @@
       "sha1": "bfeafb5256363eb1592b52fa54f53c68308f1e8e"
     }
   ],
-  "palette_from": "all images in the set (6)"
+  "palette_from": "all images in the set (6)",
+  "status": "historical moodboard; not current Lore canon"
 }

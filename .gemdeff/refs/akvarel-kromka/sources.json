@@ -69,7 +69,7 @@
       "sha1": "808007562d7fc633f475b76ee972582fb911d1f7"
     },
     {
-      "file": "gen-4a152c1c.png",
+      "file": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/akvarel-kromka/gen-4a152c1c.png",
       "url": "",
       "page": "",
       "title": "02-кромка-первый-огонь",
@@ -78,7 +78,7 @@
       "api": "generated",
       "query": "",
       "generated": true,
-      "note": "концепт №2: Кромка до и после горна — награда видна без цифр",
+      "note": "Архив до Lore 15.11.2026. концепт №2: Кромка до и после горна — награда видна без цифр",
       "w": 1774,
       "h": 887,
       "sha1": "4a152c1cdf2661d2cea499efde76c221a48e76d7",
@@ -131,5 +131,6 @@
       "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/294860/ss_c24c25d800d26e0672e310857ab5b5fb7b577727.1920x1080.jpg?t=1769644498",
       "sha1": "c24c25d800d26e0672e310857ab5b5fb7b577727"
     }
-  ]
+  ],
+  "status": "historical moodboard; not current Lore canon"
 }

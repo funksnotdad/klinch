@@ -9,7 +9,7 @@
   ],
   "items": [
     {
-      "file": "local-2e43ca0d.jpg",
+      "file": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/tush-kamen/local-2e43ca0d.jpg",
       "url": "",
       "page": "",
       "title": "R01 коридор",
@@ -17,14 +17,14 @@
       "license": "",
       "api": "local",
       "query": "",
-      "generated": false,
-      "note": "R01: тушевой контур по камню, грибы-светильники как ориентир, HUD карты справа",
+      "generated": true,
+      "note": "Архив до Lore 15.11.2026. R01: тушевой контур по камню, грибы-светильники как ориентир, HUD карты справа",
       "w": 1376,
       "h": 768,
       "sha1": "2e43ca0d51b693c5e94eb958ad5e1de2bfe52f90"
     },
     {
-      "file": "local-82be7f25.jpg",
+      "file": "../../../../Архив/2026-11-15-old-generated-art/Klinch/.gemdeff/refs/tush-kamen/local-82be7f25.jpg",
       "url": "",
       "page": "",
       "title": "R02 гоблин",
@@ -32,8 +32,8 @@
       "license": "",
       "api": "local",
       "query": "",
-      "generated": false,
-      "note": "R02: гоблин крупно в коридоре — масштаб угрозы на расстоянии вытянутой руки",
+      "generated": true,
+      "note": "Архив до Lore 15.11.2026. R02: гоблин крупно в коридоре — масштаб угрозы на расстоянии вытянутой руки",
       "w": 1376,
       "h": 768,
       "sha1": "82be7f25144fa3eef79a95268a20b77fb682636b"
@@ -144,5 +144,6 @@
       "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1940340/ss_a250419aa699d9676acb374972df287d522305ac.1920x1080.jpg?t=1759351183",
       "sha1": "e71de69674d9d5fd348ebe536fd2607600dcbc9c"
     }
-  ]
+  ],
+  "status": "historical moodboard; not current Lore canon"
 }
