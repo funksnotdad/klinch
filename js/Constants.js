@@ -115,10 +115,13 @@ const DUNGEON_FLOOR_COLOR = 0x47423b;   // floor slabs
 const DUNGEON_CEILING_COLOR = 0x3a3631; // vault stone
 const DUNGEON_MORTAR_COLOR = 0x1d1916;  // mortar between stones
 const FP_EYE_HEIGHT = 165;              // px: hero's eye height (GDD §8.1)
-const FP_STEP_SEC = 0.35;               // s: one 4 m cell step (animation only, rules do not wait for it); a bigger cell takes ×√(cell/4 m)
+const FP_STRIDE_PX = 170;               // px: M25 — one stride; a cell is crossed in round(cell / stride) footfalls (8 m — 5)
+const FP_FOOTSTEP_SEC = 0.2;            // s: one footfall (animation only, rules do not wait for it); a step back — ×1.15
 const FP_FOV_DEG = 72;                  // vertical field of view walking the Vault (#59: wider — a room's interior is in view); a fight narrows it
 const FP_TURN_SEC = 0.25;               // s: a 90° turn
-const FP_BOB = 3;                       // px: head bob during a step (0 — none)
+const FP_BOB = 4;                       // px: the head dips on each footfall (0 — none: the comfort option)
+const FP_SWAY_PX = 2;                   // px: the body shifts to the planted foot, left — right (0 — none)
+const FP_ROLL_DEG = 0.5;                // °: the head tilts with the sway (0 — none)
 
 // --- DUEL «Клинч» (Duel.js, GDD v0.4 §4–§5). Starting hypotheses, not measured balance.
 // Tables (poses, attacks, the response matrix) live in DuelData.js. ---

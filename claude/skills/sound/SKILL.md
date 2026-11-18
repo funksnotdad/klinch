@@ -46,6 +46,7 @@ a console warning and a silent handle — the game goes on.
 | `falloffMin` | px: full volume within this radius, then it fades; none — `AUDIO_FALLOFF_MIN` |
 | `falloffMax` | px: silent from there on; none — `AUDIO_FALLOFF_MAX` |
 | `node` | a Babylon mesh whose world position wins over `x`/`y` (a location object passes its model) |
+| `rate` | playback rate, 1 by default (0.25..4): pitch and length together — vary a repeated effect (footsteps: 0.9..1.1) |
 
 ```js
 const engine = Sound3D.play('assets/sounds/engine.wav', { at: car, loop: true });

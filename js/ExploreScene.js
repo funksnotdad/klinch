@@ -210,8 +210,7 @@ class ExploreScene {
     }
 
     afterStep(ev) {
-        this.stats.steps++;
-        try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.5 }); } catch (e) { /* no audio */ }
+        this.stats.steps++;                // the footfalls sound in FirstPerson (M25)
         this.handle(ev);
         for (const e of ev) {
             if (e.type === 'enterRoom') {
@@ -473,6 +472,8 @@ class ExploreScene {
             while (dh < -Math.PI) dh += 2 * Math.PI;
             wk.fig.root.position.x = wk.x0 + (wk.x1 - wk.x0) * e;
             wk.fig.root.position.z = wk.y0 + (wk.y1 - wk.y0) * e;
+            // M25: it walks in strides too — a bounce per stride, not a glide
+            wk.fig.root.position.y = wk.t < 1 ? 3 * Math.abs(Math.sin(Math.PI * (this.hero.strides || 4) * e)) : 0;
             wk.fig.root.rotation.y = -(wk.h0 + dh * Math.min(1, e * 2));
         }
         if (this.shiftShownT > 0) { this.shiftShownT -= dt; if (this.shiftShownT <= 0) this.refresh(); }

@@ -39,6 +39,7 @@
  * @property {number} [falloffMin] px: full volume within this radius, then it fades; none — AUDIO_FALLOFF_MIN
  * @property {number} [falloffMax] px: silent from here on; none — AUDIO_FALLOFF_MAX
  * @property {BABYLON.AbstractMesh | null} [node] the mesh the sound sits on — its world position wins over x/y
+ * @property {number} [rate] playback rate, 1 by default: 1.1 — a tone higher and shorter (vary a repeated effect)
  */
 
 /** @satisfies {Record<string, any>} */
@@ -222,6 +223,7 @@ class SoundHandle {
         this.falloffMax = Number(opts.falloffMax) > 0 ? Number(opts.falloffMax) : 0;   // 0 — AUDIO_FALLOFF_MAX
         /** @type {BABYLON.AbstractMesh | null} */
         this.node = opts.node || null;     // the mesh the sound sits on: its world position wins over at.x/y
+        this.rate = Number(opts.rate) > 0 ? Math.max(0.25, Math.min(4, Number(opts.rate))) : 1;
         this.playing = true;     // until stop() or the end of a sound that is not looped
         /** @type {AudioBufferSourceNode | null} */
         this.source = null;
@@ -239,6 +241,7 @@ class SoundHandle {
         const source = this.source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = this.loop;
+        source.playbackRate.value = this.rate;
         this.gain = ctx.createGain();
         source.connect(this.gain);
         /** @type {AudioNode} */

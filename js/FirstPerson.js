@@ -37,8 +37,14 @@ class FirstPerson {
         this.shakeT = 0;
         const c = FirstPerson.cfg();
         this.c = c;
-        // A step over a bigger cell takes a little longer (#59: 8 m halls), not twice as long.
-        this.stepSec = c.stepSec * Math.sqrt(dungeon.c.cell / 400);
+        // M25 (PT-18): a cell is crossed in footfalls — strides of FP_STRIDE_PX, each FP_FOOTSTEP_SEC
+        // (8 m — 5 of them), not a glide; stepSec — the whole cell (the walkers keep its pace).
+        this.strides = Math.max(2, Math.round(dungeon.c.cell / c.stride));
+        this.stepSec = this.strides * c.footstepSec;
+        this.sway = 0;             // px to the side (the planted foot), during a step
+        this.roll = 0;             // rad, the head's tilt with the sway
+        this.nod = 0;              // rad, the head dips forward with each footfall
+        this.feet = 0;             // footfalls already sounded in this move
         this.fov = c.fov;
         this.fovTarget = c.fov;
         this.camera.fov = c.fov * Math.PI / 180;
@@ -59,9 +65,12 @@ class FirstPerson {
         const U = 'undefined';
         return {
             eye: typeof FP_EYE_HEIGHT !== U ? FP_EYE_HEIGHT : 165,
-            stepSec: typeof FP_STEP_SEC !== U ? FP_STEP_SEC : 0.35,
+            stride: typeof FP_STRIDE_PX !== U ? FP_STRIDE_PX : 170,
+            footstepSec: typeof FP_FOOTSTEP_SEC !== U ? FP_FOOTSTEP_SEC : 0.2,
             turnSec: typeof FP_TURN_SEC !== U ? FP_TURN_SEC : 0.25,
-            bob: typeof FP_BOB !== U ? FP_BOB : 3,
+            bob: typeof FP_BOB !== U ? FP_BOB : 4,
+            swayPx: typeof FP_SWAY_PX !== U ? FP_SWAY_PX : 2,
+            rollDeg: typeof FP_ROLL_DEG !== U ? FP_ROLL_DEG : 0.5,
             fov: typeof FP_FOV_DEG !== U ? FP_FOV_DEG : typeof CAMERA_FOV_DEG !== U ? CAMERA_FOV_DEG : 60,
             sealIntensity: typeof DUNGEON_SEAL_LIGHT_INTENSITY !== U ? DUNGEON_SEAL_LIGHT_INTENSITY : 0.35,
             sealRange: typeof DUNGEON_SEAL_LIGHT_RANGE !== U ? DUNGEON_SEAL_LIGHT_RANGE : 450
@@ -111,8 +120,9 @@ class FirstPerson {
             this.j += dy;
             this.stats.steps++;
             const p = this.dungeon.cellCenter(this.i, this.j);
-            this.move = { kind: 'step', t: 0, dur: this.stepSec, x0: this.x, y0: this.y, x1: p.x, y1: p.y,
+            this.move = { kind: 'step', t: 0, dur: this.stepSec * (cmd === 'back' ? 1.15 : 1), x0: this.x, y0: this.y, x1: p.x, y1: p.y,
                 yaw0: this.yaw, yaw1: this.yaw };
+            this.feet = 0;
         }
         this.publish();
     }
@@ -147,15 +157,20 @@ class FirstPerson {
         const m = this.move;
         if (m) {
             m.t = m.dur > 0 ? Math.min(1, m.t + dt / m.dur) : 1;
-            const e = m.t * m.t * (3 - 2 * m.t);   // smoothstep
-            this.x = m.x0 + (m.x1 - m.x0) * e;
-            this.y = m.y0 + (m.y1 - m.y0) * e;
-            this.yaw = m.yaw0 + (m.yaw1 - m.yaw0) * e;
-            this.bob = m.kind === 'step' ? Math.sin(Math.PI * m.t) * this.c.bob : 0;
+            if (m.kind === 'step') this.stride(m);
+            else {
+                const e = m.t * m.t * (3 - 2 * m.t);   // smoothstep
+                this.x = m.x0 + (m.x1 - m.x0) * e;
+                this.y = m.y0 + (m.y1 - m.y0) * e;
+                this.yaw = m.yaw0 + (m.yaw1 - m.yaw0) * e;
+            }
             if (m.t >= 1) {
                 this.move = null;
                 this.yaw = this.facing * Math.PI / 2;
                 this.bob = 0;
+                this.sway = 0;
+                this.roll = 0;
+                this.nod = 0;
                 this.publish();
                 const q = this.queued;
                 this.queued = null;
@@ -165,15 +180,51 @@ class FirstPerson {
         this.apply();
     }
 
+    // M25 — a step as footfalls. The body moves with weight: it gathers speed over the first half
+    // stride and slows over the last (with a hair of overshoot as it stops), surging within each
+    // stride; the head dips and nods on each footfall and shifts to the planted foot, tilting a
+    // little; each footfall sounds (the pitch and the volume vary, the last one plants harder).
+    stride(m) {
+        const n = this.strides, t = m.t, a = 0.5 / n;
+        // a trapezoid of speed: accelerate over [0, a], cruise, brake over [1 − a, 1]
+        const d = t < a ? t * t / (2 * a * (1 - a)) : t > 1 - a ? 1 - (1 - t) * (1 - t) / (2 * a * (1 - a)) : (t - a / 2) / (1 - a);
+        const u = d * n, k = Math.floor(u), f = u - k;
+        // within a stride the body surges: slower at the footfall, faster between them
+        let s = Math.min(n, k + f + Math.sin(2 * Math.PI * f) * 0.06) / n;
+        s += 0.012 * Math.sin(Math.PI * Math.max(0, (t - 0.86) / 0.14));   // the stop: a hair past, then back
+        this.x = m.x0 + (m.x1 - m.x0) * s;
+        this.y = m.y0 + (m.y1 - m.y0) * s;
+        this.yaw = m.yaw0;
+        // footfalls at the middle of every stride: the head lowest there, highest between
+        const dip = (1 - Math.cos(2 * Math.PI * u)) / 2;
+        this.bob = -this.c.bob * dip;
+        this.nod = dip * 0.006;
+        this.sway = this.c.swayPx * Math.sin(Math.PI * u);
+        this.roll = this.c.rollDeg * Math.PI / 180 * Math.sin(Math.PI * u);
+        while (this.feet < n && u >= this.feet + 0.5) {
+            const last = this.feet === n - 1;
+            this.feet++;
+            this.footfall(last);
+        }
+    }
+
+    footfall(last) {
+        const left = this.feet % 2 === 0;
+        // Paths stay literals: the builder's asset scanner finds them only that way.
+        try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: (last ? 0.5 : 0.36) + (left ? 0 : 0.04), rate: 0.92 + ((this.stats.steps * 7 + this.feet * 3) % 9) * 0.02 }); } catch (e) { /* no audio */ }
+    }
+
     apply() {
         const sx = Math.sin(this.yaw), sy = -Math.cos(this.yaw);
         // Shake: a decaying sine pair, no randomness (frames stay repeatable).
         const k = this.shakeAmp > 0 ? this.shakeAmp * (1 - this.shakeT / this.shakeDur) : 0;
-        const jx = k * Math.sin(this.shakeT * 90), jy = k * Math.sin(this.shakeT * 67 + 1.3);
+        const jx = k * Math.sin(this.shakeT * 90) + this.sway, jy = k * Math.sin(this.shakeT * 67 + 1.3);
         const h = this.c.eye - this.drop + this.bob + jy;
         const ex = this.x + sx * this.advance - sy * jx, ey = this.y + sy * this.advance + sx * jx;
         this.camera.position.set(ex, h, ey);
-        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch) * 100, ey + sy * 100));
+        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch + this.nod) * 100, ey + sy * 100));
+        // the head's tilt with the sway: the up vector leans toward the planted foot
+        this.camera.upVector.set(-sy * Math.sin(this.roll), Math.cos(this.roll), sx * Math.sin(this.roll));
         // The Seal glows at the left wrist: a little below and to the left of the eye.
         this.seal.position.set(ex + sy * 25 + sx * 30, h - 55, ey - sx * 25 + sy * 30);
     }
