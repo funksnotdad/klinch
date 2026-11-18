@@ -16,8 +16,10 @@
 // autopath trust that; a closed one is found by walking into it. Чутьё 6 — no Привал.
 // M17 (#66) PATROLS: an enemy walks its route (level.patrols, cells) back and forth, one cell for each
 // world action of the hero; a shut door or a sealed seam turns it back (it never opens doors); it
-// fights where it meets the hero — in his cell, or right in front of him when it faces him; after a
-// step back (retreat) it waits in place (s.waiting), turning to the hero when he comes near.
+// fights where it meets the hero — in his cell, or right in front of him when it faces him. After
+// «Отступить» (Explore.retreat, PT-18) it lets the hero have the step back, then gives him a head
+// start (s.waiting): it stands while he is within two cells, turning to him when he is beside it,
+// and takes up the chase once he is farther — a shut door, a sealed seam or the leash stops it.
 // #68 — every enemy is a walker: a room's guard stands at its post (a route of one cell); whoever
 // notices the hero (EXPLORE_SIGHT cells by the way, through open doors) CHASES him one cell per
 // action and, losing him (EXPLORE_LEASH), walks back; the Gnilets is slow (every other action); the
@@ -171,8 +173,9 @@ const Explore = {
             shift: { phase: 'idle', left: 0 },   // idle → warn → done
             /** @type {Record<string, { k: number, dir: number, i: number, j: number, facing: number, mode?: string, lost?: number, flee?: boolean }>} M17: where each walker is, what it does (#68) */
             patrols: {},
-            /** @type {Record<string, boolean>} patrols waiting after the hero stepped back from their fight */
-            waiting: {}
+            /** @type {Record<string, boolean>} walkers giving the hero a head start after «Отступить» */
+            waiting: {},
+            hold: ''                             // the walker the hero is stepping back from, during that step
         };
         for (const g of world.gates) s.gates[g.id] = !!g.open;
         for (const pt of world.patrols) {
@@ -373,6 +376,16 @@ const Explore = {
         return rest.concat(fight);
     },
 
+    // «Отступить» from a walker's fight (PT-18): a step back that the walker lets him have (it neither
+    // moves nor fights in it); then it gives him a head start and chases (s.waiting, patrolTurn).
+    retreat(world, s, id) {
+        if (s.patrols[id]) s.waiting[id] = true;
+        s.hold = id;
+        const ev = this.step(world, s, true);
+        s.hold = '';
+        return ev;
+    },
+
     // Turning is free: no world action (GDD §3.1).
     turn(s, d) {
         s.facing = (s.facing + d + 4) % 4;
@@ -505,9 +518,15 @@ const Explore = {
             if (!ps || s.defeated[pt.id]) continue;
             const toHero = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, Math.max(P.leash, P.flee) + 1);
             const d = toHero ? toHero.length : Infinity;
-            if (s.waiting[pt.id]) {                       // waits — but turns to the hero beside it
-                if (d === 1 && !this.facesHero(world, s, ps)) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
-                continue;
+            if (pt.id === s.hold) continue;               // the hero is stepping back from it right now
+            if (s.waiting[pt.id]) {                       // a head start: stands while he is near, turns to him beside it
+                if (d <= 2) {
+                    if (d === 1 && !this.facesHero(world, s, ps)) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
+                    continue;
+                }
+                delete s.waiting[pt.id];                  // he is away — after him
+                ps.mode = 'chase';
+                ps.lost = 0;
             }
             if (this.facesHero(world, s, ps)) continue;
             if (pt.kind === 'rotter' && s.tick % 2) continue;   // the Gnilets is slow
@@ -554,7 +573,7 @@ const Explore = {
     patrolContact(world, s, out) {
         for (const pt of world.patrols) {
             const ps = s.patrols[pt.id];
-            if (!ps || s.defeated[pt.id]) continue;
+            if (!ps || s.defeated[pt.id] || pt.id === s.hold) continue;
             // the fleeing Shade is caught once the hero gets right next to him (#68: he cannot keep away)
             const beside = Math.abs(ps.i - s.i) + Math.abs(ps.j - s.j) === 1 && this.passable(world, s, ps.i, ps.j, s.i, s.j);
             if (!((ps.i === s.i && ps.j === s.j) || this.facesHero(world, s, ps) || (ps.flee && beside))) continue;

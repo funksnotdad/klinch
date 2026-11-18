@@ -183,7 +183,7 @@ test('шов без знака (#59): герой знает его таким, �
   assert.equal(Explore.route(world, s, 2, 7), null, 'теперь знает');
 });
 
-test('патруль (M17, #66): ходит по маршруту на каждое действие героя, закрытая дверь его разворачивает, встреча — бой, после отступления ждёт', () => {
+test('патруль (M17, #66): ходит по маршруту на каждое действие героя, закрытая дверь его разворачивает, встреча — бой, после отступления даёт фору', () => {
   const { Explore, level, world } = load();
   const s = Explore.start(world, level);
   const ps = s.patrols.P1;
@@ -205,7 +205,7 @@ test('патруль (M17, #66): ходит по маршруту на кажд�
   Object.assign(s, { i: 10, j: 12 });
   const before = [ps.i, ps.j];
   Explore.patrolTurn(world, s, ev);
-  assert.deepEqual([ps.i, ps.j], before, 'после отступления ждёт на месте');
+  assert.deepEqual([ps.i, ps.j], before, 'после отступления, пока герой в двух клетках, стоит на месте');
   s.defeated.P1 = true;
   Object.assign(s, { i: 10, j: 10 });
   const none = [];
@@ -248,6 +248,51 @@ test('Гнилец медлительный (#68): за героем — чер�
   Object.assign(s, { i: 12, j: 9 });
   assert.equal(tick(Explore, world, s).room, 'P1', 'герой рядом — повернулся и бой продолжается');
   assert.equal(p.facing, 3, 'лицом к герою');
+});
+
+test('отступление (PT-18): враг пропускает шаг назад, даёт фору и гонится; закрытая дверь его останавливает', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  for (const pt of world.patrols) if (pt.id !== 'P1') s.defeated[pt.id] = true;
+  const p = s.patrols.P1, door = world.arches.find(a => a.room === 'E' && a.door);
+  const fightIn = (ev) => ev.some(e => e.type === 'encounter');
+  // face to face in the corridor G–E: a fight, then «Отступить»
+  Object.assign(p, { i: 14, j: 9, facing: 3 });
+  Object.assign(s, { i: 13, j: 9, facing: 1 });
+  const out = []; Explore.patrolContact(world, s, out);
+  assert.ok(fightIn(out), 'встретились — бой');
+  const back = Explore.retreat(world, s, 'P1');
+  assert.equal(back[0].type, 'step');
+  assert.ok(!fightIn(back), 'шаг назад враг пропускает');
+  assert.deepEqual([s.i, p.i], [12, 14], 'герой отошёл, враг на месте');
+  Explore.turn(s, 2);
+  assert.ok(!fightIn(Explore.step(world, s, false)));
+  assert.deepEqual([s.i, p.i, p.mode], [11, 13, 'chase'], 'отошёл дальше — враг пошёл следом');
+  assert.ok(!fightIn(Explore.step(world, s, false)));
+  assert.deepEqual([s.i, s.j, p.i, p.j], [10, 9, 12, 9], 'держится в двух клетках позади');
+  // through the open door of E to the south, then shut it in its face
+  s.open[door.id] = true;
+  Explore.turn(s, -1);
+  assert.equal(s.facing, 2, 'лицом на юг, к двери');
+  assert.ok(!fightIn(Explore.step(world, s, false)));
+  assert.deepEqual([s.i, s.j, p.i, p.j], [10, 10, 11, 9]);
+  Explore.turn(s, 2);
+  assert.ok(!fightIn(Explore.closeDoor(world, s, door.id)), 'дверь закрыта перед ним — боя нет');
+  for (let k = 0; k < 3; k++) assert.equal(tick(Explore, world, s), null);
+  assert.equal(p.mode, 'home', 'потерял героя за дверью — идёт назад');
+  assert.ok(p.j === 9 && p.i > 10, 'дверь не открыл: ' + p.i + ',' + p.j);
+  // in the walker's own cell: the step back leaves him beside it — it waits until he is farther
+  const s2 = Explore.start(world, level);
+  for (const pt of world.patrols) if (pt.id !== 'P1') s2.defeated[pt.id] = true;
+  const p2 = s2.patrols.P1;
+  Object.assign(p2, { i: 13, j: 9, facing: 3 });
+  Object.assign(s2, { i: 13, j: 9, facing: 1 });
+  assert.ok(!fightIn(Explore.retreat(world, s2, 'P1')), 'шаг назад из его клетки — без боя');
+  Explore.turn(s2, 2);
+  assert.ok(!fightIn(Explore.step(world, s2, false)));
+  assert.deepEqual([s2.i, p2.i], [11, 13], 'в двух клетках — ещё стоит');
+  assert.ok(!fightIn(Explore.step(world, s2, false)));
+  assert.deepEqual([s2.i, p2.i], [10, 12], 'дальше — пошёл следом, в двух клетках позади');
 });
 
 test('Тень с мешком (#68) бежит от героя; двери закрыты — загнана в тупик (склад F) и дерётся', () => {

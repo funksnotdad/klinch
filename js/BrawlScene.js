@@ -155,7 +155,7 @@ class BrawlScene {
     }
 
     // «Отступить» (the sortie): this exchange without a blow — the guards as marked — then a step
-    // back; the enemy keeps his HP and waits.
+    // back; the enemy keeps his HP and follows (Explore.retreat, PT-18).
     retreat() {
         if (!this.embedded || !this.can() || this.skipping()) return;
         const o = this.order;
@@ -670,7 +670,7 @@ class BrawlScene {
     describe(id) {
         const s = this.s, e = BRAWL_ENEMIES[s.enemyId], st = this.stanceNow(), z = id.slice(4);
         if (id === 'commit') return 'Размен: оба приказа откроются сразу';
-        if (id === 'retreat') return 'Отступить: в этот размен не бьёте, блок — как отмечен; потом шаг назад. Враг ждёт — войдёте снова, бой продолжится';
+        if (id === 'retreat') return 'Отступить: в этот размен не бьёте, блок — как отмечен; потом шаг назад. Враг пойдёт следом — догонит, бой продолжится; закрытая дверь его остановит';
         if (id.startsWith('use:')) {
             const it = BRAWL_ITEM_DB[this.beltSlots[Number(id.slice(4))]], why = it ? Brawl.whyNoUse(s, it.id) : '';
             return it ? it.name + ': +' + it.heal + ' HP до его удара, вместо своего; блок — как в стойке' + (why ? ' · сейчас нельзя: ' + why : '') : 'Пустой слот пояса';

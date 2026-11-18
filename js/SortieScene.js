@@ -98,7 +98,7 @@ class SortieScene extends ExploreScene {
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
     }
 
-    // The fight is over: 'won' | 'lost' | 'retreated' (a step back, the enemy waits) | 'fled' (the
+    // The fight is over: 'won' | 'lost' | 'retreated' (a step back; the enemy follows) | 'fled' (the
     // Shade ran with your bag: gone this descent, back in his room the next one).
     onFightEnd(kind, bs) {
         const room = this.encounter, so = this.sortie, h = bs.hero;
@@ -133,10 +133,9 @@ class SortieScene extends ExploreScene {
         }
         if (kind === 'retreated') {
             this.profile.duels[room] = bs;
-            if (this.s.patrols[room]) this.s.waiting[room] = true;      // a patrol waits where it stood
-            const ev = Explore.step(this.world, this.s, true);
+            const ev = Explore.retreat(this.world, this.s, room);       // a head start, then the chase (PT-18)
             if (ev[0].type === 'step') { this.hero.command('back'); this.afterStep(ev); }
-            this.seal('Отступили. Враг ждёт — повторный вход продолжит бой.');
+            this.seal('Отступили. Враг даст отойти и пойдёт следом — догонит, бой продолжится. Закройте перед ним дверь.');
         }
         this.refresh();
     }
