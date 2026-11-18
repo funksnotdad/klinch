@@ -247,6 +247,12 @@ const BRAWL_SHADE_FLEE_PCT = 30;     // % of his HP: he backs away, gone in 1–
 const BRAWL_DIST_PX = 235;              // px from the eye to the enemy
 const BRAWL_PITCH_DEG = 19;             // °: the eye looks down at the enemy
 const BRAWL_FOV_DEG = 60;               // vertical field of view in a fight (the walk's is FP_FOV_DEG)
+// M22: the hero's own hands in a fight (Hands3D.js), in camera space, px = cm
+const HANDS_FORWARD_PX = 38;            // px: how far in front of the eye the fists stand
+const HANDS_SIDE_PX = 7;                // px: each fist to the side of the eye's axis
+const HANDS_DROP_PX = 14;               // px: the fists below the eye
+const HANDS_FOLLOW = 12;                // 1/s: how fast a hand takes the pose the marked zones ask for
+const HANDS_SWING_SEC = 0.26;           // s: the swing of a blow
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---

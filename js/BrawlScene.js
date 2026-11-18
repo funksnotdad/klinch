@@ -135,6 +135,7 @@ class BrawlScene {
             this.entries = [];
             this.times = [];
             this.disp = null;
+            this.view.setHands(this.hands.r, this.hands.l);
             this.view.spawn(s.enemyId);
             for (const id of ['bResultDim', 'bFoeHit', 'bHeroHit', 'bHurt']) this.show(id, false);
             this.seal('Враг ждал: бой продолжается.');
@@ -149,6 +150,7 @@ class BrawlScene {
         this.timeline = [];
         this.mode = 'result';
         this.view.aim([]);
+        this.view.hands.show(false);
         this.show('brawlHud', false);
         this.hero.setAdvance(0, 0);
         if (this.onEnd) this.onEnd(kind, this.s);
@@ -190,6 +192,7 @@ class BrawlScene {
         this.seed++;
         const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots) };
         this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l) });
+        this.view.setHands(this.hands.r, this.hands.l);
         this.timeline = [];
         this.entries = [];
         this.times = [];
@@ -372,7 +375,7 @@ class BrawlScene {
         let dealt = 0, crit = false;
         heroEv.forEach((x, i) => {
             this.later((0.16 + 0.12 * i) * k, () => {
-                v.strike();
+                v.strike(x.zone);
                 v.blow(x.zone, !x.blocked);
                 dealt += x.dmg;
                 crit = crit || x.crit;
@@ -809,6 +812,7 @@ class BrawlScene {
             this.text('bD' + Z, reach ? BRAWL_ZONE_NAMES[z] : BRAWL_ZONE_NAMES[z] + ' — не достанет');
         }
         if (this.mode !== 'result') this.view.aim(live ? o.atk : this.mode === 'reveal' ? this.view.aimZones : []);
+        this.view.order(this.mode === 'result' ? [] : o.atk, this.mode === 'result' ? [] : o.block);
         const names = (zones) => zones.map(z => BRAWL_ZONE_NAMES[z].toLowerCase()).join(', ');
         // Slots the stance still has free: «свободно: блок», «свободно: 1 удар».
         const freeA = st.a - o.atk.length, freeB = st.b - o.block.length, free = [];

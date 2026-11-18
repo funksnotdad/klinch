@@ -1,7 +1,8 @@
 // BrawlView.js — the «Зоны» exchange on screen (M19), no rules here: the enemy stand-in in front of
 // the hero's eye, a gold ring on each zone you aim at, a brass shield on the zone he covered (shown
 // in the reveal), his blows by zone (StandIn3D tracks), the hit response (flash, shake, a lunge of
-// the eye, sound). It reads the Brawl state and never changes it.
+// the eye, sound), the hero's own hands with what they hold (Hands3D, M22). It reads the Brawl state
+// and never changes it.
 
 /** Zone marks ride the figure's joints (StandIn3D: torso — the body, the head and the arms bend
  *  with it; root — the legs): the node, the mark's local point there, the ring's diameter (px). */
@@ -57,6 +58,7 @@ class BrawlView {
             r.setEnabled(false);
             this.rings[z] = r;
         }
+        this.hands = new Hands3D(dungeon.view, hero.camera);
         this.guard = BABYLON.MeshBuilder.CreateDisc('brawl-guard', { radius: 17, tessellation: 28 }, this.scene);
         this.guard.material = this.mats.guard;
         this.guard.isPickable = false;
@@ -70,6 +72,15 @@ class BrawlView {
         this.cy = c.y;
         this.dx = f[0];
         this.dy = f[1];
+    }
+
+    // What is in the hands (BRAWL_ITEMS ids) and the order marked: the hands show both (M22).
+    setHands(r, l) {
+        this.hands.set(r, l);
+    }
+
+    order(atk, block) {
+        this.hands.pose(atk, block);
     }
 
     // A beaten enemy stays where he fell (the sortie); the next spawn makes a new figure.
@@ -117,6 +128,7 @@ class BrawlView {
         this.figure.setPose(e.pose, 0);
         this.guardT = 0;
         this.guard.setEnabled(false);
+        this.hands.show(true);
         this.eye();
     }
 
@@ -179,9 +191,10 @@ class BrawlView {
         this.figure.attack(anim);
     }
 
-    // The hero's blow: the eye lunges toward the enemy for a moment.
-    strike() {
+    // The hero's blow at a zone: the eye lunges toward the enemy for a moment, the hand swings.
+    strike(zone) {
         this.lunge = 34;
+        this.hands.swing(zone);
     }
 
     // A beat of the exchange: flash (0..1), camera shake (px), sound by name.
@@ -204,6 +217,7 @@ class BrawlView {
 
     update(dt) {
         if (this.figure) this.figure.update(dt);
+        this.hands.update(dt);
         if (this.lunge) {
             this.lunge *= Math.exp(-dt * 9);
             if (Math.abs(this.lunge) < 0.5) this.lunge = 0;
