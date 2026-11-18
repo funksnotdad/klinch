@@ -260,6 +260,9 @@ changes files. Work on the task and return the contract from your role.
 ## External skills (user-level, installed 2026-11-16)
 Load the matching one before designing that part; the engine skills in `claude/skills/` still
 come first for the code, and ArcEngine invariants win. Map: `.gemdeff/research/skills.md`.
+- any game text (talks, Echo, lines, cutscenes): write each character in the voice from
+  `../Lore/worldbuilding/systems/golosa-personazhey.md` (literary prototype, how they speak, sample lines);
+  never quote the prototype books, take the manner.
 - talks and quests: `disciplines:dialogue-systems`, `genres:visual-novel`, `genres:rpg`;
   texts and branches: `branching-diagnostics`, `dialogue-diagnostics`, story-skills
 - run and death: `genres:roguelike`; saves: `disciplines:save-systems`; layouts and seams:
