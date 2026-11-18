@@ -266,8 +266,10 @@ test('отступление (PT-18): враг пропускает шаг на�
   assert.ok(!fightIn(back), 'шаг назад враг пропускает');
   assert.deepEqual([s.i, p.i], [12, 14], 'герой отошёл, враг на месте');
   Explore.turn(s, 2);
-  assert.ok(!fightIn(Explore.step(world, s, false)));
+  const away = Explore.step(world, s, false);
+  assert.ok(!fightIn(away));
   assert.deepEqual([s.i, p.i, p.mode], [11, 13, 'chase'], 'отошёл дальше — враг пошёл следом');
+  assert.ok(away.some(e => e.type === 'chase' && e.id === 'P1'), 'погоня началась — вид скажет об этом (герой может не видеть врага за спиной)');
   assert.ok(!fightIn(Explore.step(world, s, false)));
   assert.deepEqual([s.i, s.j, p.i, p.j], [10, 9, 12, 9], 'держится в двух клетках позади');
   // through the open door of E to the south, then shut it in its face

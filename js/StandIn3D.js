@@ -185,8 +185,10 @@ class StandIn3D {
         this.torso.rotation.set(j.torsoX, 0, j.torsoZ);
         this.shoulderR.rotation.set(j.armRX, 0, j.armRZ);
         this.shoulderL.rotation.set(j.armLX, 0, j.armLZ);
-        const f = this.flash * 0.6;
-        for (const m of this.mats) m.emissiveColor = new BABYLON.Color3(f, f * 0.7, f * 0.45);
+        // the hit flash, over a faint light of its own: an enemy never sinks into the dark (ART_BIBLE:
+        // the enemy's face, shoulders and hands read in the cellars)
+        const f = this.flash * 0.6, g = typeof DUNGEON_ENEMY_GLOW !== 'undefined' ? DUNGEON_ENEMY_GLOW : 0.2;
+        for (const m of this.mats) m.emissiveColor = new BABYLON.Color3(f + m.diffuseColor.r * g, f * 0.7 + m.diffuseColor.g * g, f * 0.45 + m.diffuseColor.b * g);
         const sc = this.baseScale * (1 + 0.06 * this.punch);
         this.root.scaling.set(sc, sc, sc);
     }

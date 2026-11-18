@@ -509,7 +509,8 @@ const Explore = {
 
     // Every walker that is free takes its step (#66, #68): one that noticed the hero chases him (or
     // runs, the Shade), one that lost him walks back, the rest keep their round — a patrol on along
-    // its route, back at its ends, a shut way turning it round; a guard stands. Events: patrolMove.
+    // its route, back at its ends, a shut way turning it round; a guard stands. Events: patrolMove,
+    // chase (a walker has just taken up the chase — the view says so: the hero may not see it).
     patrolTurn(world, s, ev) {
         const P = this.aiParams();
         s.tick = (s.tick || 0) + 1;
@@ -527,11 +528,16 @@ const Explore = {
                 delete s.waiting[pt.id];                  // he is away — after him
                 ps.mode = 'chase';
                 ps.lost = 0;
+                ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr' });
             }
             if (this.facesHero(world, s, ps)) continue;
             if (pt.kind === 'rotter' && s.tick % 2) continue;   // the Gnilets is slow
             if (ps.flee) { if (d <= P.flee) this.fleeStep(world, s, pt, ps, d, ev); continue; }
-            if (d <= P.sight) { ps.mode = 'chase'; ps.lost = 0; }
+            if (d <= P.sight) {
+                if (ps.mode !== 'chase') ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr' });
+                ps.mode = 'chase';
+                ps.lost = 0;
+            }
             if (ps.mode === 'chase') {
                 if (d <= P.leash) { this.moveWalker(ps, toHero[0], pt.id, ev); continue; }
                 if (++ps.lost >= 2) ps.mode = 'home';

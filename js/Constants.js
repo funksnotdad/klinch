@@ -101,6 +101,7 @@ const DUNGEON_FOG_COLOR = 0x0f1216;     // fog and background color underground
 const DUNGEON_FOG_DENSITY = 0.0006;     // EXP2 fog: a room reads, the far end of a corridor sinks into the dark
 const DUNGEON_FILL_COLOR = 0x33404c;    // cold fill (hemispheric light): everything outside warm light
 const DUNGEON_FILL_INTENSITY = 0.15;    // cold fill strength
+const DUNGEON_ENEMY_GLOW = 0.2;         // an enemy's own faint light (share of its colour): it reads in a dark corridor
 const DUNGEON_TORCH_COLOR = 0xe0a35a;   // warm key light: candle, torch, campfire
 const DUNGEON_TORCH_INTENSITY = 1.8;    // candle strength
 const DUNGEON_TORCH_RANGE = 900;        // px: candle light reach

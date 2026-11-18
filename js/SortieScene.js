@@ -135,9 +135,29 @@ class SortieScene extends ExploreScene {
             this.profile.duels[room] = bs;
             const ev = Explore.retreat(this.world, this.s, room);       // a head start, then the chase (PT-18)
             if (ev[0].type === 'step') { this.hero.command('back'); this.afterStep(ev); }
+            this.standUp(room);
             this.seal('Отступили. Враг даст отойти и пойдёт следом — догонит, бой продолжится. Закройте перед ним дверь.');
         }
         this.refresh();
+    }
+
+    // After «Отступить» the enemy is a walker again (PT-18, the second report): the fight's stand-in
+    // goes, his own figure — hidden for the fight — shows where the fight's one stood, turned to the
+    // hero, and walks to his cell; from there he follows the hero in sight.
+    standUp(room) {
+        const v = this.fight.view, f = v.figure, wk = this.walkers[room], ps = this.s.patrols[room];
+        const from = f ? { x: f.root.position.x, y: f.root.position.z } : null;
+        if (f) f.dispose();
+        v.detach();
+        const dummy = this.enemies[room];
+        if (dummy) dummy.root.setEnabled(true);
+        if (!wk || !ps) return;
+        const p = this.dungeon.cellCenter(ps.i, ps.j), hc = this.dungeon.cellCenter(this.s.i, this.s.j);
+        const h = Math.atan2(hc.y - p.y, hc.x - p.x), a = from || p;
+        Object.assign(wk, { x0: a.x, y0: a.y, x1: p.x, y1: p.y, h0: h, h1: h, t: from ? 0 : 1 });
+        wk.fig.root.position.x = a.x;
+        wk.fig.root.position.z = a.y;
+        wk.fig.root.rotation.y = -h;
     }
 
     // --- Room actions: the stairs, the exit, Привал; loot is clicked in the world (#59) ----------

@@ -176,6 +176,7 @@ class ExploreScene {
         const w = this.world, sh = w.shift;
         for (const e of ev) {
             if (e.type === 'patrolMove') this.walk(e);
+            if (e.type === 'chase') this.seal((e.kind === 'rotter' ? 'Гнилец' : 'Шнырь') + ' заметил вас — идёт следом.');
             if (e.type === 'pressure') this.seal(e.by === 'fight' ? 'Новый бой — Чутьё ' + e.pressure + '.' : e.by === 'rest' ? 'Привал — Чутьё ' + e.pressure + '.' : 'Чутьё ' + e.pressure + '.');
             if (e.type === 'shiftWarn') {
                 this.queue = [];
