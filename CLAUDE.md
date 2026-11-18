@@ -266,6 +266,10 @@ come first for the code, and ArcEngine invariants win. Map: `.gemdeff/research/s
   `disciplines:level-design`; walkers: `disciplines:game-ai`
 - windows, menus, HUD: `disciplines:game-ui-ux`, `frontend-design`; hit juice:
   `disciplines:game-feel`; sound mix: `disciplines:audio-design`
+- cutscenes as video, titles, the trailer (added 2026-11-17): `hyperframes`, `hyperframes-cli`,
+  `hyperframes-registry`; music, sfx, voice, grades for them: `media-use` (HeyGen only with the user's sign-in)
+- art generation: `../skills/arcane-dishonored-art-direction` (geography canon `../Артбук/Canon`); layers, VFX,
+  UI mock-ups: ArtCraft MCP `photocraft`, `effectcraft`, `figcraft` (ENV.md)
 
 ## Do not touch
 - Never edit the skill's files (`C:\Users\lawcr\.claude\skills\gemdeff/SKILL.md`, `references/`, `scripts/`).

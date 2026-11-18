@@ -24,3 +24,20 @@ github.com/jwynia/agent-skills (`branching-diagnostics`, `dialogue-diagnostics` 
 
 Правило проекта сохраняется: перед правкой кода — скиллы движка из claude/skills (ui, world3d…);
 внешние скиллы дают приёмы, но не обходят инварианты ArcEngine (UI только через UILayout, Store, числа в Constants.js).
+
+## Дополнено 2026-11-18
+Новое после 16 ноября: HyperFrames (+ CLI, реестр блоков) и media-use — скиллы пользователя от 17 ноября;
+ArtCraft MCP (photocraft, effectcraft, figcraft) и Spine — уже в ENV.md; арт-скилл ../skills/arcane-dishonored-art-direction.
+
+| скилл | где у нас | что берём |
+|---|---|---|
+| hyperframes, hyperframes-cli | катсцены C01/C02 (этап K, P8), титры, трейлер и ролики магазина (фаза 10) | HTML → видео покадрово, без расхождений между рендерами; кадры игры из capture + рисованные листы + панорама/наезд; проверка `check --json`. Нужны Node 22+ и FFmpeg. CLI шлёт телеметрию (beacon), её можно отключить |
+| hyperframes-registry | те же ролики | ~450 готовых блоков: переходы, плёночное зерно, титры, движения камеры — брать готовое, а не писать эффект с нуля |
+| media-use | музыка и звуки к катсценам и трейлеру; озвучка; цветокор (LUT) | локально и бесплатно: озвучка Kokoro (`tts`), вырезка фона, LUT-грейды; Openverse — звуки CC BY (в реестр лицензий ASSETS.md); каталог музыки HeyGen — только после входа пользователя и с его согласия; сгенерированное — пометка AI для Steam |
+| ArtCraft MCP | M26 (Spine-слои), огонь/дым, макеты окон | photocraft — PSD-слои персонажей и фонов по глубине; effectcraft — огонь горна, дым, искры в PNG-секвенции; figcraft — макеты меню и окна разговора (потом в UILayout) |
+| arcane-dishonored-art-direction | любые генерации: фоны Кромки, персонажи, Tripo | канон географии — ../Артбук/Canon (kromka-base: спуск в городской скале рядом с караулкой Орсы; вариант под колокольней отклонён) |
+
+Материал 16–17 ноября: ../Артбук — серии City-Continuity, Five-Tiers 16:9 (5 ярусов), Grey-Key-Split, Karma (поза, руки, стойка), Square-Architecture
+(Гаолин и Кромка одним ракурсом), Targeted-Fixes, Zhdan-Sky; ../AssetLibrary — каталог 10 наборов (5 475 файлов; перенос в облако
+на паузе, 190 из 299 частей), поиск и восстановление набора — `python AssetLibrary/scripts/restore.py search|restore --pack <id>`;
+../Assets/characters — референсы Шныря, Гнильца, налётчика (не 3D-модели).
