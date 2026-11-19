@@ -7,7 +7,9 @@
 const NPC_LOOKS = {
     zhdan: { coat: 0x4a4339, upper: 0x3c362e, skin: 0xc4a184, hat: 0x2c2823, tool: 'shovel', long: true },
     radim: { coat: 0x3d3128, upper: 0x6a4428, skin: 0xb88a68, hat: 0x2a211b, tool: 'hammer', big: true, apron: 0x5a3a22 },
-    karma: { coat: 0x5e3434, upper: 0x6a3d3a, skin: 0xd2ad8e, hat: 0xb9a37a, tool: 'mug', dress: true }
+    karma: { coat: 0x5e3434, upper: 0x6a3d3a, skin: 0xd2ad8e, hat: 0xb9a37a, tool: 'mug', dress: true },
+    // Ульрих (M24): a faded town tabard, a dented helmet, the halberd
+    ulrich: { coat: 0x5c5644, upper: 0x7a6a4c, skin: 0xc09a7c, hat: 0x7d7b74, tool: 'halberd', long: true }
 };
 
 class NpcFigure {
@@ -89,6 +91,10 @@ class NpcFigure {
         if (L.tool === 'shovel') {
             part(M.CreateCylinder('npc-haft', { height: 150, diameter: 5, tessellation: 8 }, s), wood, 0, 30, 0, hand);
             part(M.CreateBox('npc-blade', { width: 26, height: 30, depth: 3 }, s), iron, 0, -54, 0, hand);
+        } else if (L.tool === 'halberd') {
+            part(M.CreateCylinder('npc-haft', { height: 200, diameter: 5, tessellation: 8 }, s), wood, 0, 50, 0, hand);
+            part(M.CreateBox('npc-axe', { width: 4, height: 26, depth: 22 }, s), iron, 0, 136, -10, hand);
+            part(M.CreateCylinder('npc-spike', { height: 26, diameterTop: 0.5, diameterBottom: 5, tessellation: 6 }, s), iron, 0, 163, 0, hand);
         } else if (L.tool === 'hammer') {
             part(M.CreateCylinder('npc-haft', { height: 46, diameter: 5, tessellation: 8 }, s), wood, 0, -14, 0, hand);
             part(M.CreateBox('npc-hammer', { width: 26, height: 14, depth: 14 }, s), iron, 0, -38, 0, hand);

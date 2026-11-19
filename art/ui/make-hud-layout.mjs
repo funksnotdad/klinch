@@ -218,6 +218,18 @@ const hub = [
 // speaker stands at the left — a silhouette with his mark until there are portraits — the line types
 // out in the box, the answers come up as buttons. talkSkip is a clear button over the box: a click
 // shows the whole line.
+// M24 the prologue: a full black (or white) screen over the world with a line in its middle — the
+// Seal's words after the staged death, the fog of the road, the night; prolHint — the controls in
+// the cellars. Under the talk box: the night's voice speaks over the black.
+const prol = [
+  p('prolDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#000000', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('prolWhite', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#e8ecee', border: '', radius: 0, alpha: 1, visible: 0 }),
+  t('prolText', '', 'middle-center', 0, -12, '', 22, { color: '#e6d5b8', visible: 0 }),
+  t('prolSub', '', 'middle-center', 0, 26, '', 15, { color: '#a8977a', visible: 0 }),
+  t('prolHint', '', 'bottom-center', 0, 64, '', 14, { color: '#bfae90', visible: 0 }),
+  t('prolSeal', '', 'bottom-left', 20, 30, '', 14, { color: '#c9a07a', visible: 0 }),
+];
+
 const talk = [
   p('talkDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('talkShade', 'talkDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.62 }),
@@ -547,7 +559,7 @@ const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'bot
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud')];
+  scene('gameHud', 1), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

@@ -26,6 +26,7 @@ class Talk {
         this.answers = [];
         this.shown = 0;          // letters of it on screen
         this.got = '';           // what the deeds of this step gave
+        this.speaker = '';       // the person of the knot (a line's «who:» tag may give the word to another)
         for (let k = 0; k < TALK_ANSWERS; k++) {
             const e = UI.get('talkOpt' + k);
             if (e) e.onClick(() => this.answer(k));
@@ -64,6 +65,13 @@ class Talk {
         story.BindExternalFunction('can_pay_debt', () => when('canRepay'), true);
         story.BindExternalFunction('can_light_forge', () => when('canForge'), true);
         story.BindExternalFunction('task_taken', (q) => !when('new:' + q), true);
+        // M24 the prologue
+        story.BindExternalFunction('set_stage', (st) => deed('stage:' + st), false);
+        story.BindExternalFunction('walk_road', () => deed('road'), false);
+        story.BindExternalFunction('sleep', () => deed('sleep'), false);
+        story.BindExternalFunction('wake_up', () => deed('wake'), false);
+        story.BindExternalFunction('stage_is', (st) => when('stage:' + st), true);
+        story.BindExternalFunction('road_tried', () => when('roadTried'), true);
         Talk.story = story;
         return story;
     }
@@ -106,17 +114,24 @@ class Talk {
     start(id) {
         const story = Talk.story;
         if (!story) return false;
-        const key = id.split('_')[0], who = TALK_PEOPLE[key] || { name: key, role: '', mark: '?' };
         Talk.current = this;
         this.id = id;
         this.talk = id;
-        this.text('talkWho', who.name);
-        this.text('talkRole', who.role);
-        this.text('talkMark', who.mark);
+        this.speaker = id.split('_')[0];
+        this.who(this.speaker);
         this.show('talkDim', true);
         story.ChoosePathString(id);
         this.step();
         return true;
+    }
+
+    // Who speaks: a person of TALK_PEOPLE (by the knot's name, or a line's tag «who: golos»); one
+    // who is not there — the narrator (no name, no mark).
+    who(key) {
+        const p = TALK_PEOPLE[key] || TALK_PEOPLE.narr || { name: '', role: '', mark: '' };
+        this.text('talkWho', p.name);
+        this.text('talkRole', p.role);
+        this.text('talkMark', p.mark);
     }
 
     // A deed of the story (an EXTERNAL call): the scene does it; what it gave shows under the line.
@@ -130,9 +145,13 @@ class Talk {
     step() {
         const story = Talk.story;
         this.got = '';
-        let text = '';
-        while (story.canContinue) text += story.Continue();
+        let text = '', who = this.speaker;
+        while (story.canContinue) {
+            text += story.Continue();
+            for (const tag of story.currentTags) { const m = /^who:\s*(\w+)/.exec(tag); if (m) who = m[1]; }
+        }
         if (!this.talk) return;                        // a deed closed the talk
+        this.who(who);
         this.answers = story.currentChoices.map(c => [c.text]);
         if (!text.trim() && !this.answers.length) { this.end(); return; }
         this.full = Talk.wrap(text.trim(), this.params().wrap);

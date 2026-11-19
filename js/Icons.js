@@ -32,6 +32,7 @@ const Icons = {
         if (it && it.heal > 0) return 'draught';
         if (id === 'silver_pouch') return 'pouch';
         if (id === 'iron_pack') return 'pack';
+        if (id === 'ribbon') return 'ribbon';
         return 'thing';
     },
 
@@ -191,6 +192,18 @@ const Icons = {
         for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 6, y + h * k / 4); ctx.lineTo(x + w - 6, y + h * k / 4); ctx.stroke(); }
         for (const sx of [0.3, 0.7]) this.rect(ctx, C.leather, x + w * sx - 7, y - 4, 14, h + 8, 2);
         this.shape(ctx, C.red, () => ctx.arc(x + w / 2, y + h / 2, W * 0.1, 0, Math.PI * 2));
+    },
+
+    // A child's ribbon (the prologue, M24): a faded band, curled, with a frayed end.
+    d_ribbon(ctx, W, H) {
+        const blue = '#7d97a8', dark = '#55697a', cx = W / 2, cy = H / 2;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = this.C.ink; ctx.lineWidth = W * 0.2;
+        const path = () => { ctx.beginPath(); ctx.moveTo(W * 0.18, H * 0.72); ctx.bezierCurveTo(W * 0.1, H * 0.2, cx, H * 0.18, cx, cy); ctx.bezierCurveTo(cx, H * 0.8, W * 0.92, H * 0.78, W * 0.82, H * 0.28); };
+        path(); ctx.stroke();
+        ctx.strokeStyle = blue; ctx.lineWidth = W * 0.13; path(); ctx.stroke();
+        ctx.strokeStyle = dark; ctx.lineWidth = 1.5;
+        for (const [x, y] of [[0.78, 0.24], [0.86, 0.22], [0.84, 0.3]]) { ctx.beginPath(); ctx.moveTo(W * 0.82, H * 0.28); ctx.lineTo(W * x, H * y - H * 0.06); ctx.stroke(); }
     },
 
     d_thing(ctx, W, H, id) {

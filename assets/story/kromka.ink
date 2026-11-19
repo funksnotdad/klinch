@@ -14,39 +14,176 @@ EXTERNAL take_task(quest)       // the task goes to the journal: "down" | "fire"
 EXTERNAL can_pay_debt()         // there is debt and silver to pay it
 EXTERNAL can_light_forge()      // the iron pack and 60 silver
 EXTERNAL task_taken(quest)      // the task is already in the journal
+EXTERNAL set_stage(stage)       // M24 the prologue's stage: "road" | "night" | "done"
+EXTERNAL walk_road()            // M24 after the talk: the West road into the fog
+EXTERNAL sleep()                // M24 after the talk: the first night at Карма's
+EXTERNAL wake_up()              // M24 after the talk: the morning
+EXTERNAL stage_is(stage)        // M24 the prologue is at this stage now
+EXTERNAL road_tried()           // M24 the hero has walked the West road once
 
-// The first talk with Ждан: the game starts here; his shovel and two bandages for the first descent.
+// --- The prologue (M24, Lore/quests q-prolog-*). The lines follow the book of voices
+// (Lore/worldbuilding/systems/golosa-personazhey.md): Ждан — short, homely, care through grumbling,
+// truth not at once but never a lie; Карма — rough, care by deed, about her son either nothing or
+// a break; Ульрих — one formula of his journal; the voice from the fissure — a child's, the Hunger
+// never speaks as itself. The hero says little; an answer in brackets with a parenthesis — a deed.
+
+// He wakes on the slab after the cellars; Ждан sits by it.
+=== zhdan_slab ===
+Тихо. Не вскакивай. Плита холодная — полежи, пока руки не перестанут дрожать.
++ [Где я?] -> where
++ [Кто ты?] -> who
++ [(Встать.) Мне надо идти.] -> go
+
+= where
+В склепе. В Безымянном. Внизу, под ним, — погреба: там тебя и подняло. Теперь, коли что, — сюда, на плиту. Плиту я подмёл.
++ [Подняло?] -> seal
++ [Кто ты?] -> who
+
+= who
+Ждан. Могильщик. Копаю, хороню, лопату правлю. Тебя я помню. Не спрашивай пока: сам не всё знаю, а что знаю — не сразу скажу.
++ [Почему не сразу?] -> notyet
++ [Что у меня на руке?] -> seal
+
+= notyet
+Потому что сначала — поесть и поспать. Правда подождёт. Она терпеливая, как мёртвые.
++ [Что у меня на руке?] -> seal
++ [Ладно.] -> go
+
+= seal
+Печать. Латунь, а внутри — учёт. Умрёшь — поднимет и вернёт сюда, на плиту. И долг запишет, это она умеет. Снимать её — не нам с тобой.
++ [А кому?] -> notyet
++ [Ясно.] -> go
+
+= go
+Иди. Посмотри Кромку — что от неё осталось. Карма в «Старине Имп» накормит, Радим в кузне ворчит. А ворота — на западе, под холмом. К воротам тоже сходи. Сам увидишь.
++ [Пойду.]
+    ~ set_stage("road")
+    -> END
+
+// Ждан on the cemetery while the prologue goes on: a word on where to go.
+=== zhdan_wait ===
+{stage_is("road"): Ворота — на западе, под холмом. Сходи. Потом поговорим.}
+{stage_is("night"): К Карме иди. Поешь, поспи у печи. Скажи — Ждан прислал.}
+{stage_is("morning"): Карма тебя искала. Иди в «Старину Имп».}
++ [Иду.] -> END
+
+// The fog of the West road brought him back to the slab; Ждан is there again.
+=== zhdan_back ===
+Все пробуют. Туман за межевым камнем — и назад, на плиту. Без смерти, без долга. Не пускает она тебя.
++ [Почему не пускает?] -> why
++ [Как её снять?] -> how
+
+= why
+Не знаю. Правда не знаю. Знаю, что не пускает, — и всё.
++ [Как её снять?] -> how
+
+= how
+Печать снимают там, где её надели. На самом дне. Внизу, в Хранилище, — глубже, чем ходят.
++ [Значит, вниз.] -> tonight
++ [Кто её на меня надел?] -> who
+
+= who
+…Не сегодня.
++ [Значит, вниз.] -> tonight
+
+= tonight
+Не сегодня. Сегодня — к Карме. Поешь, поспи у печи. Скажи — Ждан прислал.
++ [Пойду к Карме.]
+    ~ set_stage("night")
+    -> END
+
+// Ульрих at the Western gate: the journal's one line; once the hero has tried the road, a moment
+// of clarity.
+=== ulrich ===
+Вышел — один. Вошёл — один.
+{road_tried(): Ты выходил. И не вышел.}
++ [Мне за ворота.] -> pass
++ [Что ты пишешь?] -> book
++ [Ладно.] -> END
+
+= book
+Вышел — один. Вошёл — один. (Он показывает страницу: одна и та же строка, сверху донизу.)
++ [Мне за ворота.] -> pass
++ [Ладно.] -> END
+
+= pass
+Вышел — один. (Он пишет.)
++ [(Уйти по Западной дороге.)]
+    ~ walk_road()
+    -> END
++ [Не сейчас.] -> END
+
+// The first night: Карма feeds him and gives him the bench by the stove; her son is out.
+=== karma_night ===
+Ждан прислал? Видно, по лицу. Садись к печи. Ешь. Не для тебя варила — остыло бы.
++ [Спасибо.] -> bench
++ [Мне бы переночевать.] -> bench
+
+= bench
+Лавка у печи свободна. Янек мой опять в стоках шныряет — к утру вернётся, растолкает. Спи.
++ [(Лечь у печи.)]
+    ~ sleep()
+    -> END
+
+// The night (over the black): a child's voice from the fissure.
+=== night ===
+Папа… ты обещал вернуться. # who: golos
++ [Кто здесь?] -> again
++ [(Встать и пойти на голос.)] -> gone
+
+= again
+Папа… ты обещал. # who: golos
++ [(Встать и пойти на голос.)] -> gone
++ [(Лечь. Не слушать.)] -> gone
+
+= gone
+Голос уходит вниз, к разлому, и стихает. До утра больше никто не зовёт. # who: narr
++ [(До утра.)]
+    ~ wake_up()
+    -> END
+
+// The morning: Янек did not come back.
+=== karma_morning ===
+Янека нет. Постель не мятая. Ушёл ночью — в стоки, к разлому, на голос, говорят. Всю ночь, говорят, кто-то звал.
++ [Я слышал голос.] -> heard
++ [Где его искать?] -> where
+
+= heard
+Слышал — и спал? …Нет. Не тебя виню. Ночью тут все лежат и не встают. Привыкли.
++ [Где его искать?] -> where
+
+= where
+Внизу. Где ж ещё. Ждан говорит — тебе всё одно туда. Плакать буду потом. Сейчас мне ставни менять.
++ [Найду его.]
+    ~ set_stage("done")
+    -> END
++ [Посмотрю, что там.]
+    ~ set_stage("done")
+    -> END
+
+// After the prologue, the first time on the cemetery: Ждан's shovel and two bandages for the
+// first descent, Радим's iron, and Янек.
 === zhdan_first ===
-Новенький? Руки пустые, глаза голодные — значит, к спуску. Я Ждан. Через меня в Хранилище ходят и, если повезёт, обратно.
+Слышал. Про Янека. Карма не плачет. Плохо это.
++ [Я пойду вниз.] -> down
 + [Что там, внизу?] -> vault
-+ [Мне нужна работа.] -> work
-+ [Пропусти. Сам разберусь.] -> rude
 
 = vault
 Склады старой Кромки. Город ушёл наверх, вещи остались внизу. И те, кто их теперь стережёт: Шныри, Гнилец, кто похуже.
-+ [А работа есть?] -> work
-+ [Понял. Пойду.] -> shovel
++ [Я пойду вниз.] -> down
 
-= work
-Радиму нужно железо для горна — пакет лежит на складе F. Вынесешь живым — он заплатит восемьдесят. Не вынесешь — Печать запишет долг.
-+ [С голыми руками?] -> shovel
-
-= rude
-Разберёшься, как же. С кулаками там до второй двери, не дальше. Погоди.
-+ [Ну?] -> shovel
+= down
+С голыми руками там — до второй двери, не дальше. Погоди.
+-> shovel
 
 = shovel
 ~ zhdan_gift()
 Держи лопату — я ею завалы на спуске разгребал. Бьёт плашмя, зато по двум зонам сразу. И бинты: затянешь между разменами.
-+ [Спасибо, Ждан.] -> bye
-+ [С чего такая щедрость?] -> why
++ [Спасибо, Ждан.] -> work
++ [Верну.] -> work
 
-= why
-Печать пишет долг и на мёртвых. А мне живые нужнее: мёртвые лопату не возвращают.
-+ [Верну.] -> bye
-
-= bye
-Иди. Пока руки дрожат — не считай. Вернёшься — расскажешь.
+= work
+Радиму нужно железо для горна — пакет лежит на складе F. Вынесешь живым — заплатит, а серебро внизу пригодится. И Янека ищи. Метки у него крестом — в стоках он свой.
 + [Вниз.] -> END
 
 === zhdan ===
@@ -161,4 +298,16 @@ EXTERNAL task_taken(quest)      // the task is already in the journal
 === function can_light_forge() ===
 ~ return true
 === function task_taken(quest) ===
+~ return false
+=== function set_stage(stage) ===
+~ return
+=== function walk_road() ===
+~ return
+=== function sleep() ===
+~ return
+=== function wake_up() ===
+~ return
+=== function stage_is(stage) ===
+~ return true
+=== function road_tried() ===
 ~ return false

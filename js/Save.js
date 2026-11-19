@@ -6,7 +6,7 @@
 // is refused, not half-read. Pure: the store is passed in ({ get, set, remove } — Store in the game).
 
 /** The version written now; a record without one is version 1. */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 /** @satisfies {Record<string, any>} */
 const Save = {
@@ -19,7 +19,9 @@ const Save = {
             const text = JSON.stringify(d.profile).replace(/goblin/g, 'shnyr').replace(/marauder/g, 'shade')
                 .replace(/agafya/g, 'karma').replace(/gnet/g, 'pressure');
             return Object.assign({}, d, { profile: JSON.parse(text) });
-        }
+        },
+        // 2 → 3 (the prologue, M24): a game saved before it existed has played it.
+        2: (d) => Object.assign({}, d, { profile: Object.assign({ prologue: 'done' }, d.profile) })
     },
 
     // The record's shape is a save's: a profile with its numbers and lists (what a load relies on).

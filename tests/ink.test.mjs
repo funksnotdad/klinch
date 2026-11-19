@@ -11,8 +11,11 @@ import { loadScripts, ROOT } from './browser-scripts.mjs';
 
 const INK = path.join(ROOT, 'assets/story/kromka.ink');
 // the knots TownScene starts (talkTo) and the deeds TownScene.deed does
-const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma'];
-const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'repay', 'forge', 'take:down', 'take:fire'];
+const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma',
+  // M24 the prologue
+  'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning'];
+const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'repay', 'forge', 'take:down', 'take:fire',
+  'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake'];
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);
@@ -62,7 +65,7 @@ test('kromka.ink компилируется без ошибок и предуп�
   const story = Talk.compile(src);
   for (const k of KNOTS) {
     assert.doesNotThrow(() => story.ChoosePathString(k), 'узел ' + k);
-    assert.ok(people[k.split('_')[0]], 'человек разговора ' + k);
+    assert.ok(people[k.split('_')[0]] || k === 'night', 'человек разговора ' + k);
   }
 });
 
@@ -72,7 +75,8 @@ test('бот проходит каждый ответ каждого разго�
   const all = new Set();
   let answers = 0;
   for (const on of [true, false]) {
-    const conds = { canRepay: on, canForge: on, 'new:down': on, 'new:fire': on };
+    const conds = { canRepay: on, canForge: on, 'new:down': on, 'new:fire': on, roadTried: on,
+      'stage:road': on, 'stage:night': !on, 'stage:morning': on };
     for (const k of KNOTS) {
       const r = walk(Talk, story, k, conds);
       assert.ok(r.ends > 0, k + ': разговор можно закончить (' + JSON.stringify(conds) + ')');

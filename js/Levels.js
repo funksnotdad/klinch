@@ -253,5 +253,33 @@ const LEVEL_TOWN = {
         map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
         start: { i: 3, j: 3, facing: 0 },
         lights: [{ i: 2, j: 2, dx: 0, dy: 0, h: 170, scale: 1.3 }, { i: 3, j: 1, dy: 60, h: 40, scale: 0.5 }]
+    },
+    // M24: the Western gate under the cemetery hill — Ульрих and his journal; beyond the open leaves,
+    // the fog of the West road.
+    gate: {
+        name: 'town-gate', ceiling: 1600, noCeiling: true, wallHeight: 300, fogColor: 0x10141a, wallColor: 0x55504a, floorColor: 0x34312b,
+        fogDensity: 0.0005, fillIntensity: 0.3,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 4, j: 1, dx: 60, dy: 40, h: 190, scale: 1.1 }, { i: 2, j: 2, dy: 40, h: 170, scale: 0.7 }]
     }
+};
+
+// M24 the prologue: the cellars under the crypt where the hero first wakes — a dark corridor north
+// into a vault where something waits; and the West road out of Кромка — a heath lane into the fog.
+/** @type {LevelDef} */
+const LEVEL_CELLAR = {
+    name: 'prologue-cellar', ceiling: 300, wallColor: 0x3d3a34, floorColor: 0x2a2824, fogDensity: 0.0008, fillIntensity: 0.06,
+    map: ['#######', '#.....#', '#.....#', '###.###', '###.###', '###.###', '###.###', '#######'],
+    start: { i: 3, j: 6, facing: 0 },
+    lights: [{ i: 3, j: 1, dx: 110, dy: -110, h: 130, scale: 1.1 }, { i: 2, j: 2, dx: -80, dy: 60, h: 90, scale: 0.6 }, { i: 3, j: 5, dy: 120, h: 60, scale: 0.25 }]
+};
+
+/** @type {LevelDef} */
+const LEVEL_ROAD = {
+    name: 'prologue-road', ceiling: 1600, noCeiling: true, wallHeight: 70, fogColor: 0x9fa5a8, wallColor: 0x4f4d42, floorColor: 0x45432f,
+    fogDensity: 0.0009, fillIntensity: 0.45,
+    map: ['#####', '#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '#####'],
+    start: { i: 2, j: 6, facing: 0 },
+    lights: [{ i: 2, j: 6, dy: 140, h: 220, scale: 0.6 }]
 };

@@ -118,6 +118,7 @@ class KlinchGame {
         this.profile = KlinchGame.profileFrom(d.profile);
         this.greeted = true;
         Talk.load().then(() => Talk.restore(this.profile.ink));    // what was said before
+        if (this.profile.prologue === 'cellar') { this.cellar(); return; }   // M24: the cellars again
         if (d.at === 'sortie' && d.run && d.run.explore && d.run.sortie) { this.resume(d.run); return; }
         this.closeMenu(d.at === 'sortie' ? 'Вылазка прервана: вы в Кромке, с тем, что брали вниз.' : '');
     }
@@ -145,7 +146,45 @@ class KlinchGame {
         this.profile = Sortie.newProfile();
         Talk.load().then(() => Talk.restore(''));                   // the talks start afresh
         this.greeted = false;
-        this.closeMenu('');
+        Inventory.add(this.profile, 'ribbon');                         // M24: in his fist when he wakes
+        this.cellar();
+    }
+
+    // --- The prologue (M24, Lore q-prolog-*) ------------------------------------------------------
+
+    // The cellars under the crypt: a new game starts there (and a reload before the first return).
+    cellar() {
+        this.inMenu = false;
+        this.show('menuDim', false);
+        for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud', 'hubHud']) this.show(id, false);
+        const app = this.build(LEVEL_CELLAR);
+        this.place = 'cellar';
+        this.scene = new PrologueScene(app, this, 'cellar');
+        this.save('town');
+    }
+
+    // The staged death in the cellars: no debt, the ribbon stays with the Shade; the slab in the
+    // crypt, Ждан beside it.
+    prologueWake() {
+        Sortie.stagedDeath(this.profile);
+        this.profile.prologue = 'slab';
+        this.toTown('crypt', 'Возврат принят. Носитель на плите склепа.');
+    }
+
+    // The West road (from the gate): a walk into the fog.
+    prologueRoad() {
+        for (const id of ['hubHud', 'talkDim']) this.show(id, false);
+        const app = this.build(LEVEL_ROAD);
+        this.place = 'road';
+        this.scene = new PrologueScene(app, this, 'road');
+    }
+
+    // The fog returned him to the slab — without a death, without debt. The first time Ждан is
+    // waiting in the crypt.
+    prologueBack() {
+        this.profile.roadTried = true;
+        if (this.profile.prologue === 'road') this.profile.prologue = 'back';
+        this.toTown('crypt', 'Уход не предусмотрен. Носитель возвращён на плиту.');
     }
 
     closeMenu(line) {
@@ -174,6 +213,7 @@ class KlinchGame {
         if (this.afterReport || !sc || sc.dead) return false;
         if (sc instanceof TownScene) return !sc.talk.open && !sc.mapOpen;
         if (sc instanceof SortieScene) return !sc.encounter && !sc.fight.active && !sc.map.isOpen && !sc.locked;
+        if (sc instanceof PrologueScene) return !sc.locked && sc.kind === 'road';
         return false;
     }
 
@@ -315,7 +355,7 @@ class KlinchGame {
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);
         window.__metrics = Object.assign(window.__metrics || {}, {
-            mode: this.scene instanceof TownScene ? 'town:' + this.place : 'sortie',
+            mode: this.scene instanceof TownScene ? 'town:' + this.place : this.scene instanceof PrologueScene ? 'prologue:' + this.scene.kind : 'sortie',
             profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
                 shade: this.profile.shade ? this.profile.shade.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),

@@ -93,6 +93,9 @@ const Sortie = {
             met: {},
             /** the talks' Ink state (#73: visits, variables) — Talk.stateJson; '' — afresh */
             ink: '',
+            /** M24 the prologue's stage: cellar → slab → road → back → night → morning → done */
+            prologue: 'cellar',
+            roadTried: false,                  // the West road was tried (the fog returns him)
             /** @type {Record<string, boolean>} tasks taken in a talk (#69, QuestData take) */
             took: {},
             restMoon: 0,                       // the Moon whose Привал is used
@@ -288,6 +291,16 @@ const Sortie = {
         profile.log.push('Гибель: долг ' + debtBefore + ' → ' + profile.debt + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.');
         return { debtAdded: profile.debt - debtBefore, debt: profile.debt, moon: profile.moon, layout: profile.layout,
             bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length };
+    },
+
+    // The prologue's death in the cellars (M24): staged, without debt and without a new Moon — the
+    // Seal returns the hero to the slab, and what was in his fist (the ribbon) stays with his Shade.
+    stagedDeath(profile) {
+        const gone = profile.bag.filter(x => !x.bound);
+        profile.shade = gone.length ? { coins: 0, items: gone.map(x => Object.assign({}, x)), moon: profile.moon } : null;
+        profile.bag = profile.bag.filter(x => x.bound);
+        profile.log.push('Возврат (пролог): без долга.');
+        return { items: gone.length };
     },
 
     // The Shade is beaten: your bag's things lie in his sack in his room — a container to take

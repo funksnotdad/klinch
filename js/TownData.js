@@ -28,7 +28,7 @@ const TOWN_PLACES = {
     watch: { name: 'Караулка Орсы', short: 'Караулка', x: 612, y: 205, open: false },
     market: { name: 'Рынок и склад', short: 'Рынок', x: 600, y: 405, open: false },
     veda: { name: 'Дом Веды', short: 'Дом Веды', x: 520, y: 495, open: false },
-    gate: { name: 'Западные ворота', short: 'Ворота', x: 78, y: 450, open: false }
+    gate: { name: 'Западные ворота', short: 'Ворота', x: 78, y: 450, npc: 'ulrich', sub: 'Ульрих ведёт журнал ворот. За створками — туман Западной дороги.' }
 };
 
 /** The square the roads meet at: a walk between places goes through it (not on the slope). */

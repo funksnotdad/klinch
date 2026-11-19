@@ -42,11 +42,26 @@ class TownScene {
         this.bindPointer();
         this.seal('');                  // the last place's word stays there
         this.refresh();
-        // The first talk with Ждан (#58): the first time the hero comes out to the cemetery.
-        if (place === 'cemetery' && !this.profile.met.zhdan && !game.inMenu) this.talkTo();
+        // The talks that open by themselves: Ждан by the slab (M24: the waking, the fog's return),
+        // Карма in the morning; after the prologue, Ждан's gift the first time on the cemetery (#58).
+        const st = this.stage, auto = (place === 'crypt' && (st === 'slab' || st === 'back')) || (place === 'tavern' && st === 'morning')
+            || (place === 'cemetery' && st === 'done' && !this.profile.met.zhdan);
+        if (auto && !game.inMenu) this.talkTo();
     }
 
     get info() { return TOWN_PLACES[this.place]; }
+
+    // M24 the prologue's stage (Sortie.newProfile; a game from before it — 'done').
+    get stage() { return this.profile.prologue || 'done'; }
+
+    // The person of this place now: in the prologue Ждан waits by the slab in the crypt (when the
+    // hero wakes there, and again after the fog of the road), not on the cemetery.
+    get npcId() {
+        const st = this.stage, atSlab = st === 'slab' || st === 'back';
+        if (this.place === 'crypt') return atSlab ? 'zhdan' : '';
+        if (this.place === 'cemetery') return atSlab ? '' : 'zhdan';
+        return this.info.npc || '';
+    }
 
     mats() {
         const s = this.scene;
@@ -95,9 +110,9 @@ class TownScene {
     // --- The rooms -------------------------------------------------------------------------------
 
     build() {
-        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent }[this.place];
+        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent, gate: this.buildGate }[this.place];
         if (f) f.call(this);
-        const npc = this.info.npc;
+        const npc = this.npcId;
         if (npc) {
             const at = this.npcAt || this.at(3, 1);
             this.npc = new NpcFigure(this.dungeon.view, npc, at.x, at.y, Math.PI / 2);   // he looks south — at the hero
@@ -235,12 +250,50 @@ class TownScene {
         this.put(M.CreateGround('fissure', { width: 220, height: 1200 }, s), this.m.pit, e.x, 3, e.y);
     }
 
+    // M24: the Western gate under the cemetery hill — the arch in the town wall, its leaves open on
+    // the fog of the West road (a click — the road), Ульрих by his journal.
+    buildGate() {
+        const M = BABYLON.MeshBuilder, s = this.scene, c = this.dungeon.c.cell;
+        const g = this.at(3, 1, 0, -c / 2 + 30);
+        for (const dx of [-170, 170]) this.put(M.CreateBox('gate-post', { width: 70, height: 300, depth: 80 }, s), this.m.stone, g.x + dx, 150, g.y);
+        this.put(M.CreateBox('gate-lintel', { width: 410, height: 60, depth: 80 }, s), this.m.stone, g.x, 300, g.y);
+        // the open leaves, swung inward; between them, the white of the fog — the road
+        for (const side of [-1, 1]) {
+            const leaf = this.put(M.CreateBox('gate-leaf', { width: 130, height: 250, depth: 12 }, s), this.m.wood, g.x + side * 190, 125, g.y + 75, 'road');
+            leaf.rotation.y = side * 1.2;
+        }
+        const fog = new BABYLON.StandardMaterial('gate-fog', s);
+        fog.disableLighting = true;
+        fog.emissiveColor = World3D.hexColor3(0xb9c0c4);
+        fog.fogEnabled = false;
+        this.put(M.CreatePlane('gate-fogwall', { width: 280, height: 270 }, s), fog, g.x, 135, g.y - 10, 'road').rotation.y = Math.PI;
+        // Ульрих's journal on a barrel by the post
+        const b = this.at(4, 1, 30, 40);
+        this.put(M.CreateCylinder('barrel', { height: 90, diameter: 60, tessellation: 14 }, s), this.m.wood, b.x, 45, b.y);
+        this.put(M.CreateBox('journal', { width: 34, height: 6, depth: 26 }, s), this.m.cloth, b.x, 93, b.y);
+        this.npcAt = this.at(2, 1, 40, 60);
+    }
+
     // --- Talks -----------------------------------------------------------------------------------
 
+    // The knot of the talk with whoever stands here, by the prologue's stage (M24).
+    talkId() {
+        const p = this.profile, who = this.npcId, st = this.stage;
+        if (who === 'zhdan') {
+            if (st === 'slab') return 'zhdan_slab';
+            if (st === 'back') return 'zhdan_back';
+            if (st === 'road' || st === 'night' || st === 'morning') return 'zhdan_wait';
+            return p.met.zhdan ? 'zhdan' : 'zhdan_first';
+        }
+        if (who === 'karma') return st === 'night' ? 'karma_night' : st === 'morning' ? 'karma_morning' : 'karma';
+        if (who === 'radim') return p.forgeLit ? 'radim_lit' : 'radim';
+        return who;
+    }
+
     talkTo() {
-        const p = this.profile, who = this.info.npc;
+        const who = this.npcId;
         if (!who) return;
-        const id = who === 'zhdan' ? (p.met.zhdan ? 'zhdan' : 'zhdan_first') : who === 'radim' ? (p.forgeLit ? 'radim_lit' : 'radim') : who;
+        const id = this.talkId();
         // the talks (Ink, #73) load when the game starts; a click before that waits for them
         if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story && !this.talk.open) this.talkTo(); }); return; }
         this.showChrome(false);
@@ -263,6 +316,8 @@ class TownScene {
         if (c === 'canRepay') return Sortie.canRepay(p, Math.min(10, p.debt, Sortie.wallet(p))).ok;
         if (c === 'canForge') return Sortie.canBuildForge(p).ok;
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
+        if (c.startsWith('stage:')) return this.stage === c.slice(6);   // M24: the prologue's stage
+        if (c === 'roadTried') return !!p.roadTried;
         return true;
     }
 
@@ -285,6 +340,11 @@ class TownScene {
             return 'задание «' + q.title + '» — в журнале (J)';
         }
         if (d.startsWith('shop:')) { const id = d.slice(5); this.after = () => this.game.heroWin.openShop(id); return ''; }
+        // M24 the prologue: a stage reached; the road (after the talk); the night and the morning
+        if (d.startsWith('stage:')) { p.prologue = d.slice(6); this.refresh(); return ''; }
+        if (d === 'road') { this.after = () => this.game.prologueRoad(); return ''; }
+        if (d === 'sleep') { this.after = () => this.night(); return ''; }
+        if (d === 'wake') { this.after = () => this.morning(); return ''; }
         if (d === 'repay') {
             const a = Sortie.repay(p, Math.min(10, p.debt, Sortie.wallet(p)));
             this.seal(a ? 'Погашено ' + a + '. Долг ' + p.debt + '.' : 'Нечем гасить.');
@@ -336,8 +396,9 @@ class TownScene {
         if (this.canvas) this.canvas.style.cursor = k ? 'pointer' : '';
         if (this.npc) this.npc.glow(k === 'npc');
         for (const a in this.actMats) for (const m of this.actMats[a]) m.emissiveColor = a === k ? new BABYLON.Color3(0.25, 0.16, 0.07) : new BABYLON.Color3(0, 0, 0);
-        const p = TALK_PEOPLE[this.info.npc];
+        const p = TALK_PEOPLE[this.npcId];
         this.text('hubHint', k === 'npc' && p ? p.name + ' — поговорить' : k === 'stash' ? 'Сундук — кладовая (K)' : k === 'descend' ? 'Спуститься в Хранилище'
+            : k === 'road' ? 'Западная дорога — прочь из Кромки'
             : k && k.startsWith('door:') ? 'Дверь — ' + TOWN_PLACES[k.slice(5)].short.toLowerCase() : this.hintLine());
     }
 
@@ -346,6 +407,7 @@ class TownScene {
         if (k === 'npc') this.talkTo();
         else if (k === 'stash') this.game.heroWin.openStash();
         else if (k === 'descend') this.game.descend();
+        else if (k === 'road') this.game.prologueRoad();
         else if (k.startsWith('door:')) {
             try { Sound3D.play('assets/sounds/door.wav', { volume: 0.6 }); } catch (e) { /* no audio */ }
             this.game.toTown(k.slice(5));
@@ -353,7 +415,7 @@ class TownScene {
     }
 
     hintLine() {
-        const p = TALK_PEOPLE[this.info.npc];
+        const p = TALK_PEOPLE[this.npcId];
         return p ? 'Кликните по человеку — поговорить · «Выйти в Кромку» — план города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
     }
 
@@ -377,6 +439,8 @@ class TownScene {
         if (this.place === 'crypt') return { label: 'Выйти на кладбище', fn: () => this.act('door:cemetery') };
         if (this.place === 'cemetery') return { label: 'Войти в склеп', fn: () => this.act('door:crypt') };
         if (this.place === 'descent') return { label: 'Спуститься в Хранилище', fn: () => this.game.descend() };
+        if (this.place === 'gate') return { label: 'Уйти по Западной дороге', fn: () => this.game.prologueRoad() };
+        if (this.place === 'tavern' && this.stage === 'night') return { label: 'Остаться на ночь', fn: () => this.talkTo() };
         return null;
     }
 
@@ -403,13 +467,23 @@ class TownScene {
         this.clearMade();
         const nd = UI.def('tmNode');
         for (const id of Object.keys(TOWN_PLACES)) {
-            const p = TOWN_PLACES[id], shut = p.open === false, here = id === this.place;
+            const p = TOWN_PLACES[id], here = id === this.place, why = this.shutWhy(id), shut = !!why;
             const e = this.addCopy(shut ? 'tmNodeShut' : here ? 'tmNodeHere' : 'tmNode', 'tmN_' + id, { x: p.x - nd.w / 2, y: p.y - 22 - nd.h, text: p.short });
-            if (e) e.onClick(() => { if (shut) this.text('tmHint', p.name + ' — закрыто. Позже здесь будет жизнь.'); else this.travel(id); });
+            if (e) e.onClick(() => { if (shut) this.text('tmHint', p.name + ' — ' + why); else this.travel(id); });
         }
         const pt = TOWN_PLACES[this.place], hd = UI.def('tmHero');
         this.addCopy('tmHero', 'tmHeroNow', { x: pt.x - hd.w / 2, y: pt.y - hd.h / 2 });
         this.text('tmHint', 'Выберите место — герой пойдёт туда. Серые — закрыты.');
+    }
+
+    // Why a place of the plan is shut now ('' — open): closed places; in the prologue (M24) the
+    // descent until the morning after the night, the gate until Ждан has let the hero go.
+    shutWhy(id) {
+        const p = TOWN_PLACES[id], st = this.stage;
+        if (p.open === false) return 'закрыто. Позже здесь будет жизнь.';
+        if (id === 'descent' && st !== 'done') return 'не сейчас. Сперва — Кромка, её люди и первая ночь.';
+        if (id === 'gate' && (st === 'cellar' || st === 'slab')) return 'не сейчас: Ждан ещё не договорил.';
+        return '';
     }
 
     closeMap() {
@@ -484,7 +558,36 @@ class TownScene {
         this.applyForge();
     }
 
+    // M24 the first night at Карма's: the world goes dark, the voice from the fissure speaks over
+    // the black (Ink knot «night»), then the morning (TownScene.morning).
+    night() {
+        this.dim = { from: 1, to: 0.06, t: 0, dur: 1.4 };
+        this.showChrome(false);
+        this.nightT = setTimeout(() => {
+            if (this.dead) return;
+            this.show('prolDim', true);
+            this.talk.start('night');
+        }, 1500);
+    }
+
+    // The morning: the light comes back; Карма has something to say (the talk opens by itself).
+    morning() {
+        this.show('prolDim', false);
+        this.profile.prologue = 'morning';
+        this.dim = { from: 0.06, to: 1, t: 0, dur: 1.2 };
+        this.showChrome(true);
+        this.refresh();
+        this.seal('Ночь учтена. Утро.');
+        this.talkTo();
+    }
+
     update(dt) {
+        if (this.dim) {
+            const f = this.dim;
+            f.t = Math.min(1, f.t + dt / f.dur);
+            this.scene.imageProcessingConfiguration.exposure = f.from + (f.to - f.from) * f.t;
+            if (f.t >= 1) this.dim = null;
+        }
         this.talk.update(dt);
         if (this.npc) this.npc.update(dt);
         if (this.walk) this.stepWalk(dt);
@@ -492,6 +595,9 @@ class TownScene {
 
     dispose() {
         this.dead = true;
+        if (this.nightT) clearTimeout(this.nightT);
+        this.show('prolDim', false);
+        this.scene.imageProcessingConfiguration.exposure = 1;
         this.talk.dispose();
         this.clearMade();
         this.show('tmDim', false);

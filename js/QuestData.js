@@ -4,10 +4,46 @@
 // story's line, first in the list. take — the task is given in a talk (TownScene deed take:<id>): in
 // the journal once taken or done. Lines are placeholders until STORY.md.
 
+// M24 the prologue's stages, in order (Sortie.newProfile: prologue): a step of the prologue is done
+// once the stage has gone past it.
+const PROLOGUE_STAGES = ['cellar', 'slab', 'road', 'back', 'night', 'morning', 'done'];
+const prologuePast = (p, st) => PROLOGUE_STAGES.indexOf(p.prologue || 'done') > PROLOGUE_STAGES.indexOf(st);
+
 /** @type {{ id: string, title: string, giver: string, main?: boolean, take?: boolean, text: string, when?: (p: any) => boolean, steps: { text: string, done: (p: any) => boolean, count?: (p: any) => string }[], reward: string }[]} */
 const QUESTS = [
+    // The prologue (M24, Lore/quests q-prolog-*: game_id awake, leave, voice).
+    {
+        id: 'awake', title: 'Пробуждение', giver: 'Печать', main: true,
+        text: 'Погреба под склепом. Ни оружия, ни памяти — только лента в кулаке. Печать ведёт учёт.',
+        steps: [
+            { text: 'Сделать первые шаги в темноте', done: (p) => prologuePast(p, 'cellar') },
+            { text: 'Очнуться на плите склепа и поговорить со Жданом', done: (p) => prologuePast(p, 'slab') }
+        ],
+        reward: 'знакомство с Возвратом'
+    },
+    {
+        id: 'leave', title: 'Уход не предусмотрен', giver: 'Ждан', main: true,
+        text: 'Ждан велел посмотреть Кромку и сходить к Западным воротам. За воротами — дорога прочь.',
+        when: (p) => prologuePast(p, 'slab'),
+        steps: [
+            { text: 'Уйти по Западной дороге', done: (p) => !!p.roadTried || prologuePast(p, 'back') },
+            { text: 'Узнать у Ждана, где снимают Печать', done: (p) => prologuePast(p, 'back') }
+        ],
+        reward: 'цель: дно Хранилища'
+    },
+    {
+        id: 'voice', title: 'Голос из разлома', giver: 'Ночь в Кромке', main: true,
+        text: 'Ждан отправил к Карме — поесть и поспать у печи. Её сын Янек опять где-то в стоках.',
+        when: (p) => prologuePast(p, 'back'),
+        steps: [
+            { text: 'Переночевать в «Старине Имп»', done: (p) => prologuePast(p, 'night') },
+            { text: 'Утром поговорить с Кармой', done: (p) => prologuePast(p, 'morning') }
+        ],
+        reward: 'Янек пропал — искать внизу'
+    },
     {
         id: 'iron', title: 'Железо для горна', giver: 'Радим, кузнец · через Ждана', main: true,
+        when: (p) => (p.prologue || 'done') === 'done',
         text: 'Горн Радима стоит холодным: нет железа. Пакет лежит на складе F в Хранилище. Вынести его живым — Радим заплатит.',
         steps: [
             { text: 'Найти пакет железа на складе F', done: (p) => p.contract !== 'open' },
