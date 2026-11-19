@@ -47,12 +47,14 @@ class BrawlScene {
     /**
      * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
      * @param {LevelDef} level
-     * @param {{ seed?: number, embedded?: boolean, onEnd?: (kind: string, s: any) => void }} opts
+     * @param {{ seed?: number, embedded?: boolean, onEnd?: (kind: string, s: any) => void, onExchange?: (s: any) => void }} opts
      */
     constructor(app, level, opts) {
         const o = opts || {};
         this.embedded = !!o.embedded;
         this.onEnd = o.onEnd || null;
+        /** @type {((s: any) => void) | null} the sortie writes itself after each exchange (#79) */
+        this.onExchange = o.onExchange || null;
         this.active = !this.embedded;    // an embedded fight sleeps between rooms
         this.leaving = false;            // «Отступить»: this exchange, then a step back
         /** @type {string[]} items the inventory shows (embedded: what the hero owns) */
@@ -340,6 +342,7 @@ class BrawlScene {
         }
         this.useSlot = -1;
         this.stats.exchanges++;
+        if (this.onExchange) this.onExchange(s);
         this.mode = 'reveal';
         this.hover = '';
         this.playReveal(ev, plan);

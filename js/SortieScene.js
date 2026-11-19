@@ -13,13 +13,20 @@ class SortieScene extends ExploreScene {
      * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
      * @param {LevelDef} level
      * @param {KlinchGame} game
+     * @param {any} [run] a sortie written mid-way (#79)
      */
-    constructor(app, level, game) {
-        super(app, level, { gym: false, restore: (s) => game.restoreMap(s) });
+    // run — a sortie written mid-way (#79): its whole exploration state, the hero's cell, the fight.
+    constructor(app, level, game, run) {
+        super(app, level, { gym: false, restore: (s) => (run ? Object.assign(s, JSON.parse(JSON.stringify(run.explore))) : game.restoreMap(s)) });
         this.game = game;
         this.profile = game.profile;
         this.sortie = game.sortie;
-        this.fight = new BrawlScene(app, level, { embedded: true, onEnd: (kind, bs) => this.onFightEnd(kind, bs) });
+        this.over = false;                 // a death or an exit is written: the sortie no longer writes itself
+        /** @type {any} the death applied at the fatal exchange (a reload under the reveal cannot undo it) */
+        this.deathRec = null;
+        this.encounterKind = '';
+        this.fight = new BrawlScene(app, level, { embedded: true, onEnd: (kind, bs) => this.onFightEnd(kind, bs), onExchange: (bs) => this.onExchange(bs) });
+        if (run) this.hero.place(this.s.i, this.s.j, this.s.facing);
         // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in G (M14).
         for (const room of Object.keys(this.enemies)) {
             if (this.profile.defeated[room]) this.enemies[room].setPose('dead', 0);
@@ -47,8 +54,34 @@ class SortieScene extends ExploreScene {
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
-        this.seal(mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
+        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
         this.refresh();
+        if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
+    }
+
+    // --- Writing itself (#79): a reload continues from here -----------------------------------------
+
+    // The sortie as data: the sortie record (HP taken from the fight while one goes on), the whole
+    // exploration state, the fight in progress (its state already holds the last exchange's outcome)
+    // and the belt the fight spends.
+    snapshot() {
+        const f = this.fight, inFight = !!(f.active && this.encounter && f.s && f.s.phase === 'choose');
+        const sortie = Object.assign({}, this.sortie);
+        if (inFight) sortie.hp = f.s.hero.hp;
+        return { sortie, explore: this.s, encounter: inFight ? this.encounter : '', enemy: inFight ? this.encounterKind : '',
+            fight: inFight ? f.s : null, belt: inFight ? f.beltSlots.slice() : null };
+    }
+
+    checkpoint() {
+        if (this.over || this.dead || !this.sortie) return;
+        this.game.save('sortie', this.snapshot());
+    }
+
+    // After every exchange: its outcome is written at once. A fatal one applies the death right
+    // away — the reveal still plays, the report comes after it.
+    onExchange(bs) {
+        if (bs.phase === 'lost') { this.deathRec = this.game.applyDeath(); return; }
+        if (bs.phase === 'choose') this.checkpoint();
     }
 
     dispose() {
@@ -71,6 +104,7 @@ class SortieScene extends ExploreScene {
     showEncounter(room, enemy) {
         this.queue = [];
         this.encounter = room;
+        this.encounterKind = enemy;
         const s = this.s, w = this.world;
         // The enemy steps into the cell before the hero; if that is not the room, the hero turns to it.
         // A patrol (M17): the hero turns to it — or, in his own cell, toward where it came from.
@@ -96,6 +130,7 @@ class SortieScene extends ExploreScene {
         this.fight.engage(shade ? 'shade' : enemy === 'rotter' ? 'rotter' : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
             { hero: { hp: so.hp, belt: this.profile.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null });
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
+        this.checkpoint();
     }
 
     // The fight is over: 'won' | 'lost' | 'retreated' (a step back; the enemy follows) | 'fled' (the
@@ -108,7 +143,7 @@ class SortieScene extends ExploreScene {
         this.show('sortieHud', true);
         this.encounter = '';
         this.locked = false;
-        if (kind === 'lost') { this.locked = true; this.game.onDeath(room, bs); return; }
+        if (kind === 'lost') { this.locked = true; this.game.onDeath(room, bs, this.deathRec); return; }
         if (kind === 'won') {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
@@ -219,6 +254,7 @@ class SortieScene extends ExploreScene {
     refresh() {
         super.refresh();
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
+        this.checkpoint();
         const so = this.sortie, p = this.profile;
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
         const hb = UI.get('sHpBar');

@@ -40,6 +40,7 @@ class KlinchGame {
         this.inMenu = !this.gym;           // the start menu holds the town until a choice (M08)
         this.newConfirm = false;
         this.saveError = '';              // why the last write failed ('' — it did not)
+        this.lastSaved = '';              // the last record written, without its time (not written twice)
         if (this.gym) this.gymHero();
         this.bindUI();
         this.heroWin = new HeroWindow(this);
@@ -55,9 +56,16 @@ class KlinchGame {
     // where: 'town' | 'sortie' (written at the start of a descent: a reload mid-sortie returns to it).
     // Save.js: versioned, the previous record kept as a backup; a failed write is remembered and
     // the start menu says so.
-    save(where) {
+    // run — the sortie as data (SortieScene.snapshot, #79): a reload continues from there. A record
+    // equal to the last one written is not written again.
+    save(where, run) {
         if (this.gym || this.inMenu) return;
-        const r = Save.write(Store, KLINCH_SAVE_KEY, { at: where || 'town', when: Date.now(), profile: this.profile });
+        const rec = { at: where || 'town', profile: this.profile };
+        if (run) rec.run = run;
+        const text = JSON.stringify(rec);
+        if (text === this.lastSaved) return;
+        this.lastSaved = text;
+        const r = Save.write(Store, KLINCH_SAVE_KEY, Object.assign(rec, { when: Date.now() }));
         this.saveError = r.ok ? '' : r.error;
         if (!r.ok) console.warn('KlinchGame: запись не удалась (' + r.error + ')');
     }
@@ -94,7 +102,7 @@ class KlinchGame {
         if (d) {
             const p = KlinchGame.profileFrom(d.profile);
             this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt + ' · смертей ' + p.deaths
-                + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.' : '')
+                + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? (d.run ? '\nВылазка не закончена — продолжите с того места, где прервались.' : '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.') : '')
                 + (read.from === 'bak' ? '\nПоследняя запись повреждена — восстановлена предыдущая.' : '')
                 + (this.saveError ? '\nПоследняя запись не удалась — место в браузере могло кончиться.' : ''));
         } else this.text('menuInfo', read.error === 'newer' ? 'Сохранение сделано более новой версией игры — эта его не читает. «Новая игра» его сотрёт.'
@@ -108,7 +116,21 @@ class KlinchGame {
         if (!d) return;
         this.profile = KlinchGame.profileFrom(d.profile);
         this.greeted = true;
+        if (d.at === 'sortie' && d.run && d.run.explore && d.run.sortie) { this.resume(d.run); return; }
         this.closeMenu(d.at === 'sortie' ? 'Вылазка прервана: вы в Кромке, с тем, что брали вниз.' : '');
+    }
+
+    // A sortie written mid-way (#79): the same layout, the same cell, the same fight with the same HP.
+    resume(run) {
+        this.inMenu = false;
+        this.show('menuDim', false);
+        this.show('hubHud', false);
+        if (run.belt) this.profile.belt = run.belt.slice();
+        if (run.fight && run.encounter) this.profile.duels[run.encounter] = run.fight;
+        this.sortie = Object.assign({}, run.sortie);
+        const level = this.profile.layout === 'A' ? LEVEL_EXPLORE : LEVEL_LAYOUT_B;
+        const app = this.build(level);
+        this.scene = new SortieScene(app, level, this, run);
     }
 
     menuNew() {
@@ -193,11 +215,11 @@ class KlinchGame {
 
     descend() {
         this.show('hubHud', false);
-        this.save('sortie');
         this.sortie = Sortie.begin(this.profile);
         const level = this.profile.layout === 'A' ? LEVEL_EXPLORE : LEVEL_LAYOUT_B;
         const app = this.build(level);
         this.scene = new SortieScene(app, level, this);
+        this.scene.checkpoint();            // written from the first step: a reload continues the sortie (#79)
     }
 
     // The ink map of this Moon outlives a live exit (GDD §8.2); beaten enemies and taken loot too.
@@ -217,6 +239,7 @@ class KlinchGame {
     // A live exit at the entrance: settlement, then the town.
     exitSortie() {
         const sc = this.scene;
+        sc.over = true;                     // the sortie is settled: no more writing itself
         this.saveMap(sc.s);
         sc.locked = true;
         const r = Sortie.settle(this.profile, this.sortie);
@@ -230,11 +253,20 @@ class KlinchGame {
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.', () => this.toHub());
     }
 
-    // Death: one atomic result, shown before the return (GDD §9.3).
-    onDeath(room, bs) {
+    // Death, applied and written at once (the fatal exchange, #79): a reload under the reveal or the
+    // report does not undo it. Returns what the report shows.
+    applyDeath() {
+        if (this.scene) this.scene.over = true;
         const carried = Sortie.carried(this.profile);
         const d = Sortie.die(this.profile, this.sortie);
-        this.save('town');                  // a death is final: a reload under the report does not undo it
+        this.save('town');
+        return { d, carried };
+    }
+
+    // Death: one atomic result, shown before the return (GDD §9.3). applied — the death already
+    // applied at the fatal exchange.
+    onDeath(room, bs, applied) {
+        const { d, carried } = applied || this.applyDeath();
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
         this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',

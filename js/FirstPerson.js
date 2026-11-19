@@ -127,6 +127,15 @@ class FirstPerson {
         this.publish();
     }
 
+    // The eye on a cell at once, facing that way (a sortie resumed from a save, #79).
+    place(i, j, facing) {
+        const p = this.dungeon.cellCenter(i, j);
+        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, move: null, queued: null });
+        this.yaw = this.facing * Math.PI / 2;
+        this.apply();
+        this.publish();
+    }
+
     // Lean the eye toward the facing: the duel camera (GDD §8.1 + art bible: enemy ~2 m away);
     // dropPx — the eye sinks that much (the fight stance, M18); fovDeg — the fight's narrower view
     // (none — back to the walk's).
