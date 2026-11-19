@@ -82,6 +82,26 @@ const QUESTS = [
         steps: [{ text: 'Найти лестницу и спуститься на второй ярус', done: (p) => p.depth >= 2 || p.depthOpen }],
         reward: 'путь на глубину 2'
     },
+    // #82 Lore q-melovye-metki (game_id janek): one chance — past the stairs he is gone.
+    {
+        id: 'janek', title: 'Лунатик в стоках', giver: 'Карма', take: true,
+        text: 'Янек ушёл ночью на голос из разлома. Он бредёт к лестнице на второй ярус — шаг на каждые два ваших. Подсказок не будет: только карта стоков и то, что он идёт вниз.',
+        steps: [
+            { text: 'Перехватить его до лестницы Земляных', done: (p) => !!(p.story && (p.story.janek_home || p.story.janek_lost)) },
+            { text: 'Довести его до выхода', done: (p) => !!(p.story && p.story.janek_home) }
+        ],
+        reward: 'сын дома · доверие Кармы'
+    },
+    {
+        id: 'senna', title: 'Клетка у Врат', giver: 'никто — вы нашли её сами',
+        when: (p) => !!(p.story && (p.story.senna_home || (p.depth >= 2))),
+        text: 'Надзиратели держат в клетках десятины живых — «до Поворота», которого не будет. В крайней клетке у Врат — Сенна.',
+        steps: [
+            { text: 'Найти клетки десятины (ярус II)', done: (p) => !!(p.read && p.read.cages) },
+            { text: 'Вывести Сенну живой к подъёмнику', done: (p) => !!(p.story && p.story.senna_home) }
+        ],
+        reward: 'Сенна в Кромке'
+    },
     // #82 the way down (Lore arc-klyuchnik): the Seal comes off where it was put on — the masters of
     // the tiers, the three Keys, the Door of the Hunger; the Echoes and the Silence decide what the
     // Door allows.

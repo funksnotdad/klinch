@@ -88,6 +88,9 @@ class Talk {
         story.BindExternalFunction('end_game', (k) => deed('end:' + k), false);
         story.BindExternalFunction('echo_at_least', (n) => when('echo:' + n), true);
         story.BindExternalFunction('can_end', (k) => when('end:' + k), true);
+        story.BindExternalFunction('follow_me', (who) => deed('follow:' + who), false);
+        story.BindExternalFunction('flag_is', (f) => when('flag:' + f), true);
+        story.BindExternalFunction('karma_gift', () => deed('karmaGift'), false);
         Talk.story = story;
         return story;
     }

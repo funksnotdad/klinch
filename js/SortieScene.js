@@ -42,6 +42,7 @@ class SortieScene extends ExploreScene {
         /** @type {string} the ending chosen at the Door, played when its talk closes */
         this.endingNext = '';
         game.ambience(this.tier);
+        this.setupFollower();
         // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in his lair (M14).
         for (const room of Object.keys(this.enemies)) {
             if (!this.profile.defeated[room]) continue;
@@ -122,6 +123,101 @@ class SortieScene extends ExploreScene {
 
     // --- The Vault's story (#82, vault.ink): Echoes, the masters, the Door ----------------------------
 
+    // --- Who follows the hero (#82, Lore quests): Янек sleepwalking to the stairs down (q-melovye-
+    // metki: a step for every two of the hero's actions, one chance — past the stairs he is gone),
+    // Сенна let out of her cage at the Gates (q-senna-kletka). Caught or freed, they walk in the
+    // hero's last cell; out alive with him — home in Кромка. The state is the sortie's (s.follow).
+
+    setupFollower() {
+        const p = this.profile, s = this.s, g = this.game;
+        if (g.carryFollower) { s.follow = Object.assign({}, g.carryFollower, { i: s.i, j: s.j }); g.carryFollower = null; }
+        if (!s.follow && this.tier === 1 && p.took.janek && !p.story.janek_home && !p.story.janek_lost) s.follow = this.janekStart();
+        this.heroPrev = [s.i, s.j];
+        const f = s.follow;
+        if (!f || f.mode === 'gone') return;
+        const c = this.dungeon.cellCenter(f.i, f.j);
+        const fig = new StandIn3D(this.dungeon.view, 'shnyr', c.x, c.y, Dungeon3D.headingOf(f.facing || 0), f.id);
+        fig.setPose('neutral', 0);
+        this.dungeon.dummies.push(fig);
+        this.walkers.follower = { fig, x0: c.x, y0: c.y, x1: c.x, y1: c.y, h0: 0, h1: 0, t: 1 };
+    }
+
+    // The sleepwalker's way: from the tavern's cellar to the gravediggers' stair, over any floor
+    // (he does not see doors); he has gone so far that the hero, going straight there from the
+    // Пролом, has a dozen actions to spare — no more.
+    janekStart() {
+        const w = this.world, from = w.rooms.E, to = w.rooms.H;
+        if (!from || !to) return null;
+        const route = this.floorPath(from.i, from.j, to.i, to.j);
+        const hero = this.floorPath(this.s.i, this.s.j, to.i, to.j);
+        if (!route || !hero) return null;
+        const left = Math.ceil((hero.length + (typeof SORTIE_JANEK_SLACK !== 'undefined' ? SORTIE_JANEK_SLACK : 14)) / 2);
+        const k = Math.max(0, route.length - 1 - left), [i, j] = route[k];
+        return { id: 'janek', mode: 'walk', i, j, k, route, n: this.s.actions, facing: 0 };
+    }
+
+    // The shortest way over floor cells, doors and seams ignored: [[i, j], …] from the start; null — none.
+    floorPath(fi, fj, ti, tj) {
+        const w = this.world, key = (i, j) => i + ',' + j, from = { [key(fi, fj)]: '' }, q = [[fi, fj]];
+        while (q.length) {
+            const [i, j] = q.shift();
+            if (i === ti && j === tj) {
+                const out = [];
+                for (let c = key(ti, tj); c; c = from[c]) out.unshift(c.split(',').map(Number));
+                return out;
+            }
+            for (const [dx, dy] of Explore.DIRS) {
+                const ni = i + dx, nj = j + dy;
+                if (key(ni, nj) in from || !Explore.isFloor(w, ni, nj)) continue;
+                from[key(ni, nj)] = key(i, j);
+                q.push([ni, nj]);
+            }
+        }
+        return null;
+    }
+
+    moveFollower(cell) {
+        const f = this.s.follow;
+        f.facing = Explore.dirTo(f.i, f.j, cell[0], cell[1]);
+        if (f.facing < 0 || f.facing === undefined) f.facing = 0;
+        f.i = cell[0];
+        f.j = cell[1];
+        if (this.walkers.follower) this.walk({ id: 'follower', i: f.i, j: f.j, facing: f.facing });
+    }
+
+    // After every world action of the hero.
+    followTurn() {
+        const s = this.s, f = s.follow, prev = this.heroPrev;
+        this.heroPrev = [s.i, s.j];
+        if (!f || f.mode === 'gone') return;
+        const near = () => Math.abs(f.i - s.i) + Math.abs(f.j - s.j) <= 1;
+        if (f.mode === 'walk') {
+            if (near()) { this.say('janek_found'); return; }
+            if (s.actions - f.n >= 2) {
+                f.n = s.actions;
+                if (f.k < f.route.length - 1) { f.k++; this.moveFollower(f.route[f.k]); }
+                if (f.k >= f.route.length - 1) {
+                    f.mode = 'gone';
+                    this.profile.story.janek_lost = true;
+                    if (this.walkers.follower) this.walkers.follower.fig.root.setEnabled(false);
+                    this.seal('Где-то у лестницы Земляных — меловая черта на ступени. Кто-то прошёл вниз.');
+                    return;
+                }
+            }
+            if (near()) this.say('janek_found');
+            return;
+        }
+        if (f.mode === 'follow' && prev && (prev[0] !== s.i || prev[1] !== s.j) && (f.i !== prev[0] || f.j !== prev[1])) this.moveFollower(prev);
+    }
+
+    // A quest's moment in a room (after its memory, its enemy beaten): Сенна's cage at the Gates.
+    questHere(room) {
+        const p = this.profile, r = this.world.rooms[room];
+        if (!r || Explore.hostile(this.world, this.s, room)) return false;
+        if (room === '2C2' && !p.story.senna_home && !(this.s.follow && this.s.follow.id === 'senna')) return this.say('senna_cage');
+        return false;
+    }
+
     // The tier's card on the first arrival (its artbook sheet, its name): a few seconds, a click ends it.
     tierCard() {
         const n = this.tier || 1, key = 'tier' + n, card = typeof TIER_CARDS !== 'undefined' ? TIER_CARDS[n] : '';
@@ -165,6 +261,7 @@ class SortieScene extends ExploreScene {
 
     talkEnded() {
         const k = this.talkKnot || '';
+        if (k === 'echo_cages') this.later = () => this.questHere(this.s.room);
         if (k.startsWith('echo_')) {
             // a memory is taken once — the witnesses only when they were seen
             const id = k.slice(5);
@@ -176,6 +273,9 @@ class SortieScene extends ExploreScene {
         this.profile.ink = Talk.stateJson();
         if (this.endingNext) { const e = this.endingNext; this.endingNext = ''; this.game.ending(e); return; }
         this.refresh();
+        const next = this.later;
+        this.later = null;
+        if (next) next();
     }
 
     // What a line of the Vault's story does (Talk's onDeed): returns what it gave, in words.
@@ -185,6 +285,18 @@ class SortieScene extends ExploreScene {
         if (kind === 'silence') { p.silence += Number(arg) || 1; return 'Silence: ' + p.silence; }
         if (kind === 'key') { p.keys[arg] = true; return { word: 'Ключ Слова', gold: 'Ключ Золота', iron: 'Ключ Железа' }[arg] + ' — у вас'; }
         if (kind === 'flag') { p.story[arg] = true; return ''; }
+        if (kind === 'follow') {
+            const s = this.s;
+            if (arg === 'janek' && s.follow && s.follow.id === 'janek') { s.follow.mode = 'follow'; delete s.follow.route; return 'Янек идёт за вами — к выходу'; }
+            if (arg === 'senna') {
+                const r = this.world.rooms['2C2'];
+                s.follow = { id: 'senna', mode: 'follow', i: r.i + 1, j: r.j + 1, facing: 0 };
+                if (!this.walkers.follower) this.setupFollower();
+                else { this.walkers.follower.fig.root.setEnabled(true); this.moveFollower([s.i, s.j]); }
+                return 'Сенна идёт за вами — к подъёмнику';
+            }
+            return '';
+        }
         if (kind === 'silver') { Inventory.add(p, 'silver_pouch', { coins: Number(arg) || 0, source: 'fox' }); this.jingle(0.6); return 'Кошель: ' + arg + ' серебра — в мешке'; }
         if (kind === 'cleardebt') { const was = p.debt; p.debt = 0; return 'Долг Печати списан (' + was + ' → 0)'; }
         if (kind === 'heal') { this.sortie.hp = this.sortie.hpMax; return 'HP ' + this.sortie.hp + ' / ' + this.sortie.hpMax; }
@@ -277,7 +389,7 @@ class SortieScene extends ExploreScene {
             const boss = { gatekeeper: 'gate_after', renye: 'renye_after', collector: 'collector_after', judge: 'judge_after' }[bs.enemyId];
             if (wasBoss && boss && !this.profile.read['boss_' + bs.enemyId]) { this.profile.read['boss_' + bs.enemyId] = true; this.refresh(); this.say(boss); return; }
             this.refresh();
-            if (this.echoHere(room)) return;
+            if (this.echoHere(room) || this.questHere(room)) return;
         }
         if (kind === 'fled') {
             // PT 2026-11-19: the Shade does not vanish — he breaks away and runs with the bag; the
@@ -365,9 +477,10 @@ class SortieScene extends ExploreScene {
         super.afterStep(ev);
         const coins = Sortie.bagCoins(this.profile);
         if (coins > 0) this.jingle(Math.min(1, 0.15 + coins / 120));
-        // #82: a memory in the room just entered (no fight in it)
+        this.followTurn();
+        // #82: a memory in the room just entered (no fight in it), else a quest's moment there
         const e = ev.find(x => x.type === 'enterRoom');
-        if (e && !ev.some(x => x.type === 'encounter')) this.echoHere(e.room);
+        if (e && !ev.some(x => x.type === 'encounter') && !this.talk.open) { if (!this.echoHere(e.room)) this.questHere(e.room); }
     }
 
     jingle(volume) {

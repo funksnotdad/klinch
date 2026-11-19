@@ -19,11 +19,13 @@ const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma',
   'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning',
   // #82 the Vault (SortieScene)
   'echo_bakery', 'echo_grave', 'echo_cages', 'echo_church', 'gate_after', 'echo_funeral', 'echo_edge', 'echo_witnesses', 'renye_after',
-  'echo_book', 'echo_chutes', 'echo_names', 'collector_after', 'echo_keys', 'echo_block', 'echo_faces', 'judge_after', 'door'];
+  'echo_book', 'echo_chutes', 'echo_names', 'collector_after', 'echo_keys', 'echo_block', 'echo_faces', 'judge_after', 'door',
+  'janek_found', 'senna_cage'];
 const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'repay', 'forge', 'take:down', 'take:fire',
   'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake',
   'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
-  'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open'];
+  'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open',
+  'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek'];
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);
@@ -84,7 +86,8 @@ test('бот проходит каждый ответ каждого разго�
   let answers = 0;
   for (const on of [true, false]) {
     const conds = { canRepay: on, canForge: on, 'new:down': on, 'new:fire': on, roadTried: on,
-      'stage:road': on, 'stage:night': !on, 'stage:morning': on, 'echo:6': on, 'end:break': on, 'end:open': on };
+      'stage:road': on, 'stage:night': !on, 'stage:morning': on, 'echo:6': on, 'end:break': on, 'end:open': on,
+      'flag:janek_home': on, 'flag:janek_lost': !on, 'flag:karma_thanked': false, 'flag:karma_chalk': false, 'flag:senna_home': on };
     for (const k of KNOTS) {
       const r = walk(Talk, story, k, conds);
       assert.ok(r.ends > 0, k + ': разговор можно закончить (' + JSON.stringify(conds) + ')');

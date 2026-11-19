@@ -151,6 +151,7 @@ const SORTIE_WITHHOLD = 0.25;           // a live exit withholds min(debt, floor
 const SORTIE_END_ECHO = 20;             // #82 to break the Seal at the Door: the three Keys and this many Echoes…
 const SORTIE_END_SILENCE_MAX = 1;       // …with no more Silence than this (Lore arc-klyuchnik)
 const SORTIE_OPEN_SILENCE = 3;          // Silence that opens the Vault's ending (believe the Hunger again)
+const SORTIE_JANEK_SLACK = 14;          // #82 actions to spare when the hero goes straight from the Пролом to the stairs (the sleepwalker)
 const SORTIE_FULL_ECHO = 12;            // fewer Echoes than this — the guard's ending without the truth
 const SORTIE_CONTRACT_PAY = 80;         // «Железо для горна»: silver for the package, paid on a live exit
 const SORTIE_FORGE_SILVER = 60;         // «Первый огонь»: silver

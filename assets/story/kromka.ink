@@ -31,6 +31,9 @@ EXTERNAL heal()                 // the wounds close (the black water)
 EXTERNAL end_game(kind)         // the ending: "break" | "accept" | "open"
 EXTERNAL echo_at_least(n)       // the hero has read at least n Echoes
 EXTERNAL can_end(kind)          // this ending is open to him now
+EXTERNAL follow_me(who)         // #82 someone walks after the hero now: "janek" | "senna"
+EXTERNAL flag_is(f)             // #82 a story choice made: "janek_home" | "janek_lost" | "senna_home" | …
+EXTERNAL karma_gift()           // #82 two bandages from Карма, once (her son is home)
 
 // --- The prologue (M24, Lore/quests q-prolog-*). The lines follow the book of voices
 // (Lore/worldbuilding/systems/golosa-personazhey.md): Ждан — short, homely, care through grumbling,
@@ -167,6 +170,7 @@ EXTERNAL can_end(kind)          // this ending is open to him now
 Внизу. Где ж ещё. Ждан говорит — тебе всё одно туда. Плакать буду потом. Сейчас мне ставни менять.
 + [Найду его.]
     ~ set_stage("done")
+    ~ take_task("janek")
     -> END
 + [Посмотрю, что там.]
     ~ set_stage("done")
@@ -278,6 +282,8 @@ EXTERNAL can_end(kind)          // this ending is open to him now
 
 // Карма (#69): the town is heard at her tables.
 === karma ===
+{flag_is("janek_home") && not flag_is("karma_thanked"): -> son_home}
+{flag_is("janek_lost") && not flag_is("karma_chalk"): -> son_lost}
 Заходи, сухого места на всех хватит. Что тебе — новости или тишину?
 + [Что слышно в городе?] -> news
 + [Что за Тень?] -> shade
@@ -285,8 +291,22 @@ EXTERNAL can_end(kind)          // this ending is open to him now
 
 = news
 Радим собрал телегу — без железа уедет. Ждан опять копает у склепа. А с востока по ночам тянет сыростью: разлом дышит.
+{flag_is("senna_home"): Твоя Сенна полы у меня моет. Тихая. Всё спрашивает, когда ты вернёшься. Я ей говорю: этот — всегда.}
 + [А Тень?] -> shade
 + [Спасибо.] -> END
+
+= son_home
+~ set_flag("karma_thanked")
+Сидит. Ест. Молчит, будто язык в стоках оставил. Спит теперь при свечке — я не гашу.
+Спасибо не скажу: спасибо говорят, когда в расчёте. Держи бинты. Не спорь со мной.
+~ karma_gift()
++ [Не спорю.] -> END
+
+= son_lost
+~ set_flag("karma_chalk")
+Говорят, на ступенях Земляных мел нашли. Его мел — он так метит, всегда стрелкой.
+Не говори ничего. Иди. Найдёшь ниже — приведёшь. Не найдёшь — сама пойду.
++ [Найду.] -> END
 
 = shade
 Ходит в погребах твоя Тень — отрывается от тебя, когда умираешь, и уносит твой мешок. Догнать её трудно — бегает. Загони в тупик или закрой за ней дверь.

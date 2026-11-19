@@ -47,6 +47,8 @@ class KlinchGame {
         /** @type {(() => void) | null} */
         this.afterReport = null;
         this.cardT = 0;                    // #82 a painted card on screen: seconds left
+        /** @type {Record<string, any> | null} #82 who follows the hero onto the next tier */
+        this.carryFollower = null;
         /** @type {(() => void) | null} what comes after the card */
         this.cardThen = null;
         this.greeted = false;              // the first talk with Ждан has opened (#58)
@@ -165,6 +167,9 @@ class KlinchGame {
         if (!LEVEL_TIERS[n] || !this.sortie) return;
         const sc = this.scene;
         if (sc && sc.s) this.saveMap(sc.s);
+        // who follows the hero comes down (or up) the stairs with him
+        const f = sc && sc.s && sc.s.follow;
+        this.carryFollower = f && f.mode === 'follow' ? { id: f.id, mode: 'follow', facing: 0 } : null;
         this.sortie.tier = n;
         if (n > this.profile.depth) this.profile.depth = n;
         if (n >= 2) this.profile.depthOpen = true;
@@ -345,13 +350,18 @@ class KlinchGame {
         this.saveMap(sc.s);
         sc.locked = true;
         const r = Sortie.settle(this.profile, this.sortie);
-        this.save('town');                  // the outcome is written before the report (a reload keeps it)
         const p = this.profile;
+        // #82 who walked out with the hero is home (q-melovye-metki, q-senna-kletka)
+        const f = sc.s.follow, home = f && f.mode === 'follow' ? f.id : '';
+        if (home === 'janek') { p.story.janek_home = true; p.trust.karma = (p.trust.karma || 0) + 1; }
+        if (home === 'senna') p.story.senna_home = true;
+        this.save('town');                  // the outcome is written before the report (a reload keeps it)
         this.report('Вы вышли живым', [
             'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
             'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
-            (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами'
+            (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами',
+            home === 'janek' ? 'Янек дома: Карма молча ставит на стол вторую миску' : home === 'senna' ? 'Сенна в Кромке: Карма даст ей угол и работу' : ''
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.', () => this.toHub());
     }
 

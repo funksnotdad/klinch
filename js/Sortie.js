@@ -110,6 +110,8 @@ const Sortie = {
             /** @type {Record<string, boolean>} #82 the story's choices (gate_freed, fox_exposed…) */
             story: {},
             ending: '',                        // #82: break | accept | open — the game's end, once reached
+            /** @type {Record<string, number>} #82 trust of the town's people 0…3 (Lore razgovory-i-reputatsiya) */
+            trust: {},
             /** @type {Record<string, boolean>} enemies beaten this Moon */
             defeated: {},
             /** @type {Record<string, { x: number, y: number, h: number }>} where each of them fell (map px, heading) — the body stays there this Moon */

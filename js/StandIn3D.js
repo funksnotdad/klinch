@@ -61,6 +61,8 @@ const STANDIN_LOOKS = {
     gatekeeper: { scale: 1.55, skin: 0x5e5650, cloth: 0x3a3530, ears: false, weapon: 'chain', props: ['collar', 'chainL', 'keys'] },
     renye: { scale: 1.35, skin: 0x50604c, cloth: 0x283028, ears: false, weapon: 'lantern', props: ['weeds', 'robe'] },
     collector: { scale: 1.15, skin: 0x8a8070, cloth: 0x1e1b1a, ears: false, weapon: 'stylus', props: ['mask', 'robe', 'book'] },
+    janek: { scale: 0.78, skin: 0x8a7460, cloth: 0x5a4a38, ears: false, weapon: 'none', props: [] },
+    senna: { scale: 0.92, skin: 0x9a8a78, cloth: 0x6a6a64, ears: false, weapon: 'none', props: ['robe'] },
     judge: { scale: 1.2, skin: 0x7a6e60, cloth: 0x141212, ears: false, weapon: 'blade', props: ['robe', 'cap'] }
 };
 

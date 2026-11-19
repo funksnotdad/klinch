@@ -22,6 +22,8 @@ const TALK_PEOPLE = {
     judge: { name: 'Судья Ратмир', role: 'Зал Приговора', mark: 'С' },
     door: { name: '', role: '', mark: '' },
     witness: { name: 'Свидетели', role: 'лицом к стене', mark: '…' },
+    janek: { name: 'Янек', role: 'сын Кармы, проводник', mark: 'Я' },
+    senna: { name: 'Сенна', role: 'в клетке десятины', mark: 'С' },
     narr: { name: '', role: '', mark: '' }
 };
 
@@ -37,7 +39,9 @@ const TALK_FACES = {
     judge: 'assets/art/06a-ratmir.jpg',
     isaura: 'assets/art/06c-veda.jpg',
     palach: 'assets/art/38-executioner.jpg',
-    witness: 'assets/art/40-witness.jpg'
+    witness: 'assets/art/40-witness.jpg',
+    janek: 'assets/art/24-son-karma.jpg',
+    senna: 'assets/art/20-senna.jpg'
 };
 
 /** @type {Record<string, string>} */

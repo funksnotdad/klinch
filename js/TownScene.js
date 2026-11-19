@@ -319,6 +319,7 @@ class TownScene {
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
         if (c.startsWith('stage:')) return this.stage === c.slice(6);   // M24: the prologue's stage
         if (c === 'roadTried') return !!p.roadTried;
+        if (c.startsWith('flag:')) return !!(p.story && p.story[c.slice(5)]);     // #82 the Vault's story
         return true;
     }
 
@@ -340,6 +341,12 @@ class TownScene {
             this.game.save('town');
             return 'задание «' + q.title + '» — в журнале (J)';
         }
+        if (d === 'karmaGift') {
+            for (let k = 0; k < 2; k++) Inventory.add(p, 'bandage');
+            this.refresh();
+            return 'бинт ×2 — в мешке';
+        }
+        if (d.startsWith('flag:')) { p.story[d.slice(5)] = true; return ''; }
         if (d.startsWith('shop:')) { const id = d.slice(5); this.after = () => this.game.heroWin.openShop(id); return ''; }
         // M24 the prologue: a stage reached; the road (after the talk); the night and the morning
         if (d.startsWith('stage:')) { p.prologue = d.slice(6); this.refresh(); return ''; }
