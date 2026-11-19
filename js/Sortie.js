@@ -39,7 +39,11 @@ const SORTIE_SOURCES = {
     chest_l: { room: 'V3', name: 'Ларь', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }, { id: 'bandage' }] },
     chest_m: { room: 'X1', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 6 }] },
     chest_n: { room: 'Y3', name: 'Сундук с бельём', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 9 }] },
-    chest_o: { room: 'YD', name: 'Сундук постоялого двора', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 15 }] }
+    chest_o: { room: 'YD', name: 'Сундук постоялого двора', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 15 }] },
+    // behind secret masonry (#81): worth the look at a wall
+    chest_p: { room: 'SN1', name: 'Тайник контрабандиста', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 18 }, { id: 'draught' }] },
+    chest_q: { room: 'SN2', name: 'Замурованный сундук', look: 'chest', w: 6, h: 4, boss: 'old_sword2h', items: [{ id: 'silver_pouch', coins: 14 }] },
+    chest_r: { room: 'SN3', name: 'Ящик обходчика', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 10 }, { id: 'bandage' }, { id: 'bandage' }] }
 };
 
 /** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;

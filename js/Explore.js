@@ -91,18 +91,22 @@ const Explore = {
                 }
             }
         }
-        // a door: on the arches toward the rooms the room lists, or on the arches the level names (#81)
-        const doorsAt = new Set(level.doorsAt || []);
+        // a door: on the arches toward the rooms the room lists, or on the arches the level names (#81);
+        // a secret one — masonry that gives way: a door that does not look like one
+        const doorsAt = new Set(level.doorsAt || []), secretAt = new Set(level.secretAt || []);
         for (const a of world.arches) {
+            const k = a.i + ',' + a.j + '>' + a.ci + ',' + a.cj;
             a.far = this.farRoom(world, a);
-            a.door = (world.rooms[a.room].doors || []).includes(a.far) || doorsAt.has(a.i + ',' + a.j + '>' + a.ci + ',' + a.cj);
+            a.secret = secretAt.has(k);
+            a.door = (world.rooms[a.room].doors || []).includes(a.far) || doorsAt.has(k) || a.secret;
         }
         return world;
     },
 
+    // Floor: '.' a hall, ',' a collector, ':' the main collector, ';' a crawl (#81).
     isFloor(world, i, j) {
         const ch = j >= 0 && j < world.h && i >= 0 && i < world.w ? world.rows[j][i] : '#';
-        return ch === '.' || ch === ',';
+        return ch === '.' || ch === ',' || ch === ':' || ch === ';';
     },
 
     // Can the hero take this loot from where he stands? A room's — from anywhere in that room, a

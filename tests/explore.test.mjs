@@ -133,7 +133,7 @@ test('смена ждёт, пока герой стоит у закрывающ�
   s.i = 2; s.facing = 0;
   assert.equal(Explore.canStep(world, s, false).reason, 'проход замурован');
   let floor = 0;
-  for (const row of level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;    // ',' — a narrow tunnel (#59)
+  for (const row of level.map) for (const ch of row) if ('.,:;'.includes(ch)) floor++;    // ',' — a narrow tunnel (#59)
   assert.equal(Object.keys(Explore.reachable(world, { CD: true, EF: false })).length, floor, 'до смены: каждая клетка ведёт ко входу');
   assert.equal(Object.keys(Explore.reachable(world, { CD: false, EF: true })).length, floor, 'после смены: тоже');
 });
@@ -146,7 +146,7 @@ test('планировка B (M06): граф Материалы/04, пара E�
   const pairs = new Set(world.arches.map(a => [a.room, a.far].sort().join('–')));
   assert.deepEqual([...pairs].sort(), ['A–B', 'B–C', 'B–E', 'C–F', 'C–G', 'D–E', 'D–F', 'F–H', 'G–H']);
   let floor = 0;
-  for (const row of level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;    // ',' — a narrow tunnel (#59)
+  for (const row of level.map) for (const ch of row) if ('.,:;'.includes(ch)) floor++;    // ',' — a narrow tunnel (#59)
   assert.equal(Object.keys(Explore.reachable(world, { ED: true, CF: false })).length, floor);
   assert.equal(Object.keys(Explore.reachable(world, { ED: false, CF: true })).length, floor);
   const st = Explore.start(world, level);
@@ -332,7 +332,7 @@ test('каждая планировка со швами: в любом поло�
   for (const level of withGates) {
     const world = Explore.build(level);
     let floor = 0;
-    for (const row of level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;
+    for (const row of level.map) for (const ch of row) if ('.,:;'.includes(ch)) floor++;
     const start = {};
     for (const g of level.gates) start[g.id] = !!g.open;
     const states = [start];
@@ -367,7 +367,7 @@ test('ходоки на 400 действий героя в A и B и в ярус
     const st = Explore.start(world, level);
     for (const a of world.arches) if (a.door) st.open[a.id] = true;
     const floor = [];
-    level.map.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '.' || ch === ',') floor.push([i, j]); }));
+    level.map.forEach((row, j) => [...row].forEach((ch, i) => { if ('.,:;'.includes(ch)) floor.push([i, j]); }));
     let path = [], pending = '';
     for (let n = 0; n < 400; n++) {
       const before = {};
@@ -443,7 +443,7 @@ test('ярус 1: A и B — те же погреба и враги, други�
     assert.equal(new Set(level.loot.map(l => l.source)).size, level.loot.length, 'источники не повторяются');
     for (const d of level.doorsAt) assert.ok(world.arches.some(a => a.door && a.i + ',' + a.j + '>' + a.ci + ',' + a.cj === d), level.name + ': дверь ' + d + ' на арке');
     for (const pt of world.patrols) for (const [i, j] of pt.route) assert.ok(Explore.isFloor(world, i, j), level.name + ': ' + pt.id + ' ходит по полу');
-    assert.equal(world.exits.map(r => r.id).join(), 'A,Z', 'Пролом — вход, погреба Земляных — второй выход');
+    assert.equal(world.exits.map(r => r.id).sort().join(), 'A,ML,Z', 'Пролом — вход; погреба Земляных и лаз Мартена — ещё два выхода');
     assert.equal(world.exit.id, 'A');
     const st = Explore.start(world, level);
     assert.equal(st.room, 'A', 'вылазка начинается на ступенях Пролома');

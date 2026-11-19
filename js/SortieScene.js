@@ -64,7 +64,7 @@ class SortieScene extends ExploreScene {
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
-        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выходы: ступени Пролома и погреба Земляных под склепом. Расчёт — наверху.');
+        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
         if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
     }

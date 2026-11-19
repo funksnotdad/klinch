@@ -150,6 +150,7 @@ class InkMap {
         // omens of rooms not entered — a room is a surprise.
         for (const a of w.arches) {
             if (!s.seen[a.id] || !this.inWindow(a.i, a.j)) continue;
+            if (a.secret && !s.open[a.id]) continue;          // masonry is masonry until it gives way (#81)
             const open = !a.door || !!s.open[a.id];
             const vertical = a.dir === 1 || a.dir === 3;
             const [dx, dy] = Explore.DIRS[a.dir];

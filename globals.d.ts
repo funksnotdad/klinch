@@ -22,7 +22,8 @@ interface Window {
 /** A dungeon level record (Levels.js). Cells: i — column, j — row; facing 0..3 = N, E, S, W. */
 interface LevelDef {
     name: string;
-    /** Rows of the map: '#' — rock, '.' — floor, ',' — floor of a narrow tunnel (4 m, lower vault). */
+    /** Rows of the map: '#' — rock, '.' — floor, ',' — floor of a narrow tunnel (4 m, lower vault);
+     *  #81: ':' — a wide collector (6 m), ';' — a crawl (2.4 m, a low earth vault). */
     map: string[];
     /** px: this level's grid cell instead of DUNGEON_CELL (#59: the sortie walks 8 m halls). */
     cell?: number;
@@ -53,10 +54,14 @@ interface LevelDef {
     rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; chain?: boolean; i: number; j: number; w: number; h: number;
         /** whose cellar (tier 1, #81): the dressing and the candle */
         own?: string;
+        /** px: this room's vault (a house cellar is low) instead of the level's ceiling */
+        vault?: number;
         /** an exit's own label of the way up (a second exit: «Подняться в склеп») */
         out?: string }[];
     /** Doors on given arches: 'i,j>ci,cj' — the room cell, the corridor cell (a generated level, #81). */
     doorsAt?: string[];
+    /** Secret doors (#81): masonry on these arches that gives way when pushed ('i,j>ci,cj'). */
+    secretAt?: string[];
     /** Cells open to the sky (a ravine of tier 1): no vault over them, tall walls around. */
     sky?: number[][];
     /** M04 seams: a gate on the boundary between cells (i, j) and (ni, nj), open at the start or

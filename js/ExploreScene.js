@@ -126,8 +126,9 @@ class ExploreScene {
         if (!ev.length) return;
         this.arches.open(ev[0].arch);
         this.stats.doors++;
-        try { Sound3D.play('assets/sounds/door.wav'); } catch (e) { /* no audio */ }
-        this.seal('Дверь открыта.');
+        const secret = this.world.arches.some(a => a.id === ev[0].arch && a.secret);
+        try { Sound3D.play(secret ? 'assets/sounds/rumble.wav' : 'assets/sounds/door.wav', { volume: secret ? 0.5 : 1 }); } catch (e) { /* no audio */ }
+        this.seal(secret ? 'Кладка подалась внутрь: за ней кто-то устроил тайник.' : 'Дверь открыта.');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
@@ -203,7 +204,7 @@ class ExploreScene {
                 this.seal('Шевеление: где-то сдвинулся камень.');
                 // GDD §8.4 invariant: every floor cell still leads to the entrance.
                 let floor = 0;
-                for (const row of this.level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;
+                for (const row of this.level.map) for (const ch of row) if ('.,:;'.includes(ch)) floor++;
                 const reach = Object.keys(Explore.reachable(w, this.s.gates)).length;
                 if (reach !== floor) console.error('Explore: после Шевеления ко входу ведут ' + reach + ' из ' + floor + ' клеток');
             }
@@ -423,7 +424,8 @@ class ExploreScene {
         this.text('roomOmens', '');
         const door = Explore.doorAhead(w, s);
         const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
-        this.text('doorHint', g && !s.gates[g.id] ? 'Проход завален камнем' : door ? 'Дверь — клик, чтобы открыть' : '');
+        this.text('doorHint', g && !s.gates[g.id] ? 'Проход завален камнем' : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
+            : door ? 'Дверь — клик, чтобы открыть' : '');
         // Чутьё and the Шевеление warning.
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
         this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);

@@ -64,6 +64,10 @@ class Dungeon3D {
             mortarColor: typeof DUNGEON_MORTAR_COLOR !== U ? DUNGEON_MORTAR_COLOR : 0x1d1916,
             narrow: typeof DUNGEON_NARROW !== U ? DUNGEON_NARROW : 400,
             narrowCeiling: typeof DUNGEON_NARROW_CEILING !== U ? DUNGEON_NARROW_CEILING : 420,
+            wide: typeof DUNGEON_WIDE !== U ? DUNGEON_WIDE : 600,
+            wideCeiling: typeof DUNGEON_WIDE_CEILING !== U ? DUNGEON_WIDE_CEILING : 500,
+            crawl: typeof DUNGEON_CRAWL !== U ? DUNGEON_CRAWL : 240,
+            crawlCeiling: typeof DUNGEON_CRAWL_CEILING !== U ? DUNGEON_CRAWL_CEILING : 290,
             brickColor: typeof DUNGEON_BRICK_COLOR !== U ? DUNGEON_BRICK_COLOR : 0x6b4434,
             gutterColor: typeof DUNGEON_GUTTER_COLOR !== U ? DUNGEON_GUTTER_COLOR : 0x2b2a24,
             skyHeight: typeof DUNGEON_SKY_HEIGHT !== U ? DUNGEON_SKY_HEIGHT : 1900,
@@ -106,6 +110,9 @@ class Dungeon3D {
         const c = this.c, s = this.scene, W = this.w * c.cell, H = this.h * c.cell;
         /** @type {Set<string>} cells open to the sky (#81) */
         this.sky = new Set(this.level.noCeiling ? [] : (this.level.sky || []).map(([i, j]) => i + ',' + j));
+        /** @type {Record<string, number>} a room cell's own vault (#81: a house cellar is low) */
+        this.vaultAt = {};
+        for (const r of this.level.rooms || []) if (r.vault) for (let j = r.j; j < r.j + r.h; j++) for (let i = r.i; i < r.i + r.w; i++) this.vaultAt[i + ',' + j] = r.vault;
         // The stone keeps its size whatever the box: walls carry UVs by their size (boxUV), the
         // floor and the vault — one tile per 4 m.
         const k = c.cell / 400;
@@ -117,7 +124,7 @@ class Dungeon3D {
         floor.position.set(W / 2, 0, H / 2);
         floor.material = floorMat;
         let ceil;
-        if (!this.sky.size) {
+        if (!this.sky.size && !Object.keys(this.vaultAt).length) {
             ceil = BABYLON.MeshBuilder.CreateGround('dungeon-ceiling', { width: W, height: H }, s);
             ceil.rotation.x = Math.PI;
             ceil.position.set(W / 2, c.ceiling, H / 2);
@@ -138,8 +145,14 @@ class Dungeon3D {
             }
         }
         boxes.push(...this.skyFascia());
+        // the tunnels: collectors in brick with a gutter; crawls in the stone of the walls
         const bricks = [], gutters = [];
-        for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) if (this.isNarrow(i, j)) { bricks.push(...this.narrowBoxes(i, j)); gutters.push(...this.gutterBoxes(i, j)); }
+        for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
+            const t = this.tunnelAt(i, j);
+            if (!t) continue;
+            (t.brick ? bricks : boxes).push(...this.narrowBoxes(i, j));
+            if (t.gutter) gutters.push(...this.gutterBoxes(i, j, t.gutter));
+        }
         const walls = boxes.length ? BABYLON.Mesh.MergeMeshes(boxes, true, true) : null;
         if (walls) {
             walls.name = 'dungeon-walls';
@@ -189,18 +202,25 @@ class Dungeon3D {
         return false;
     }
 
-    // The vault as slabs over runs of covered floor cells in each row (the sky cells left open).
+    // The vault height over a covered floor cell: a room's own (a low cellar) or the level's.
+    vaultOf(i, j) {
+        return this.vaultAt[i + ',' + j] || this.c.ceiling;
+    }
+
+    // The vault as slabs over runs of covered floor cells of one height in each row (the sky cells
+    // left open, a low cellar's slab at its own height).
     ceilingRuns() {
         const c = this.c, s = this.scene, parts = [];
         for (let j = 0; j < this.h; j++) {
             let i = 0;
             while (i < this.w) {
                 if (this.isWall(i, j) || this.isSky(i, j)) { i++; continue; }
+                const v = this.vaultOf(i, j);
                 let n = 0;
-                while (i + n < this.w && !this.isWall(i + n, j) && !this.isSky(i + n, j)) n++;
+                while (i + n < this.w && !this.isWall(i + n, j) && !this.isSky(i + n, j) && this.vaultOf(i + n, j) === v) n++;
                 const w = n * c.cell;
                 const b = BABYLON.MeshBuilder.CreateBox('dungeon-vault', { width: w, height: 6, depth: c.cell, faceUV: Dungeon3D.boxUV(w, 6, c.cell), wrap: true }, s);
-                b.position.set(i * c.cell + w / 2, c.ceiling + 3, (j + 0.5) * c.cell);
+                b.position.set(i * c.cell + w / 2, v + 3, (j + 0.5) * c.cell);
                 parts.push(b);
                 i += n;
             }
@@ -250,10 +270,10 @@ class Dungeon3D {
         return lid;
     }
 
-    // A collector's gutter (#81): a dark wet strip down the middle of a narrow cell along its way
-    // (a crossing — both ways).
-    gutterBoxes(i, j) {
-        const c = this.c, s = this.scene, p = this.cellCenter(i, j), list = [], GW = 56;
+    // A collector's gutter (#81): a dark wet strip down the middle of a tunnel cell along its way
+    // (a crossing — both ways); GW — its width (the main collector's is wider).
+    gutterBoxes(i, j, GW) {
+        const c = this.c, s = this.scene, p = this.cellCenter(i, j), list = [];
         const ew = !this.isWall(i - 1, j) || !this.isWall(i + 1, j), ns = !this.isWall(i, j - 1) || !this.isWall(i, j + 1);
         if (ew || !ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: c.cell, height: 2, depth: GW }, s); b.position.set(p.x, 1, p.y); list.push(b); }
         if (ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: GW, height: 2.2, depth: c.cell }, s); b.position.set(p.x, 1.1, p.y); list.push(b); }
@@ -261,14 +281,25 @@ class Dungeon3D {
     }
 
     isNarrow(i, j) {
-        return j >= 0 && j < this.h && i >= 0 && i < this.w && this.rows[j][i] === ',';
+        return !!this.tunnelAt(i, j);
     }
 
-    // A narrow tunnel inside its cell: pillars in the four corners (the way out of it stays in the
+    // A tunnel cell's make (#81): ',' a collector, ':' the main collector — brick, a gutter; ';' a
+    // crawl — the stone of the walls, a low vault, no water. null — not a tunnel.
+    tunnelAt(i, j) {
+        if (j < 0 || j >= this.h || i < 0 || i >= this.w) return null;
+        const c = this.c, ch = this.rows[j][i];
+        if (ch === ',') return { w: c.narrow, v: c.narrowCeiling, brick: true, gutter: 56 };
+        if (ch === ':') return { w: c.wide, v: c.wideCeiling, brick: true, gutter: 90 };
+        if (ch === ';') return { w: c.crawl, v: c.crawlCeiling, brick: false, gutter: 0 };
+        return null;
+    }
+
+    // A tunnel inside its cell: pillars in the four corners (the way out of it stays in the
     // middle), the walls pulled in where the cell meets rock, a lower vault over all of it.
     narrowBoxes(i, j) {
-        const c = this.c, s = this.scene, p = this.cellCenter(i, j), half = c.cell / 2;
-        const inset = Math.max(0, (c.cell - c.narrow) / 2), list = [];
+        const c = this.c, s = this.scene, p = this.cellCenter(i, j), half = c.cell / 2, t = this.tunnelAt(i, j);
+        const inset = Math.max(0, (c.cell - t.w) / 2), list = [];
         if (inset <= 0) return list;
         const box = (w, d, x, y, h, y0) => {
             const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: w, height: h, depth: d, faceUV: Dungeon3D.boxUV(w, h, d), wrap: true }, s);
@@ -282,7 +313,7 @@ class Dungeon3D {
             if (dx) box(inset, c.cell, p.x + dx * off, p.y, c.ceiling, 0);
             else box(c.cell, inset, p.x, p.y + dy * off, c.ceiling, 0);
         });
-        if (c.ceiling > c.narrowCeiling) box(c.cell, c.cell, p.x, p.y, c.ceiling - c.narrowCeiling, c.narrowCeiling);
+        if (c.ceiling > t.v) box(c.cell, c.cell, p.x, p.y, c.ceiling - t.v, t.v);
         return list;
     }
 

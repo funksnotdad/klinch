@@ -48,7 +48,7 @@ class Arch3D {
         this.doors = {};
         /** @type {BABYLON.Mesh[]} */
         this.meshes = [];
-        /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[] }>} */
+        /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
@@ -75,12 +75,18 @@ class Arch3D {
         return b;
     }
 
+    // The doorway's height on this arch: under the room's own vault when that is low (#81 cellars).
+    ohOf(a) {
+        const r = this.world.rooms[a.room];
+        return r && r.vault ? Math.min(this.OH, r.vault - 40) : this.OH;
+    }
+
     // Stone around every doorway, merged into one mesh with the dungeon's wall material.
     buildWalls() {
-        const cell = this.dungeon.c.cell, ceil = this.dungeon.c.ceiling, T = this.T, OW = this.OW, OH = this.OH;
+        const cell = this.dungeon.c.cell, ceil = this.dungeon.c.ceiling, T = this.T, OW = this.OW;
         const side = (cell - OW) / 2, parts = [];
         for (const a of this.world.arches) {
-            const f = this.frame(a);
+            const f = this.frame(a), OH = this.ohOf(a);
             parts.push(this.boxAt(f, 'arch-stone', side, ceil, T, -(OW / 2 + side / 2), 0, ceil / 2));
             parts.push(this.boxAt(f, 'arch-stone', side, ceil, T, OW / 2 + side / 2, 0, ceil / 2));
             parts.push(this.boxAt(f, 'arch-stone', OW, ceil - OH, T, 0, 0, OH + (ceil - OH) / 2));
@@ -96,7 +102,8 @@ class Arch3D {
     }
 
     addDoor(a) {
-        const f = this.frame(a), OW = this.OW, OH = this.OH, s = this.scene;
+        if (a.secret) { this.addSecret(a); return; }
+        const f = this.frame(a), OW = this.OW, OH = this.ohOf(a), s = this.scene;
         const hinge = new BABYLON.TransformNode('door-hinge', s);
         hinge.position.set(f.cx - f.tx * OW / 2, 0, f.cy - f.ty * OW / 2);
         const t0 = -Math.atan2(f.ty, f.tx);
@@ -119,27 +126,55 @@ class Arch3D {
         this.doors[a.id] = { hinge, slab: door, t: 0, open: false, t0 };
     }
 
+    // A secret door (#81): masonry of the wall's own stone filling the doorway, a shade fresher than
+    // the rest (the only sign); it swings in on a hidden pivot like a door.
+    addSecret(a) {
+        const f = this.frame(a), OW = this.OW, OH = this.ohOf(a), s = this.scene, T = this.T;
+        const hinge = new BABYLON.TransformNode('secret-hinge', s);
+        hinge.position.set(f.cx - f.tx * OW / 2, 0, f.cy - f.ty * OW / 2);
+        const t0 = -Math.atan2(f.ty, f.tx);
+        hinge.rotation.y = t0;
+        const slab = BABYLON.MeshBuilder.CreateBox('secret-slab', { width: OW, height: OH, depth: T - 4, faceUV: Dungeon3D.boxUV(OW, OH, T - 4), wrap: true }, s);
+        slab.position.set(OW / 2, OH / 2, 0);
+        if (!this.secretMat) {
+            // the wall's own stone picture (shared, not cloned: a cloned dynamic texture never gets
+            // ready), a shade lighter
+            const w = /** @type {BABYLON.StandardMaterial} */ (this.dungeon.wallMat), m = new BABYLON.StandardMaterial('secret-stone', s);
+            m.diffuseTexture = w.diffuseTexture;
+            m.diffuseColor = new BABYLON.Color3(1.12, 1.08, 1.02);
+            m.specularColor = w.specularColor.clone();
+            m.specularPower = w.specularPower;
+            m.maxSimultaneousLights = 6;
+            this.secretMat = m;
+        }
+        slab.material = this.secretMat;
+        slab.parent = hinge;
+        slab.metadata = { archDoor: a.id };
+        this.register(slab);
+        this.doors[a.id] = { hinge, slab, t: 0, open: false, t0 };
+    }
+
     // The seams of the pair: plain portals (#59) — a slab (down — sealed) and sand from the vault.
     addSeams(gates, state) {
-        const OW = this.OW, OH = this.OH, T = this.T;
+        const OW = this.OW, T = this.T;
         for (const g of gates) {
             const a = this.world.arches.find(x => (x.i === g.i && x.j === g.j && x.ci === g.ni && x.cj === g.nj) ||
                 (x.i === g.ni && x.j === g.nj && x.ci === g.i && x.cj === g.j));
             if (!a) continue;
-            const f = this.frame(a);
+            const f = this.frame(a), OH = this.ohOf(a);
             const open = !!state[g.id];
             const down = OH / 2, up = OH / 2 + OH + 20;
             const slab = this.boxAt(f, 'seam-slab', OW + 4, OH, T - 8, 0, 0, open ? up : down);
             slab.material = this.dungeon.wallMat;
             this.register(slab);
-            const dust = [-1, 1].map(side => this.dustAt(f, side));
-            this.seams[g.id] = { slab, open, t: 1, from: open ? up : down, to: open ? up : down, dust };
+            const dust = [-1, 1].map(side => this.dustAt(f, side, OH));
+            this.seams[g.id] = { slab, open, t: 1, from: open ? up : down, to: open ? up : down, dust, oh: OH };
         }
         this.setDust(0);
     }
 
     // Dust from under the vault on one face of a seam arch (off until the countdown).
-    dustAt(f, side) {
+    dustAt(f, side, OH) {
         const s = this.scene;
         if (!this.dustTex) {
             const t = new BABYLON.DynamicTexture('dust-tex', { width: 32, height: 32 }, s, true);
@@ -155,7 +190,7 @@ class Arch3D {
         }
         const ps = new BABYLON.ParticleSystem('seam-dust', 400, s);
         ps.particleTexture = this.dustTex;
-        const v = side * (this.T / 2 + 30), h = this.OH + 40;
+        const v = side * (this.T / 2 + 30), h = (OH || this.OH) + 40;
         ps.emitter = new BABYLON.Vector3(f.cx + f.nx * v, h, f.cy + f.ny * v);
         const w = this.OW / 2 + 40;
         ps.minEmitBox = new BABYLON.Vector3(-Math.abs(f.tx) * w - 10, 0, -Math.abs(f.ty) * w - 10);
@@ -185,7 +220,7 @@ class Arch3D {
     setSeam(id, open) {
         const sm = this.seams[id];
         if (!sm || sm.open === open) return;
-        const OH = this.OH;
+        const OH = sm.oh || this.OH;
         sm.open = open;
         sm.from = sm.slab.position.y;
         sm.to = open ? OH / 2 + OH + 20 : OH / 2;
