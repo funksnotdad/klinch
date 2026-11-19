@@ -21,6 +21,7 @@ class PrologueScene {
         this.scene = app.dungeon.scene;
         this.game = game;
         this.kind = kind;
+        game.ambience(kind === 'cellar' ? 1 : 'town');    // #82: the cellars sound like the sewers, the road like Кромка
         this.dead = false;
         this.locked = false;
         /** @type {{ t: number, fn: () => void }[]} */

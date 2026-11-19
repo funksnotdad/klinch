@@ -38,6 +38,7 @@ class TownScene {
         this.show('hubHud', true);
         this.show('tmDim', false);
         this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
+        game.ambience('town');            // #82
         this.bindUI();
         this.bindPointer();
         this.seal('');                  // the last place's word stays there
@@ -358,6 +359,8 @@ class TownScene {
             try { Sound3D.play('assets/sounds/strike_sword.mp3', { volume: 0.7 }); } catch (e) { /* no audio */ }
             this.seal(HUB_LINES.sealForge);
             this.refresh();
+            // #82 (C02) «Первый огонь»: the forge burns — painted, once the talk is over
+            this.after = () => this.game.card('assets/art/11c-radim-forge-quench.jpg', 'Первый огонь', 'Горн Радима горит. В Кромке снова куют — и, может быть, останутся.', 5);
             return 'Железный меч — в мешке (наденьте: I)';
         }
         return '';
@@ -366,7 +369,7 @@ class TownScene {
     // --- Clicks in the room ------------------------------------------------------------------------
 
     busy() {
-        return this.dead || this.talk.open || this.mapOpen || this.game.heroWin.isOpen || !!this.game.afterReport || this.game.inMenu;
+        return this.dead || this.talk.open || this.mapOpen || this.game.heroWin.isOpen || !!this.game.afterReport || this.game.inMenu || this.game.cardT > 0;
     }
 
     bindPointer() {

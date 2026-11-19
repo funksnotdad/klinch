@@ -41,6 +41,7 @@ class SortieScene extends ExploreScene {
         this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
         /** @type {string} the ending chosen at the Door, played when its talk closes */
         this.endingNext = '';
+        game.ambience(this.tier);
         // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in his lair (M14).
         for (const room of Object.keys(this.enemies)) {
             if (!this.profile.defeated[room]) continue;
@@ -128,18 +129,14 @@ class SortieScene extends ExploreScene {
         if (!e || !card || this.profile.read[key]) return false;
         this.profile.read[key] = true;
         const T = LEVEL_TIERS[n];
-        e.setImage(card);
-        this.text('tierTitle', 'Ярус ' + Klinch.roman(n) + ' · ' + T.name);
-        this.text('tierSub', '«' + T.short + '» — ' + (TIER_EATEN[n] || ''));
-        e.show(true);
         this.locked = true;
-        this.cardT = typeof TIER_CARD_SEC !== 'undefined' ? TIER_CARD_SEC : 4.5;
+        this.game.card(card, 'Ярус ' + Klinch.roman(n) + ' · ' + T.name, '«' + T.short + '» — ' + (TIER_EATEN[n] || ''),
+            typeof TIER_CARD_SEC !== 'undefined' ? TIER_CARD_SEC : 4.5, () => this.endCard());
         return true;
     }
 
     endCard() {
-        this.cardT = 0;
-        this.show('tierCard', false);
+        if (this.dead) return;
         this.locked = false;
         this.echoHere(this.s.room);
         this.refresh();
@@ -423,17 +420,11 @@ class SortieScene extends ExploreScene {
         });
         const e = UI.get('sAct');
         if (e) e.onClick(() => { if (!this.dead && !this.locked && this.actFn) this.actFn(); });
-        // the tier's card: a click or a key ends it sooner
-        const end = () => { if (!this.dead && this.cardT > 0) this.endCard(); };
-        const cv = this.dungeon.scene.getEngine().getRenderingCanvas();
-        if (cv) cv.addEventListener('pointerdown', end);
-        window.addEventListener('keydown', (ev) => { if (this.cardT > 0 && !ev.repeat) end(); });
     }
 
     update(dt) {
         super.update(dt);
         this.fight.update(dt);
         this.talk.update(dt);
-        if (this.cardT > 0 && (this.cardT -= Math.min(dt, 0.1)) <= 0) this.endCard();     // not the long first frame after the build
     }
 }

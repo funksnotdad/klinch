@@ -12,6 +12,16 @@
 /** The save's key in Store (M08). */
 const KLINCH_SAVE_KEY = 'klinch.save.v1';
 
+/** #82 the ambience of each place (tools/make-sounds.mjs, the 'music' channel, looped). */
+const KLINCH_AMBIENCE = {
+    town: 'assets/sounds/amb_town.wav',
+    1: 'assets/sounds/amb_t1.wav',
+    2: 'assets/sounds/amb_t2.wav',
+    3: 'assets/sounds/amb_t3.wav',
+    4: 'assets/sounds/amb_t4.wav',
+    5: 'assets/sounds/amb_t5.wav'
+};
+
 /** Small helpers of the game's texts. */
 const Klinch = {
     roman(n) {
@@ -36,6 +46,9 @@ class KlinchGame {
         this.hero = null;
         /** @type {(() => void) | null} */
         this.afterReport = null;
+        this.cardT = 0;                    // #82 a painted card on screen: seconds left
+        /** @type {(() => void) | null} what comes after the card */
+        this.cardThen = null;
         this.greeted = false;              // the first talk with Ждан has opened (#58)
         this.gym = o.gym === 'hero';
         this.inMenu = !this.gym;           // the start menu holds the town until a choice (M08)
@@ -357,14 +370,38 @@ class KlinchGame {
     onDeath(room, bs, applied) {
         const { d, carried } = applied || this.applyDeath();
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
-        this.report('Гибель', [
+        // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
+        this.card('assets/art/13-awakening.jpg', 'Возврат № ' + (this.profile.deaths + 1), 'Печать вернула носителя на плиту. Расходы приложены.', 4, () => this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
             'Долг Печати +' + d.debtAdded + ' → ' + d.debt + ' / ' + Sortie.params().debtMax,
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')
                 : 'Мешок пуст — Тени нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
             (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
-        ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
+        ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath)));
+    }
+
+    // #82 a painted card (the artbook): a picture over the whole screen, a title and a line on a
+    // band — a tier's first arrival, «Первый огонь» (C02), the return after a death (C01). `sec`
+    // seconds or a click or a key; then `then`.
+    card(pic, title, sub, sec, then) {
+        const e = UI.get('tierCard');
+        if (!e) { if (then) then(); return; }
+        e.setImage(pic);
+        this.text('tierTitle', title);
+        this.text('tierSub', sub);
+        e.show(true);
+        this.cardT = sec;
+        this.cardThen = then || null;
+    }
+
+    endCard() {
+        if (!(this.cardT > 0)) return;
+        this.cardT = 0;
+        this.show('tierCard', false);
+        const f = this.cardThen;
+        this.cardThen = null;
+        if (f) f();
     }
 
     // #82 the end of the way down (the Door of the Hunger, vault.ink): the ending is written, shown,
@@ -424,6 +461,10 @@ class KlinchGame {
             const digit = ev.shiftKey && /^Digit[1-5]$/.test(ev.code) ? Number(ev.code.slice(5)) : 0;
             if (ev.code === 'PageDown' || ev.code === 'PageUp' || digit) { ev.preventDefault(); this.quickTravel(digit || (ev.code === 'PageDown' ? 1 : -1), !!digit); }
         });
+        // a card ends at a click or a key, and that click or key does nothing else
+        const skip = (ev) => { if (this.cardT > 0 && !ev.repeat) { ev.stopPropagation(); ev.preventDefault(); this.endCard(); } };
+        window.addEventListener('pointerdown', skip, true);
+        window.addEventListener('keydown', skip, true);
         const e = UI.get('reportBtn');
         if (e) e.onClick(() => {
             this.show('reportDim', false);
@@ -437,7 +478,20 @@ class KlinchGame {
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
 
+    // #82 the place's ambience: one looped track, the same one goes on across scenes of one place.
+    ambience(key) {
+        try { Sound3D.music(KLINCH_AMBIENCE[key] || null); } catch (e) { /* no audio */ }
+    }
+
     update(dt) {
+        // a talk or a report: the ambience steps back (audio-design: ducking under speech)
+        const m = typeof Sound3D !== 'undefined' ? Sound3D._music : null;
+        if (m && m.setVolume) {
+            const want = this.afterReport || (UI.get('talkDim') && UI.get('talkDim').visible) ? 0.4 : 1;
+            this.duck = (this.duck == null ? 1 : this.duck) + (want - (this.duck == null ? 1 : this.duck)) * Math.min(1, dt * 3);
+            m.setVolume(this.duck);
+        }
+        if (this.cardT > 0 && (this.cardT -= Math.min(dt, 0.1)) <= 0) this.endCard();     // not the long first frame after a build
         if (this.hero) this.hero.update(dt);
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);

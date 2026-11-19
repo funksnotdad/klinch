@@ -5,6 +5,10 @@
 //   door.wav — a heavy door (M03): a low wooden creak and the thud of it swinging open.
 //   rumble.wav — the vault shifts (M04): a deep stone grind that swells and settles.
 //   coins.wav — the bag of the sortie rings (M12): a short cluster of bright coin clinks.
+//   amb_town.wav, amb_t1.wav … amb_t5.wav — #82 the ambiences (the 'music' channel, looped 12 s):
+//   Кромка's wind; the sewers' drips; the ossuary's cold draught and far chains; the black water
+//   of the Topi with a slow eerie drone; the Offices' dry room tone, a clock and paper; the
+//   Judgment Hall's deep organ drone and a slow heartbeat. Every part is periodic over the loop.
 // Generated — no source file, no licence questions; replace it with a recording. Other files in
 // assets/sounds are ordinary assets — this tool does not touch them.
 // An effect of your own is a few lines here: an oscillator or noise() × an envelope -> writeWav.
@@ -149,6 +153,108 @@ function coins() {
   return out;
 }
 
+// --- #82 the ambiences: 12 s loops, every part periodic over the loop ---------------------------
+
+const AMB_SEC = 12;
+// A frequency that completes whole cycles in the loop (no click at the seam).
+const per = (f) => Math.max(1, Math.round(f * AMB_SEC)) / AMB_SEC;
+
+// Dull wind: looped noise through two low-passes, its swell periodic (loopedNoise's trick).
+function wind(out, seed, cutoff, gain, swells) {
+  const n = out.length, seq = new Float64Array(n), rnd = noise(seed), lp1 = lowpass(cutoff), lp2 = lowpass(cutoff * 0.5);
+  for (let i = 0; i < n; i++) seq[i] = rnd();
+  for (let i = 0; i < 2 * n; i++) {
+    const v = lp2(lp1(seq[i % n]));
+    if (i < n) continue;
+    const k = i - n, sw = 0.55 + 0.45 * Math.sin(2 * Math.PI * swells * k / n);
+    out[k] += v * sw * gain;
+  }
+}
+
+// A drone: partials [ratio, amp] over a base, a slow periodic vibrato and swell.
+function drone(out, base, partials, gain, vib) {
+  const n = out.length;
+  const phases = partials.map(() => 0);
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE, lfo = Math.sin(2 * Math.PI * per(0.25) * t), sw = 0.7 + 0.3 * Math.sin(2 * Math.PI * per(0.083) * t);
+    let v = 0;
+    partials.forEach(([r, a], k) => {
+      const f = per(base * r);
+      v += a * Math.sin(2 * Math.PI * f * t + (vib || 0) * lfo * (k + 1));
+    });
+    out[i] += v * sw * gain;
+    void phases;
+  }
+}
+
+// A one-shot added at time `at` (seconds), its tail wrapping round the loop's end.
+function addWrapped(out, at, len, fn) {
+  const n = out.length, i0 = Math.round(at * RATE), m = Math.round(len * RATE);
+  for (let i = 0; i < m; i++) out[(i0 + i) % n] += fn(i / RATE);
+}
+
+// A drip: a short falling blip with a soft echo.
+function drip(out, at, gain, f) {
+  addWrapped(out, at, 0.5, (t) => {
+    const blip = Math.sin(2 * Math.PI * (f + 900 * Math.exp(-t * 60)) * t) * Math.exp(-t * 45);
+    const echo = t > 0.12 ? 0.35 * Math.sin(2 * Math.PI * f * (t - 0.12)) * Math.exp(-(t - 0.12) * 30) : 0;
+    return gain * (blip + echo);
+  });
+}
+
+function ambience(build) {
+  const out = new Float64Array(RATE * AMB_SEC);
+  build(out);
+  let peak = 0;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const k = peak > 0 ? 0.7 / peak : 1;
+  for (let i = 0; i < out.length; i++) out[i] *= k;
+  return out;
+}
+
+const ambTown = () => ambience((o) => { wind(o, 301, 0.03, 4, 2); wind(o, 302, 0.12, 0.6, 3); drone(o, 55, [[1, 0.05], [1.5, 0.03]], 1, 0); });
+const ambT1 = () => ambience((o) => {
+  wind(o, 311, 0.02, 2.2, 1); drone(o, 49, [[1, 0.06], [2, 0.02]], 1, 0.2);
+  const r = noise(313);
+  for (let k = 0; k < 14; k++) drip(o, (k * AMB_SEC / 14 + r() * 0.6 + AMB_SEC) % AMB_SEC, 0.12 + 0.06 * r(), 700 + 500 * r());
+});
+const ambT2 = () => ambience((o) => {
+  wind(o, 321, 0.05, 3.2, 2); drone(o, 41, [[1, 0.07], [1.498, 0.03], [3, 0.012]], 1, 0.15);
+  const r = noise(323);
+  for (let k = 0; k < 4; k++) { const at = k * 3 + r() * 1.2; for (let c = 0; c < 4; c++) clankWrapped(o, at + c * 0.05, 0.05, 1500 + 700 * r(), 330 + k * 4 + c); }
+});
+const ambT3 = () => ambience((o) => {
+  wind(o, 331, 0.015, 3, 3); drone(o, 110, [[1, 0.035], [1.0055, 0.035], [1.5, 0.015]], 1, 0.6);
+  const r = noise(333);
+  for (let k = 0; k < 7; k++) drip(o, (k * AMB_SEC / 7 + r() * 0.8) % AMB_SEC, 0.08, 420 + 260 * r());
+});
+const ambT4 = () => ambience((o) => {
+  wind(o, 341, 0.04, 0.9, 1);
+  for (let k = 0; k < AMB_SEC; k++) addWrapped(o, k + 0.5, 0.05, (t) => 0.09 * Math.sin(2 * Math.PI * 2400 * t) * Math.exp(-t * 160));     // a clock
+  const r = noise(343), hp = lowpass(0.5);
+  for (let k = 0; k < 5; k++) addWrapped(o, k * 2.4 + r() * 1.5, 0.35, (t) => 0.05 * (r() - hp(r())) * Math.sin(Math.PI * t / 0.35));     // paper
+  drone(o, 60, [[1, 0.012]], 1, 0);
+});
+const ambT5 = () => ambience((o) => {
+  drone(o, 41, [[1, 0.08], [1.5, 0.05], [2, 0.03], [3, 0.012]], 1, 0.1); wind(o, 351, 0.025, 1.6, 2);
+  for (let k = 0; k < 3; k++) {
+    const at = k * 4 + 1;
+    addWrapped(o, at, 0.3, (t) => 0.35 * Math.sin(2 * Math.PI * 48 * t) * Math.exp(-t * 18));
+    addWrapped(o, at + 0.28, 0.3, (t) => 0.25 * Math.sin(2 * Math.PI * 44 * t) * Math.exp(-t * 20));
+  }
+});
+
+// A clank whose ring wraps round the loop (the ossuary's far chains).
+function clankWrapped(out, at, gain, base, seed) {
+  const parts = [[1, 1.0, 9], [2.76, 0.6, 14], [5.4, 0.35, 22]];
+  const rnd = noise(seed);
+  addWrapped(out, at, 0.6, (t) => {
+    let v = 0;
+    for (const [m, a, d] of parts) v += a * Math.sin(2 * Math.PI * base * m * t) * Math.exp(-t * d);
+    return gain * (Math.min(1, t / 0.002) * v * 0.45 + (rnd() - 0.5) * 0.2 * Math.exp(-t * 90));
+  });
+}
+
 // Samples −1..1 -> the bytes of a WAV file.
 function writeWav(samples) {
   const data = Buffer.alloc(samples.length * 2);
@@ -173,7 +279,8 @@ function writeWav(samples) {
 
 // File name -> bytes. Only what this tool owns: other files in assets/sounds are left alone.
 function buildSounds() {
-  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()), 'door.wav': writeWav(door()), 'rumble.wav': writeWav(rumble()), 'coins.wav': writeWav(coins()) };
+  return { 'step.wav': writeWav(step()), 'chain.wav': writeWav(chain()), 'potion.wav': writeWav(potion()), 'door.wav': writeWav(door()), 'rumble.wav': writeWav(rumble()), 'coins.wav': writeWav(coins()),
+    'amb_town.wav': writeWav(ambTown()), 'amb_t1.wav': writeWav(ambT1()), 'amb_t2.wav': writeWav(ambT2()), 'amb_t3.wav': writeWav(ambT3()), 'amb_t4.wav': writeWav(ambT4()), 'amb_t5.wav': writeWav(ambT5()) };
 }
 
 export { buildSounds, OUT_DIR, RATE };

@@ -81,5 +81,32 @@ const QUESTS = [
         text: 'Говорят, под Хранилищем есть ещё ярус. Ждан просил отметить лестницу, если найдёте.',
         steps: [{ text: 'Найти лестницу и спуститься на второй ярус', done: (p) => p.depth >= 2 || p.depthOpen }],
         reward: 'путь на глубину 2'
+    },
+    // #82 the way down (Lore arc-klyuchnik): the Seal comes off where it was put on — the masters of
+    // the tiers, the three Keys, the Door of the Hunger; the Echoes and the Silence decide what the
+    // Door allows.
+    {
+        id: 'door', title: 'Печать снимают на дне', giver: 'Ждан', main: true,
+        text: 'Ждан: «Печать снимают там, где её надели. В Зале Приговора. На самом дне». Пять ярусов вниз, у каждого — свой хозяин.',
+        when: (p) => p.depth >= 2 || p.prologue === 'done',
+        steps: [
+            { text: 'Спуститься в Ограду (ярус II)', done: (p) => p.depth >= 2 },
+            { text: 'Пройти Привратника у Врат', done: (p) => !!(p.read && p.read.boss_gatekeeper) },
+            { text: 'Найти Ключ Слова (ярус III, Топи)', done: (p) => !!(p.keys && p.keys.word) },
+            { text: 'Взять Ключ Золота (ярус IV, Конторы)', done: (p) => !!(p.keys && p.keys.gold) },
+            { text: 'Взять Ключ Железа (ярус V, Зал Приговора)', done: (p) => !!(p.keys && p.keys.iron) },
+            { text: 'Подойти к Двери Голода', done: (p) => !!p.ending }
+        ],
+        reward: 'конец пути — какой, решит Дверь'
+    },
+    {
+        id: 'echo', title: 'Эхо', giver: 'черепа Хранилища', main: true,
+        text: 'Голод ест память, но в костях её остаётся немного. Каждое Эхо — обрывок правды о ночи разлома. Чтобы закрыть Дверь навсегда, правды нужно много, а проданной — почти ни одной.',
+        when: (p) => p.echo > 0 || p.silence > 0,
+        steps: [
+            { text: 'Собрать Эхо', done: (p) => p.echo >= (typeof SORTIE_END_ECHO !== 'undefined' ? SORTIE_END_ECHO : 20),
+                count: (p) => p.echo + ' из ' + (typeof SORTIE_END_ECHO !== 'undefined' ? SORTIE_END_ECHO : 20) + (p.silence ? ' · Silence ' + p.silence : '') }
+        ],
+        reward: 'правда о себе'
     }
 ];
