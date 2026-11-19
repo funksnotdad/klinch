@@ -206,3 +206,26 @@ test('редкая добыча (#56, #67): обычный сундук — ор
   const a = Object.assign(Sortie.newProfile(), { moon: 7 }), b = Object.assign(Sortie.newProfile(), { moon: 7 });
   assert.equal(Sortie.box(a, 'cache_g').items.map(x => x.id).join(), Sortie.box(b, 'cache_g').items.map(x => x.id).join(), 'бросок привязан к Луне');
 });
+
+// roguelike (2026-11-19): what a death wipes is the run — this Moon's map, beaten enemies, fights
+// left by a step back, opened containers, the bag (to the Shade) and the belt; what the player built
+// in the town is the profile and must come through untouched.
+test('гибель стирает забег, но не профиль: кладовая, горн, знакомства, задания, лестница, руки и контракт остаются', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile();
+  pouch(Sortie, p, 30, 'x');
+  Sortie.Inventory.addIn(p, Sortie.Inventory.boxGrid(p.stash.pages[0]), 'silver_pouch', { coins: 50, source: 'home' });
+  Object.assign(p, { forgeLit: true, depthOpen: true, iron: 1, contract: 'done', restMoon: 1 });
+  p.met = { zhdan: true, radim: true };
+  p.took = { fire: true, down: true };
+  p.hands = { r: 'iron_sword', l: 'shield' };
+  p.map = { inked: { '6,17': true } };
+  p.defeated = { C: true };
+  p.duels = { F: { round: 3 } };
+  p.containers = { chest_a: { items: [] } };
+  const kept = JSON.stringify([p.stash, p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]);
+  Sortie.die(p, Sortie.begin(p));
+  assert.equal(JSON.stringify([p.stash, p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]), kept, 'профиль не тронут');
+  assert.deepEqual([p.map, Object.keys(p.defeated).length, Object.keys(p.duels).length, Object.keys(p.containers).length], [null, 0, 0, 0], 'забег этой Луны стёрт');
+  assert.equal(p.moon, 2);
+});

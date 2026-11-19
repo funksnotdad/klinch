@@ -1,0 +1,85 @@
+// Save.js — the game's save as plain data (M08, the save-systems skill): one record under a key —
+// { v, at, when, profile }. Written with the previous good record kept under key + '.bak'; read
+// from the main record or, when that one is missing, broken or not a save, from the backup —
+// nothing is ever deleted on a bad read. Every record carries its version: an older one is brought
+// up through the migrations one step at a time (v → v + 1, kept forever), one from a newer build
+// is refused, not half-read. Pure: the store is passed in ({ get, set, remove } — Store in the game).
+
+/** The version written now; a record without one is version 1. */
+const SAVE_VERSION = 2;
+
+/** @satisfies {Record<string, any>} */
+const Save = {
+    // v → v + 1, each a pure function of the record. Never delete one: it strands every save of
+    // that version.
+    /** @type {Record<number, (d: any) => any>} */
+    MIGRATIONS: {
+        // 1 → 2 (the lore rename of 2026-11-15): enemy, person and meter ids inside the profile.
+        1: (d) => {
+            const text = JSON.stringify(d.profile).replace(/goblin/g, 'shnyr').replace(/marauder/g, 'shade')
+                .replace(/agafya/g, 'karma').replace(/gnet/g, 'pressure');
+            return Object.assign({}, d, { profile: JSON.parse(text) });
+        }
+    },
+
+    // The record's shape is a save's: a profile with its numbers and lists (what a load relies on).
+    valid(d) {
+        const p = d && d.profile;
+        return !!p && typeof p === 'object' && Number.isFinite(p.moon) && p.moon >= 1 && Number.isFinite(p.debt) && p.debt >= 0
+            && Array.isArray(p.bag) && !!p.hands && typeof p.hands === 'object';
+    },
+
+    // A parsed record brought up to SAVE_VERSION; null — from a newer build (refused).
+    migrate(d) {
+        let v = Number.isInteger(d.v) && d.v > 0 ? d.v : 1;
+        if (v > SAVE_VERSION) return null;
+        let r = d;
+        while (v < SAVE_VERSION) {
+            r = this.MIGRATIONS[v](r);
+            v++;
+            r.v = v;
+        }
+        return r;
+    },
+
+    // One stored text → { rec } or { error: 'broken' | 'newer' | 'shape' }.
+    parse(raw) {
+        let d;
+        try { d = JSON.parse(raw); } catch (e) { return { rec: null, error: 'broken' }; }
+        if (!d || typeof d !== 'object') return { rec: null, error: 'broken' };
+        const r = this.migrate(d);
+        if (!r) return { rec: null, error: 'newer' };
+        return this.valid(r) ? { rec: r, error: '' } : { rec: null, error: 'shape' };
+    },
+
+    // The save as it can be read: { rec, from: 'main' | 'bak' | '', error } — error says why the main
+    // record could not be used ('' when it was, or there is none). A newer main record is refused
+    // outright: the backup behind it is older than what the player has seen.
+    read(store, key) {
+        const main = store.get(key);
+        const m = main === null ? { rec: null, error: '' } : this.parse(main);
+        if (m.rec) return { rec: m.rec, from: 'main', error: '' };
+        if (m.error === 'newer') return { rec: null, from: '', error: 'newer' };
+        const bak = store.get(key + '.bak');
+        const b = bak === null ? null : this.parse(bak);
+        if (b && b.rec) return { rec: b.rec, from: 'bak', error: m.error };
+        return { rec: null, from: '', error: m.error };
+    },
+
+    // Write a record (stamped with SAVE_VERSION): the previous GOOD main record moves to the backup
+    // first; the new one is read back. { ok, error: '' | 'write' | 'readback' } — on a failed write
+    // the old main record stays where it was.
+    write(store, key, rec) {
+        const text = JSON.stringify(Object.assign({}, rec, { v: SAVE_VERSION }));
+        const prev = store.get(key);
+        if (prev !== null && prev !== text && this.parse(prev).rec) store.set(key + '.bak', prev);
+        if (!store.set(key, text)) return { ok: false, error: 'write' };
+        return store.get(key) === text ? { ok: true, error: '' } : { ok: false, error: 'readback' };
+    },
+
+    // A new game: the save and its backup go.
+    clear(store, key) {
+        store.remove(key);
+        store.remove(key + '.bak');
+    }
+};

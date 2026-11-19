@@ -1,8 +1,10 @@
 // Explore.js — exploration on the grid (M03). A map typo or a wrong arch silently breaks the
 // sortie: rooms that do not connect, an omen that lies, an autopath through the unknown.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
-import { loadScripts } from './browser-scripts.mjs';
+import { loadScripts, ROOT } from './browser-scripts.mjs';
 
 const load = () => {
   const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/Explore.js']);
@@ -315,4 +317,104 @@ test('Тень с мешком (#68) бежит от героя; двери за
   }
   assert.ok(enc && enc.room === 'G', 'пойман');
   assert.ok(far >= 5, 'сначала убегал на север, к H и F');
+});
+
+// M04 + level-design (2026-11-19): every layout with seams, in every state its seams can take (the
+// start and after its pair switches — read from the level, not written here), keeps a way from each
+// floor cell to the entrance, so no seam can wall the hero in; a new layout is covered by itself.
+test('каждая планировка со швами: в любом положении, которое швы могут принять, из каждой клетки есть путь ко входу', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/Explore.js']);
+  const Explore = s.get('Explore');
+  // every LEVEL_* of Levels.js (top-level consts are not fields of the vm context: found in the source)
+  const names = [...fs.readFileSync(path.join(ROOT, 'js/Levels.js'), 'utf8').matchAll(/^const (LEVEL_\w+)/gm)].map(m => m[1]);
+  const withGates = names.map(n => s.get(n)).filter(l => l && Array.isArray(l.gates) && l.gates.length);
+  assert.ok(withGates.length >= 2, 'A и B со швами');
+  for (const level of withGates) {
+    const world = Explore.build(level);
+    let floor = 0;
+    for (const row of level.map) for (const ch of row) if (ch === '.' || ch === ',') floor++;
+    const start = {};
+    for (const g of level.gates) start[g.id] = !!g.open;
+    const states = [start];
+    if (level.shift && level.shift.pair) {
+      const after = Object.assign({}, start);
+      for (const id of level.shift.pair) after[id] = !after[id];
+      states.push(after);
+    }
+    for (const gates of states) {
+      const reach = Explore.reachable(world, gates);
+      assert.equal(Object.keys(reach).length, floor, level.name + ' ' + JSON.stringify(gates) + ': каждая клетка ведёт ко входу');
+      for (const id of Object.keys(world.rooms)) {
+        const r = world.rooms[id];
+        assert.ok(reach[r.i + ',' + r.j], level.name + ': комната ' + id + ' достижима');
+      }
+    }
+  }
+});
+
+// M17 + game-ai (2026-11-19): walkers over many hero actions in both layouts — the hero (doors
+// open) walks to random cells by the shortest way, stands still now and then, steps back from every
+// fight: no walker ever stands in a wall, crosses a shut door or a sealed seam, or moves more than a
+// cell an action. (The chase itself — the deterministic tests above: #68 and «Отступить».)
+test('ходоки на 400 действий героя в A и B: не в стене, не сквозь закрытое и шов, не больше клетки за ход', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/Explore.js']);
+  const Explore = s.get('Explore');
+  let meetings = 0;
+  for (const name of ['LEVEL_EXPLORE', 'LEVEL_LAYOUT_B']) {
+    const level = s.get(name), world = Explore.build(level);
+    let seed = 7;
+    const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
+    const st = Explore.start(world, level);
+    for (const a of world.arches) if (a.door) st.open[a.id] = true;
+    const floor = [];
+    level.map.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '.' || ch === ',') floor.push([i, j]); }));
+    let path = [];
+    for (let n = 0; n < 400; n++) {
+      const before = {};
+      for (const pt of world.patrols) { const ps = st.patrols[pt.id]; before[pt.id] = [ps.i, ps.j]; }
+      let ev;
+      if (rnd() < 0.25) {
+        ev = [];                                  // standing still is a world action too
+        Explore.patrolTurn(world, st, ev);
+        Explore.patrolContact(world, st, ev);
+      } else {
+        if (!path.length) { const t = floor[Math.floor(rnd() * floor.length)]; path = Explore.pathTo(world, st, st.i, st.j, t[0], t[1], 80) || []; }
+        if (!path.length) continue;
+        const [ni, nj] = path.shift();
+        Explore.turn(st, (Explore.dirTo(st.i, st.j, ni, nj) - st.facing + 4) % 4);
+        ev = Explore.step(world, st, false);
+        if (ev[0].type !== 'step') path = [];
+      }
+      const e = ev.find(x => x.type === 'encounter');
+      if (e) {                                    // a meeting: «Отступить» — then it chases
+        meetings++;
+        path = [];
+        if (st.patrols[e.room]) Explore.retreat(world, st, e.room);
+        else st.defeated[e.room] = true;
+      }
+      for (const pt of world.patrols) {
+        const ps = st.patrols[pt.id], [bi, bj] = before[pt.id];
+        assert.ok(Explore.isFloor(world, ps.i, ps.j), name + ': ' + pt.id + ' в стене');
+        const moved = Math.abs(ps.i - bi) + Math.abs(ps.j - bj);
+        assert.ok(moved <= 1, name + ': ' + pt.id + ' прыгнул на ' + moved);
+        if (moved === 1) assert.ok(Explore.passable(world, st, bi, bj, ps.i, ps.j), name + ': ' + pt.id + ' прошёл сквозь закрытое');
+      }
+    }
+  }
+  assert.ok(meetings > 0, 'ходоки встречали героя: ' + meetings);
+});
+
+test('закрытая дверь прячет героя от стража: сквозь неё не замечает, открыта — замечает', () => {
+  const { Explore, level, world } = load();
+  const st = Explore.start(world, level);
+  for (const pt of world.patrols) if (pt.id !== 'P1') st.defeated[pt.id] = true;
+  const p = st.patrols.P1, door = world.arches.find(a => a.room === 'E' && a.door);
+  Object.assign(p, { i: 10, j: 9, facing: 0, mode: 'idle', k: 2 });
+  Object.assign(st, { i: 10, j: 11, facing: 0 });
+  const ev = [];
+  Explore.patrolTurn(world, st, ev);
+  assert.notEqual(p.mode, 'chase', 'за закрытой дверью — не видит');
+  st.open[door.id] = true;
+  Explore.patrolTurn(world, st, ev);
+  assert.equal(p.mode, 'chase', 'дверь открыта — две клетки, заметил');
 });

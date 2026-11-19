@@ -1,0 +1,85 @@
+{
+ "v": 1,
+ "at": "town",
+ "when": 1763200000000,
+ "profile": {
+  "debt": 40,
+  "deaths": 1,
+  "moon": 2,
+  "layout": "B",
+  "map": {
+   "inked": {
+    "6,17": true
+   },
+   "seen": {},
+   "open": {},
+   "entered": {
+    "A": true
+   },
+   "gateSeen": {},
+   "gateSaw": {},
+   "gnetSeen": 1
+  },
+  "defeated": {
+   "goblin": true
+  },
+  "duels": {},
+  "hands": {
+   "r": "shovel",
+   "l": "shovel"
+  },
+  "belt": [
+   "bandage",
+   "",
+   ""
+  ],
+  "bag": [],
+  "uid": 1,
+  "containers": {},
+  "stash": {
+   "tab": 0,
+   "pages": [
+    {
+     "name": "Кладовая · I",
+     "look": "stash",
+     "w": 6,
+     "h": 7,
+     "items": []
+    },
+    {
+     "name": "Кладовая · II",
+     "look": "stash",
+     "w": 6,
+     "h": 7,
+     "items": []
+    },
+    {
+     "name": "Кладовая · III",
+     "look": "stash",
+     "w": 6,
+     "h": 7,
+     "items": []
+    }
+   ]
+  },
+  "buyback": {},
+  "met": {
+   "zhdan": true,
+   "agafya": true
+  },
+  "took": {},
+  "restMoon": 0,
+  "contract": "open",
+  "iron": 0,
+  "forgeLit": false,
+  "depthOpen": false,
+  "shade": null,
+  "settlements": 0,
+  "log": [],
+  "marauder": {
+   "coins": 12,
+   "items": [],
+   "moon": 2
+  }
+ }
+}

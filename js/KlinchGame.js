@@ -39,6 +39,7 @@ class KlinchGame {
         this.gym = o.gym === 'hero';
         this.inMenu = !this.gym;           // the start menu holds the town until a choice (M08)
         this.newConfirm = false;
+        this.saveError = '';              // why the last write failed ('' — it did not)
         if (this.gym) this.gymHero();
         this.bindUI();
         this.heroWin = new HeroWindow(this);
@@ -52,21 +53,27 @@ class KlinchGame {
     // --- Saves (M08, #64) ---------------------------------------------------------------------
 
     // where: 'town' | 'sortie' (written at the start of a descent: a reload mid-sortie returns to it).
+    // Save.js: versioned, the previous record kept as a backup; a failed write is remembered and
+    // the start menu says so.
     save(where) {
         if (this.gym || this.inMenu) return;
-        Store.set(KLINCH_SAVE_KEY, JSON.stringify({ v: 1, at: where || 'town', when: Date.now(), profile: this.profile }));
+        const r = Save.write(Store, KLINCH_SAVE_KEY, { at: where || 'town', when: Date.now(), profile: this.profile });
+        this.saveError = r.ok ? '' : r.error;
+        if (!r.ok) console.warn('KlinchGame: запись не удалась (' + r.error + ')');
+    }
+
+    // The save as it can be read (Save.read: the main record, or its backup): { rec, from, error }.
+    static readSave() {
+        return Save.read(Store, KLINCH_SAVE_KEY);
     }
 
     static loadSave() {
-        const d = Store.getJSON(KLINCH_SAVE_KEY);
-        return d && d.v === 1 && d.profile ? d : null;
+        return KlinchGame.readSave().rec;
     }
 
-    // A saved profile over a fresh one: fields added since the save get their defaults.
+    // A saved profile over a fresh one: fields added since the save get their defaults (renamed
+    // ids are the save's migrations, Save.js).
     static profileFrom(saved) {
-        // Lore rename (2026-11-15): ids in older saves map to the new ones.
-        saved = JSON.parse(JSON.stringify(saved).replace(/goblin/g, 'shnyr').replace(/marauder/g, 'shade')
-            .replace(/agafya/g, 'karma').replace(/gnet/g, 'pressure'));
         const p = Object.assign(Sortie.newProfile(), saved);
         if (!p.stash || !Array.isArray(p.stash.pages)) p.stash = Sortie.newStash();
         const slots = Inventory.params().belt;
@@ -78,7 +85,7 @@ class KlinchGame {
     // --- The start menu -------------------------------------------------------------------------
 
     showMenu() {
-        const d = KlinchGame.loadSave();
+        const read = KlinchGame.readSave(), d = read.rec;
         this.inMenu = true;
         this.newConfirm = false;
         this.show('hubHud', false);
@@ -87,8 +94,12 @@ class KlinchGame {
         if (d) {
             const p = KlinchGame.profileFrom(d.profile);
             this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt + ' · смертей ' + p.deaths
-                + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.' : ''));
-        } else this.text('menuInfo', 'Сохранения нет. Игра записывает себя сама: в Кромке и на каждом спуске.');
+                + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.' : '')
+                + (read.from === 'bak' ? '\nПоследняя запись повреждена — восстановлена предыдущая.' : '')
+                + (this.saveError ? '\nПоследняя запись не удалась — место в браузере могло кончиться.' : ''));
+        } else this.text('menuInfo', read.error === 'newer' ? 'Сохранение сделано более новой версией игры — эта его не читает. «Новая игра» его сотрёт.'
+            : read.error ? 'Сохранение повреждено и не читается. «Новая игра» начнёт заново.'
+            : 'Сохранения нет. Игра записывает себя сама: в Кромке и на каждом спуске.');
         this.text('menuNew', 'Новая игра');
     }
 
@@ -106,7 +117,7 @@ class KlinchGame {
             this.text('menuNew', 'Точно? Сохранение будет стёрто');
             return;
         }
-        Store.remove(KLINCH_SAVE_KEY);
+        Save.clear(Store, KLINCH_SAVE_KEY);
         this.profile = Sortie.newProfile();
         this.greeted = false;
         this.closeMenu('');
