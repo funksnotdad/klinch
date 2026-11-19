@@ -57,6 +57,8 @@
 ## License registry
 | asset / pack | source (URL) | license | author | path | attribution |
 |---|---|---|---|---|---|
+| artbook sheets ×24 (#82) | ../Артбук/Lore-2026-11-15 (manifest.json) | own art direction, AI-generated (mark «AI» for Steam) | the user | assets/art/*.jpg (tools/make-art.mjs) | — |
+| ambiences ×6 (#82) | tools/make-sounds.mjs | generated, no licence | — | assets/sounds/amb_*.wav | — |
 | Sword Clash | https://freesound.org/people/loudernoises/sounds/334169 (через Openverse) | CC0 | loudernoises | assets/sounds/clash_sword.mp3 | не требуется (укажем в титрах) |
 | Sword Impact | https://freesound.org/people/TheBuilder15/sounds/434896 | CC0 | TheBuilder15 | assets/sounds/hit_sword.mp3 | не требуется (укажем в титрах) |
 | Hit Impact Sword 3 | https://freesound.org/people/CogFireStudios/sounds/547042 | CC0 | CogFireStudios | assets/sounds/strike_sword.mp3 | не требуется (укажем в титрах) |
