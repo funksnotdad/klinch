@@ -3,6 +3,8 @@
 // an autopath. Everything is copies of TEMPLATE records of UILayout.js (miniRoom, miniCorr,
 // mapRoom, mapCorr, mapDoor, mapDoorOpen, mapOmen, mapDot): offsets derived from the template,
 // colors and sizes from the editor (skill ui). It reads the Explore state and never changes it.
+// #81: the parchment shows a WINDOW of the level (mapArea: as many cells as fit) — opened on the
+// hero, moved by pan() (WASD while it is open); a level smaller than the window is drawn whole.
 
 /** Facing → the hero's arrow on the map. */
 const INKMAP_ARROWS = ['▲', '►', '▼', '◄'];
@@ -23,7 +25,44 @@ class InkMap {
         this.isOpen = false;
         /** @type {{ i: number, j: number, text: string }[]} marks on the parchment (the Shade's room, M06) */
         this.marks = [];
+        this.ox = 0;                       // the window's top-left cell (#81)
+        this.oy = 0;
+        this.drawnAt = '';                 // the window the parchment's copies were made for
+        /** @type {number[][]} the planned route (redrawn when the window moves) */
+        this.path = [];
         this.buildMini();
+    }
+
+    // The window: its size in cells (what fits the mapArea template), its top-left cell.
+    win() {
+        const area = UI.def('mapArea'), cell = (UI.def('mapRoom') || { w: 24 }).w;
+        const vw = area ? Math.max(1, Math.floor(area.w / cell)) : this.world.w, vh = area ? Math.max(1, Math.floor(area.h / cell)) : this.world.h;
+        return { vw, vh, cell, x: area ? area.x : (UI.def('mapRoom') || { x: 50 }).x, y: area ? area.y : (UI.def('mapRoom') || { y: 50 }).y };
+    }
+
+    // The window at (ox, oy), kept inside the level.
+    setWindow(ox, oy) {
+        const { vw, vh } = this.win();
+        this.ox = Math.max(0, Math.min(Math.max(0, this.world.w - vw), Math.round(ox)));
+        this.oy = Math.max(0, Math.min(Math.max(0, this.world.h - vh), Math.round(oy)));
+    }
+
+    // Centered on a cell.
+    centerOn(i, j) {
+        const { vw, vh } = this.win();
+        this.setWindow(i - vw / 2, j - vh / 2);
+    }
+
+    inWindow(i, j) {
+        const { vw, vh } = this.win();
+        return i >= this.ox && i < this.ox + vw && j >= this.oy && j < this.oy + vh;
+    }
+
+    // WASD on the open parchment: the window moves by a quarter of itself.
+    pan(dx, dy, s) {
+        const { vw, vh } = this.win();
+        this.setWindow(this.ox + dx * Math.ceil(vw / 4), this.oy + dy * Math.ceil(vh / 4));
+        this.drawFull(s);
     }
 
     // Mini-map: two pooled cells per slot (room / corridor ink), shown by what lies there.
@@ -64,8 +103,11 @@ class InkMap {
 
     open(s) {
         this.isOpen = true;
+        this.centerOn(s.i, s.j);
         this.show('mapDim', true);
         this.show('mapPanel', true);
+        const { vw, vh } = this.win();
+        this.show('mapPan', this.world.w > vw || this.world.h > vh);
         this.drawFull(s);
     }
 
@@ -75,30 +117,39 @@ class InkMap {
         this.show('mapPanel', false);
     }
 
-    // A copy of a template at a cell (u, v — px inside the cell), made once.
+    // A copy of a template at a cell (u, v — px inside the cell), made once; cells are counted from
+    // the window's corner.
     place(tpl, id, i, j, u, v, extra) {
         const t = UI.def(tpl);
         if (!t) return null;
-        const base = UI.def('mapRoom') || t;
-        const def = Object.assign({}, t, { id, x: base.x + i * base.w + u, y: base.y + j * base.h + v, visible: 1 }, extra || {});
+        const wn = this.win();
+        const def = Object.assign({}, t, { id, x: wn.x + (i - this.ox) * wn.cell + u, y: wn.y + (j - this.oy) * wn.cell + v, visible: 1 }, extra || {});
         this.made[id] = true;
         return UI.add(def);
     }
 
+    // Every copy of the parchment goes (the window moved: they are made again where they now fall).
+    clearFull() {
+        for (const id of Object.keys(this.made)) UI.remove(id);
+        this.made = {};
+    }
+
     drawFull(s) {
-        const w = this.world, cell = (UI.def('mapRoom') || { w: 24 }).w;
+        const w = this.world, wn = this.win(), cell = wn.cell, k = cell / 24;
+        const at = this.ox + ',' + this.oy;
+        if (this.drawnAt !== at) { this.clearFull(); this.drawnAt = at; }
         // Inked cells: buttons — a click plans a route.
-        for (const k of Object.keys(s.inked)) {
-            const [i, j] = k.split(',').map(Number);
+        for (const key of Object.keys(s.inked)) {
+            const [i, j] = key.split(',').map(Number);
             const id = 'mapC_' + i + '_' + j;
-            if (this.made[id]) continue;
+            if (this.made[id] || !this.inWindow(i, j)) continue;
             const e = this.place(w.roomAt[j][i] ? 'mapRoom' : 'mapCorr', id, i, j, 0, 0);
             if (e) e.onClick(() => this.onPick(i, j));
         }
         // Seen arches: a door mark on the wall line (brass — shut, outlined — open or no door). #59: no
         // omens of rooms not entered — a room is a surprise.
         for (const a of w.arches) {
-            if (!s.seen[a.id]) continue;
+            if (!s.seen[a.id] || !this.inWindow(a.i, a.j)) continue;
             const open = !a.door || !!s.open[a.id];
             const vertical = a.dir === 1 || a.dir === 3;
             const [dx, dy] = Explore.DIRS[a.dir];
@@ -117,7 +168,7 @@ class InkMap {
         // knows only what he saw, a change elsewhere is found by walking into it.
         for (const g of w.gates) {
             for (const id of ['mapS_' + g.id, 'mapSB_' + g.id, 'mapH_' + g.id]) UI.remove(id);
-            if (s.gateSaw[g.id] !== false) continue;
+            if (s.gateSaw[g.id] !== false || !this.inWindow(g.i, g.j)) continue;
             const di = g.ni - g.i, dj = g.nj - g.j, vertical = di !== 0;
             const t = UI.def('mapDoor');
             if (!t) continue;
@@ -127,43 +178,49 @@ class InkMap {
         // Rooms entered: their omens at the room's corner (the hero's own note — he has been there).
         for (const id of Object.keys(s.entered)) {
             const r = w.rooms[id], lid = 'mapL_' + id;
-            if (!r || this.made[lid]) continue;
-            const e = this.place('mapOmen', lid, r.i, r.j, 4, 2);
+            if (!r || this.made[lid] || !this.inWindow(r.i, r.j)) continue;
+            const e = this.place('mapOmen', lid, r.i, r.j, 4 * k, 2 * k);
             if (e) e.setText(Explore.omensOf(w, id).map(k => EXPLORE_OMENS[k].glyph).join(''));
         }
         // Marks: known places not yet walked to (the Shade with your bag — GDD §9.3).
-        this.marks.forEach((m, k) => {
-            const e = this.place('mapMark', 'mapK_' + k, m.i, m.j, 0, 4);
+        this.marks.forEach((m, n) => {
+            if (!this.inWindow(m.i, m.j)) { UI.remove('mapK_' + n); return; }
+            const e = this.place('mapMark', 'mapK_' + n, m.i, m.j, 0, 4 * k);
             if (e) e.setText(m.text);
         });
-        // The hero: an arrow centered in his cell, over the ink.
+        this.setRoute(this.path);
+        // The hero: an arrow centered in his cell, over the ink (out of the window — not shown).
         this.toTop('mapHero');
-        const hero = UI.get('mapHero'), base = UI.def('mapRoom');
-        if (hero && base) {
-            hero.def.x = base.x + s.i * base.w + 5;
-            hero.def.y = base.y + s.j * base.h + 1;
+        const hero = UI.get('mapHero');
+        if (hero) {
+            hero.def.x = wn.x + (s.i - this.ox) * cell + 5 * k;
+            hero.def.y = wn.y + (s.j - this.oy) * cell + k;
             hero.setText(INKMAP_ARROWS[s.facing]);
+            hero.show(this.inWindow(s.i, s.j));
         }
     }
 
-    // A planned route as crimson dots; [] or null clears it.
+    // A planned route as crimson dots (those in the window); [] or null clears it.
     setRoute(path) {
         for (const id of this.dots) UI.remove(id);
         this.dots = [];
-        (path || []).forEach(([i, j], k) => {
-            const id = 'mapDot_' + k;
-            this.place('mapDot', id, i, j, 7, -1);
+        this.path = path || [];
+        const k = this.win().cell / 24;
+        this.path.forEach(([i, j], n) => {
+            if (!this.inWindow(i, j)) return;
+            const id = 'mapDot_' + n;
+            this.place('mapDot', id, i, j, 7 * k, -k);
             this.dots.push(id);
         });
     }
 
     // A new level takes the HUD: the copies of this map go.
     dispose() {
-        for (const id of Object.keys(this.made)) UI.remove(id);
+        this.clearFull();
         for (const id of this.dots) UI.remove(id);
         for (const { c, r } of this.slots) { UI.remove('miniRoom_' + c + '_' + r); UI.remove('miniCorr_' + c + '_' + r); }
-        this.made = {};
         this.dots = [];
+        this.drawnAt = '';
         this.close();
     }
 

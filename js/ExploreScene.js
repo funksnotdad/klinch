@@ -503,6 +503,9 @@ class ExploreScene {
             const t = /** @type {HTMLElement} */ (e.target);
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
             if (e.repeat || this.dead || this.locked) return;
+            // #81: the open parchment — WASD and the arrows move its window over a big level
+            const pan = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }[e.code];
+            if (pan && this.map.isOpen) { e.preventDefault(); this.map.pan(pan[0], pan[1], this.s); return; }
             const gym = !this.gym ? {} : {
                 KeyG: () => { this.handle(Explore.debugPressure(this.world, this.s, 1)); this.refresh(); },
                 KeyK: () => { this.handle(Explore.debugShift(this.world, this.s)); this.refresh(); },

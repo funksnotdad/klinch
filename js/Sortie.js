@@ -19,13 +19,27 @@
 // STASH «Кладовая» (#62) keeps whatever is left in it — death never reaches it. A bandage or a
 // draught may be used outside a fight too (useItem).
 
-/** Containers of P0 (Материалы/04): what lies in each and its grid (w × h cells). */
+/** Containers (Материалы/04; #81 tier 1 — the district's cellars): what lies in each and its grid
+ *  (w × h cells); room — where it stands on tier 1 (LevelsTier1.js). */
 const SORTIE_SOURCES = {
-    cache_e: { room: 'E', name: 'Тайник', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 20 }, { id: 'bandage' }] },
+    cache_e: { room: 'E', name: 'Сундук трактира', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 20 }, { id: 'bandage' }] },
     cache_g: { room: 'G', name: 'Логово Шныря', look: 'sack', w: 4, h: 3, boss: 'axe', items: [{ id: 'silver_pouch', coins: 40 }] },   // the Shade's: his axe
     contract_f: { room: 'F', name: 'Ящик с контрактом', look: 'crate', w: 4, h: 4, item: 'contract', items: [{ id: 'iron_pack', bound: true }] },
-    chest_a: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }] },         // #59: in the corridors
-    chest_b: { room: '', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 12 }, { id: 'draught' }] }
+    chest_a: { room: 'W', name: 'Сундук караулки', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }] },
+    chest_b: { room: 'TN', name: 'Сундук скорняка', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 12 }, { id: 'draught' }] },
+    chest_c: { room: 'N6', name: 'Сундук над обрывом', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 10 }] },
+    chest_d: { room: 'BK', name: 'Ларь пекаря', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 6 }, { id: 'bandage' }] },
+    chest_e: { room: 'HL', name: 'Ящик ратуши', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 25 }] },
+    chest_f: { room: 'VD', name: 'Сундук Веды', look: 'chest', w: 6, h: 4, items: [{ id: 'bandage' }, { id: 'draught' }] },
+    chest_g: { room: 'K3', name: 'Ларь', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 7 }] },
+    chest_h: { room: 'T1', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 9 }] },
+    chest_i: { room: 'U2', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }] },
+    chest_j: { room: 'C', name: 'Ящик с ломом', look: 'chest', w: 6, h: 4, boss: 'knife', items: [{ id: 'silver_pouch', coins: 5 }] },   // scrap: a knife, often
+    chest_k: { room: 'GT', name: 'Сундук воротной башни', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 10 }] },
+    chest_l: { room: 'V3', name: 'Ларь', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 8 }, { id: 'bandage' }] },
+    chest_m: { room: 'X1', name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 6 }] },
+    chest_n: { room: 'Y3', name: 'Сундук с бельём', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 9 }] },
+    chest_o: { room: 'YD', name: 'Сундук постоялого двора', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 15 }] }
 };
 
 /** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;

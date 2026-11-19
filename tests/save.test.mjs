@@ -22,7 +22,7 @@ test('запись и чтение: последняя запись читает
   const r = Save.read(st, KEY);
   assert.equal(r.from, 'main');
   assert.equal(r.rec.profile.moon, 2);
-  assert.equal(r.rec.v, 3, 'записано с текущей версией');
+  assert.equal(r.rec.v, 4, 'записано с текущей версией');
   assert.equal(JSON.parse(st.get(KEY + '.bak')).profile.moon, 1, 'предыдущая — в резервной копии');
 });
 
@@ -71,19 +71,34 @@ test('сохранение версии 1 (до переименования л�
   st.m.set(KEY, raw);
   const r = Save.read(st, KEY);
   assert.equal(r.from, 'main');
-  assert.equal(r.rec.v, 3);
+  assert.equal(r.rec.v, 4);
   const p = r.rec.profile;
   assert.equal(p.prologue, 'done', 'игра до пролога (M24) считается прошедшей его');
   assert.deepEqual([p.moon, p.debt, p.deaths, p.layout], [2, 40, 1, 'B'], 'числа на месте');
-  assert.equal(p.defeated.shnyr, true);
   assert.equal(p.met.karma, true);
   assert.equal(p.shade.coins, 12, 'мешок у Тени');
-  assert.equal(p.map.pressureSeen, 1);
+  assert.equal(JSON.stringify([p.map, p.defeated]), '[null,{}]', 'память Луны о старой планировке ушла (#81)');
   assert.ok(!/goblin|marauder|agafya|gnet/.test(JSON.stringify(p)), 'старых имён не осталось');
   // written back — as the current version, the old one in the backup
   Save.write(st, KEY, r.rec);
-  assert.equal(JSON.parse(st.get(KEY)).v, 3);
+  assert.equal(JSON.parse(st.get(KEY)).v, 4);
   assert.equal(JSON.parse(st.get(KEY + '.bak')).v, 1);
+});
+
+test('сохранение версии 3 (малая планировка) — в ярус под городом (#81): вылазка посреди пути кончается, карта и битые враги Луны забыты, сундуки и мешок Тени на месте', () => {
+  const Save = load(), st = memStore();
+  const profile = { moon: 3, debt: 40, bag: [], hands: { r: 'fist', l: 'fist' }, layout: 'B', prologue: 'done',
+    map: { inked: { '6,17': true } }, defeated: { C: true, P1: true }, fallen: { C: { x: 1, y: 2, h: 0 } }, duels: { G: {} },
+    containers: { chest_a: { name: 'Сундук', look: 'chest', w: 6, h: 4, items: [{ id: 'knife' }] } }, shade: { coins: 9, items: [], moon: 2 } };
+  st.m.set(KEY, JSON.stringify({ v: 3, at: 'sortie', when: 1, profile, run: { explore: { i: 6, j: 17 }, sortie: { hp: 30 } } }));
+  const r = Save.read(st, KEY), p = r.rec.profile;
+  assert.equal(r.rec.v, 4);
+  assert.equal(r.rec.run, undefined, 'вылазка старой планировки не продолжается');
+  assert.equal(r.rec.at, 'sortie', 'меню скажет: вылазка прервана');
+  assert.equal(JSON.stringify([p.map, p.defeated, p.fallen, p.duels]), '[null,{},{},{}]');
+  assert.equal(p.containers.chest_a.items[0].id, 'knife', 'оставленное в сундуке — там же');
+  assert.equal(p.shade.coins, 9, 'мешок у Тени');
+  assert.deepEqual([p.moon, p.debt, p.layout], [3, 40, 'B']);
 });
 
 test('новая игра стирает и запись, и резервную копию', () => {

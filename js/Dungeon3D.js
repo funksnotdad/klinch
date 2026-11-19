@@ -3,6 +3,9 @@
 // погреб»: a warm key per room, cold darkness around it, wet stone. The map is data: rules ask
 // isWall(), never the meshes (invariant 4). 1 px = 1 cm; a cell is DUNGEON_CELL px or the level's
 // own (#59: the sortie walks 8 m halls); ',' — a narrow tunnel: DUNGEON_NARROW wide, a lower vault.
+// #81 tier 1: a narrow tunnel is a brick collector (its own brick, a gutter of stale water down the
+// middle); cells of level.sky (the ravines of the fissure) have no vault — the rock around them
+// rises to DUNGEON_SKY_HEIGHT, a strip of cold night sky far above.
 // Cell (i, j) center in map px: ((i + 0.5)·cell, (j + 0.5)·cell) -> Babylon (x, h, y).
 
 class Dungeon3D {
@@ -25,14 +28,14 @@ class Dungeon3D {
         this.w = Math.max(...this.rows.map(r => r.length));
         this.view = World3D.createView({ sky: c.fogColor, fogDensity: c.fogDensity });
         this.scene = this.view.scene;
-        /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh, phase: number, scale: number }[]} */
+        /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh | null, phase: number, scale: number, steady?: boolean }[]} */
         this.candles = [];
         /** @type {StandIn3D[]} */
         this.dummies = [];
         this.time = 0;
         this.applyLight();
         this.buildGeometry();
-        for (const l of level.lights || []) this.addCandle(l);
+        for (const l of level.lights || []) { if (l.color != null) this.addGlow(l); else this.addCandle(l); }
         this.clusterCandles();
         for (const d of level.dummies || []) this.addDummy(d);
         this.sunLast();
@@ -60,7 +63,11 @@ class Dungeon3D {
             ceilingColor: typeof DUNGEON_CEILING_COLOR !== U ? DUNGEON_CEILING_COLOR : 0x3a3631,
             mortarColor: typeof DUNGEON_MORTAR_COLOR !== U ? DUNGEON_MORTAR_COLOR : 0x1d1916,
             narrow: typeof DUNGEON_NARROW !== U ? DUNGEON_NARROW : 400,
-            narrowCeiling: typeof DUNGEON_NARROW_CEILING !== U ? DUNGEON_NARROW_CEILING : 420
+            narrowCeiling: typeof DUNGEON_NARROW_CEILING !== U ? DUNGEON_NARROW_CEILING : 420,
+            brickColor: typeof DUNGEON_BRICK_COLOR !== U ? DUNGEON_BRICK_COLOR : 0x6b4434,
+            gutterColor: typeof DUNGEON_GUTTER_COLOR !== U ? DUNGEON_GUTTER_COLOR : 0x2b2a24,
+            skyHeight: typeof DUNGEON_SKY_HEIGHT !== U ? DUNGEON_SKY_HEIGHT : 1900,
+            skyColor: typeof DUNGEON_SKY_COLOR !== U ? DUNGEON_SKY_COLOR : 0x24303b
         };
     }
 
@@ -92,10 +99,13 @@ class Dungeon3D {
         this.scene.addLight(this.view.sun);
     }
 
-    // Floor and ceiling — one ground each over the whole map; walls — a box per rock cell that
-    // touches the floor, merged into one mesh (one draw call).
+    // Floor and ceiling — one ground each over the whole map (with sky cells the vault is boxes over
+    // the covered rows); walls — a box per rock cell that touches the floor, merged into one mesh
+    // (one draw call); the collectors' brick and gutters — two more.
     buildGeometry() {
         const c = this.c, s = this.scene, W = this.w * c.cell, H = this.h * c.cell;
+        /** @type {Set<string>} cells open to the sky (#81) */
+        this.sky = new Set(this.level.noCeiling ? [] : (this.level.sky || []).map(([i, j]) => i + ',' + j));
         // The stone keeps its size whatever the box: walls carry UVs by their size (boxUV), the
         // floor and the vault — one tile per 4 m.
         const k = c.cell / 400;
@@ -106,39 +116,148 @@ class Dungeon3D {
         const floor = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
         floor.position.set(W / 2, 0, H / 2);
         floor.material = floorMat;
-        const ceil = BABYLON.MeshBuilder.CreateGround('dungeon-ceiling', { width: W, height: H }, s);
-        ceil.rotation.x = Math.PI;
-        ceil.position.set(W / 2, c.ceiling, H / 2);
-        ceil.material = ceilMat;
-        if (this.level.noCeiling) ceil.setEnabled(false);          // a yard: the night above
+        let ceil;
+        if (!this.sky.size) {
+            ceil = BABYLON.MeshBuilder.CreateGround('dungeon-ceiling', { width: W, height: H }, s);
+            ceil.rotation.x = Math.PI;
+            ceil.position.set(W / 2, c.ceiling, H / 2);
+            ceil.material = ceilMat;
+            if (this.level.noCeiling) ceil.setEnabled(false);          // a yard: the night above
+        } else ceil = this.ceilingRuns();
 
         const boxes = [];
         for (let j = 0; j < this.h; j++) {
             for (let i = 0; i < this.w; i++) {
                 if (!this.isWall(i, j) || !this.touchesFloor(i, j)) continue;
-                const wh = this.level.wallHeight || c.ceiling;      // a yard's low stone fence (#69)
+                // a yard's low stone fence (#69); the rock round a ravine rises to the sky (#81)
+                const wh = this.nearSky(i, j) ? c.skyHeight : this.level.wallHeight || c.ceiling;
                 const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: c.cell, height: wh, depth: c.cell, faceUV: Dungeon3D.boxUV(c.cell, wh, c.cell), wrap: true }, s);
                 const p = this.cellCenter(i, j);
                 b.position.set(p.x, wh / 2, p.y);
                 boxes.push(b);
             }
         }
-        for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) if (this.isNarrow(i, j)) boxes.push(...this.narrowBoxes(i, j));
+        boxes.push(...this.skyFascia());
+        const bricks = [], gutters = [];
+        for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) if (this.isNarrow(i, j)) { bricks.push(...this.narrowBoxes(i, j)); gutters.push(...this.gutterBoxes(i, j)); }
         const walls = boxes.length ? BABYLON.Mesh.MergeMeshes(boxes, true, true) : null;
         if (walls) {
             walls.name = 'dungeon-walls';
             walls.material = wallMat;
         }
+        const brick = bricks.length ? BABYLON.Mesh.MergeMeshes(bricks, true, true) : null;
+        if (brick) {
+            brick.name = 'dungeon-brick';
+            brick.material = this.stoneMaterial('dungeon-brick', 'bricks', c.brickColor, 512, 448, 1, 1, 53);
+        }
+        const gutter = gutters.length ? BABYLON.Mesh.MergeMeshes(gutters, true, true) : null;
+        if (gutter) {
+            gutter.name = 'dungeon-gutter';
+            const gm = new BABYLON.StandardMaterial('dungeon-gutter', s);
+            gm.diffuseColor = World3D.hexColor3(c.gutterColor);
+            gutter.material = gm;
+        }
+        const skyLid = this.skyLid();
         this.floor = floor;
         this.ceiling = ceil;
         this.walls = walls;
         this.wallMat = wallMat;
-        for (const m of [floor, ceil, walls]) {
+        for (const m of [floor, ceil, walls, brick, gutter]) {
             if (!m) continue;
             World3D.addObject(this.view, m, 'prop', { castShadow: false, ink: false, outline: false });
             m.receiveShadows = false;
             this.stoneFinish(/** @type {BABYLON.StandardMaterial} */ (m.material));
         }
+        if (gutter) {
+            const gm = /** @type {BABYLON.StandardMaterial} */ (gutter.material);
+            gm.specularColor = new BABYLON.Color3(0.55, 0.55, 0.5);    // stale water: a dull sheen, no mirror
+            gm.specularPower = 40;
+        }
+        if (skyLid) World3D.addObject(this.view, skyLid, 'prop', { castShadow: false, ink: false, outline: false });
+    }
+
+    // --- Sky over the ravines (#81) ----------------------------------------------------------
+
+    isSky(i, j) {
+        return this.sky.has(i + ',' + j);
+    }
+
+    // A rock cell next to (or at a corner of) a sky cell: its stone rises to the sky.
+    nearSky(i, j) {
+        if (!this.sky.size) return false;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (this.isSky(i + di, j + dj)) return true;
+        return false;
+    }
+
+    // The vault as slabs over runs of covered floor cells in each row (the sky cells left open).
+    ceilingRuns() {
+        const c = this.c, s = this.scene, parts = [];
+        for (let j = 0; j < this.h; j++) {
+            let i = 0;
+            while (i < this.w) {
+                if (this.isWall(i, j) || this.isSky(i, j)) { i++; continue; }
+                let n = 0;
+                while (i + n < this.w && !this.isWall(i + n, j) && !this.isSky(i + n, j)) n++;
+                const w = n * c.cell;
+                const b = BABYLON.MeshBuilder.CreateBox('dungeon-vault', { width: w, height: 6, depth: c.cell, faceUV: Dungeon3D.boxUV(w, 6, c.cell), wrap: true }, s);
+                b.position.set(i * c.cell + w / 2, c.ceiling + 3, (j + 0.5) * c.cell);
+                parts.push(b);
+                i += n;
+            }
+        }
+        const ceil = BABYLON.Mesh.MergeMeshes(parts, true, true);
+        ceil.name = 'dungeon-ceiling';
+        ceil.material = this.stoneMaterial('dungeon-ceiling-runs', 'blocks', c.ceilingColor, 512, 512, 1, 1, 37);
+        return ceil;
+    }
+
+    // Where a covered floor cell meets a sky cell: stone from the vault up to the sky (no slab edge
+    // hanging in the air).
+    skyFascia() {
+        const c = this.c, s = this.scene, list = [], hgt = c.skyHeight - c.ceiling, T = 40;
+        for (const k of this.sky) {
+            const [i, j] = k.split(',').map(Number), p = this.cellCenter(i, j);
+            [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy]) => {
+                if (this.isWall(i + dx, j + dy) || this.isSky(i + dx, j + dy)) return;
+                const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', dx
+                    ? { width: T, height: hgt, depth: c.cell, faceUV: Dungeon3D.boxUV(T, hgt, c.cell), wrap: true }
+                    : { width: c.cell, height: hgt, depth: T, faceUV: Dungeon3D.boxUV(c.cell, hgt, T), wrap: true }, s);
+                b.position.set(p.x + dx * c.cell / 2, c.ceiling + hgt / 2, p.y + dy * c.cell / 2);
+                list.push(b);
+            });
+        }
+        return list;
+    }
+
+    // The strip of night sky far above a ravine: a dim cold lid at the top of its rock (unlit).
+    skyLid() {
+        if (!this.sky.size) return null;
+        const c = this.c, s = this.scene, parts = [];
+        for (const k of this.sky) {
+            const [i, j] = k.split(',').map(Number), p = this.cellCenter(i, j);
+            const g = BABYLON.MeshBuilder.CreateGround('dungeon-sky', { width: c.cell, height: c.cell }, s);
+            g.rotation.x = Math.PI;
+            g.position.set(p.x, c.skyHeight - 2, p.y);
+            parts.push(g);
+        }
+        const lid = BABYLON.Mesh.MergeMeshes(parts, true, true);
+        lid.name = 'dungeon-sky';
+        const m = new BABYLON.StandardMaterial('dungeon-sky', s);
+        m.disableLighting = true;
+        m.emissiveColor = World3D.hexColor3(c.skyColor);
+        lid.material = m;
+        lid.isPickable = false;
+        return lid;
+    }
+
+    // A collector's gutter (#81): a dark wet strip down the middle of a narrow cell along its way
+    // (a crossing — both ways).
+    gutterBoxes(i, j) {
+        const c = this.c, s = this.scene, p = this.cellCenter(i, j), list = [], GW = 56;
+        const ew = !this.isWall(i - 1, j) || !this.isWall(i + 1, j), ns = !this.isWall(i, j - 1) || !this.isWall(i, j + 1);
+        if (ew || !ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: c.cell, height: 2, depth: GW }, s); b.position.set(p.x, 1, p.y); list.push(b); }
+        if (ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: GW, height: 2.2, depth: c.cell }, s); b.position.set(p.x, 1.1, p.y); list.push(b); }
+        return list;
     }
 
     isNarrow(i, j) {
@@ -210,8 +329,9 @@ class Dungeon3D {
     static paintStone(ctx, w, h, kind, color, mortar, seed) {
         const rnd = Dungeon3D.rng(seed);
         const base = World3D.hexColor3(color), mor = World3D.hexColor3(mortar);
-        const rows = kind === 'flags' ? 3 : 6, cols = kind === 'flags' ? 3 : 4;
-        const rowH = h / rows, colW = w / cols, gap = kind === 'flags' ? 7 : 5;
+        // 'bricks' (#81 collectors): small fired bricks in a running bond
+        const rows = kind === 'flags' ? 3 : kind === 'bricks' ? 14 : 6, cols = kind === 'flags' ? 3 : kind === 'bricks' ? 6 : 4;
+        const rowH = h / rows, colW = w / cols, gap = kind === 'flags' ? 7 : kind === 'bricks' ? 4 : 5;
         const tints = [];
         for (let k = 0; k < rows * cols; k++) tints.push(0.82 + rnd() * 0.3);
         const img = ctx.createImageData(w, h), d = img.data;
@@ -280,6 +400,17 @@ class Dungeon3D {
         if (l.off) flame.setEnabled(false);
     }
 
+    // A light that is not a candle (#81: the cold sky over a ravine): no wax, no flame, no flicker.
+    addGlow(l) {
+        const p = this.cellCenter(l.i, l.j);
+        const light = new BABYLON.PointLight('glow', new BABYLON.Vector3(p.x + (l.dx || 0), l.h != null ? l.h : 300, p.y + (l.dy || 0)), this.scene);
+        light.diffuse = World3D.hexColor3(l.color);
+        light.specular = light.diffuse.scale(0.4);
+        light.intensity = this.c.torchIntensity * (l.scale || 1);
+        light.range = this.c.torchRange * 1.4;
+        this.candles.push({ light, flame: null, phase: 0, scale: l.scale || 1, steady: true });
+    }
+
     // More candles than a material's light slots (fill + the Seal + the sun + 3) — one per room on
     // a sortie level: they go into ONE ClusteredLightContainer (WebGL2), a single light slot for all
     // of them (skill render-conventions; candles cast no shadows). Small levels keep plain lights.
@@ -315,6 +446,7 @@ class Dungeon3D {
         this.time += dt;
         const f = this.c.flicker, t = this.time;
         for (const k of this.candles) {
+            if (k.steady) continue;
             const w = 1 + f * (0.6 * Math.sin(9.1 * t + k.phase) + 0.4 * Math.sin(23.7 * t + 2 * k.phase));
             k.light.intensity = this.c.torchIntensity * w * k.scale;
             k.flame.scaling.y = 2.2 * (0.9 + 0.1 * w);

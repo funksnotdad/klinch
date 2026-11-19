@@ -6,7 +6,7 @@
 // is refused, not half-read. Pure: the store is passed in ({ get, set, remove } — Store in the game).
 
 /** The version written now; a record without one is version 1. */
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 
 /** @satisfies {Record<string, any>} */
 const Save = {
@@ -21,7 +21,16 @@ const Save = {
             return Object.assign({}, d, { profile: JSON.parse(text) });
         },
         // 2 → 3 (the prologue, M24): a game saved before it existed has played it.
-        2: (d) => Object.assign({}, d, { profile: Object.assign({ prologue: 'done' }, d.profile) })
+        2: (d) => Object.assign({}, d, { profile: Object.assign({ prologue: 'done' }, d.profile) }),
+        // 3 → 4 (tier 1 under the whole town, #81): the Moon's memory of the old small layout — its
+        // ink map, beaten enemies, bodies, fights left — does not fit the district; a sortie written
+        // mid-way there ends (the menu says so: back in Кромка with what was taken down). Containers
+        // keep their ids (and what the hero left in them).
+        3: (d) => {
+            const r = Object.assign({}, d, { profile: Object.assign({}, d.profile, { map: null, defeated: {}, fallen: {}, duels: {} }) });
+            delete r.run;
+            return r;
+        }
     },
 
     // The record's shape is a save's: a profile with its numbers and lists (what a load relies on).

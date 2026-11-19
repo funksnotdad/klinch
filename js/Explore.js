@@ -35,6 +35,7 @@ const EXPLORE_OMENS = {
     stash: { glyph: '◆', name: 'Запас' },
     contract: { glyph: '✉', name: 'Контракт' },
     stairs: { glyph: '▼', name: 'Лестница' },
+    empty: { glyph: '·', name: 'Пусто' },        // #81: a cellar with nothing left in it
     unknown: { glyph: '?', name: 'Неизвестно' }
 };
 
@@ -65,10 +66,14 @@ const Explore = {
         const gateAt = {};
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
+        const exits = (level.rooms || []).filter(r => r.kind === 'exit');
         const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
             /** @type {Record<string, any>[]} M17: enemies walking their routes */
             patrols: guards.concat((level.patrols || []).map(p => Object.assign({}, p))),
-            exit: (level.rooms || []).find(r => r.kind === 'exit') || null,
+            // the entrance (the first exit) — where every floor cell must lead; #81: a district may
+            // have more ways up (the gravediggers' cellars under the crypt)
+            exit: exits[0] || null,
+            exits,
             /** @type {Record<string, any>[]} loot in cells, with the room it stands in ('' — a corridor) */
             loot: (level.loot || []).map(l => Object.assign({ room: roomAt[l.j] ? roomAt[l.j][l.i] || '' : '' }, l)) };
         for (const r of level.rooms || []) {
@@ -86,9 +91,11 @@ const Explore = {
                 }
             }
         }
+        // a door: on the arches toward the rooms the room lists, or on the arches the level names (#81)
+        const doorsAt = new Set(level.doorsAt || []);
         for (const a of world.arches) {
             a.far = this.farRoom(world, a);
-            a.door = (world.rooms[a.room].doors || []).includes(a.far);
+            a.door = (world.rooms[a.room].doors || []).includes(a.far) || doorsAt.has(a.i + ',' + a.j + '>' + a.ci + ',' + a.cj);
         }
         return world;
     },
@@ -332,9 +339,10 @@ const Explore = {
         return seen;
     },
 
-    // Where the exit is from the hero's eyes: «впереди», «сзади слева»…
+    // Where the nearest way up is from the hero's eyes: «впереди», «сзади слева»…
     exitDirection(world, s) {
-        const r = world.exit;
+        const dist = (x) => Math.abs(x.i + x.w / 2 - s.i - 0.5) + Math.abs(x.j + x.h / 2 - s.j - 0.5);
+        const r = (world.exits || []).slice().sort((a, b) => dist(a) - dist(b))[0] || world.exit;
         if (!r) return '';
         if (world.roomAt[s.j][s.i] === r.id) return 'вы у выхода';
         const dx = r.i + r.w / 2 - (s.i + 0.5), dy = r.j + r.h / 2 - (s.j + 0.5);

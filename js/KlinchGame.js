@@ -131,9 +131,15 @@ class KlinchGame {
         if (run.belt) this.profile.belt = run.belt.slice();
         if (run.fight && run.encounter) this.profile.duels[run.encounter] = run.fight;
         this.sortie = Object.assign({}, run.sortie);
-        const level = this.profile.layout === 'A' ? LEVEL_EXPLORE : LEVEL_LAYOUT_B;
+        const level = this.sortieLevel();
         const app = this.build(level);
         this.scene = new SortieScene(app, level, this, run);
+    }
+
+    // The district of this Moon (#81): tier 1 under the whole town, its breaks as the Vdokh left
+    // them (A ↔ B on a death).
+    sortieLevel() {
+        return this.profile.layout === 'A' ? LEVEL_TIER1_A : LEVEL_TIER1_B;
     }
 
     menuNew() {
@@ -259,7 +265,7 @@ class KlinchGame {
     descend() {
         this.show('hubHud', false);
         this.sortie = Sortie.begin(this.profile);
-        const level = this.profile.layout === 'A' ? LEVEL_EXPLORE : LEVEL_LAYOUT_B;
+        const level = this.sortieLevel();
         const app = this.build(level);
         this.scene = new SortieScene(app, level, this);
         this.scene.checkpoint();            // written from the first step: a reload continues the sortie (#79)

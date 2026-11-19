@@ -64,7 +64,7 @@ class SortieScene extends ExploreScene {
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
-        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выход — во Входе, расчёт — наверху.');
+        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выходы: ступени Пролома и погреба Земляных под склепом. Расчёт — наверху.');
         this.refresh();
         if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
     }
@@ -212,7 +212,7 @@ class SortieScene extends ExploreScene {
     roomAction() {
         const r = this.world.rooms[this.s.room];
         if (!r || this.encounter) return null;
-        if (r.kind === 'exit') return { label: 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
+        if (r.kind === 'exit') return { label: r.out || 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
         if (r.kind === 'stairs' && !this.profile.depthOpen) return { label: 'Отметить спуск · глубина 2', fn: () => this.markStairs() };
         return null;
     }

@@ -38,8 +38,9 @@ interface LevelDef {
     /** M17 patrols: an enemy (BRAWL_ENEMIES kind) walking `route` (cells) back and forth from route[start]. */
     patrols?: { id: string; kind: string; pose?: string; start?: number; route: number[][] }[];
     start: { i: number; j: number; facing: number };
-    /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor. */
-    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number }[];
+    /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor;
+     *  color — another light than the candle's (hex: the cold sky over a ravine). */
+    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number; color?: number }[];
     /** Own stone and air of a level (hex colors, fog density, cold fill) instead of DUNGEON_*. */
     wallColor?: number;
     floorColor?: number;
@@ -49,7 +50,15 @@ interface LevelDef {
     dummies?: { i: number; j: number; facing: number; kind?: string; pose?: string; room?: string }[];
     /** Exploration (M03): rooms as rects of cells — id, name, kind (exit | fork | fight | rest |
      *  stash | stairs) and an optional second omen `extra`. Arches, doors and omens follow from them. */
-    rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; chain?: boolean; i: number; j: number; w: number; h: number }[];
+    rooms?: { id: string; name: string; short?: string; kind: string; extra?: string; doors?: string[]; chain?: boolean; i: number; j: number; w: number; h: number;
+        /** whose cellar (tier 1, #81): the dressing and the candle */
+        own?: string;
+        /** an exit's own label of the way up (a second exit: «Подняться в склеп») */
+        out?: string }[];
+    /** Doors on given arches: 'i,j>ci,cj' — the room cell, the corridor cell (a generated level, #81). */
+    doorsAt?: string[];
+    /** Cells open to the sky (a ravine of tier 1): no vault over them, tall walls around. */
+    sky?: number[][];
     /** M04 seams: a gate on the boundary between cells (i, j) and (ni, nj), open at the start or
      *  sealed; rooms — the two rooms the passage joins (named in the warning). */
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[] }[];

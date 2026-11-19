@@ -323,12 +323,12 @@ test('Тень с мешком (#68) бежит от героя; двери за
 // start and after its pair switches — read from the level, not written here), keeps a way from each
 // floor cell to the entrance, so no seam can wall the hero in; a new layout is covered by itself.
 test('каждая планировка со швами: в любом положении, которое швы могут принять, из каждой клетки есть путь ко входу', () => {
-  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/Explore.js']);
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
   const Explore = s.get('Explore');
-  // every LEVEL_* of Levels.js (top-level consts are not fields of the vm context: found in the source)
-  const names = [...fs.readFileSync(path.join(ROOT, 'js/Levels.js'), 'utf8').matchAll(/^const (LEVEL_\w+)/gm)].map(m => m[1]);
+  // every LEVEL_* of Levels.js and LevelsTier1.js (top-level consts are not fields of the vm context: found in the source)
+  const names = ['js/Levels.js', 'js/LevelsTier1.js'].flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/^const (LEVEL_\w+)/gm)].map(m => m[1]));
   const withGates = names.map(n => s.get(n)).filter(l => l && Array.isArray(l.gates) && l.gates.length);
-  assert.ok(withGates.length >= 2, 'A и B со швами');
+  assert.ok(withGates.length >= 4, 'A и B, ярус 1 A и B — со швами');
   for (const level of withGates) {
     const world = Explore.build(level);
     let floor = 0;
@@ -356,11 +356,11 @@ test('каждая планировка со швами: в любом поло�
 // open) walks to random cells by the shortest way, stands still now and then, steps back from every
 // fight: no walker ever stands in a wall, crosses a shut door or a sealed seam, or moves more than a
 // cell an action. (The chase itself — the deterministic tests above: #68 and «Отступить».)
-test('ходоки на 400 действий героя в A и B: не в стене, не сквозь закрытое и шов, не больше клетки за ход', () => {
-  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/Explore.js']);
+test('ходоки на 400 действий героя в A и B и в ярусе 1: не в стене, не сквозь закрытое и шов, не больше клетки за ход', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
   const Explore = s.get('Explore');
   let meetings = 0;
-  for (const name of ['LEVEL_EXPLORE', 'LEVEL_LAYOUT_B']) {
+  for (const name of ['LEVEL_EXPLORE', 'LEVEL_LAYOUT_B', 'LEVEL_TIER1_A', 'LEVEL_TIER1_B']) {
     const level = s.get(name), world = Explore.build(level);
     let seed = 7;
     const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
@@ -368,12 +368,15 @@ test('ходоки на 400 действий героя в A и B: не в ст�
     for (const a of world.arches) if (a.door) st.open[a.id] = true;
     const floor = [];
     level.map.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '.' || ch === ',') floor.push([i, j]); }));
-    let path = [];
+    let path = [], pending = '';
     for (let n = 0; n < 400; n++) {
       const before = {};
       for (const pt of world.patrols) { const ps = st.patrols[pt.id]; before[pt.id] = [ps.i, ps.j]; }
       let ev;
-      if (rnd() < 0.25) {
+      if (pending) {                              // the fight of the last action: «Отступить» — an action of its own
+        ev = Explore.retreat(world, st, pending);
+        pending = '';
+      } else if (rnd() < 0.25) {
         ev = [];                                  // standing still is a world action too
         Explore.patrolTurn(world, st, ev);
         Explore.patrolContact(world, st, ev);
@@ -386,10 +389,10 @@ test('ходоки на 400 действий героя в A и B: не в ст�
         if (ev[0].type !== 'step') path = [];
       }
       const e = ev.find(x => x.type === 'encounter');
-      if (e) {                                    // a meeting: «Отступить» — then it chases
+      if (e) {                                    // a meeting: «Отступить» next — then it chases
         meetings++;
         path = [];
-        if (st.patrols[e.room]) Explore.retreat(world, st, e.room);
+        if (st.patrols[e.room]) pending = e.room;
         else st.defeated[e.room] = true;
       }
       for (const pt of world.patrols) {
@@ -417,4 +420,38 @@ test('закрытая дверь прячет героя от стража: с�
   st.open[door.id] = true;
   Explore.patrolTurn(world, st, ev);
   assert.equal(p.mode, 'chase', 'дверь открыта — две клетки, заметил');
+});
+
+// #81 tier 1 under the whole town (tools/make-tier1.mjs): the Vdokh re-digs only the breaks between
+// cellars — the rooms, their enemies and containers stay; every container is a known source; every
+// door stands on an arch; the gravediggers' cellars are a second way up; the stairs are far from the
+// entrance.
+test('ярус 1: A и B — те же погреба и враги, другие проломы; тайники известны, двери на арках, два выхода', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js', 'js/Inventory.js', 'js/Sortie.js']);
+  const Explore = s.get('Explore'), A = s.get('LEVEL_TIER1_A'), B = s.get('LEVEL_TIER1_B'), SOURCES = s.get('SORTIE_SOURCES');
+  assert.equal(JSON.stringify(A.rooms), JSON.stringify(B.rooms), 'погреба на тех же местах');
+  assert.equal(JSON.stringify(A.dummies), JSON.stringify(B.dummies), 'стражи те же');
+  assert.equal(JSON.stringify(A.loot), JSON.stringify(B.loot), 'тайники те же');
+  assert.notEqual(A.map.join(''), B.map.join(''), 'проломы другие');
+  assert.ok(A.map.length >= 50 && A.map[0].length >= 80, 'район под всем городом');
+  for (const level of [A, B]) {
+    const world = Explore.build(level);
+    for (const l of level.loot) {
+      assert.ok(SOURCES[l.source], level.name + ': тайник ' + l.source + ' описан в Sortie.js');
+      assert.ok(Explore.isFloor(world, l.i, l.j), level.name + ': ' + l.source + ' на полу');
+    }
+    assert.equal(new Set(level.loot.map(l => l.source)).size, level.loot.length, 'источники не повторяются');
+    for (const d of level.doorsAt) assert.ok(world.arches.some(a => a.door && a.i + ',' + a.j + '>' + a.ci + ',' + a.cj === d), level.name + ': дверь ' + d + ' на арке');
+    for (const pt of world.patrols) for (const [i, j] of pt.route) assert.ok(Explore.isFloor(world, i, j), level.name + ': ' + pt.id + ' ходит по полу');
+    assert.equal(world.exits.map(r => r.id).join(), 'A,Z', 'Пролом — вход, погреба Земляных — второй выход');
+    assert.equal(world.exit.id, 'A');
+    const st = Explore.start(world, level);
+    assert.equal(st.room, 'A', 'вылазка начинается на ступенях Пролома');
+    const h = world.rooms.H, path = Explore.pathTo(world, Object.assign(st, { open: Object.fromEntries(world.arches.map(a => [a.id, true])) }), st.i, st.j, h.i, h.j, 400);
+    assert.ok(path && path.length >= 50, level.name + ': до лестницы вниз — через весь город (' + (path && path.length) + ' клеток)');
+    // the nearest way up is named: from by the crypt — the gravediggers' cellars
+    const z = world.rooms.Z;
+    Object.assign(st, { i: z.i + 2, j: z.j + 3, facing: 0 });
+    assert.notEqual(Explore.exitDirection(world, st), '', 'направление к выходу есть');
+  }
 });
