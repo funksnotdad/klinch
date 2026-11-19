@@ -22,6 +22,9 @@ class Talk {
         /** @type {string | null} the knot of the talk now open; null — closed */
         this.talk = null;
         this.full = '';          // the line, wrapped
+        /** @type {{ who: string, text: string }[]} the lines up to the answers, page by page (#82) */
+        this.pages = [];
+        this.page = 0;
         /** @type {string[][]} the answers that show now ([text]) */
         this.answers = [];
         this.shown = 0;          // letters of it on screen
@@ -43,9 +46,10 @@ class Talk {
     // console error, talks stay closed).
     static load() {
         if (!Talk.loading) {
-            Talk.loading = fetch('assets/story/kromka.ink', { cache: 'no-store' })
-                .then(r => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
-                .then(src => { Talk.compile(src); })
+            // #82: the Vault's story is joined after the town's (one story, one state)
+            const get = (path) => fetch(path, { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject(new Error(path + ': HTTP ' + r.status))));
+            Talk.loading = Promise.all([get('assets/story/kromka.ink'), get('assets/story/vault.ink')])
+                .then(([town, vault]) => { Talk.compile(town + '\n' + vault); })
                 .catch(e => console.error('Talk: разговоры не загрузились — ' + e.message));
         }
         return Talk.loading;
@@ -72,6 +76,17 @@ class Talk {
         story.BindExternalFunction('wake_up', () => deed('wake'), false);
         story.BindExternalFunction('stage_is', (st) => when('stage:' + st), true);
         story.BindExternalFunction('road_tried', () => when('roadTried'), true);
+        // #82 the Vault
+        story.BindExternalFunction('gain_echo', (n) => deed('echo:' + n), false);
+        story.BindExternalFunction('gain_silence', (n) => deed('silence:' + n), false);
+        story.BindExternalFunction('take_key', (k) => deed('key:' + k), false);
+        story.BindExternalFunction('set_flag', (f) => deed('flag:' + f), false);
+        story.BindExternalFunction('give_silver', (n) => deed('silver:' + n), false);
+        story.BindExternalFunction('clear_debt', () => deed('cleardebt'), false);
+        story.BindExternalFunction('heal', () => deed('heal'), false);
+        story.BindExternalFunction('end_game', (k) => deed('end:' + k), false);
+        story.BindExternalFunction('echo_at_least', (n) => when('echo:' + n), true);
+        story.BindExternalFunction('can_end', (k) => when('end:' + k), true);
         Talk.story = story;
         return story;
     }
@@ -95,7 +110,8 @@ class Talk {
         const U = 'undefined';
         return {
             cps: typeof TALK_TYPE_CPS !== U ? TALK_TYPE_CPS : 55,
-            wrap: typeof TALK_WRAP !== U ? TALK_WRAP : 84
+            wrap: typeof TALK_WRAP !== U ? TALK_WRAP : 84,
+            page: typeof TALK_PAGE !== U ? TALK_PAGE : 260
         };
     }
 
@@ -142,32 +158,54 @@ class Talk {
 
     // The story runs on to the next answers: the line (its deeds happen on the way); nothing more
     // to say and no answers — the talk is over.
+    // #82 (visual-novel): the lines come as PAGES — a line of another speaker (a «who:» tag gives it
+    // to him) is a page of its own, lines of one speaker run together while they fit; a click or
+    // Space types the page out, then turns it; the answers show on the last page.
     step() {
         const story = Talk.story;
         this.got = '';
-        let text = '', who = this.speaker;
+        /** @type {{ who: string, text: string }[]} */
+        const pages = [];
         while (story.canContinue) {
-            text += story.Continue();
+            const line = story.Continue().trim();
+            let who = this.speaker;
             for (const tag of story.currentTags) { const m = /^who:\s*(\w+)/.exec(tag); if (m) who = m[1]; }
+            if (!line) continue;
+            const last = pages[pages.length - 1];
+            if (last && last.who === who && last.text.length + line.length < this.params().page) last.text += ' ' + line;
+            else pages.push({ who, text: line });
         }
         if (!this.talk) return;                        // a deed closed the talk
-        this.who(who);
         this.answers = story.currentChoices.map(c => [c.text]);
-        if (!text.trim() && !this.answers.length) { this.end(); return; }
-        this.full = Talk.wrap(text.trim(), this.params().wrap);
+        if (!pages.length && !this.answers.length) { this.end(); return; }
+        this.pages = pages.length ? pages : [{ who: this.speaker, text: '' }];
+        this.showPage(0);
+    }
+
+    showPage(n) {
+        this.page = n;
+        const pg = this.pages[n];
+        this.who(pg.who);
+        this.full = Talk.wrap(pg.text, this.params().wrap);
         this.shown = this.params().cps > 0 ? 0 : this.full.length;
         this.draw();
     }
 
-    // A click on the box or Space: the whole line now.
+    // The answers wait for the last page, typed out.
+    get last() {
+        return this.page >= this.pages.length - 1;
+    }
+
+    // A click on the box or Space: the whole line now; typed out — the next page.
     finishLine() {
-        if (!this.open || this.shown >= this.full.length) return;
-        this.shown = this.full.length;
-        this.draw();
+        if (!this.open) return;
+        if (this.shown < this.full.length) { this.shown = this.full.length; this.draw(); }
+        else if (!this.last) this.showPage(this.page + 1);
     }
 
     answer(k) {
         if (!this.open || this.shown < this.full.length) return;
+        if (!this.last) { this.showPage(this.page + 1); return; }
         if (!this.answers.length) { this.end(); return; }   // a last line with no answers: «дальше» ends it
         if (!this.answers[k]) return;
         try { Sound3D.play('assets/sounds/step.wav', { volume: 0.25 }); } catch (e) { /* no audio */ }
@@ -194,7 +232,7 @@ class Talk {
         const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5'].indexOf(e.code);
         if (k >= 0) { this.answer(k % TALK_ANSWERS); e.preventDefault(); return; }
         if (e.code === 'Space' || e.code === 'Enter') {
-            if (this.shown < this.full.length) this.finishLine();
+            if (this.shown < this.full.length || !this.last) this.finishLine();
             else if (this.answers.length <= 1) this.answer(0);
             e.preventDefault();
         } else if (e.code === 'Escape') this.end();
@@ -207,7 +245,7 @@ class Talk {
     }
 
     draw() {
-        const done = this.shown >= this.full.length;
+        const typed = this.shown >= this.full.length, done = typed && this.last;
         this.text('talkLine', this.full.slice(0, Math.floor(this.shown)));
         this.text('talkGot', done && this.got ? 'Получено: ' + this.got : '');
         for (let k = 0; k < TALK_ANSWERS; k++) {
@@ -216,7 +254,7 @@ class Talk {
             if (a) this.text('talkOpt' + k, (k + 1) + '. ' + a[0]);
         }
         this.text('talkHint', done ? (this.answers.length > 1 ? '1–' + this.answers.length + ' — ответ' : 'Пробел или 1 — дальше') + ' · Esc — уйти'
-            : 'Клик или Пробел — сразу всю реплику');
+            : typed ? 'Клик или Пробел — дальше (' + (this.page + 1) + '/' + this.pages.length + ')' : 'Клик или Пробел — сразу всю реплику');
     }
 
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }

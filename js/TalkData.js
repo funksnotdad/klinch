@@ -11,5 +11,15 @@ const TALK_PEOPLE = {
     // M24: the voice from the fissure (the Hunger speaks only in the voices of the loved dead) and
     // the narrator — a line of the scene with no speaker
     golos: { name: 'Голос', role: 'из разлома', mark: '…' },
+    // #82 the Vault: a skull's memory, the masters of the tiers, the Seal's quiet voice, the dead
+    echo: { name: 'Эхо', role: 'память в черепе', mark: '☉' },
+    mey: { name: 'Мэй', role: 'в Эхо', mark: 'М' },
+    gate: { name: 'Привратник', role: 'страж Врат, в цепях', mark: 'П' },
+    renye: { name: 'Ренье Бонне', role: 'проводник, утопленник', mark: 'Р' },
+    isaura: { name: 'Печать', role: 'тихим голосом', mark: '◎' },
+    collector: { name: 'Коллектор', role: 'Весовая Контор', mark: '⚖' },
+    palach: { name: 'Палач', role: 'исполнитель приговора', mark: 'П' },
+    judge: { name: 'Судья Ратмир', role: 'Зал Приговора', mark: 'С' },
+    door: { name: '', role: '', mark: '' },
     narr: { name: '', role: '', mark: '' }
 };

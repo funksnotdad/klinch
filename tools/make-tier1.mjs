@@ -56,7 +56,7 @@ const ROOMS = [
     guard: { kind: 'shnyr', pose: 'weight_right' }, loot: { source: 'cache_g', look: 'sack' } },
   { id: 'N6', name: 'Погреб над обрывом', short: 'Погреб', kind: 'stash', i: 66, j: 12, w: 1, h: 1, own: 'home', loot: { source: 'chest_c', look: 'chest' } },
   { id: 'W', name: 'Погреб караулки', short: 'Караулка', kind: 'stash', i: 54, j: 18, w: 1, h: 1, own: 'watch', loot: { source: 'chest_a', look: 'chest' } },
-  { id: 'BK', name: 'Погреб пекарни', short: 'Пекарня', kind: 'fight', extra: 'stash', i: 56, j: 24, w: 1, h: 1, own: 'bakery',
+  { id: 'BK', name: 'Погреб пекарни', short: 'Пекарня', kind: 'fight', extra: 'stash', echo: 'bakery', i: 56, j: 24, w: 1, h: 1, own: 'bakery',
     guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_d', look: 'chest' } },
   { id: 'TN', name: 'Погреб скорняка', short: 'Скорняк', kind: 'stash', i: 59, j: 31, w: 1, h: 1, own: 'home', loot: { source: 'chest_b', look: 'chest' } },
   { id: 'K1', name: 'Погреб у обрыва', short: 'Погреб', kind: 'fight', i: 61, j: 39, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
@@ -98,7 +98,7 @@ const ROOMS = [
   // the crypt road with a well, the gravediggers: their cellars under the crypt (a way up only) and
   // their stair down
   { id: 'N4', name: 'Колодец у дороги к склепу', short: 'Колодец', kind: 'empty', i: 29, j: 24, w: 1, h: 1, own: 'well' },
-  { id: 'Z', name: 'Погреба Земляных', short: 'Склеп', kind: 'exit', i: 12, j: 15, w: 2, h: 2, own: 'grave', out: 'Подняться в склеп · расчёт' },
+  { id: 'Z', name: 'Погреба Земляных', short: 'Склеп', kind: 'exit', echo: 'grave', i: 12, j: 15, w: 2, h: 2, own: 'grave', out: 'Подняться в склеп · расчёт' },
   { id: 'H', name: 'Лестница Земляных', short: 'Лестница', kind: 'stairs', i: 21, j: 8, w: 2, h: 2, own: 'grave' },
   { id: 'SN4', name: 'Ниша с костями', short: 'Ниша', kind: 'empty', i: 22, j: 14, w: 1, h: 1, own: 'niche', tap: [21, 14] },
   { id: 'N5', name: 'Осыпь', short: 'Осыпь', kind: 'empty', i: 14, j: 24, w: 1, h: 1, own: 'well' },
@@ -398,6 +398,8 @@ function levelOf(variant, b) {
     if (r.extra) rec.extra = r.extra;
     if (r.chain) rec.chain = true;
     if (r.out) rec.out = r.out;
+    if (r.echo) rec.echo = r.echo;                 // #82: a memory read there (vault.ink)
+    if (r.id === 'G') rec.lair = true;             // the Shade waits with your bag here
     Object.assign(rec, { i: r.i, j: r.j, w: r.w, h: r.h, own: r.own });
     if (LOW.has(r.own)) rec.vault = CELLAR_VAULT;
     rooms.push(rec);

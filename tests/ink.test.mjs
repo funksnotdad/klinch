@@ -10,12 +10,20 @@ import { test } from 'node:test';
 import { loadScripts, ROOT } from './browser-scripts.mjs';
 
 const INK = path.join(ROOT, 'assets/story/kromka.ink');
+// #82: the Vault's story is joined after the town's, as Talk.load does
+const VAULT = path.join(ROOT, 'assets/story/vault.ink');
+const source = () => fs.readFileSync(INK, 'utf8') + '\n' + fs.readFileSync(VAULT, 'utf8');
 // the knots TownScene starts (talkTo) and the deeds TownScene.deed does
 const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma',
   // M24 the prologue
-  'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning'];
+  'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning',
+  // #82 the Vault (SortieScene)
+  'echo_bakery', 'echo_grave', 'echo_cages', 'echo_church', 'gate_after', 'echo_funeral', 'echo_edge', 'echo_witnesses', 'renye_after',
+  'echo_book', 'echo_chutes', 'echo_names', 'collector_after', 'echo_keys', 'echo_block', 'echo_faces', 'judge_after', 'door'];
 const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'repay', 'forge', 'take:down', 'take:fire',
-  'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake'];
+  'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake',
+  'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
+  'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open'];
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);
@@ -55,9 +63,9 @@ const walk = (Talk, story, knot, conds) => {
   return { deeds, ends, answers };
 };
 
-test('kromka.ink компилируется без ошибок и предупреждений; у каждого разговора есть узел и человек', () => {
+test('kromka.ink и vault.ink компилируются без ошибок и предупреждений; у каждого разговора есть узел и человек', () => {
   const { Talk, inkjs, people } = load();
-  const src = fs.readFileSync(INK, 'utf8');
+  const src = source();
   const c = new inkjs.Compiler(src);
   c.Compile();
   assert.deepEqual([...c.errors], [], 'ошибки');
@@ -71,12 +79,12 @@ test('kromka.ink компилируется без ошибок и предуп�
 
 test('бот проходит каждый ответ каждого разговора: всегда можно закончить, дела — известные игре, все дела достижимы', () => {
   const { Talk } = load();
-  const story = Talk.compile(fs.readFileSync(INK, 'utf8'));
+  const story = Talk.compile(source());
   const all = new Set();
   let answers = 0;
   for (const on of [true, false]) {
     const conds = { canRepay: on, canForge: on, 'new:down': on, 'new:fire': on, roadTried: on,
-      'stage:road': on, 'stage:night': !on, 'stage:morning': on };
+      'stage:road': on, 'stage:night': !on, 'stage:morning': on, 'echo:6': on, 'end:break': on, 'end:open': on };
     for (const k of KNOTS) {
       const r = walk(Talk, story, k, conds);
       assert.ok(r.ends > 0, k + ': разговор можно закончить (' + JSON.stringify(conds) + ')');
@@ -90,7 +98,7 @@ test('бот проходит каждый ответ каждого разго�
 
 test('первый разговор со Жданом дарит лопату на любом пути; задания из разговоров есть в журнале и в библии мира', () => {
   const { Talk, quests } = load();
-  const story = Talk.compile(fs.readFileSync(INK, 'utf8'));
+  const story = Talk.compile(source());
   // every way through zhdan_first passes the gift: walk each answer path and count the gift
   let paths = 0, gifts = 0;
   story.ResetState();

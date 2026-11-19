@@ -384,10 +384,10 @@ test('каждая планировка со швами: в любом поло�
 // fight: no walker ever stands in a wall, crosses a shut door or a sealed seam, or moves more than a
 // cell an action. (The chase itself — the deterministic tests above: #68 and «Отступить».)
 test('ходоки на 400 действий героя в A и B и в ярусе 1: не в стене, не сквозь закрытое и шов, не больше клетки за ход', () => {
-  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Explore.js']);
   const Explore = s.get('Explore');
   let meetings = 0;
-  for (const name of ['LEVEL_EXPLORE', 'LEVEL_LAYOUT_B', 'LEVEL_TIER1_A', 'LEVEL_TIER1_B']) {
+  for (const name of ['LEVEL_EXPLORE', 'LEVEL_LAYOUT_B', 'LEVEL_TIER1_A', 'LEVEL_TIER1_B', 'LEVEL_TIER2_A', 'LEVEL_TIER3_B', 'LEVEL_TIER4_A', 'LEVEL_TIER5_B']) {
     const level = s.get(name), world = Explore.build(level);
     let seed = 7;
     const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
@@ -481,4 +481,53 @@ test('ярус 1: A и B — те же погреба и враги, други�
     Object.assign(st, { i: z.i + 2, j: z.j + 3, facing: 0 });
     assert.notEqual(Explore.exitDirection(world, st), '', 'направление к выходу есть');
   }
+});
+
+// #82 the deep tiers (tools/make-tiers.mjs): A and B keep the rooms, their masters and containers;
+// each tier has its stair up (the start), the lift up, a Привал, its master and the way down behind
+// him (tier 5 — the Door); every container is a known source; doors on arches; the landing (back up
+// from below) is on the floor of the way down; the lair holds a guard (the Shade waits there).
+test('ярусы 2–5 (#82): наверх, подъёмник, Привал, хозяин и путь вниз за ним; тайники известны, двери на арках', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Explore.js', 'js/Inventory.js', 'js/Sortie.js', 'js/BrawlData.js']);
+  const Explore = s.get('Explore'), TIERS = s.get('LEVEL_TIERS'), SOURCES = s.get('SORTIE_SOURCES'), ENEMIES = s.get('BRAWL_ENEMIES');
+  assert.deepEqual(Object.keys(TIERS).map(Number), [1, 2, 3, 4, 5]);
+  const ids = new Set();
+  for (const n of [2, 3, 4, 5]) {
+    const { A, B } = TIERS[n];
+    const named = (l) => JSON.stringify(l.rooms.filter(r => !/M\d|SN\d/.test(r.id)));
+    assert.equal(named(A), named(B), 'ярус ' + n + ': комнаты те же');
+    assert.equal(JSON.stringify(A.dummies), JSON.stringify(B.dummies), 'ярус ' + n + ': стражи те же');
+    assert.notEqual(A.map.join(''), B.map.join(''), 'ярус ' + n + ': ходы другие');
+    for (const level of [A, B]) {
+      assert.equal(level.tier, n);
+      const world = Explore.build(level), kinds = level.rooms.map(r => r.kind);
+      for (const k of ['up', 'exit', 'rest', n < 5 ? 'stairs' : 'door']) assert.ok(kinds.includes(k), level.name + ': есть ' + k);
+      const boss = level.rooms.find(r => r.boss), down = level.rooms.find(r => r.kind === 'stairs' || r.kind === 'door');
+      assert.ok(boss && ENEMIES[level.dummies.find(d => d.room === boss.id).kind].boss, level.name + ': хозяин яруса');
+      // the way down opens only into the master's hall
+      // (through the small chambers that break a long corridor — they are part of the way)
+      const far = new Set(), seen = new Set([down.id]), todo = [down.id];
+      while (todo.length) {
+        const id = todo.pop();
+        for (const a of world.arches.filter(x => x.room === id)) {
+          if (seen.has(a.far)) continue;
+          seen.add(a.far);
+          if (/M[0-9]/.test(a.far)) todo.push(a.far); else far.add(a.far);
+        }
+      }
+      assert.deepEqual([...far], [boss.id], level.name + ': путь вниз — только через ' + boss.name);
+      assert.ok(level.rooms.some(r => r.lair && level.dummies.some(d => d.room === r.id)), level.name + ': логово со стражем');
+      for (const d of level.dummies) assert.ok(ENEMIES[d.kind], level.name + ': враг ' + d.kind);
+      for (const pt of level.patrols) assert.ok(ENEMIES[pt.kind], level.name + ': ходок ' + pt.kind);
+      for (const l of level.loot) { assert.ok(SOURCES[l.source], level.name + ': ' + l.source); assert.ok(Explore.isFloor(world, l.i, l.j)); }
+      for (const d of level.doorsAt) assert.ok(world.arches.some(a => a.door && a.i + ',' + a.j + '>' + a.ci + ',' + a.cj === d), level.name + ': дверь ' + d);
+      assert.ok(Explore.isFloor(world, level.landing.i, level.landing.j) && world.roomAt[level.landing.j][level.landing.i] === down.id, level.name + ': площадка у пути вниз');
+      const st = Explore.start(world, level);
+      assert.equal(world.rooms[st.room].kind, 'up', level.name + ': начало — у лестницы наверх');
+      for (const r of level.rooms) { assert.ok(!ids.has(n + ':' + r.id) || level === B); ids.add(n + ':' + r.id); }
+    }
+  }
+  // room ids never clash between tiers (the profile keeps beaten enemies by room id)
+  const all = Object.values(TIERS).flatMap(T => T.A.rooms.map(r => r.id));
+  assert.equal(new Set(all).size, all.length, 'имена комнат разных ярусов не совпадают');
 });

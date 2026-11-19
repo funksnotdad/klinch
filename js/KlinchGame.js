@@ -99,8 +99,10 @@ class KlinchGame {
         this.newConfirm = false;
         this.show('hubHud', false);
         this.show('menuDim', true);
-        this.show('menuContinue', !!d);
-        if (d) {
+        const over = !!(d && d.profile && (d.profile.ending === 'break' || d.profile.ending === 'open'));
+        this.show('menuContinue', !!d && !over);
+        if (over) this.text('menuInfo', 'Игра окончена: ' + (d.profile.ending === 'break' ? '«Разорвать Печать» — дверь закрыта, Кромка живёт.' : '«Открыть Хранилище» — Кромку съели к утру.') + '\n«Новая игра» начнёт заново.');
+        else if (d) {
             const p = KlinchGame.profileFrom(d.profile);
             this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt + ' · смертей ' + p.deaths
                 + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? (d.run ? '\nВылазка не закончена — продолжите с того места, где прервались.' : '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.') : '')
@@ -130,16 +132,52 @@ class KlinchGame {
         this.show('hubHud', false);
         if (run.belt) this.profile.belt = run.belt.slice();
         if (run.fight && run.encounter) this.profile.duels[run.encounter] = run.fight;
-        this.sortie = Object.assign({}, run.sortie);
-        const level = this.sortieLevel();
+        this.sortie = Object.assign({ tier: 1 }, run.sortie);
+        const level = this.sortieLevel(this.sortie.tier);
         const app = this.build(level);
         this.scene = new SortieScene(app, level, this, run);
     }
 
     // The district of this Moon (#81): tier 1 under the whole town, its breaks as the Vdokh left
-    // them (A ↔ B on a death).
-    sortieLevel() {
-        return this.profile.layout === 'A' ? LEVEL_TIER1_A : LEVEL_TIER1_B;
+    // them (A ↔ B on a death); #82 — any tier of the Vault, its corridors re-dug the same way.
+    sortieLevel(tier) {
+        const T = LEVEL_TIERS[tier || 1] || LEVEL_TIERS[1];
+        return this.profile.layout === 'A' ? T.A : T.B;
+    }
+
+    // #82 the stairs within a sortie: the same sortie (HP, bag, belt) goes on a tier deeper or higher;
+    // the tier left keeps its ink map; way 'down' arrives at the new tier's top stair, 'up' at its
+    // way down (the stairs room). A new depth is remembered (the lift in Кромка goes there).
+    changeTier(n, way) {
+        if (!LEVEL_TIERS[n] || !this.sortie) return;
+        const sc = this.scene;
+        if (sc && sc.s) this.saveMap(sc.s);
+        this.sortie.tier = n;
+        if (n > this.profile.depth) this.profile.depth = n;
+        if (n >= 2) this.profile.depthOpen = true;
+        const level = this.sortieLevel(n);
+        const app = this.build(level);
+        this.scene = new SortieScene(app, level, this, null, way);
+        this.scene.checkpoint();
+    }
+
+    // #82 quick travel (playtest 2026-11-19: «a hotkey to the dungeon from Кромка and to every next
+    // tier»): PageDown — a tier deeper (from the town — tier I), PageUp — a tier up (from tier I —
+    // out, settled), Shift+1…5 — straight to that tier. Not out of a fight, a talk or a report; it
+    // skips what is left of the prologue.
+    quickTravel(v, absolute) {
+        const sc = this.scene;
+        if (this.inMenu || this.afterReport || !sc || sc.dead) return;
+        if (sc.encounter || sc.locked && !(sc instanceof PrologueScene) || (sc.talk && sc.talk.open)) return;
+        if (this.heroWin.isOpen) this.heroWin.close();
+        const inSortie = sc instanceof SortieScene, from = inSortie ? this.sortie.tier : 0, to = absolute ? v : from + v;
+        if (to < 0 || to > 5 || to === from) return;
+        if (this.profile.prologue !== 'done') { this.profile.prologue = 'done'; this.greeted = true; }
+        if (to === 0) { this.exitSortie(); return; }
+        if (to > this.profile.depth) this.profile.depth = to;
+        if (to >= 2) this.profile.depthOpen = true;
+        if (inSortie) this.changeTier(to, to > from ? 'down' : 'up');
+        else this.descend(to);
     }
 
     menuNew() {
@@ -262,10 +300,12 @@ class KlinchGame {
         this.save('town');
     }
 
-    descend() {
+    // A descent: by the Пролом to tier I, or by the Order's lift to a tier reached before (#82).
+    descend(tier) {
         this.show('hubHud', false);
-        this.sortie = Sortie.begin(this.profile);
-        const level = this.sortieLevel();
+        for (const id of ['talkDim', 'prolDim', 'prolText', 'prolSub', 'prolHint', 'prolSeal']) this.show(id, false);
+        this.sortie = Sortie.begin(this.profile, tier || 1);
+        const level = this.sortieLevel(this.sortie.tier);
         const app = this.build(level);
         this.scene = new SortieScene(app, level, this);
         this.scene.checkpoint();            // written from the first step: a reload continues the sortie (#79)
@@ -273,7 +313,7 @@ class KlinchGame {
 
     // The ink map of this Moon outlives a live exit (GDD §8.2); beaten enemies and taken loot too.
     restoreMap(s) {
-        const p = this.profile, m = p.map;
+        const p = this.profile, m = p.maps[this.sortie ? this.sortie.tier : 1];
         if (m) for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw']) Object.assign(s[k], m[k] || {});
         Object.assign(s.defeated, p.defeated);
         s.rested = p.restMoon === p.moon;
@@ -282,7 +322,7 @@ class KlinchGame {
     saveMap(s) {
         const m = {};
         for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw']) m[k] = Object.assign({}, s[k]);
-        this.profile.map = m;
+        this.profile.maps[this.sortie ? this.sortie.tier : 1] = m;
     }
 
     // A live exit at the entrance: settlement, then the town.
@@ -327,6 +367,43 @@ class KlinchGame {
         ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
     }
 
+    // #82 the end of the way down (the Door of the Hunger, vault.ink): the ending is written, shown,
+    // and then — the guard's ending goes on (back to the slab, the Vault still below); the other two
+    // end the game: the menu says how it ended, «Новая игра» starts again.
+    ending(kind) {
+        const p = this.profile, full = p.echo >= Sortie.params().fullEcho;
+        p.ending = kind;
+        if (this.scene) this.scene.over = true;
+        if (kind === 'accept') {
+            p.log.push('Финал: Печать принята.');
+            this.save('town');
+            this.report('Принять Печать', [
+                'Ты остался. Дверь держит Печать — и ты вместе с ней.',
+                'Кромка жива: свет под дверью «Старины Имп», рукавица сохнет на заборе у кузни.',
+                full ? 'Ты знаешь, кем был. Знаешь, кто снял Ключи. С этим и спускаешься — уже по своей воле.' : 'Правды ты так и не узнал целиком. Эха мало — черепа внизу ещё помнят то, чего не помнишь ты.',
+                'Ключи — на поясе. Хранилище — под ногами. Спуск открыт.'
+            ], 'Носитель зарегистрирован бессрочно. Добро пожаловать на службу.', () => this.toHub('Возврат принят. Служба продолжается.'));
+            return;
+        }
+        const lines = kind === 'break' ? [
+            'Три Ключа встали в скважины: Железо, Золото, Слово. Последний засов — ты сам.',
+            'Печать на запястье треснула, как лёд. Дверь закрылась; иней на канале растаял.',
+            'Голос за дверью замолчал. Он и не был её голосом.',
+            'Ждан хоронит тебя под именем — Кассиан. Ида выводит буквы на кресте сама.',
+            'Кромка живёт. Утром Радим разжигает горн.'
+        ] : [
+            'Ты повернул Ключ сам — как тогда, у Врат. Дверь открылась.',
+            'Мэй вышла из щели и улыбнулась. Не тем лицом.',
+            'Голод больше не поднимался по погребам — ему было незачем: его впустили.',
+            'Кромку съели к утру. Свет под дверью таверны не зажёгся.',
+            'Печать на запястье погасла: учитывать больше некого.'
+        ];
+        p.log.push(kind === 'break' ? 'Финал: Печать разорвана, дверь закрыта.' : 'Финал: Хранилище открыто.');
+        this.save('town');
+        this.report(kind === 'break' ? 'Разорвать Печать' : 'Открыть Хранилище', lines,
+            kind === 'break' ? 'Возврат не оформлен. Носитель снят с учёта.' : 'Расходы приложены.', () => { this.toHub(' '); this.showMenu(); });
+    }
+
     report(title, lines, seal, then) {
         this.text('reportTitle', title);
         for (let k = 0; k < 5; k++) this.text('reportLine' + (k + 1), lines[k] || '');
@@ -342,6 +419,10 @@ class KlinchGame {
         m('menuNew', () => this.menuNew());
         window.addEventListener('keydown', (ev) => {
             if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave()) this.menuContinue(); else this.menuNew(); }
+            const t = /** @type {HTMLElement} */ (ev.target);
+            if (ev.repeat || this.gym || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
+            const digit = ev.shiftKey && /^Digit[1-5]$/.test(ev.code) ? Number(ev.code.slice(5)) : 0;
+            if (ev.code === 'PageDown' || ev.code === 'PageUp' || digit) { ev.preventDefault(); this.quickTravel(digit || (ev.code === 'PageDown' ? 1 : -1), !!digit); }
         });
         const e = UI.get('reportBtn');
         if (e) e.onClick(() => {

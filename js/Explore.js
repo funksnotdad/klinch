@@ -35,6 +35,8 @@ const EXPLORE_OMENS = {
     stash: { glyph: '◆', name: 'Запас' },
     contract: { glyph: '✉', name: 'Контракт' },
     stairs: { glyph: '▼', name: 'Лестница' },
+    up: { glyph: '▲', name: 'Наверх' },             // #82: the stair from the tier above
+    door: { glyph: '◎', name: 'Дверь Голода' },      // #82: tier 5, the end of the way down
     empty: { glyph: '·', name: 'Пусто' },        // #81: a cellar with nothing left in it
     unknown: { glyph: '?', name: 'Неизвестно' }
 };

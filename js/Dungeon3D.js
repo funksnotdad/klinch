@@ -21,6 +21,10 @@ class Dungeon3D {
         if (level.fogDensity != null) c.fogDensity = level.fogDensity;
         if (level.fillIntensity != null) c.fillIntensity = level.fillIntensity;
         if (level.fogColor != null) c.fogColor = level.fogColor;     // a yard under the night sky (#69)
+        // #82 the deep tiers: each its own stone, air and light (bone, black water, shelves, faces)
+        for (const k of ['ceilingColor', 'mortarColor', 'fillColor', 'torchColor', 'brickColor', 'gutterColor', 'wallPattern', 'floorPattern', 'brickPattern', 'floorSpecular']) {
+            if (level[k] != null) c[k] = level[k];
+        }
         this.c = c;
         this.level = level;
         this.rows = level.map;
@@ -71,7 +75,8 @@ class Dungeon3D {
             brickColor: typeof DUNGEON_BRICK_COLOR !== U ? DUNGEON_BRICK_COLOR : 0x6b4434,
             gutterColor: typeof DUNGEON_GUTTER_COLOR !== U ? DUNGEON_GUTTER_COLOR : 0x2b2a24,
             skyHeight: typeof DUNGEON_SKY_HEIGHT !== U ? DUNGEON_SKY_HEIGHT : 1900,
-            skyColor: typeof DUNGEON_SKY_COLOR !== U ? DUNGEON_SKY_COLOR : 0x24303b
+            skyColor: typeof DUNGEON_SKY_COLOR !== U ? DUNGEON_SKY_COLOR : 0x24303b,
+            wallPattern: 'blocks', floorPattern: 'flags', brickPattern: 'bricks', floorSpecular: 0
         };
     }
 
@@ -116,8 +121,13 @@ class Dungeon3D {
         // The stone keeps its size whatever the box: walls carry UVs by their size (boxUV), the
         // floor and the vault — one tile per 4 m.
         const k = c.cell / 400;
-        const wallMat = this.stoneMaterial('dungeon-wall', 'blocks', c.wallColor, 512, 448, 1, 1, 11);
-        const floorMat = this.stoneMaterial('dungeon-floor', 'flags', c.floorColor, 512, 512, this.w * k, this.h * k, 23);
+        const wallMat = this.stoneMaterial('dungeon-wall', c.wallPattern, c.wallColor, 512, 448, 1, 1, 11);
+        const floorMat = this.stoneMaterial('dungeon-floor', c.floorPattern, c.floorColor, 512, 512, this.w * k, this.h * k, 23);
+        if (c.floorSpecular) {
+            // black standing water (tier 3): the candles shine back from it
+            floorMat.specularColor = new BABYLON.Color3(c.floorSpecular, c.floorSpecular, c.floorSpecular);
+            floorMat.specularPower = 64;
+        }
         const ceilMat = this.stoneMaterial('dungeon-ceiling', 'blocks', c.ceilingColor, 512, 512, this.w * k, this.h * k, 37);
 
         const floor = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
@@ -161,7 +171,7 @@ class Dungeon3D {
         const brick = bricks.length ? BABYLON.Mesh.MergeMeshes(bricks, true, true) : null;
         if (brick) {
             brick.name = 'dungeon-brick';
-            brick.material = this.stoneMaterial('dungeon-brick', 'bricks', c.brickColor, 512, 448, 1, 1, 53);
+            brick.material = this.stoneMaterial('dungeon-brick', c.brickPattern, c.brickColor, 512, 448, 1, 1, 53);
         }
         const gutter = gutters.length ? BABYLON.Mesh.MergeMeshes(gutters, true, true) : null;
         if (gutter) {
@@ -358,6 +368,10 @@ class Dungeon3D {
     }
 
     static paintStone(ctx, w, h, kind, color, mortar, seed) {
+        if (kind === 'bones' || kind === 'shelves' || kind === 'faces' || kind === 'moss' || kind === 'water') {
+            Dungeon3D.paintDeep(ctx, w, h, kind, color, mortar, seed);
+            return;
+        }
         const rnd = Dungeon3D.rng(seed);
         const base = World3D.hexColor3(color), mor = World3D.hexColor3(mortar);
         // 'bricks' (#81 collectors): small fired bricks in a running bond
@@ -389,6 +403,116 @@ class Dungeon3D {
             }
         }
         ctx.putImageData(img, 0, 0);
+    }
+
+    // #82 the deep tiers' surfaces, drawn with the canvas: 'bones' — the ossuary's walls of skulls
+    // and long bones in orderly rows; 'shelves' — the Offices' shelves of book spines; 'faces' — the
+    // Judgment Hall's floor slabs with faces showing through; 'moss' — stone with a dark water line
+    // and green rot; 'water' — black standing water with a few ripples.
+    static paintDeep(ctx, w, h, kind, color, mortar, seed) {
+        const rnd = Dungeon3D.rng(seed), base = World3D.hexColor3(color), mor = World3D.hexColor3(mortar);
+        const rgb = (c, t) => 'rgb(' + Math.round(Math.min(1, c.r * t) * 255) + ',' + Math.round(Math.min(1, c.g * t) * 255) + ',' + Math.round(Math.min(1, c.b * t) * 255) + ')';
+        if (kind === 'moss') {
+            Dungeon3D.paintStone(ctx, w, h, 'blocks', color, mortar, seed);
+            const g = ctx.createLinearGradient(0, h * 0.55, 0, h);
+            g.addColorStop(0, 'rgba(20,30,24,0)');
+            g.addColorStop(0.35, 'rgba(18,26,22,0.55)');
+            g.addColorStop(1, 'rgba(10,16,14,0.85)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, w, h);
+            for (let k = 0; k < 90; k++) {
+                ctx.fillStyle = 'rgba(' + (40 + rnd() * 20 | 0) + ',' + (62 + rnd() * 30 | 0) + ',' + (40 + rnd() * 15 | 0) + ',' + (0.25 + rnd() * 0.35) + ')';
+                ctx.beginPath();
+                ctx.ellipse(rnd() * w, h * (0.35 + rnd() * 0.65), 4 + rnd() * 16, 2 + rnd() * 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            return;
+        }
+        if (kind === 'water') {
+            ctx.fillStyle = rgb(base, 1);
+            ctx.fillRect(0, 0, w, h);
+            for (let k = 0; k < 140; k++) {
+                ctx.strokeStyle = 'rgba(' + (60 + rnd() * 40 | 0) + ',' + (80 + rnd() * 40 | 0) + ',' + (80 + rnd() * 30 | 0) + ',' + (0.05 + rnd() * 0.12) + ')';
+                ctx.lineWidth = 1 + rnd() * 2;
+                ctx.beginPath();
+                const x = rnd() * w, y = rnd() * h, r = 6 + rnd() * 30;
+                ctx.ellipse(x, y, r, r * 0.35, 0, rnd() * Math.PI, Math.PI + rnd() * Math.PI);
+                ctx.stroke();
+            }
+            for (let k = 0; k < 40; k++) {
+                ctx.fillStyle = 'rgba(40,58,44,' + (0.15 + rnd() * 0.25) + ')';
+                ctx.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 10, 1 + rnd() * 3);
+            }
+            return;
+        }
+        ctx.fillStyle = rgb(mor, 1);
+        ctx.fillRect(0, 0, w, h);
+        if (kind === 'bones') {
+            // rows: skulls, then two courses of long bones laid end to end, then skulls again
+            const rows = 12, rh = h / rows;
+            for (let r = 0; r < rows; r++) {
+                const y = r * rh, skulls = r % 3 === 0;
+                if (skulls) {
+                    const n = 9, cw = w / n;
+                    for (let k = 0; k < n; k++) {
+                        const t = 0.6 + rnd() * 0.25, cx = k * cw + cw / 2 + (rnd() - 0.5) * 4, cy = y + rh / 2;
+                        ctx.fillStyle = rgb(base, t);
+                        ctx.beginPath();
+                        ctx.ellipse(cx, cy, cw * 0.36, rh * 0.44, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = rgb(mor, 0.8);
+                        for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * cw * 0.13, cy - rh * 0.04, cw * 0.08, rh * 0.11, 0, 0, Math.PI * 2); ctx.fill(); }
+                        ctx.fillRect(cx - 2, cy + rh * 0.14, 4, rh * 0.12);
+                    }
+                } else {
+                    const n = 5, bw = w / n, shift = (r % 2) * bw / 2;
+                    for (let k = -1; k < n; k++) {
+                        const x0 = k * bw + shift + 4, t = 0.55 + rnd() * 0.25;
+                        ctx.fillStyle = rgb(base, t);
+                        ctx.fillRect(x0 + rh * 0.3, y + rh * 0.3, bw - 8 - rh * 0.6, rh * 0.4);
+                        for (const ex of [x0 + rh * 0.3, x0 + bw - 8 - rh * 0.3]) {
+                            for (const ey of [y + rh * 0.3, y + rh * 0.7]) { ctx.beginPath(); ctx.arc(ex, ey, rh * 0.22, 0, Math.PI * 2); ctx.fill(); }
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        if (kind === 'shelves') {
+            // shelf boards, then the spines: leather, cloth and vellum in muted browns, reds and greens
+            const shelves = 4, sh = h / shelves, board = 12;
+            const tints = [[0.62, 0.42, 0.28], [0.48, 0.2, 0.16], [0.3, 0.32, 0.22], [0.72, 0.64, 0.48], [0.36, 0.24, 0.18], [0.22, 0.2, 0.18]];
+            for (let r = 0; r < shelves; r++) {
+                const y0 = r * sh;
+                ctx.fillStyle = rgb(base, 0.55);
+                ctx.fillRect(0, y0 + sh - board, w, board);
+                let x = 2 + rnd() * 6;
+                while (x < w - 6) {
+                    const bw = 10 + rnd() * 18, bh = sh - board - 6 - rnd() * sh * 0.3, tn = tints[Math.floor(rnd() * tints.length)], k2 = 0.6 + rnd() * 0.4;
+                    ctx.fillStyle = 'rgb(' + Math.round(tn[0] * k2 * 255) + ',' + Math.round(tn[1] * k2 * 255) + ',' + Math.round(tn[2] * k2 * 255) + ')';
+                    ctx.fillRect(x, y0 + sh - board - bh, bw - 2, bh);
+                    ctx.fillStyle = 'rgba(200,170,110,0.35)';
+                    ctx.fillRect(x + 2, y0 + sh - board - bh * 0.8, bw - 6, 2);
+                    x += bw + (rnd() < 0.1 ? 12 : 0);
+                }
+            }
+            return;
+        }
+        // 'faces': three by three slabs; in each a face showing through the stone
+        const n = 3, cw = w / n, ch = h / n;
+        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) {
+            const t = 0.85 + rnd() * 0.25, x = k * cw, y = r * ch;
+            ctx.fillStyle = rgb(base, t);
+            ctx.fillRect(x + 4, y + 4, cw - 8, ch - 8);
+            const cx = x + cw / 2 + (rnd() - 0.5) * cw * 0.2, cy = y + ch / 2 + (rnd() - 0.5) * ch * 0.2;
+            ctx.fillStyle = rgb(base, t * 1.12);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, cw * 0.2, ch * 0.27, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = rgb(mor, 1.6);
+            for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * cw * 0.07, cy - ch * 0.05, cw * 0.035, ch * 0.022, 0, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillRect(cx - cw * 0.06, cy + ch * 0.12, cw * 0.12, 2);
+        }
     }
 
     // Small seeded generator (mulberry32): textures look the same on every run.

@@ -14,9 +14,10 @@ class SortieScene extends ExploreScene {
      * @param {LevelDef} level
      * @param {KlinchGame} game
      * @param {any} [run] a sortie written mid-way (#79)
+     * @param {string} [way] 'up' — come back up from the tier below: the hero stands in the stairs room
      */
     // run — a sortie written mid-way (#79): its whole exploration state, the hero's cell, the fight.
-    constructor(app, level, game, run) {
+    constructor(app, level, game, run, way) {
         super(app, level, { gym: false, restore: (s) => (run ? Object.assign(s, JSON.parse(JSON.stringify(run.explore))) : game.restoreMap(s)) });
         this.game = game;
         this.profile = game.profile;
@@ -27,7 +28,20 @@ class SortieScene extends ExploreScene {
         this.encounterKind = '';
         this.fight = new BrawlScene(app, level, { embedded: true, onEnd: (kind, bs) => this.onFightEnd(kind, bs), onExchange: (bs) => this.onExchange(bs) });
         if (run) this.hero.place(this.s.i, this.s.j, this.s.facing);
-        // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in G (M14).
+        // #82 the tier: its number, the lair where the Shade waits with your bag on it
+        this.tier = level.tier || 1;
+        const lr = (level.rooms || []).find(r => r.lair);
+        this.lair = lr ? lr.id : 'G';
+        if (!run && way === 'up' && level.landing) {
+            Object.assign(this.s, { i: level.landing.i, j: level.landing.j, facing: level.landing.facing });
+            this.hero.place(this.s.i, this.s.j, this.s.facing);
+            Explore.arrive(this.world, this.s);
+        }
+        // the memories and the masters of the Vault speak in the talk window (#82, vault.ink)
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
+        /** @type {string} the ending chosen at the Door, played when its talk closes */
+        this.endingNext = '';
+        // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in his lair (M14).
         for (const room of Object.keys(this.enemies)) {
             if (!this.profile.defeated[room]) continue;
             const f = this.enemies[room], at = this.profile.fallen && this.profile.fallen[room];
@@ -41,32 +55,37 @@ class SortieScene extends ExploreScene {
                 if (wk) Object.assign(wk, { x0: at.x, y0: at.y, x1: at.x, y1: at.y, h0: at.h, h1: at.h, t: 1 });
             }
         }
-        const mar = this.profile.shade;
-        if (mar && this.enemies.G && !this.profile.defeated.G) {
-            const old = this.enemies.G, d = (level.dummies || []).find(x => x.room === 'G');
+        const mar = this.profile.shade, G = this.lair;
+        if (mar && (mar.tier || 1) === this.tier && this.enemies[G] && !this.profile.defeated[G]) {
+            const old = this.enemies[G], d = (level.dummies || []).find(x => x.room === G);
             old.root.setEnabled(false);
             const p = this.dungeon.cellCenter(d.i, d.j);
             const m = new StandIn3D(this.dungeon.view, 'shnyr', p.x, p.y, Dungeon3D.headingOf(d.facing), 'shade');
             m.setPose(d.pose || 'overhead', 0);
             this.dungeon.dummies.push(m);
-            this.enemies.G = m;
-            if (this.walkers.G) this.walkers.G.fig = m;          // he walks — and runs (#68)
-            if (this.s.patrols.G) this.s.patrols.G.flee = true;
-            const r = this.world.rooms.G;
+            this.enemies[G] = m;
+            if (this.walkers[G]) this.walkers[G].fig = m;          // he walks — and runs (#68)
+            if (this.s.patrols[G]) this.s.patrols[G].flee = true;
+            const r = this.world.rooms[G];
             this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
         }
         // Containers opened this Moon (#61): chests stand open, emptied crates and sacks are gone.
         for (const [id, box] of Object.entries(this.profile.containers)) {
             if (!box) continue;
-            if (id === 'shade_sack') { if (box.items.length) this.dropSack(); continue; }
+            if (id === 'shade_sack') { if (box.items.length && (box.tier || 1) === this.tier) this.dropSack(); continue; }
             this.arches.openLoot(id, true);
             if (box.look !== 'chest' && !box.items.length) this.arches.hideLoot(id);
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
-        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : mar ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.' : sack && sack.items.length ? 'Ваш мешок лежит в комнате Тени.' : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
+        const here = mar && (mar.tier || 1) === this.tier, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
+        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : here ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.'
+            : sack && sack.items.length && (sack.tier || 1) === this.tier ? 'Ваш мешок лежит в комнате Тени.'
+            : this.tier > 1 ? 'Ярус ' + Klinch.roman(this.tier) + ' — ' + (T ? T.name + ', «' + T.short + '»' : '') + '. Наверх — лестница или подъёмник Ордена. Расчёт — наверху.'
+            : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
         if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
+        else if (!run) this.echoHere(this.s.room);           // #82: a memory where the hero arrives
     }
 
     // --- Writing itself (#79): a reload continues from here -----------------------------------------
@@ -97,6 +116,69 @@ class SortieScene extends ExploreScene {
     dispose() {
         super.dispose();
         this.fight.active = false;
+        this.talk.dispose();
+    }
+
+    // --- The Vault's story (#82, vault.ink): Echoes, the masters, the Door ----------------------------
+
+    // A memory in this room, read once: on the first entry if no living enemy holds the room, else
+    // after he is beaten.
+    echoHere(room) {
+        const r = this.world.rooms[room];
+        if (!r || !r.echo || this.profile.read[r.echo] || Explore.hostile(this.world, this.s, room)) return false;
+        return this.say('echo_' + r.echo);
+    }
+
+    // A knot of the Vault's story in the talk window: the sortie stands still under it.
+    say(knot) {
+        if (this.talk.open) return false;
+        if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story) this.say(knot); }); return false; }
+        this.locked = true;
+        this.queue = [];
+        this.setHover('');
+        this.show('exploreHud', false);
+        this.talk.start(knot);
+        this.talkKnot = knot;
+        return true;
+    }
+
+    talkEnded() {
+        const k = this.talkKnot || '';
+        if (k.startsWith('echo_')) {
+            // a memory is taken once — the witnesses only when they were seen
+            const id = k.slice(5);
+            if (id !== 'witnesses' || this.profile.echo >= 6 || this.saidWitnesses) this.profile.read[id] = true;
+        }
+        this.talkKnot = '';
+        this.locked = false;
+        this.show('exploreHud', true);
+        this.profile.ink = Talk.stateJson();
+        if (this.endingNext) { const e = this.endingNext; this.endingNext = ''; this.game.ending(e); return; }
+        this.refresh();
+    }
+
+    // What a line of the Vault's story does (Talk's onDeed): returns what it gave, in words.
+    deed(d) {
+        const p = this.profile, [kind, arg] = d.split(':');
+        if (kind === 'echo') { p.echo += Number(arg) || 1; if (this.talkKnot === 'echo_witnesses') this.saidWitnesses = true; return 'Эхо записано: ' + p.echo; }
+        if (kind === 'silence') { p.silence += Number(arg) || 1; return 'Silence: ' + p.silence; }
+        if (kind === 'key') { p.keys[arg] = true; return { word: 'Ключ Слова', gold: 'Ключ Золота', iron: 'Ключ Железа' }[arg] + ' — у вас'; }
+        if (kind === 'flag') { p.story[arg] = true; return ''; }
+        if (kind === 'silver') { Inventory.add(p, 'silver_pouch', { coins: Number(arg) || 0, source: 'fox' }); this.jingle(0.6); return 'Кошель: ' + arg + ' серебра — в мешке'; }
+        if (kind === 'cleardebt') { const was = p.debt; p.debt = 0; return 'Долг Печати списан (' + was + ' → 0)'; }
+        if (kind === 'heal') { this.sortie.hp = this.sortie.hpMax; return 'HP ' + this.sortie.hp + ' / ' + this.sortie.hpMax; }
+        if (kind === 'end') { this.endingNext = arg; return ''; }
+        return '';
+    }
+
+    // The story's checks (Talk's when).
+    when(c) {
+        const p = this.profile, [kind, arg] = c.split(':');
+        if (kind === 'echo') return p.echo >= Number(arg);
+        if (kind === 'flag') return !!p.story[arg];
+        if (kind === 'end' && arg === 'break') return !!(p.keys.word && p.keys.gold && p.keys.iron) && p.echo >= Sortie.params().endEcho && p.silence <= Sortie.params().endSilenceMax;
+        if (kind === 'end' && arg === 'open') return p.silence >= Sortie.params().openSilence;
+        return true;
     }
 
     // The beaten Shade's sack lies in his room: a container to open (#61).
@@ -146,7 +228,7 @@ class SortieScene extends ExploreScene {
     // The fight is over: 'won' | 'lost' | 'retreated' (a step back; the enemy follows) | 'fled' (the
     // Shade ran with your bag: gone this descent, back in his room the next one).
     onFightEnd(kind, bs) {
-        const room = this.encounter, so = this.sortie, h = bs.hero;
+        const room = this.encounter, so = this.sortie, h = bs.hero, wasBoss = !!(this.world.rooms[room] && this.world.rooms[room].boss);
         so.hp = h.hp;
         this.profile.belt = this.fight.beltSlots.slice();
         this.show('exploreHud', true);
@@ -162,7 +244,7 @@ class SortieScene extends ExploreScene {
             delete this.profile.duels[room];
             this.fight.view.detach();
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
-            if (room === 'G' && this.profile.shade) {
+            if (room === this.lair && this.profile.shade && (this.profile.shade.tier || 1) === this.tier) {
                 Sortie.dropBag(this.profile);
                 this.map.marks = [];
                 this.dropSack();
@@ -170,6 +252,11 @@ class SortieScene extends ExploreScene {
                 this.jingle(1);
             }
             this.seal(line);
+            // #82: the master's last words (his Key, his choice), or the memory of the room
+            const boss = { gatekeeper: 'gate_after', renye: 'renye_after', collector: 'collector_after', judge: 'judge_after' }[bs.enemyId];
+            if (wasBoss && boss && !this.profile.read['boss_' + bs.enemyId]) { this.profile.read['boss_' + bs.enemyId] = true; this.refresh(); this.say(boss); return; }
+            this.refresh();
+            if (this.echoHere(room)) return;
         }
         if (kind === 'fled') {
             // PT 2026-11-19: the Shade does not vanish — he breaks away and runs with the bag; the
@@ -215,7 +302,11 @@ class SortieScene extends ExploreScene {
         const r = this.world.rooms[this.s.room];
         if (!r || this.encounter) return null;
         if (r.kind === 'exit') return { label: r.out || 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
-        if (r.kind === 'stairs' && !this.profile.depthOpen) return { label: 'Отметить спуск · глубина 2', fn: () => this.markStairs() };
+        // #82 the stairs: down to the next tier (the same sortie goes on), up to the one above
+        const T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS : {};
+        if (r.kind === 'stairs' && T[this.tier + 1]) return { label: 'Спуститься · ярус ' + Klinch.roman(this.tier + 1) + ' — ' + T[this.tier + 1].short + ' · PageDown', fn: () => this.game.changeTier(this.tier + 1, 'down') };
+        if (r.kind === 'up' && T[this.tier - 1]) return { label: 'Подняться · ярус ' + Klinch.roman(this.tier - 1) + ' — ' + T[this.tier - 1].short + ' · PageUp', fn: () => this.game.changeTier(this.tier - 1, 'up') };
+        if (r.kind === 'door') return { label: 'Подойти к Двери Голода', fn: () => this.say('door') };
         return null;
     }
 
@@ -237,12 +328,6 @@ class SortieScene extends ExploreScene {
         if (Sortie.carried(this.profile) && source === 'contract_f') this.seal('Пакет железа для Радима — в мешке, привязан: смерть его не отнимет.');
     }
 
-    markStairs() {
-        this.profile.depthOpen = true;
-        this.seal('Лестница вниз отмечена: глубина 2 открыта (спуск — после P0).');
-        this.refresh();
-    }
-
     // Привал heals too: HP and Стойкость to the maximum, once a Moon (Sortie) and +1 Чутьё (Explore).
     rest() {
         const before = this.s.rested;
@@ -259,6 +344,9 @@ class SortieScene extends ExploreScene {
         super.afterStep(ev);
         const coins = Sortie.bagCoins(this.profile);
         if (coins > 0) this.jingle(Math.min(1, 0.15 + coins / 120));
+        // #82: a memory in the room just entered (no fight in it)
+        const e = ev.find(x => x.type === 'enterRoom');
+        if (e && !ev.some(x => x.type === 'encounter')) this.echoHere(e.room);
     }
 
     jingle(volume) {
@@ -278,7 +366,7 @@ class SortieScene extends ExploreScene {
         const coins = Sortie.bagCoins(p), ip = Inventory.params();
         this.text('sBagText', 'Мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + (coins ? ' · ' + coins + ' сер.' : ''));
         this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.shade ? '◉ ваш мешок — у Тени' : '');
-        this.text('sMoon', 'Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt);
+        this.text('sMoon', 'Ярус ' + Klinch.roman(this.tier || 1) + ' · Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt + (p.echo ? ' · Эхо ' + p.echo : ''));
         // M21: the tracked quest's current step in the corner
         const tl = this.game.heroWin ? this.game.heroWin.trackLine() : null;
         this.show('sQuest', !!tl);
@@ -307,7 +395,7 @@ class SortieScene extends ExploreScene {
         for (let k = 0; k < 3; k++) { const b = UI.get('sBelt' + k); if (b) b.onClick(() => this.useBelt(k)); }
         window.addEventListener('keydown', (e) => {
             const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-            if (k >= 0 && !e.repeat && !this.dead && !this.locked && !this.fight.active) { e.preventDefault(); this.useBelt(k); }
+            if (k >= 0 && !e.shiftKey && !e.repeat && !this.dead && !this.locked && !this.fight.active) { e.preventDefault(); this.useBelt(k); }
         });
         const e = UI.get('sAct');
         if (e) e.onClick(() => { if (!this.dead && !this.locked && this.actFn) this.actFn(); });
@@ -316,5 +404,6 @@ class SortieScene extends ExploreScene {
     update(dt) {
         super.update(dt);
         this.fight.update(dt);
+        this.talk.update(dt);
     }
 }

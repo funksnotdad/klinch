@@ -6,7 +6,7 @@
 // is refused, not half-read. Pure: the store is passed in ({ get, set, remove } — Store in the game).
 
 /** The version written now; a record without one is version 1. */
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 
 /** @satisfies {Record<string, any>} */
 const Save = {
@@ -29,6 +29,17 @@ const Save = {
         3: (d) => {
             const r = Object.assign({}, d, { profile: Object.assign({}, d.profile, { map: null, defeated: {}, fallen: {}, duels: {} }) });
             delete r.run;
+            return r;
+        },
+        // 4 → 5 (the deep tiers, #82): the ink map becomes one map per tier (tier 1's is the old
+        // one), the marked stairs become the depth reached; a sortie written mid-way is on tier 1.
+        4: (d) => {
+            const p = Object.assign({}, d.profile);
+            p.maps = p.map ? { 1: p.map } : {};
+            delete p.map;
+            p.depth = p.depthOpen ? 2 : 1;
+            const r = Object.assign({}, d, { profile: p });
+            if (r.run && r.run.sortie) r.run = Object.assign({}, r.run, { sortie: Object.assign({ tier: 1 }, r.run.sortie) });
             return r;
         }
     },

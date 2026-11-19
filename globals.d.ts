@@ -57,7 +57,7 @@ interface LevelDef {
         /** px: this room's vault (a house cellar is low) instead of the level's ceiling */
         vault?: number;
         /** an exit's own label of the way up (a second exit: «Подняться в склеп») */
-        out?: string }[];
+        out?: string; echo?: string; boss?: boolean; lair?: boolean }[];
     /** Doors on given arches: 'i,j>ci,cj' — the room cell, the corridor cell (a generated level, #81). */
     doorsAt?: string[];
     /** Secret doors (#81): masonry on these arches that gives way when pushed ('i,j>ci,cj'). */
@@ -68,9 +68,26 @@ interface LevelDef {
      *  sealed; rooms — the two rooms the passage joins (named in the warning). */
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[] }[];
     /** M04 Шевеление: at Чутьё warnAt a warning, `countdown` world actions later the pair flips. */
-    shift?: { warnAt: number; countdown: number; pair: string[] };
+    shift?: { warnAt: number; countdown: number; pair: string[] } | null;
     /** px: this level's ceiling instead of DUNGEON_CEILING (PT-07: the sortie vaults higher). */
     ceiling?: number;
+    /** #82 the deep tiers: the tier's number and name, where the hero stands coming back up from
+     *  the tier below (the stairs room), the tier's own stone, air and light. */
+    tier?: number;
+    title?: string;
+    landing?: { i: number; j: number; facing: number };
+    ceilingColor?: number;
+    mortarColor?: number;
+    fillColor?: number;
+    torchColor?: number;
+    brickColor?: number;
+    gutterColor?: number;
+    /** canvas patterns: 'blocks' | 'flags' | 'bricks' | 'bones' | 'shelves' | 'faces' | 'moss' | 'water' */
+    wallPattern?: string;
+    floorPattern?: string;
+    brickPattern?: string;
+    /** 0..1: a glossy floor (black water) shines back the candles */
+    floorSpecular?: number;
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };
     /** Duel environment objects (M02): kind 'chain' — a lamp hanging on a chain (Chain3D); its top

@@ -46,6 +46,9 @@ const SORTIE_SOURCES = {
     chest_r: { room: 'SN3', name: 'Ящик обходчика', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 10 }, { id: 'bandage' }, { id: 'bandage' }] }
 };
 
+// #82 the deep tiers' containers (generated with their levels, LevelsDeep.js)
+if (typeof SORTIE_DEEP_SOURCES !== 'undefined') Object.assign(SORTIE_SOURCES, SORTIE_DEEP_SOURCES);
+
 /** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;
  *  open(p) — the shop works now (Radim's — once the forge is lit). */
 const SORTIE_SHOPS = {
@@ -78,7 +81,13 @@ const Sortie = {
             zhdanBandages: typeof SORTIE_ZHDAN_BANDAGES !== U ? SORTIE_ZHDAN_BANDAGES : 2,
             forgeSilver: typeof SORTIE_FORGE_SILVER !== U ? SORTIE_FORGE_SILVER : 60,
             forgeIron: typeof SORTIE_FORGE_IRON !== U ? SORTIE_FORGE_IRON : 1,
-            heroHp: typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100
+            heroHp: typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100,
+            // #82 the endings (Lore arc-klyuchnik): break the Seal — the three Keys, Echo ≥ endEcho and
+            // Silence ≤ endSilenceMax; open the Vault — Silence ≥ openSilence; accept — always
+            endEcho: typeof SORTIE_END_ECHO !== U ? SORTIE_END_ECHO : 20,
+            endSilenceMax: typeof SORTIE_END_SILENCE_MAX !== U ? SORTIE_END_SILENCE_MAX : 1,
+            openSilence: typeof SORTIE_OPEN_SILENCE !== U ? SORTIE_OPEN_SILENCE : 3,
+            fullEcho: typeof SORTIE_FULL_ECHO !== U ? SORTIE_FULL_ECHO : 12
         };
     },
 
@@ -86,8 +95,18 @@ const Sortie = {
         return {
             debt: 0, deaths: 0,
             moon: 1, layout: 'A',
-            /** @type {Record<string, any> | null} the ink map of this Moon (Explore memory) */
-            map: null,
+            /** @type {Record<string, Record<string, any>>} the ink map of this Moon, by tier (#82; Explore memory) */
+            maps: {},
+            depth: 1,                          // #82: the deepest tier reached (the lift goes down that far)
+            /** @type {Record<string, boolean>} #82 the Keys of the Door: word, gold, iron */
+            keys: {},
+            echo: 0,                           // #82 Echoes read (never lost) — the endings count them
+            silence: 0,                        // #82 truth traded away (Silence) — the endings count it too
+            /** @type {Record<string, boolean>} #82 the memories read (an Echo room is read once) */
+            read: {},
+            /** @type {Record<string, boolean>} #82 the story's choices (gate_freed, fox_exposed…) */
+            story: {},
+            ending: '',                        // #82: break | accept | open — the game's end, once reached
             /** @type {Record<string, boolean>} enemies beaten this Moon */
             defeated: {},
             /** @type {Record<string, { x: number, y: number, h: number }>} where each of them fell (map px, heading) — the body stays there this Moon */
@@ -101,7 +120,7 @@ const Sortie = {
             /** @type {Record<string, any>[]} the bag: item instances on the grid (M20) */
             bag: [],
             uid: 1,                            // the next item instance id
-            /** @type {Record<string, { name: string, look: string, w: number, h: number, items: Record<string, any>[] }>} containers opened this Moon (#61) */
+            /** @type {Record<string, { name: string, look: string, w: number, h: number, items: Record<string, any>[], tier?: number }>} containers opened this Moon (#61) */
             containers: {},
             /** the town's stash (#62): tabs of grids, safe from death */
             stash: this.newStash(),
@@ -121,7 +140,7 @@ const Sortie = {
             iron: 0,
             forgeLit: false,
             depthOpen: false,
-            /** @type {{ coins: number, items: Record<string, any>[], moon: number } | null} his bag (he carries it until beaten) */
+            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number } | null} his bag (he carries it until beaten; #82 on the tier where the hero died) */
             shade: null,
             settlements: 0,
             log: []
@@ -152,9 +171,9 @@ const Sortie = {
 
     // A descent: full HP (the town heals for free); the gear goes as it is (the profile's). The
     // silver the hero takes down is not income when he brings it back (#63).
-    begin(profile) {
+    begin(profile, tier) {
         const p = this.params();
-        return { hp: p.heroHp, hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile) };
+        return { hp: p.heroHp, hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
     },
 
     // --- Silver (#63): purses in the bag and the stash ------------------------------------------
@@ -295,14 +314,14 @@ const Sortie = {
         profile.deaths++;
         profile.moon++;
         profile.layout = profile.layout === 'A' ? 'B' : 'A';
-        profile.map = null;
+        profile.maps = {};
         profile.defeated = {};
         profile.fallen = {};
         profile.duels = {};
         profile.containers = {};
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;
-        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon } : null;
+        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: (sortie && sortie.tier) || 1 } : null;
         profile.bag = profile.bag.filter(x => x.bound);
         const beltLost = Inventory.beltCount(profile.belt);
         profile.belt = profile.belt.map(() => '');
@@ -338,6 +357,7 @@ const Sortie = {
             }
             if (ok) box = b;
         }
+        if (box) box.tier = m.tier || 1;          // #82: it lies on the tier where the Shade was beaten
         profile.containers.shade_sack = box;
         profile.shade = null;
         return box;

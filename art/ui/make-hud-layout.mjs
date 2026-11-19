@@ -200,6 +200,8 @@ const hub = [
   b('hubStashBtn', '', 'top-right', 16, 104, 200, 38, 'Кладовая · K', { fontSize: 14 }),
   b('hubMapBtn', '', 'bottom-center', 0, 24, 320, 52, 'Выйти в Кромку · M', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   b('hubAct', '', 'bottom-center', 0, 86, 320, 44, '', { fontSize: 15, visible: 0 }),
+  // #82 the Order's lift by the Пролом: one button per tier reached (shown at the descent)
+  ...[2, 3, 4, 5].map((n, k) => b('hubLift' + n, '', 'bottom-right', 24, 24 + (3 - k) * 50, 380, 42, 'Подъёмник Ордена · ярус ' + n, { fontSize: 14, visible: 0 })),
   t('hubHint', '', 'bottom-center', 0, 142, '', 13, { color: '#bfae90' }),
   t('hubSeal', '', 'bottom-left', 20, 30, '', 14, { color: '#c9a07a' }),
   // the plan of the town

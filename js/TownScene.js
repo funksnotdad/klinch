@@ -406,7 +406,7 @@ class TownScene {
         this.hoverAt('');
         if (k === 'npc') this.talkTo();
         else if (k === 'stash') this.game.heroWin.openStash();
-        else if (k === 'descend') this.game.descend();
+        else if (k === 'descend') this.game.descend(1);
         else if (k === 'road') this.game.prologueRoad();
         else if (k.startsWith('door:')) {
             try { Sound3D.play('assets/sounds/door.wav', { volume: 0.6 }); } catch (e) { /* no audio */ }
@@ -425,6 +425,7 @@ class TownScene {
         const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(() => { if (!this.dead) fn(); }); };
         on('hubMapBtn', () => { if (!this.busy()) this.openMap(); });
         on('hubAct', () => { if (this.busy()) return; const a = this.placeAct(); if (a) a.fn(); });
+        for (let n = 2; n <= 5; n++) on('hubLift' + n, () => { if (!this.busy()) this.game.descend(n); });
         on('tmClose', () => this.closeMap());
         this.onKey = (e) => {
             if (this.dead || e.repeat) return;
@@ -438,7 +439,7 @@ class TownScene {
     placeAct() {
         if (this.place === 'crypt') return { label: 'Выйти на кладбище', fn: () => this.act('door:cemetery') };
         if (this.place === 'cemetery') return { label: 'Войти в склеп', fn: () => this.act('door:crypt') };
-        if (this.place === 'descent') return { label: 'Спуститься в Хранилище', fn: () => this.game.descend() };
+        if (this.place === 'descent') return { label: 'Спуститься в Хранилище · ярус I', fn: () => this.game.descend(1) };
         if (this.place === 'gate') return { label: 'Уйти по Западной дороге', fn: () => this.game.prologueRoad() };
         if (this.place === 'tavern' && this.stage === 'night') return { label: 'Остаться на ночь', fn: () => this.talkTo() };
         return null;
@@ -540,6 +541,7 @@ class TownScene {
     // While someone talks, the room's buttons step aside.
     showChrome(on) {
         for (const id of ['hubStatus', 'hubSeal', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn', 'hubMapBtn', 'hubAct', 'hubHint']) this.show(id, on);
+        for (let n = 2; n <= 5; n++) this.show('hubLift' + n, on && this.place === 'descent' && this.profile.depth >= n);
         if (on) this.show('hubAct', !!this.placeAct());
     }
 
@@ -550,10 +552,17 @@ class TownScene {
         this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.deaths ? ' · смертей ' + p.deaths : ''));
-        this.text('hubIron', 'Железо: ' + p.iron + ' · глубина 2: ' + (p.depthOpen ? 'открыта' : 'закрыта'));
+        const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;
+        this.text('hubIron', 'Железо: ' + p.iron + ' · глубина: ярус ' + Klinch.roman(p.depth) + ' · Эхо ' + p.echo + (p.silence ? ' · Silence ' + p.silence : '') + (keys ? ' · Ключей ' + keys + '/3' : ''));
         const a = this.placeAct();
         this.show('hubAct', !!a && !this.talk.open);
         if (a) this.text('hubAct', a.label);
+        // #82 the Order's lift by the Пролом: down to any tier reached before
+        for (let n = 2; n <= 5; n++) {
+            const on = this.place === 'descent' && p.depth >= n && !this.talk.open;
+            this.show('hubLift' + n, on);
+            if (on) this.text('hubLift' + n, 'Подъёмник Ордена · ярус ' + Klinch.roman(n) + ' — ' + LEVEL_TIERS[n].short + ' · Shift+' + n);
+        }
         this.text('hubHint', this.hintLine());
         this.applyForge();
     }

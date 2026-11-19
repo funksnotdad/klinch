@@ -20,6 +20,17 @@ EXTERNAL sleep()                // M24 after the talk: the first night at Кар
 EXTERNAL wake_up()              // M24 after the talk: the morning
 EXTERNAL stage_is(stage)        // M24 the prologue is at this stage now
 EXTERNAL road_tried()           // M24 the hero has walked the West road once
+// #82 the Vault (vault.ink, joined after this file)
+EXTERNAL gain_echo(n)           // +n Echo (a memory read; never lost)
+EXTERNAL gain_silence(n)        // +n Silence (truth traded away)
+EXTERNAL take_key(k)            // a Key of the Door: "word" | "gold" | "iron"
+EXTERNAL set_flag(f)            // a story choice remembered: "gate_freed" | "gate_kept" | "fox_exposed"
+EXTERNAL give_silver(n)         // a purse of n silver into the bag
+EXTERNAL clear_debt()           // the Seal's debt written off
+EXTERNAL heal()                 // the wounds close (the black water)
+EXTERNAL end_game(kind)         // the ending: "break" | "accept" | "open"
+EXTERNAL echo_at_least(n)       // the hero has read at least n Echoes
+EXTERNAL can_end(kind)          // this ending is open to him now
 
 // --- The prologue (M24, Lore/quests q-prolog-*). The lines follow the book of voices
 // (Lore/worldbuilding/systems/golosa-personazhey.md): Ждан — short, homely, care through grumbling,
