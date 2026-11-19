@@ -1,8 +1,13 @@
 // Talk.js — a talk with one of the town's people in the manner of a visual novel (#58): the world
 // dims, the speaker stands at the left (a silhouette with his mark until there are portraits), his
-// line types out in the box below, then the answers come up as buttons (1–3 or a click). A click
-// on the box or Space shows the whole line at once; Esc ends the talk. The talks are data
-// (TalkData.js); a node's deed goes to the scene (onDeed), which says what was given.
+// line types out in the box below, then the answers come up as buttons (1–5 or a click). A click
+// on the box or Space shows the whole line at once; Esc ends the talk.
+// #73 — the talks are Ink: assets/story/kromka.ink (edited in Inky), compiled once by inkjs
+// (libs/ink-full.js) when the game starts (Talk.load). A talk is a knot of that story (its name —
+// the person before «_»); the game's deeds and checks are the story's EXTERNAL functions: Talk binds
+// them once and passes them to the scene of the talk now open — hooks.onDeed (what a deed gave, in
+// words: shown under the next line), hooks.when (whether an answer shows). The story's state
+// (visits, variables) goes into the save with the profile (Talk.stateJson / restore).
 
 /** Answer buttons in the box (UILayout: talkOpt0…). */
 const TALK_ANSWERS = 5;
@@ -14,15 +19,13 @@ class Talk {
     constructor(hooks) {
         this.hooks = hooks || {};
         this.id = '';
-        /** @type {any} */
+        /** @type {string | null} the knot of the talk now open; null — closed */
         this.talk = null;
-        /** @type {any} */
-        this.node = null;
         this.full = '';          // the line, wrapped
-        /** @type {any[][]} the node's answers that show now */
+        /** @type {string[][]} the answers that show now ([text]) */
         this.answers = [];
         this.shown = 0;          // letters of it on screen
-        this.got = '';           // what the line's deed gave
+        this.got = '';           // what the deeds of this step gave
         for (let k = 0; k < TALK_ANSWERS; k++) {
             const e = UI.get('talkOpt' + k);
             if (e) e.onClick(() => this.answer(k));
@@ -31,6 +34,49 @@ class Talk {
         if (skip) skip.onClick(() => this.finishLine());
         this.onKey = (e) => this.key(e);
         window.addEventListener('keydown', this.onKey);
+    }
+
+    // --- The story (one for the whole game) ------------------------------------------------------
+
+    // Fetch and compile the talks once; the promise settles when they are ready (or failed — a
+    // console error, talks stay closed).
+    static load() {
+        if (!Talk.loading) {
+            Talk.loading = fetch('assets/story/kromka.ink', { cache: 'no-store' })
+                .then(r => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
+                .then(src => { Talk.compile(src); })
+                .catch(e => console.error('Talk: разговоры не загрузились — ' + e.message));
+        }
+        return Talk.loading;
+    }
+
+    // The story from Ink source, its externals bound to whatever talk is open (tests use it too).
+    static compile(src) {
+        const c = new inkjs.Compiler(src);
+        const story = c.Compile();
+        const deed = (d) => { const t = Talk.current; if (t) t.deed(d); };
+        const when = (cond) => { const t = Talk.current; return !t || !t.hooks.when || t.hooks.when(cond); };
+        story.BindExternalFunction('zhdan_gift', () => deed('zhdanGift'), false);
+        story.BindExternalFunction('open_shop', (who) => deed('shop:' + who), false);
+        story.BindExternalFunction('pay_debt', () => deed('repay'), false);
+        story.BindExternalFunction('light_forge', () => deed('forge'), false);
+        story.BindExternalFunction('take_task', (q) => deed('take:' + q), false);
+        story.BindExternalFunction('can_pay_debt', () => when('canRepay'), true);
+        story.BindExternalFunction('can_light_forge', () => when('canForge'), true);
+        story.BindExternalFunction('task_taken', (q) => !when('new:' + q), true);
+        Talk.story = story;
+        return story;
+    }
+
+    // The story's state for the save, and back from it; a new game starts it afresh.
+    static stateJson() {
+        return Talk.story ? Talk.story.state.ToJson() : '';
+    }
+
+    static restore(json) {
+        if (!Talk.story) return;
+        if (!json) { Talk.story.ResetState(); return; }
+        try { Talk.story.state.LoadJson(json); } catch (e) { console.warn('Talk: состояние разговоров не читается — с начала'); Talk.story.ResetState(); }
     }
 
     get open() {
@@ -56,28 +102,41 @@ class Talk {
         return lines.join('\n');
     }
 
+    // A talk by the knot's name; false — the talks are not loaded yet.
     start(id) {
-        const t = TALKS[id];
-        if (!t) return;
-        const who = TALK_PEOPLE[t.who] || { name: t.who, role: '', mark: '?' };
+        const story = Talk.story;
+        if (!story) return false;
+        const key = id.split('_')[0], who = TALK_PEOPLE[key] || { name: key, role: '', mark: '?' };
+        Talk.current = this;
         this.id = id;
-        this.talk = t;
+        this.talk = id;
         this.text('talkWho', who.name);
         this.text('talkRole', who.role);
         this.text('talkMark', who.mark);
         this.show('talkDim', true);
-        this.go(t.start);
+        story.ChoosePathString(id);
+        this.step();
+        return true;
     }
 
-    go(nodeId) {
-        const n = this.talk.nodes[nodeId];
-        if (!n) { this.end(); return; }
-        this.node = n;
-        this.full = Talk.wrap(n.say, this.params().wrap);
+    // A deed of the story (an EXTERNAL call): the scene does it; what it gave shows under the line.
+    deed(d) {
+        const got = this.hooks.onDeed ? this.hooks.onDeed(d) || '' : '';
+        if (got) this.got = this.got ? this.got + '; ' + got : got;
+    }
+
+    // The story runs on to the next answers: the line (its deeds happen on the way); nothing more
+    // to say and no answers — the talk is over.
+    step() {
+        const story = Talk.story;
+        this.got = '';
+        let text = '';
+        while (story.canContinue) text += story.Continue();
+        if (!this.talk) return;                        // a deed closed the talk
+        this.answers = story.currentChoices.map(c => [c.text]);
+        if (!text.trim() && !this.answers.length) { this.end(); return; }
+        this.full = Talk.wrap(text.trim(), this.params().wrap);
         this.shown = this.params().cps > 0 ? 0 : this.full.length;
-        this.got = n.deed && this.hooks.onDeed ? this.hooks.onDeed(n.deed) || '' : '';
-        // an answer [text, next, deed?, when?]: does a thing (the scene's), shows only when it can (#69)
-        this.answers = n.answers.filter(a => !a[3] || !this.hooks.when || this.hooks.when(a[3]));
         this.draw();
     }
 
@@ -90,13 +149,11 @@ class Talk {
 
     answer(k) {
         if (!this.open || this.shown < this.full.length) return;
-        const a = this.answers[k];
-        if (!a) return;
+        if (!this.answers.length) { this.end(); return; }   // a last line with no answers: «дальше» ends it
+        if (!this.answers[k]) return;
         try { Sound3D.play('assets/sounds/step.wav', { volume: 0.25 }); } catch (e) { /* no audio */ }
-        const got = a[2] && this.hooks.onDeed ? this.hooks.onDeed(a[2]) || '' : '';
-        if (!a[1]) { this.end(); return; }
-        this.go(a[1]);
-        if (got && !this.got) { this.got = got; this.draw(); }     // an answer's deed shows under the next line
+        Talk.story.ChooseChoiceIndex(k);
+        this.step();
     }
 
     end() {
@@ -107,8 +164,9 @@ class Talk {
 
     close() {
         this.talk = null;
-        this.node = null;
         this.id = '';
+        this.answers = [];
+        if (Talk.current === this) Talk.current = null;
         this.show('talkDim', false);
     }
 
@@ -118,7 +176,7 @@ class Talk {
         if (k >= 0) { this.answer(k % TALK_ANSWERS); e.preventDefault(); return; }
         if (e.code === 'Space' || e.code === 'Enter') {
             if (this.shown < this.full.length) this.finishLine();
-            else if (this.answers.length === 1) this.answer(0);
+            else if (this.answers.length <= 1) this.answer(0);
             e.preventDefault();
         } else if (e.code === 'Escape') this.end();
     }
@@ -150,3 +208,10 @@ class Talk {
         this.close();
     }
 }
+
+/** @type {any} the compiled talks (inkjs Story); null — not loaded yet */
+Talk.story = null;
+/** @type {Promise<void> | null} */
+Talk.loading = null;
+/** @type {Talk | null} the talk now open — the story's deeds go to its scene */
+Talk.current = null;

@@ -24,6 +24,7 @@ class KlinchGame {
     /** @param {{ gym?: string }} [opts] */
     constructor(opts) {
         const o = opts || {};
+        Talk.load();                       // the talks (Ink, #73) compile while the menu is up
         this.profile = Sortie.newProfile();
         /** @type {any} */
         this.sortie = null;
@@ -116,6 +117,7 @@ class KlinchGame {
         if (!d) return;
         this.profile = KlinchGame.profileFrom(d.profile);
         this.greeted = true;
+        Talk.load().then(() => Talk.restore(this.profile.ink));    // what was said before
         if (d.at === 'sortie' && d.run && d.run.explore && d.run.sortie) { this.resume(d.run); return; }
         this.closeMenu(d.at === 'sortie' ? 'Вылазка прервана: вы в Кромке, с тем, что брали вниз.' : '');
     }
@@ -141,6 +143,7 @@ class KlinchGame {
         }
         Save.clear(Store, KLINCH_SAVE_KEY);
         this.profile = Sortie.newProfile();
+        Talk.load().then(() => Talk.restore(''));                   // the talks start afresh
         this.greeted = false;
         this.closeMenu('');
     }

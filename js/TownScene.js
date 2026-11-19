@@ -241,12 +241,15 @@ class TownScene {
         const p = this.profile, who = this.info.npc;
         if (!who) return;
         const id = who === 'zhdan' ? (p.met.zhdan ? 'zhdan' : 'zhdan_first') : who === 'radim' ? (p.forgeLit ? 'radim_lit' : 'radim') : who;
+        // the talks (Ink, #73) load when the game starts; a click before that waits for them
+        if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story && !this.talk.open) this.talkTo(); }); return; }
         this.showChrome(false);
         this.talk.start(id);
     }
 
     talkEnded() {
         if (this.dead) return;
+        this.profile.ink = Talk.stateJson();     // what was said goes into the save with the profile
         this.showChrome(true);
         this.refresh();
         const f = this.after;

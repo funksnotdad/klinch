@@ -91,6 +91,8 @@ const Sortie = {
             buyback: {},
             /** @type {Record<string, boolean>} the town's people the hero has talked to (a first talk gives) */
             met: {},
+            /** the talks' Ink state (#73: visits, variables) — Talk.stateJson; '' — afresh */
+            ink: '',
             /** @type {Record<string, boolean>} tasks taken in a talk (#69, QuestData take) */
             took: {},
             restMoon: 0,                       // the Moon whose Привал is used
