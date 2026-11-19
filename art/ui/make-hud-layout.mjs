@@ -234,14 +234,23 @@ const prol = [
   t('prolSub', '', 'middle-center', 0, 26, '', 15, { color: '#a8977a', visible: 0 }),
   t('prolHint', '', 'bottom-center', 0, 64, '', 14, { color: '#bfae90', visible: 0 }),
   t('prolSeal', '', 'bottom-left', 20, 30, '', 14, { color: '#c9a07a', visible: 0 }),
+  // #82 a tier's card on the first arrival: its picture from the artbook, its name over a band
+  img('tierCard', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', visible: 0 }),
+  p('tierBand', 'tierCard', 'middle-center', 0, 0, 0, 104, { stretch: 'h', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72 }),
+  t('tierTitle', 'tierBand', 'middle-center', 0, -16, '', 34, { color: '#f0dcb4' }),
+  t('tierSub', 'tierBand', 'middle-center', 0, 26, '', 16, { color: '#c9b89a' }),
 ];
 
 const talk = [
   p('talkDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
-  p('talkShade', 'talkDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.62 }),
+  // #82 the artbook: a scene behind the talk (a memory, a master, the forge, the Door), dimmed
+  img('talkScene', 'talkDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', visible: 0 }),
+  p('talkShade', 'talkDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.5 }),
   p('talkBody', 'talkDim', 'bottom-center', -330, 150, 260, 260, { fill: '#2c2420', border: '#a8803f', radius: 130, alpha: 1 }),
   p('talkHead', 'talkDim', 'bottom-center', -330, 392, 140, 150, { fill: '#2c2420', border: '#a8803f', radius: 70, alpha: 1 }),
   t('talkMark', 'talkHead', 'middle-center', 0, 0, 'Ж', 64, { color: '#e0a35a' }),
+  // #82 the speaker's portrait (the artbook's tall sheets) instead of the silhouette, behind the box
+  img('talkFace', 'talkDim', 'bottom-center', -330, 200, 320, 480, { border: '#a8803f', visible: 0 }),
   p('talkBox', 'talkDim', 'bottom-center', 0, 20, 940, 336, { alpha: 0.97 }),
   b('talkSkip', 'talkBox', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
   t('talkWho', 'talkBox', 'top-left', 24, 12, 'Ждан', 22, { color: '#f0dcb4' }),

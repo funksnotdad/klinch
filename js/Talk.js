@@ -29,6 +29,7 @@ class Talk {
         this.answers = [];
         this.shown = 0;          // letters of it on screen
         this.got = '';           // what the deeds of this step gave
+        this.sceneOn = false;    // #82 a painted scene lies behind this talk
         this.speaker = '';       // the person of the knot (a line's «who:» tag may give the word to another)
         for (let k = 0; k < TALK_ANSWERS; k++) {
             const e = UI.get('talkOpt' + k);
@@ -135,6 +136,12 @@ class Talk {
         this.talk = id;
         this.speaker = id.split('_')[0];
         this.who(this.speaker);
+        // #82 the scene behind the talk (the artbook), by the knot or by its speaker
+        const scenes = typeof TALK_SCENES !== 'undefined' ? TALK_SCENES : {}, sc = scenes[id] || scenes[this.speaker] || '';
+        const e = UI.get('talkScene');
+        if (e) { e.setImage(sc); e.show(!!sc); }
+        this.sceneOn = !!sc;
+        this.who(this.speaker);
         this.show('talkDim', true);
         story.ChoosePathString(id);
         this.step();
@@ -148,6 +155,13 @@ class Talk {
         this.text('talkWho', p.name);
         this.text('talkRole', p.role);
         this.text('talkMark', p.mark);
+        // #82 a portrait from the artbook, when the speaker has one; else the silhouette with his mark
+        const face = (typeof TALK_FACES !== 'undefined' && TALK_FACES[key]) || '';
+        const f = UI.get('talkFace');
+        if (f) { f.setImage(face); f.show(!!face); }
+        // a painted scene shows the speaker already: no silhouette over it
+        this.show('talkBody', !face && !!p.mark && !this.sceneOn);
+        this.show('talkHead', !face && !!p.mark && !this.sceneOn);
     }
 
     // A deed of the story (an EXTERNAL call): the scene does it; what it gave shows under the line.

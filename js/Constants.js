@@ -169,6 +169,7 @@ const SORTIE_ZHDAN_BANDAGES = 2;        // bandages Ждан gives at the first 
 const TALK_TYPE_CPS = 55;               // letters per second: a talk's line types out (Talk.js, #58); 0 — at once
 const TALK_WRAP = 80;                   // letters per line in the talk box
 const TALK_PAGE = 260;                  // #82: letters of one speaker shown as one page (a new speaker — a new page)
+const TIER_CARD_SEC = 4.5;              // #82: s a tier's card stays on the first arrival (a click ends it)
 const EXPLORE_PRESSURE_MAX = 6;             // Чутьё 0…max (GDD §8.4); at max — no Привал
 const EXPLORE_SIGHT = 3;                // cells: an enemy notices the hero this near (by the way, through open doors) and gives chase (#68)
 const EXPLORE_LEASH = 7;                // cells: farther than this, a chasing enemy loses the hero and walks back to its post

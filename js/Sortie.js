@@ -49,6 +49,9 @@ const SORTIE_SOURCES = {
 // #82 the deep tiers' containers (generated with their levels, LevelsDeep.js)
 if (typeof SORTIE_DEEP_SOURCES !== 'undefined') Object.assign(SORTIE_SOURCES, SORTIE_DEEP_SOURCES);
 
+/** #82 what each tier eats (Lore khranilishche.md): the line under its card. @type {Record<number, string>} */
+const TIER_EATEN = { 1: 'здесь съедены вещи', 2: 'здесь съедены тела', 3: 'здесь съедена память', 4: 'здесь съедены имена', 5: 'здесь не едят: остаётся вина' };
+
 /** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;
  *  open(p) — the shop works now (Radim's — once the forge is lit). */
 const SORTIE_SHOPS = {

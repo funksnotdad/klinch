@@ -85,7 +85,7 @@ class SortieScene extends ExploreScene {
             : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
         if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
-        else if (!run) this.echoHere(this.s.room);           // #82: a memory where the hero arrives
+        else if (!run && !this.tierCard()) this.echoHere(this.s.room);   // #82: a memory where the hero arrives
     }
 
     // --- Writing itself (#79): a reload continues from here -----------------------------------------
@@ -120,6 +120,30 @@ class SortieScene extends ExploreScene {
     }
 
     // --- The Vault's story (#82, vault.ink): Echoes, the masters, the Door ----------------------------
+
+    // The tier's card on the first arrival (its artbook sheet, its name): a few seconds, a click ends it.
+    tierCard() {
+        const n = this.tier || 1, key = 'tier' + n, card = typeof TIER_CARDS !== 'undefined' ? TIER_CARDS[n] : '';
+        const e = UI.get('tierCard');
+        if (!e || !card || this.profile.read[key]) return false;
+        this.profile.read[key] = true;
+        const T = LEVEL_TIERS[n];
+        e.setImage(card);
+        this.text('tierTitle', 'Ярус ' + Klinch.roman(n) + ' · ' + T.name);
+        this.text('tierSub', '«' + T.short + '» — ' + (TIER_EATEN[n] || ''));
+        e.show(true);
+        this.locked = true;
+        this.cardT = typeof TIER_CARD_SEC !== 'undefined' ? TIER_CARD_SEC : 4.5;
+        return true;
+    }
+
+    endCard() {
+        this.cardT = 0;
+        this.show('tierCard', false);
+        this.locked = false;
+        this.echoHere(this.s.room);
+        this.refresh();
+    }
 
     // A memory in this room, read once: on the first entry if no living enemy holds the room, else
     // after he is beaten.
@@ -399,11 +423,17 @@ class SortieScene extends ExploreScene {
         });
         const e = UI.get('sAct');
         if (e) e.onClick(() => { if (!this.dead && !this.locked && this.actFn) this.actFn(); });
+        // the tier's card: a click or a key ends it sooner
+        const end = () => { if (!this.dead && this.cardT > 0) this.endCard(); };
+        const cv = this.dungeon.scene.getEngine().getRenderingCanvas();
+        if (cv) cv.addEventListener('pointerdown', end);
+        window.addEventListener('keydown', (ev) => { if (this.cardT > 0 && !ev.repeat) end(); });
     }
 
     update(dt) {
         super.update(dt);
         this.fight.update(dt);
         this.talk.update(dt);
+        if (this.cardT > 0 && (this.cardT -= Math.min(dt, 0.1)) <= 0) this.endCard();     // not the long first frame after the build
     }
 }
