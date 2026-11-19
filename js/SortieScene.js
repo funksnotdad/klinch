@@ -172,11 +172,13 @@ class SortieScene extends ExploreScene {
             this.seal(line);
         }
         if (kind === 'fled') {
-            this.s.defeated[room] = true;          // this descent only: the profile does not count him beaten
-            delete this.profile.duels[room];
-            if (this.fight.view.figure) this.fight.view.figure.dispose();
-            this.fight.view.detach();
-            this.seal('Тень ушла с вашим мешком. К следующему спуску она снова будет на своём месте.');
+            // PT 2026-11-19: the Shade does not vanish — he breaks away and runs with the bag; the
+            // fight goes on where it stopped once a dead end or a shut door corners him.
+            this.profile.duels[room] = bs;
+            this.standUp(room);
+            const ev = Explore.bolt(this.world, this.s, room, 2);
+            for (const e of ev) if (e.type === 'patrolMove') this.walk(Object.assign({ run: true }, e));
+            this.seal('Тень вырвалась и бежит. Мешок пока числится за ней — тупик закроет счёт.');
         }
         if (kind === 'retreated') {
             this.profile.duels[room] = bs;

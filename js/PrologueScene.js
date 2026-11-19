@@ -105,7 +105,8 @@ class PrologueScene {
             if (this.waitClick) { this.release(); return; }
             if (this.locked) return;
             const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
-            this.hero.command(u < 0.2 ? 'left' : u > 0.8 ? 'right' : v > 0.85 ? 'back' : 'forward');
+            const side = typeof EXPLORE_TAP_SIDE !== 'undefined' ? EXPLORE_TAP_SIDE : 0.2, low = typeof EXPLORE_TAP_BACK !== 'undefined' ? EXPLORE_TAP_BACK : 0.85;
+            this.hero.command(u < side ? 'left' : u > 1 - side ? 'right' : v > low ? 'back' : 'forward');
         };
         if (canvas) canvas.addEventListener('pointerdown', this.onDown);
     }

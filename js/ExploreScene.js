@@ -39,7 +39,7 @@ class ExploreScene {
         this.enemies = {};
         this.dungeon.dummies.forEach((f, k) => { const d = (level.dummies || [])[k]; if (d && d.room) this.enemies[d.room] = f; });
         // M17 (#66): the patrols — a figure each, sliding from cell to cell as the rules move them
-        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number }>} */
+        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number, next?: Record<string, any>[], fast?: boolean }>} */
         this.walkers = {};
         for (const pt of this.world.patrols) {
             const ps = this.s.patrols[pt.id], p = this.dungeon.cellCenter(ps.i, ps.j), h = Dungeon3D.headingOf(ps.facing);
@@ -71,7 +71,6 @@ class ExploreScene {
         this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0, rests: 0, shifts: 0 };
         /** @type {HTMLDivElement | null} */
         this.overlay = null;
-        this.marker = this.makeMarker();
         this.show('duelHud', false);
         this.show('exploreHud', true);
         this.show('exHint', this.gym);
@@ -139,8 +138,10 @@ class ExploreScene {
     walk(e) {
         const wk = this.walkers[e.id];
         if (!wk) return;
+        // a run of several cells at once (the Shade breaking away) plays one cell after another
+        if (e.run && wk.t < 1) { (wk.next = wk.next || []).push(e); return; }
         const p = this.dungeon.cellCenter(e.i, e.j), r = wk.fig.root;
-        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0 });
+        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0, fast: !!e.run });
         const d = Math.max(Math.abs(e.i - this.s.i), Math.abs(e.j - this.s.j));
         if (d <= 3 && !e.blocked) try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.12 + 0.25 * (3 - d) / 3 }); } catch (err) { /* no audio */ }
     }
@@ -327,18 +328,6 @@ class ExploreScene {
 
     // --- Pointer: the lit floor ahead, the door, the loot -----------------------------------
 
-    makeMarker() {
-        const ring = BABYLON.MeshBuilder.CreateTorus('step-marker', { diameter: 210 * this.dungeon.c.cell / 400, thickness: 5, tessellation: 40 }, this.dungeon.scene);
-        const m = new BABYLON.StandardMaterial('step-marker', this.dungeon.scene);
-        m.disableLighting = true;
-        m.emissiveColor = World3D.hexColor3(0xe0a35a);
-        m.alpha = 0.55;
-        ring.material = m;
-        ring.isPickable = false;
-        ring.isVisible = false;
-        return ring;
-    }
-
     bindPointer() {
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
         if (!canvas) return;
@@ -346,49 +335,53 @@ class ExploreScene {
         canvas.addEventListener('pointermove', (e) => { if (!this.dead) this.hoverAt(e.offsetX, e.offsetY); });
         canvas.addEventListener('pointerleave', () => { if (!this.dead) this.setHover(''); });
         canvas.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 || this.dead || this.locked) return;
+            if (e.button !== 0 || !this.canAct()) return;
             this.hoverAt(e.offsetX, e.offsetY);
             if (this.hover === 'loot') this.lootClick(this.hoverLoot);
             else if (this.hover === 'shut') this.shutDoor(this.hoverDoor);
-            else if (this.hover === 'floor' || this.hover === 'door') this.forward();
+            else if (this.hover === 'left' || this.hover === 'right') this.turn(this.hover === 'left' ? -1 : 1);
+            else if (this.hover === 'back') this.back();
+            else this.forward();
         });
     }
 
-    // What is under the cursor: loot, the door ahead, or the floor of the cell ahead if it can be entered.
+    // PT 2026-11-19: the screen is the controls, as in the prologue — its sides turn, its bottom
+    // steps back, the rest steps forward (or opens the door ahead). No buttons, no ring on the floor.
+    zoneAt(px, py) {
+        const c = this.canvas, u = px / ((c && c.clientWidth) || 1), v = py / ((c && c.clientHeight) || 1);
+        const side = typeof EXPLORE_TAP_SIDE !== 'undefined' ? EXPLORE_TAP_SIDE : 0.2;
+        const low = typeof EXPLORE_TAP_BACK !== 'undefined' ? EXPLORE_TAP_BACK : 0.85;
+        return u < side ? 'left' : u > 1 - side ? 'right' : v > low ? 'back' : 'forward';
+    }
+
+    // What a click here would do: take the loot, shut the open door by the hero, or the screen's
+    // zone — turn, step back, step forward ('floor'), open the door ahead ('door'), nothing ('wall').
     hoverAt(px, py) {
         if (!this.canAct() || this.queue.length) { this.setHover(''); return; }
-        const s = this.s, [dx, dy] = Explore.DIRS[s.facing], ai = s.i + dx, aj = s.j + dy;
+        const s = this.s;
         const loot = this.arches.pickLoot(px, py);
         if (loot) { this.hoverLoot = loot; this.setHover('loot'); return; }
-        const door = Explore.doorAhead(this.world, s), picked = this.arches.pickDoor(px, py);
-        if (door && picked === door.id) { this.setHover('door'); return; }
-        if (picked && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
-        const r = this.dungeon.scene.pick(px, py, (m) => m === this.dungeon.floor);
-        if (r && r.hit && r.pickedPoint) {
-            const cell = this.dungeon.c.cell;
-            const ci = Math.floor(r.pickedPoint.x / cell), cj = Math.floor(r.pickedPoint.z / cell);
-            if (ci === ai && cj === aj && Explore.canStep(this.world, s, false).ok) { this.setHover('floor'); return; }
-        }
-        this.setHover('');
+        const picked = this.arches.pickDoor(px, py), door = Explore.doorAhead(this.world, s);
+        if (picked && !(door && picked === door.id) && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
+        const z = this.zoneAt(px, py);
+        if (z !== 'forward') { this.setHover(z); return; }
+        this.setHover(door ? 'door' : Explore.canStep(this.world, s, false).ok ? 'floor' : 'wall');
     }
 
     setHover(kind) {
         this.hover = kind;
-        if (this.canvas) this.canvas.style.cursor = kind ? 'pointer' : '';
+        if (this.canvas) this.canvas.style.cursor = kind && kind !== 'wall' ? 'pointer' : '';
         // The loot glows when a click would take it.
         const l = kind === 'loot' ? this.world.loot.find(x => x.source === this.hoverLoot) : null;
         this.arches.glowLoot(l && Explore.lootReach(this.world, this.s, l).ok ? l.source : '');
         this.placeMarker();
     }
 
+    // The faint arrow of the zone under the cursor (a touch screen has no hover: none shows there).
     placeMarker() {
-        const s = this.s, [dx, dy] = Explore.DIRS[s.facing];
-        const on = this.hover === 'floor';
-        this.marker.isVisible = on;
-        if (on) {
-            const p = this.dungeon.cellCenter(s.i + dx, s.j + dy);
-            this.marker.position.set(p.x, 2, p.y);
-        }
+        this.show('tapLeft', this.hover === 'left');
+        this.show('tapRight', this.hover === 'right');
+        this.show('tapBack', this.hover === 'back');
     }
 
     // --- HUD ----------------------------------------------------------------------------------
@@ -471,8 +464,9 @@ class ExploreScene {
         this.keepEye();
         for (const id in this.walkers) {
             const wk = this.walkers[id];
+            if (wk.t >= 1 && wk.next && wk.next.length) this.walk(wk.next.shift());
             if (wk.t >= 1) continue;
-            const dur = this.hero.stepSec || 0.5;
+            const dur = (this.hero.stepSec || 0.5) * (wk.fast ? 0.6 : 1);
             wk.t = Math.min(1, wk.t + dt / dur);
             const e = wk.t * wk.t * (3 - 2 * wk.t);
             let dh = wk.h1 - wk.h0;

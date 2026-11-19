@@ -319,6 +319,33 @@ test('Тень с мешком (#68) бежит от героя; двери за
   assert.ok(far >= 5, 'сначала убегал на север, к H и F');
 });
 
+test('Тень вырвалась из боя (PT 2026-11-19): не исчезает — отбегает на две клетки, бежит дальше, загнана — бой снова', () => {
+  const { Explore, level, world } = load();
+  const s = Explore.start(world, level);
+  s.defeated.P1 = true;
+  const m = s.patrols.G;
+  m.flee = true;
+  // face to face, the fight ends with «fled»: the Shade breaks away
+  Object.assign(m, { i: 16, j: 9, facing: 3 });
+  Object.assign(s, { i: 15, j: 9, facing: 1 });
+  const ev = Explore.bolt(world, s, 'G', 2);
+  assert.equal(ev.filter(e => e.type === 'patrolMove' && !e.blocked).length, 2, 'два шага форы');
+  assert.ok(!s.defeated.G, 'не списан — бегает по ярусу');
+  const d = Explore.pathTo(world, s, s.i, s.j, m.i, m.j, 40).length;
+  assert.ok(d >= 3, 'отбежал: ' + d);
+  const met = []; Explore.patrolContact(world, s, met);
+  assert.equal(met.length, 0, 'сразу боя нет');
+  let enc = null;
+  for (let k = 0; k < 80 && !enc; k++) {
+    const way = Explore.pathTo(world, s, s.i, s.j, m.i, m.j, 40);
+    if (way && way.length) { s.i = way[0][0]; s.j = way[0][1]; }
+    const c = []; Explore.patrolContact(world, s, c);
+    if (c.length) { enc = c.find(e => e.type === 'encounter'); break; }
+    enc = tick(Explore, world, s);
+  }
+  assert.ok(enc && enc.room === 'G', 'загнан и пойман');
+});
+
 // M04 + level-design (2026-11-19): every layout with seams, in every state its seams can take (the
 // start and after its pair switches — read from the level, not written here), keeps a way from each
 // floor cell to the entrance, so no seam can wall the hero in; a new layout is covered by itself.

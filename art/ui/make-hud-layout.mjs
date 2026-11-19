@@ -110,7 +110,7 @@ const explore = [
   p('roomPlate', '', 'top-center', 0, 16, 460, 68),
   t('roomName', 'roomPlate', 'top-center', 0, 8, 'Вход', 22, { color: '#f0dcb4' }),
   t('roomOmens', 'roomPlate', 'top-center', 0, 42, '⌂ Выход', 14, { color: '#e0a35a' }),
-  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик по полу впереди — шаг · клик по двери или сундуку — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Чутьё · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
+  t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик в середину — шаг · по краям — поворот · внизу — назад · по сундуку — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Чутьё · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
   // M04: Чутьё and the Шевеление warning: which pair, in how many actions, where the exit is.
   p('pressurePanel', '', 'top-left', 16, 16, 250, 66),
   t('pressureTitle', 'pressurePanel', 'top-left', 12, 8, 'Чутьё 0 / 6', 17, { color: '#f0dcb4' }),
@@ -123,10 +123,11 @@ const explore = [
   b('restBtn', '', 'bottom-right', 24, 96, 170, 50, 'Привал · +1 Чутьё', { fontSize: 15, visible: 0 }),
   t('doorHint', '', 'bottom-center', 0, 164, '', 15, { color: '#e0a35a' }),
   t('exSeal', '', 'bottom-left', 16, 112, '', 14, { color: '#c9a07a' }),
-  // Movement: the arrows are always on screen; forward is a click on the floor ahead.
-  b('turnLeft', '', 'bottom-center', -150, 24, 96, 60, '↶', { fontSize: 28 }),
-  b('stepBack', '', 'bottom-center', 0, 24, 170, 60, '↩ Назад', { fontSize: 17 }),
-  b('turnRight', '', 'bottom-center', 150, 24, 96, 60, '↷', { fontSize: 28 }),
+  // Movement (PT 2026-11-19, as in the prologue): the screen's sides turn, its bottom steps back,
+  // the rest steps forward — no buttons; a faint arrow shows the zone under the cursor.
+  t('tapLeft', '', 'middle-left', 28, 0, '◄', 40, { color: '#e0a35a', alpha: 0.45, visible: 0 }),
+  t('tapRight', '', 'middle-right', 28, 0, '►', 40, { color: '#e0a35a', alpha: 0.45, visible: 0 }),
+  t('tapBack', '', 'bottom-center', 0, 30, '▼', 34, { color: '#e0a35a', alpha: 0.45, visible: 0 }),
   b('stopBtn', '', 'bottom-center', 0, 96, 200, 50, 'Стоп', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
   // Mini-map: a 9×9 window around the hero, north up; cell 20 px.
   p('miniPanel', '', 'top-right', 16, 16, 190, 190, { fill: PARCH, border: BRASS, alpha: 0.92 }),
@@ -152,7 +153,7 @@ const explore = [
   t('mapHatch', 'mapPanel', 'top-left', 40, 46, '░', 13, { color: INK, shadow: '', visible: 0 }),
   t('mapMark', 'mapPanel', 'top-left', 40, 46, '◉ мешок', 11, { color: CRIMSON, shadow: '', visible: 0 }),
   t('mapHero', 'mapPanel', 'top-left', 40, 46, '▲', 13, { color: SEAL, shadow: '' }),
-  t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'W A S D — сдвинуть карту', 12, { color: '#6e5f4a', shadow: '' }),
+  t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Тяните мышью, колесо или W A S D — сдвинуть карту', 12, { color: '#6e5f4a', shadow: '' }),
   t('mapHint', 'mapPanel', 'bottom-center', 0, 74, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
   b('mapGo', 'mapPanel', 'bottom-center', -110, 16, 190, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
   b('mapClose', 'mapPanel', 'bottom-center', 110, 16, 190, 46, 'Закрыть · M', { fontSize: 16 }),
@@ -355,7 +356,7 @@ const STEEL = '#7d93a6', BRASS2 = '#c79a4a';
 const ZROWS = [['H', 'Голова'], ['A', 'Руки'], ['B', 'Корпус'], ['L', 'Ноги']];
 const ZY = (k) => -110 + k * 54;
 const zoneRow = (side, k) => {
-  const [Z, name] = ZROWS[k], atk = side === 'A', x = atk ? -250 : 250;
+  const [Z, name] = ZROWS[k], atk = side === 'A', x = atk ? 250 : -250;   // PT 2026-11-19: guard left, blow right (the sword hand)
   return [
     // His choice (revealed) is the outer frame, yours — the inner one: both show on one row.
     p('b' + side + Z + 'Foe', 'bChoose', 'middle-center', x, ZY(k), 178, 52, { fill: atk ? BRASS2 : RED, border: '', radius: 8, alpha: 0.9, visible: 0 }),
@@ -408,8 +409,8 @@ const brawl = [
   b('bEquip', 'bKitPanel', 'top-left', 12, 52, 246, 34, 'Снаряжение и сочетания · I', { fontSize: 14 }),
   // The choice: one container — the zones and «Размен» (inert during the reveal)
   p('bChoose', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
-  t('bAHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'БИТЬ — куда', 15, { color: '#f0dcb4' }),
-  t('bDHead', 'bChoose', 'middle-center', 250, ZY(0) - 40, 'ЗАКРЫТЬ — что', 15, { color: '#f0dcb4' }),
+  t('bAHead', 'bChoose', 'middle-center', 250, ZY(0) - 40, 'БИТЬ — куда', 15, { color: '#f0dcb4' }),
+  t('bDHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'ЗАКРЫТЬ — что', 15, { color: '#f0dcb4' }),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('A', k)),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('D', k)),
   t('bOrder', 'bChoose', 'bottom-center', -110, 96, 'Бьёте: голова · закрываете: корпус', 15, { color: '#f0dcb4' }),

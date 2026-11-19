@@ -134,7 +134,8 @@ class BrawlScene {
             h.kit = this.kitKey();
             h.items = this.handItems(this.hands.r, this.hands.l);
             h.skip = 0;
-            if (s.phase === 'retreated') { s.phase = 'choose'; if (s.limit) { s.limit = false; s.round = 1; } }
+            const cornered = s.phase === 'fled';      // the Shade run down: he fights it out (fleeing stays set)
+            if (s.phase === 'retreated' || cornered) { s.phase = 'choose'; if (s.limit) { s.limit = false; s.round = 1; } }
             this.timeline = [];
             this.entries = [];
             this.times = [];
@@ -142,7 +143,7 @@ class BrawlScene {
             this.view.setHands(this.hands.r, this.hands.l);
             this.view.spawn(s.enemyId);
             for (const id of ['bResultDim', 'bFoeHit', 'bHeroHit', 'bHurt']) this.show(id, false);
-            this.seal('Враг ждал: бой продолжается.');
+            this.seal(cornered ? 'Загнана. Бежать Тени некуда — счёт закрываем здесь.' : 'Враг ждал: бой продолжается.');
             this.openWindow();
         } else this.start(enemyId, o.hero);
     }
@@ -327,7 +328,7 @@ class BrawlScene {
         if (this.mode !== 'window' || !this.s || this.s.phase !== 'choose') return;
         if (manual && (this.panel || this.inv)) return;
         const s = this.s, o = this.order, skip = this.skipping();
-        if (manual && !skip && !this.leaving && !o.use && !o.atk.length && !o.block.length) { this.seal('Отметьте зоны: слева — куда бить, справа — что закрыть.'); return; }
+        if (manual && !skip && !this.leaving && !o.use && !o.atk.length && !o.block.length) { this.seal('Отметьте зоны: слева — что закрыть, справа — куда бить.'); return; }
         this.autoAt = 0;
         const used = (performance.now() - this.opened) / 1000;
         if (manual && !skip) { this.times.push(used); this.stats.decisions.push(used); } else if (!manual) this.stats.timeouts++;
@@ -506,7 +507,7 @@ class BrawlScene {
         if (s.phase === 'retreated') st.retreats++;
         const clean = s.phase === 'won' && s.taken === 0;
         const title = s.phase === 'won' ? (clean ? 'Победа · Чисто' : 'Победа') : s.phase === 'lost' ? (s.mutual ? 'Взаимный нокаут' : 'Гибель')
-            : s.phase === 'fled' ? 'Тень ушла с мешком' : s.limit ? 'Отход: 24 размена' : 'Отход';
+            : s.phase === 'fled' ? 'Тень вырвалась с мешком' : s.limit ? 'Отход: 24 размена' : 'Отход';
         this.text('bResultTitle', title);
         this.text('bResultText', 'Разменов: ' + s.history.length + ' · получено урона ' + s.taken + ' · нанесено ' + s.dealt + ' · HP ' + h.hp + ' / ' + h.hpMax);
         const t = this.times;
@@ -792,7 +793,7 @@ class BrawlScene {
         const use = BRAWL_ITEM_DB[o.use], g = st.guard != null ? st.guard : 100;
         const idle = this.mode !== 'window' || this.inv ? '' : this.skipping() ? 'Пропуск хода — размен пройдёт сам'
             : use ? use.name + ': +' + use.heal + ' HP, своего удара нет; ' + (st.b ? 'закрыть можно ' + st.b + (g < 100 ? ', блок ' + g + '%' : '') : 'без блока')
-            : !o.atk.length && !o.block.length ? 'Нажмите зоны: слева — куда бить, справа — что закрыть; снова нажать — снять. Сочетания — в снаряжении (I)'
+            : !o.atk.length && !o.block.length ? 'Нажмите зоны: слева — что закрыть, справа — куда бить; снова нажать — снять. Сочетания — в снаряжении (I)'
             : st.label + ': ' + this.stanceNote(st, true);
         this.text('bHover', this.mode === 'window' && this.hover && !this.inv ? this.describe(this.hover) : idle);
     }

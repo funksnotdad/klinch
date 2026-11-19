@@ -398,6 +398,25 @@ const Explore = {
         return ev;
     },
 
+    // The Shade breaks out of a fight (PT 2026-11-19): he does not vanish — he runs n cells at once
+    // for a head start and keeps running from the hero (fleeStep) until a dead end or a shut door
+    // corners him. Events: patrolMove.
+    bolt(world, s, id, n) {
+        const ps = s.patrols[id], pt = world.patrols.find(p => p.id === id);
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!ps || !pt) return ev;
+        ps.flee = true;
+        ps.mode = 'idle';
+        delete s.waiting[id];
+        for (let k = 0; k < n; k++) {
+            const p = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, 40), at = ps.i + ',' + ps.j;
+            this.fleeStep(world, s, pt, ps, p ? p.length : 99, ev);
+            if (ps.i + ',' + ps.j === at) break;
+        }
+        return ev;
+    },
+
     // Turning is free: no world action (GDD §3.1).
     turn(s, d) {
         s.facing = (s.facing + d + 4) % 4;

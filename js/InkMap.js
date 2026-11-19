@@ -30,7 +30,57 @@ class InkMap {
         this.drawnAt = '';                 // the window the parchment's copies were made for
         /** @type {number[][]} the planned route (redrawn when the window moves) */
         this.path = [];
+        /** @type {Record<string, any> | null} the Explore state last drawn (a drag redraws it) */
+        this.state = null;
+        /** @type {Record<string, (e: any) => void>} window listeners of the drag (removed on dispose) */
+        this.handlers = {};
         this.buildMini();
+        this.bindDrag();
+    }
+
+    // PT 2026-11-19: the open parchment is dragged with any mouse button held, and scrolled with the
+    // wheel (Shift — sideways); a drag is not a click on a cell.
+    bindDrag() {
+        if (typeof window === 'undefined' || !window.addEventListener) return;
+        const inside = (e) => {
+            const a = UI.get('mapArea'), r = a && a.el.getBoundingClientRect();
+            return !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        };
+        /** @type {{ x: number, y: number, ox: number, oy: number, moved: boolean } | null} */
+        let drag = null;
+        let eat = false;
+        const moveTo = (ox, oy) => {
+            const was = this.ox + ',' + this.oy;
+            this.setWindow(ox, oy);
+            if (this.ox + ',' + this.oy !== was && this.state) this.drawFull(this.state);
+        };
+        this.handlers = {
+            pointerdown: (e) => {
+                eat = false;
+                if (!this.isOpen || UI.editing || !inside(e)) return;
+                if (e.button === 1) e.preventDefault();          // no autoscroll on the middle button
+                drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
+            },
+            pointermove: (e) => {
+                if (!drag || !this.isOpen) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+                drag.moved = true;
+                const px = this.win().cell * UI.scale();
+                moveTo(drag.ox - dx / px, drag.oy - dy / px);
+            },
+            pointerup: () => { if (drag && drag.moved) eat = true; drag = null; },
+            click: (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } },
+            contextmenu: (e) => { if (this.isOpen && inside(e)) e.preventDefault(); },
+            wheel: (e) => {
+                if (!this.isOpen || !inside(e)) return;
+                e.preventDefault();
+                const side = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+                const d = 3 * Math.sign(side ? (e.deltaX || e.deltaY) : e.deltaY);
+                moveTo(this.ox + (side ? d : 0), this.oy + (side ? 0 : d));
+            }
+        };
+        for (const [k, fn] of Object.entries(this.handlers)) window.addEventListener(k, fn, { capture: true, passive: false });
     }
 
     // The window: its size in cells (what fits the mapArea template), its top-left cell.
@@ -135,6 +185,7 @@ class InkMap {
     }
 
     drawFull(s) {
+        this.state = s;
         const w = this.world, wn = this.win(), cell = wn.cell, k = cell / 24;
         const at = this.ox + ',' + this.oy;
         if (this.drawnAt !== at) { this.clearFull(); this.drawnAt = at; }
@@ -217,6 +268,8 @@ class InkMap {
 
     // A new level takes the HUD: the copies of this map go.
     dispose() {
+        if (typeof window !== 'undefined' && window.removeEventListener) for (const [k, fn] of Object.entries(this.handlers)) window.removeEventListener(k, fn, { capture: true });
+        this.handlers = {};
         this.clearFull();
         for (const id of this.dots) UI.remove(id);
         for (const { c, r } of this.slots) { UI.remove('miniRoom_' + c + '_' + r); UI.remove('miniCorr_' + c + '_' + r); }
