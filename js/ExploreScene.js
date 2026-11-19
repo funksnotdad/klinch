@@ -50,6 +50,11 @@ class ExploreScene {
                 fig.setPose(pt.pose || 'overhead', 0);
                 this.dungeon.dummies.push(fig);
                 this.enemies[pt.id] = fig;
+            } else if (ps.i !== pt.route[0][0] || ps.j !== pt.route[0][1]) {
+                // a guard away from his post (a restored sortie, #79): his figure stands where he is
+                fig.root.position.x = p.x;
+                fig.root.position.z = p.y;
+                fig.root.rotation.y = -h;
             }
             if (this.s.defeated[pt.id]) fig.setPose('dead', 0);
             this.walkers[pt.id] = { fig, x0: p.x, y0: p.y, x1: p.x, y1: p.y, h0: h, h1: h, t: 1 };

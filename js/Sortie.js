@@ -72,6 +72,8 @@ const Sortie = {
             map: null,
             /** @type {Record<string, boolean>} enemies beaten this Moon */
             defeated: {},
+            /** @type {Record<string, { x: number, y: number, h: number }>} where each of them fell (map px, heading) — the body stays there this Moon */
+            fallen: {},
             /** @type {Record<string, any>} fights left by a step back this Moon, by room (Brawl state) */
             duels: {},
             /** What is in the hands (ItemsData.js ids): the game starts unarmed (#56). */
@@ -272,6 +274,7 @@ const Sortie = {
         profile.layout = profile.layout === 'A' ? 'B' : 'A';
         profile.map = null;
         profile.defeated = {};
+        profile.fallen = {};
         profile.duels = {};
         profile.containers = {};
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);

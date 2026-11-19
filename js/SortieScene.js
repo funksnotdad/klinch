@@ -29,7 +29,17 @@ class SortieScene extends ExploreScene {
         if (run) this.hero.place(this.s.i, this.s.j, this.s.facing);
         // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in G (M14).
         for (const room of Object.keys(this.enemies)) {
-            if (this.profile.defeated[room]) this.enemies[room].setPose('dead', 0);
+            if (!this.profile.defeated[room]) continue;
+            const f = this.enemies[room], at = this.profile.fallen && this.profile.fallen[room];
+            f.setPose('dead', 0);
+            if (at) {
+                // he lies where he fell, not at his post (PT, 2026-11-19)
+                f.root.position.x = at.x;
+                f.root.position.z = at.y;
+                f.root.rotation.y = -at.h;
+                const wk = this.walkers[room];
+                if (wk) Object.assign(wk, { x0: at.x, y0: at.y, x1: at.x, y1: at.y, h0: at.h, h1: at.h, t: 1 });
+            }
         }
         const mar = this.profile.shade;
         if (mar && this.enemies.G && !this.profile.defeated.G) {
@@ -147,6 +157,8 @@ class SortieScene extends ExploreScene {
         if (kind === 'won') {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
+            const body = this.fight.view.figure;           // where he fell: he lies there this Moon
+            if (body) this.profile.fallen[room] = { x: body.root.position.x, y: body.root.position.z, h: -body.root.rotation.y };
             delete this.profile.duels[room];
             this.fight.view.detach();
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
