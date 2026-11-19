@@ -46,7 +46,7 @@ class ExploreScene {
             // a room's guard (#68) walks in its own figure; a patrol gets one
             let fig = pt.guard ? this.enemies[pt.id] : null;
             if (!fig) {
-                fig = new StandIn3D(this.dungeon.view, pt.kind === 'rotter' ? 'rotter' : 'shnyr', p.x, p.y, h, pt.look);
+                fig = new StandIn3D(this.dungeon.view, pt.kind || 'shnyr', p.x, p.y, h, pt.look);
                 fig.setPose(pt.pose || 'overhead', 0);
                 this.dungeon.dummies.push(fig);
                 this.enemies[pt.id] = fig;

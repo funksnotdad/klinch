@@ -45,7 +45,43 @@ const Brawl = {
             shadeHp: typeof BRAWL_SHADE_HP !== U ? BRAWL_SHADE_HP : 66,
             shadeSword: typeof BRAWL_SHADE_SWORD !== U ? BRAWL_SHADE_SWORD : 10,
             shadeReadPct: typeof BRAWL_SHADE_READ_PCT !== U ? BRAWL_SHADE_READ_PCT : 85,
-            shadeFleePct: typeof BRAWL_SHADE_FLEE_PCT !== U ? BRAWL_SHADE_FLEE_PCT : 30
+            shadeFleePct: typeof BRAWL_SHADE_FLEE_PCT !== U ? BRAWL_SHADE_FLEE_PCT : 30,
+            // the deep tiers (#82): Lore/worldbuilding/systems/bestiariy.md
+            wardenHp: typeof BRAWL_WARDEN_HP !== U ? BRAWL_WARDEN_HP : 78,
+            wardenClub: typeof BRAWL_WARDEN_CLUB !== U ? BRAWL_WARDEN_CLUB : 11,
+            wardenJab: typeof BRAWL_WARDEN_JAB !== U ? BRAWL_WARDEN_JAB : 4,
+            wardenHeadPct: typeof BRAWL_WARDEN_HEAD_PCT !== U ? BRAWL_WARDEN_HEAD_PCT : 50,
+            wardenBodyPct: typeof BRAWL_WARDEN_BODY_PCT !== U ? BRAWL_WARDEN_BODY_PCT : 70,
+            chainedHp: typeof BRAWL_CHAINED_HP !== U ? BRAWL_CHAINED_HP : 84,
+            chainedSweep: typeof BRAWL_CHAINED_SWEEP !== U ? BRAWL_CHAINED_SWEEP : 6,
+            chainedRagePct: typeof BRAWL_CHAINED_RAGE_PCT !== U ? BRAWL_CHAINED_RAGE_PCT : 200,
+            facelessHp: typeof BRAWL_FACELESS_HP !== U ? BRAWL_FACELESS_HP : 50,
+            facelessStab: typeof BRAWL_FACELESS_STAB !== U ? BRAWL_FACELESS_STAB : 8,
+            facelessDodgePct: typeof BRAWL_FACELESS_DODGE_PCT !== U ? BRAWL_FACELESS_DODGE_PCT : 50,
+            drownedHp: typeof BRAWL_DROWNED_HP !== U ? BRAWL_DROWNED_HP : 84,
+            drownedSlam: typeof BRAWL_DROWNED_SLAM !== U ? BRAWL_DROWNED_SLAM : 21,
+            drownedLegsPct: typeof BRAWL_DROWNED_LEGS_PCT !== U ? BRAWL_DROWNED_LEGS_PCT : 0,
+            communicantHp: typeof BRAWL_COMMUNICANT_HP !== U ? BRAWL_COMMUNICANT_HP : 58,
+            communicantHug: typeof BRAWL_COMMUNICANT_HUG !== U ? BRAWL_COMMUNICANT_HUG : 7,
+            communicantBite: typeof BRAWL_COMMUNICANT_BITE !== U ? BRAWL_COMMUNICANT_BITE : 9,
+            communicantHugPct: typeof BRAWL_COMMUNICANT_HUG_PCT !== U ? BRAWL_COMMUNICANT_HUG_PCT : 55,
+            scribeHp: typeof BRAWL_SCRIBE_HP !== U ? BRAWL_SCRIBE_HP : 70,
+            scribeStylus: typeof BRAWL_SCRIBE_STYLUS !== U ? BRAWL_SCRIBE_STYLUS : 12,
+            scribeSeal: typeof BRAWL_SCRIBE_SEAL !== U ? BRAWL_SCRIBE_SEAL : 6,
+            execHp: typeof BRAWL_EXEC_HP !== U ? BRAWL_EXEC_HP : 116,
+            execChop: typeof BRAWL_EXEC_CHOP !== U ? BRAWL_EXEC_CHOP : 12,
+            execBlow: typeof BRAWL_EXEC_BLOW !== U ? BRAWL_EXEC_BLOW : 38,
+            execBodyPct: typeof BRAWL_EXEC_BODY_PCT !== U ? BRAWL_EXEC_BODY_PCT : 60,
+            gateHp: typeof BRAWL_GATE_HP !== U ? BRAWL_GATE_HP : 150,
+            gateLash: typeof BRAWL_GATE_LASH !== U ? BRAWL_GATE_LASH : 8,
+            gateHeavy: typeof BRAWL_GATE_HEAVY !== U ? BRAWL_GATE_HEAVY : 26,
+            renyeHp: typeof BRAWL_RENYE_HP !== U ? BRAWL_RENYE_HP : 140,
+            collectorHp: typeof BRAWL_COLLECTOR_HP !== U ? BRAWL_COLLECTOR_HP : 120,
+            collectorBlow: typeof BRAWL_COLLECTOR_BLOW !== U ? BRAWL_COLLECTOR_BLOW : 12,
+            collectorInterest: typeof BRAWL_COLLECTOR_INTEREST !== U ? BRAWL_COLLECTOR_INTEREST : 6,
+            collectorFine: typeof BRAWL_COLLECTOR_FINE !== U ? BRAWL_COLLECTOR_FINE : 6,
+            judgeHp: typeof BRAWL_JUDGE_HP !== U ? BRAWL_JUDGE_HP : 170,
+            judgeMulPct: typeof BRAWL_JUDGE_MUL_PCT !== U ? BRAWL_JUDGE_MUL_PCT : 115
         };
     },
 
@@ -258,8 +294,10 @@ const Brawl = {
 
     // % of a blow this enemy's zone takes (the Rotter's slimy belly — 50).
     zonePct(s, zone) {
-        const e = BRAWL_ENEMIES[s.enemyId];
-        return e.armor[zone] ? this.params()[e.armor[zone]] : 100;
+        const e = BRAWL_ENEMIES[s.enemyId], pl = s.foe && s.foe.plan;
+        const base = e.armor[zone] ? this.params()[e.armor[zone]] : 100;
+        // this exchange's own softening (the Faceless sways away from the zones by his guard)
+        return pl && pl.soft && pl.soft[zone] != null ? Math.round(base * pl.soft[zone] / 100) : base;
     },
 
     // What the stance's i-th blow does to this zone if it is not blocked (no crit, no bonus).
@@ -323,7 +361,8 @@ const Brawl = {
     // habit shows them on the body (a wind-up, a swing, backing away).
     visible(s) {
         const f = s.foe, pl = f.plan || {};
-        return { pose: pl.pose || '', tell: pl.tell || '', act: pl.open ? pl.act : '', half: pl.open ? pl.half || '' : '', flee: f.flee };
+        return { pose: pl.pose || '', tell: pl.tell || '', act: pl.open ? pl.act : '', half: pl.open ? pl.half || '' : '', flee: f.flee,
+            zones: pl.open && pl.named ? pl.named.slice() : pl.open && pl.exact ? pl.strikes.map(k => k.zone) : [] };
     },
 
     // --- The enemy's order (fixed before the hero chooses; never reads the current clicks) -----
@@ -336,18 +375,16 @@ const Brawl = {
             if (x.windup) s.foe.windup = x.windup;
             pl = Object.assign({ act: 'strike', strikes: [], block: '', pose: e.pose, tell: '', open: false }, x);
             pl.strikes = (x.strikes || []).map(k => Object.assign({}, k));
-        } else if (e.ai === 'shnyr') pl = this.planShnyr(s);
-        else if (e.ai === 'rotter') pl = this.planRotter(s);
-        else pl = this.planShade(s);
+        } else pl = this[BRAWL_PLANS[e.ai] || 'planShade'](s);
         s.foe.plan = pl;
     },
 
     // Two knives into two different zones he can reach (the first mostly low). The guard hops:
     // what he covered last exchange stays open (shnyrHopPct), otherwise any zone.
-    planShnyr(s) {
+    planShnyr(s, reach) {
         const p = this.params(), f = s.foe, e = BRAWL_ENEMIES.shnyr;
         const k1 = this.pickW(s, e.knife1);
-        const k2 = this.pick(s, e.reach.filter(z => z !== k1));
+        const k2 = this.pick(s, (reach || e.reach).filter(z => z !== k1));
         const hop = f.lastBlock && this.rand(s) * 100 < p.shnyrHopPct;
         const block = this.pick(s, hop ? BRAWL_ZONES.filter(z => z !== f.lastBlock) : BRAWL_ZONES);
         return { act: 'strike', strikes: [{ zone: k1, dmg: p.shnyrKnife }, { zone: k2, dmg: p.shnyrKnife }], block, pose: e.pose, tell: '', open: false };
@@ -395,6 +432,158 @@ const Brawl = {
         const least = Math.min(...BRAWL_ZONES.map(z => count[z]));
         const zone = hist.length && read() ? this.pick(s, BRAWL_ZONES.filter(z => count[z] === least)) : this.pick(s, BRAWL_ZONES);
         return { act: 'strike', strikes: [{ zone, dmg: p.shadeSword }], block, pose: 'neutral', tell: '', open: false };
+    },
+
+    // --- The deep tiers (#82): one readable habit each (Lore bestiariy.md) ------------------
+
+    // Надзиратель «несёт службу»: covers by the rota — head, body, legs, arms, over and over; his club
+    // goes high, low, high… (the pose shows which half). A helmet and rusty mail.
+    planWarden(s) {
+        const p = this.params(), k = s.round - 1, high = k % 2 === 0, club = this.pick(s, high ? ['head', 'arms'] : ['body', 'legs']);
+        const jab = this.pick(s, BRAWL_ZONES.filter(z => z !== club));
+        return { act: 'strike', strikes: [{ zone: club, dmg: p.wardenClub }, { zone: jab, dmg: p.wardenJab }],
+            block: BRAWL_ROTA[k % BRAWL_ROTA.length], half: high ? 'high' : 'low', pose: high ? 'overhead' : 'crouch', open: true,
+            tell: 'По уставу: ' + (high ? 'дубина сверху' : 'дубина снизу') + ', связкой ключей — куда придётся' };
+    },
+
+    // Цепной: no guard at all; his chain sweeps two neighbouring zones. The same blows twice in a row
+    // wind him up: the next sweep is twice as heavy (shown).
+    planChained(s) {
+        const p = this.params(), h = s.history, a = h[h.length - 1], b = h[h.length - 2];
+        const same = !!(a && b && a.hero.atk.length && a.hero.atk.slice().sort().join() === b.hero.atk.slice().sort().join());
+        const top = this.rand(s) < 0.5, pair = this.pick(s, top ? [['head', 'arms'], ['arms', 'body']] : [['arms', 'body'], ['body', 'legs']]);
+        const dmg = Math.round(p.chainedSweep * (same ? p.chainedRagePct / 100 : 1));
+        return { act: same ? 'swing' : 'strike', strikes: pair.map(zone => ({ zone, dmg, heavy: same })), block: '', half: top ? 'high' : 'low',
+            pose: same ? 'overhead' : 'hunch', open: same, tell: same ? 'Заведён вашими повторами: размах вдвое тяжелее' : 'Цепь в обеих руках' };
+    },
+
+    // Безликий: covers one zone and sways away from its neighbours (they take half); never the same
+    // guard twice in a row; a quick stab.
+    planFaceless(s) {
+        const p = this.params(), f = s.foe;
+        const block = this.pick(s, BRAWL_ZONES.filter(z => z !== f.lastBlock)), k = BRAWL_ZONES.indexOf(block);
+        /** @type {Record<string, number>} */
+        const soft = {};
+        for (const n of [k - 1, k + 1]) if (BRAWL_ZONES[n]) soft[BRAWL_ZONES[n]] = p.facelessDodgePct;
+        return { act: 'strike', strikes: [{ zone: this.pick(s, BRAWL_ZONES), dmg: p.facelessStab }], block, soft, pose: 'crouch', tell: '', open: false };
+    },
+
+    // Утопленник: by the waist in black water — blows to the legs do nothing; a slow two-beat rhythm:
+    // he gathers water (no blow, guards the body), then slams high (head or arms). Ренье Бонне —
+    // the same rhythm, sometimes low; wounded to half, his slam takes both zones of the half.
+    planDrowned(s) {
+        const p = this.params(), f = s.foe, boss = s.enemyId === 'renye';
+        const both = boss && f.hp * 2 <= f.hpMax, dmg = p.drownedSlam;
+        if (f.windup) {
+            const half = f.windup, zones = half === 'high' ? ['head', 'arms'] : ['body', 'arms'];
+            f.windup = '';
+            const strikes = both ? zones.map(zone => ({ zone, dmg: Math.round(dmg * 0.7), heavy: true })) : [{ zone: this.pick(s, zones), dmg, heavy: true }];
+            return { act: 'swing', strikes, block: '', half, pose: 'overhead', open: !both,
+                tell: both ? 'Обрушивает воду на ' + (half === 'high' ? 'голову и руки' : 'корпус и руки') : 'Удар водой ' + (half === 'high' ? 'сверху — в голову или по рукам' : 'в корпус или по рукам') };
+        }
+        f.windup = boss && this.rand(s) < 0.4 ? 'low' : 'high';
+        if (both) return { act: 'windup', strikes: [], block: 'body', pose: 'hunch', open: false, tell: 'Набирает воду, фонарь слепит — куда обрушит, не видно' };
+        return { act: 'windup', strikes: [], block: 'body', half: f.windup, pose: 'hunch', open: true,
+            tell: 'Набирает воду: не бьёт, прикрыл корпус · дальше удар ' + (f.windup === 'high' ? 'сверху' : 'в корпус') };
+    },
+
+    // Причастник: the bandaged head is always covered; he opens his arms to embrace (both blows land —
+    // he holds the hero: the next exchange is sat out), or bites. The pose shows which.
+    planCommunicant(s) {
+        const p = this.params();
+        if (this.rand(s) * 100 < p.communicantHugPct) {
+            return { act: 'hug', strikes: [{ zone: 'arms', dmg: p.communicantHug }, { zone: 'body', dmg: p.communicantHug }], block: 'head',
+                pose: 'neutral', open: true, exact: true, tell: 'Раскрыл руки: обнимет — руки и корпус. Не закроете — держит размен' };
+        }
+        return { act: 'strike', strikes: [{ zone: this.pick(s, ['head', 'body']), dmg: p.communicantBite }], block: 'head', pose: 'hunch', open: false,
+            tell: 'Шепчет, тянется ртом' };
+    },
+
+    // Писарь «оформляет»: covers the zone the hero struck most over the whole fight, stabs the zone
+    // he covered least; his book is open — the counts show.
+    planScribe(s) {
+        const p = this.params(), led = this.ledger(s), seal = this.pick(s, BRAWL_ZONES.filter(z => z !== led.least));
+        return { act: 'strike', strikes: [{ zone: led.least, dmg: p.scribeStylus }, { zone: seal, dmg: p.scribeSeal }], block: led.most, pose: 'neutral', open: false,
+            tell: led.line };
+    },
+
+    // The hero's book of the fight: the zones he struck and covered, counted; most — struck most
+    // (ties: the latest), least — covered least (ties: top first).
+    ledger(s) {
+        /** @type {Record<string, number>} */
+        const hit = { head: 0, arms: 0, body: 0, legs: 0 };
+        /** @type {Record<string, number>} */
+        const cov = { head: 0, arms: 0, body: 0, legs: 0 };
+        for (const x of s.history) { for (const z of x.hero.atk) hit[z]++; for (const z of x.hero.block) cov[z]++; }
+        const last = s.history.length ? s.history[s.history.length - 1].hero.atk : [];
+        const top = Math.max(...BRAWL_ZONES.map(z => hit[z]));
+        const most = top ? (last.find(z => hit[z] === top) || BRAWL_ZONES.find(z => hit[z] === top)) : this.pick(s, BRAWL_ZONES);
+        const low = Math.min(...BRAWL_ZONES.map(z => cov[z]));
+        const least = BRAWL_ZONES.find(z => cov[z] === low);
+        const line = s.history.length ? 'В книге: ' + BRAWL_ZONES.filter(z => hit[z]).map(z => BRAWL_ZONE_NAMES[z].toLowerCase() + ' ×' + hit[z]).join(', ') : 'Книга открыта на чистой странице';
+        return { most, least, line };
+    },
+
+    // Палач: an axe; every third exchange he takes the measure of the neck (no blow) — the next one
+    // is the beheading blow into the head. The mail takes part of a blow to the body.
+    planExecutioner(s) {
+        const p = this.params(), f = s.foe;
+        if (f.windup) {
+            f.windup = '';
+            return { act: 'swing', strikes: [{ zone: 'head', dmg: p.execBlow, heavy: true }], block: '', half: 'high', pose: 'overhead', open: true, exact: true,
+                tell: 'Казнящий удар — в голову' };
+        }
+        if (s.round % 3 === 0) {
+            f.windup = 'high';
+            return { act: 'windup', strikes: [], block: 'body', half: 'high', pose: 'overhead', open: true, tell: 'Примеряется к шее: следующим — казнящий в голову' };
+        }
+        return { act: 'strike', strikes: [{ zone: this.pick(s, ['arms', 'body', 'legs']), dmg: p.execChop }], block: this.pick(s, BRAWL_ZONES), pose: 'neutral', open: false, tell: '' };
+    },
+
+    // Привратник в цепях: lashes two zones; every third exchange he draws the chains back and shows
+    // where the heavy blow will fall (the zone exactly); his guard follows the hero's last blow.
+    // Wounded to half, the chains snap: the wind-up shows only the half.
+    planGatekeeper(s) {
+        const p = this.params(), f = s.foe, hist = s.history, last = hist[hist.length - 1];
+        const broken = f.hp * 2 <= f.hpMax;
+        const block = last && last.hero.atk.length ? this.pick(s, last.hero.atk) : this.pick(s, BRAWL_ZONES);
+        if (f.windup) {
+            const zone = f.windup;
+            f.windup = '';
+            const half = zone === 'head' || zone === 'arms' ? 'high' : 'low';
+            return { act: 'swing', strikes: [{ zone, dmg: p.gateHeavy, heavy: true }], block: '', half, pose: half === 'high' ? 'overhead' : 'crouch', open: true, exact: !broken,
+                tell: broken ? 'Цепи порваны: удар ' + (half === 'high' ? 'сверху' : 'снизу') : 'Цепи летят ' + BRAWL_ZONE_TO[zone] };
+        }
+        if (s.round % 3 === 0) {
+            f.windup = this.pick(s, BRAWL_ZONES);
+            const half = f.windup === 'head' || f.windup === 'arms' ? 'high' : 'low';
+            return { act: 'windup', strikes: [], block, half, pose: half === 'high' ? 'overhead' : 'crouch', open: true,
+                tell: broken ? 'Отводит обрывки цепей ' + (half === 'high' ? 'вверх' : 'вниз') : 'Отводит цепи — метит ' + BRAWL_ZONE_TO[f.windup] };
+        }
+        const z1 = this.pick(s, BRAWL_ZONES), z2 = this.pick(s, BRAWL_ZONES.filter(z => z !== z1));
+        return { act: 'strike', strikes: [{ zone: z1, dmg: p.gateLash }, { zone: z2, dmg: p.gateLash }], block, pose: 'neutral', open: false,
+            tell: broken ? 'Цепи порваны — бьёт без ритма' : '' };
+    },
+
+    // Коллектор «взыскивает»: names the zone of his blow (exactly); covered — paid, the interest is
+    // gone; not covered — the next blow is heavier by the interest, again and again. His guard keeps
+    // the book: the zone the hero struck most.
+    planCollector(s) {
+        const p = this.params(), f = s.foe, led = this.ledger(s), unpaid = f.unpaid || 0;
+        const zone = this.pick(s, BRAWL_ZONES), other = this.pick(s, BRAWL_ZONES.filter(z => z !== zone)), dmg = p.collectorBlow + unpaid * p.collectorInterest;
+        const named = BRAWL_ZONES.filter(z => z === zone || z === other);
+        return { act: 'collect', strikes: [{ zone, dmg }, { zone: led.least, dmg: p.collectorFine }], block: led.most, named, pose: 'neutral', open: true,
+            tell: 'Взыскание ' + named.map(z => BRAWL_ZONE_TO[z]).join(' или ') + ': ' + dmg + (unpaid ? ' (просрочено ×' + unpaid + ')' : '') + ' · пеня — где вы реже закрывались' };
+    },
+
+    // Судья Ратмир — what the Vault taught, in turn: the Shnyr's two knives, the Rotter's wind-ups,
+    // the Shade's reading; harder by judgeMulPct. The tells stay (Lore: never take away the poses).
+    planJudge(s) {
+        const p = this.params(), f = s.foe, r = f.hp / f.hpMax;
+        const pl = r > 0.66 ? this.planShnyr(s, BRAWL_ZONES) : r > 0.33 ? this.planRotter(s) : this.planShade(s);
+        for (const k of pl.strikes) k.dmg = Math.round(k.dmg * p.judgeMulPct / 100);
+        pl.tell = (r > 0.66 ? 'Приговор первый: два клинка' : r > 0.33 ? 'Приговор второй: замах и размах' : 'Приговор третий: он читает вас') + (pl.tell ? ' · ' + pl.tell : '');
+        return pl;
     },
 
     // --- The exchange -------------------------------------------------------------------
@@ -465,6 +654,10 @@ const Brawl = {
         f.hp -= toFoe;
         s.taken += toHero;
         s.dealt += toFoe;
+        // the Communicant's embrace: both his blows in — the hero is held through the next exchange
+        if (pl.act === 'hug' && pl.strikes.length && foeLanded.length === pl.strikes.length) { h.skip = Math.max(h.skip, 1); ev.push({ type: 'held' }); }
+        // the Collector's book: a blow taken is a payment missed — the interest grows; covered — paid
+        if (pl.act === 'collect') f.unpaid = pl.strikes[0] && foeLanded.includes(pl.strikes[0].zone) ? (f.unpaid || 0) + 1 : 0;
         const caught = pl.act === 'back' && blows.some(x => x.zone === 'legs' && !x.blocked);
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({

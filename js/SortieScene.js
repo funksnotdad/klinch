@@ -137,7 +137,7 @@ class SortieScene extends ExploreScene {
         this.setHover('');
         this.show('exploreHud', false);
         this.show('sortieHud', false);
-        this.fight.engage(shade ? 'shade' : enemy === 'rotter' ? 'rotter' : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
+        this.fight.engage(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
             { hero: { hp: so.hp, belt: this.profile.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null });
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
         this.checkpoint();

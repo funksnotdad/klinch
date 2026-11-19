@@ -4,7 +4,7 @@
 // browser) both use it. The bot sees only what the hero sees: past exchanges and the enemy's tell.
 
 const ZONES = ['head', 'arms', 'body', 'legs'];
-export const ENEMIES = ['shnyr', 'rotter', 'shade'];
+export const ENEMIES = ['shnyr', 'rotter', 'shade', 'warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge'];
 
 // The bot's own dice: seeded, separate from the fight's.
 export const dice = (seed) => {
@@ -43,6 +43,44 @@ const READ = {
         const count = { head: 0, arms: 0, body: 0, legs: 0 };
         for (const x of s.history.slice(-3)) for (const z of x.hero.block) count[z]++;
         return { atk, block: ZONES.slice().sort((a, b) => count[a] - count[b] || r() - 0.5) };
+    },
+    // The deep tiers (#82): one reader for every habit that shows itself — cover what he shows (the
+    // exact zones, else the told half), never strike a guard that can be known (the Warden's rota,
+    // the book of the Scribe and the Collector, the Communicant's head, the Gatekeeper following
+    // the last blow), never the legs under the water, avoid the Faceless's last guard's neighbours.
+    deep: (Brawl, s, r) => {
+        const v = Brawl.visible(s), e = s.enemyId, hist = s.history, last = hist[hist.length - 1];
+        const wet = e === 'drowned' || e === 'renye';
+        let block;
+        if (v.zones && v.zones.length) block = ranked(v.zones, r);
+        else if (v.half) block = ranked(shuffle(r, v.half === 'high' ? ['head', 'arms'] : wet ? ['body', 'arms'] : ['body', 'legs']), r);
+        else block = shuffle(r, ZONES);
+        if (e === 'scribe' || e === 'collector') {
+            // his stylus (his fine) goes where the hero covered least: cover that too
+            const cov = { head: 0, arms: 0, body: 0, legs: 0 };
+            for (const x of hist) for (const z of x.hero.block) cov[z]++;
+            const low = Math.min(...ZONES.map(z => cov[z])), least = ZONES.find(z => cov[z] === low);
+            block = e === 'scribe' ? ranked([least], r) : ranked(block.slice(0, 2).concat([least]), r);
+        }
+        const no = new Set();
+        if (e === 'warden') no.add(['head', 'body', 'legs', 'arms'][(s.round - 1) % 4]);
+        if (e === 'communicant') no.add('head');
+        if (wet) { no.add('legs'); if (v.act === 'windup') no.add('body'); }
+        if (e === 'scribe' || e === 'collector') {
+            const hit = { head: 0, arms: 0, body: 0, legs: 0 };
+            for (const x of hist) for (const z of x.hero.atk) hit[z]++;
+            const top = Math.max(...ZONES.map(z => hit[z]));
+            if (top) for (const z of ZONES) if (hit[z] === top) no.add(z);
+        }
+        if (e === 'gatekeeper' && last) for (const z of last.hero.atk) no.add(z);
+        let atk = shuffle(r, ZONES.filter(z => !no.has(z)));
+        if (!atk.length) atk = shuffle(r, ZONES);
+        if (e === 'chained' && last && atk.slice().sort().join() === last.hero.atk.slice().sort().join()) atk.reverse();
+        return { atk: ranked(atk, r).filter(z => !(wet && z === 'legs')), block };
+    },
+    judge: (Brawl, s, r) => {
+        const k = s.foe.hp / s.foe.hpMax;
+        return (k > 0.66 ? READ.shnyr : k > 0.33 ? READ.rotter : READ.shade)(Brawl, s, r);
     }
 };
 
@@ -52,12 +90,12 @@ const READ = {
 export const kitBot = (Brawl, enemy, main, seed) => {
     const r = dice(seed);
     return (s) => {
-        const k = Brawl.kit(s), v = Brawl.visible(s), z = READ[enemy](Brawl, s, r);
+        const k = Brawl.kit(s), v = Brawl.visible(s), z = (READ[enemy] || READ.deep)(Brawl, s, r);
         const ready = k.stances.filter(x => Brawl.ready(s, x.id));
         let st = Brawl.readyStance(s, main);
         const most = ready.reduce((a, b) => (b.a > a.a ? b : a), st);
         if (v.act === 'windup' || v.act === 'back') st = most;
-        if (v.act === 'swing') st = ready.filter(x => x.b >= 2).sort((a, b) => b.a - a.a)[0] || st;
+        if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) st = ready.filter(x => x.b >= 2).sort((a, b) => b.a - a.a)[0] || st;
         return { stance: st.id, atk: z.atk.slice(0, st.a), block: z.block.slice(0, st.b) };
     };
 };

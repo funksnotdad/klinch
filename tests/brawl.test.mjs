@@ -5,7 +5,7 @@
 // #50: weapons with a shield at half, crits only when all blows land, one knife, sweeps, a rest, a skipped turn.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { load, sim } from './brawl-bots.mjs';
+import { load, sim, simKit } from './brawl-bots.mjs';
 
 // One forced enemy order: blows { zone: dmg } and a guarded zone.
 const order = (blows, block, extra) => Object.assign({ act: 'strike', strikes: Object.entries(blows).map(([zone, dmg]) => ({ zone, dmg })), block }, extra || {});
@@ -343,4 +343,14 @@ test('пояс не платит цену стойки (M20): бинт с лоп
   const ev = Brawl.resolve(s, { stance: '', atk: [], block: [], use: 'bandage' });
   assert.ok(ev.some(e => e.type === 'heal'), 'бинт сработал');
   assert.deepEqual([s.hero.skip, Object.keys(s.hero.cool).length], [0, 0]);
+});
+
+// #82 the deep tiers: every new habit can be read — a bot that reads only what the hero sees wins
+// with a sword and a shield or a two-handed axe; a boss is harder but beatable.
+test('ярусы 2–5 (#82): каждого нового врага читающий бот побеждает мечом со щитом или двуручным топором', () => {
+  const { Brawl, ENEMIES } = load();
+  for (const enemy of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
+    const best = Math.max(...['swords+shields', 'axes2h'].map(k => simKit(Brawl, enemy, k, 60).win));
+    assert.ok(best >= (ENEMIES[enemy].boss ? 0.6 : 0.9), enemy + ': ' + (best * 100).toFixed(0) + '%');
+  }
 });

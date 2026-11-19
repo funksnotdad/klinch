@@ -17,7 +17,7 @@ import { Wiki } from '/_utils/wiki/wiki.js';
 const G = { ITEM_DB, Brawl, BRAWL_ITEMS, BRAWL_KITS, brawlIndex, toastT: 0 };
 const API_NEEDED = 21;
 const LETTERS = ['Z', 'X', 'C', 'V'];
-const ENEMY_NAMES = { shnyr: 'Шнырь', rotter: 'Гнилец', shade: 'Тень' };
+const ENEMY_NAMES = { shnyr: 'Шнырь', rotter: 'Гнилец', shade: 'Тень', warden: 'Надзиратель', chained: 'Цепной', faceless: 'Безликий', drowned: 'Утопленник', communicant: 'Причастник', scribe: 'Писарь', executioner: 'Палач', gatekeeper: 'Привратник', renye: 'Ренье', collector: 'Коллектор', judge: 'Судья' };
 const ID = /^[a-z][a-z0-9_]*$/;
 const KIT_ID = /^[a-z][a-z0-9_+]*$/;
 

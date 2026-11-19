@@ -60,6 +60,109 @@ const BRAWL_ENEMIES = {
 /** @type {Record<string, string>} */
 const BRAWL_STRIKE_ANIMS = { head: 'chop_top', arms: 'chop_right', body: 'thrust', legs: 'grab' };
 
+// --- The deep tiers (#82): Lore/worldbuilding/systems/bestiariy.md, one readable habit each -------
+// look — StandIn3D's STANDIN_LOOKS (the figure); boss — a tier's master (his room, his Key).
+Object.assign(BRAWL_ENEMIES, {
+    warden: {
+        name: 'Надзиратель', short: 'Надзиратель', kind: 'shnyr', look: 'warden', ai: 'warden', hp: 'wardenHp', armor: { head: 'wardenHeadPct', body: 'wardenBodyPct' },
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Стоит по уставу, связка ключей звякает', overhead: 'Дубина поднята — сверху', crouch: 'Дубина опущена — снизу' },
+        attack: 'дубина: сверху, снизу, сверху… — поза показывает',
+        defense: 'закрывает по уставу: голова, корпус, ноги, руки — по кругу; шлем и кольчуга',
+        first: 'Надзиратель несёт службу по уставу: закрывается по кругу — голова, корпус, ноги, руки.'
+    },
+    chained: {
+        name: 'Цепной', short: 'Цепной', kind: 'rotter', look: 'chained', ai: 'chained', hp: 'chainedHp', armor: {},
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'hunch', poses: { hunch: 'Цепь в обеих руках, ошейник натянут', overhead: 'Цепь над головой — заведён' },
+        attack: 'цепь сметает две соседние зоны; повторы его заводят — вдвое',
+        defense: 'не закрывается вовсе',
+        first: 'Цепной не закрывается. Но повторов не любит: те же удары дважды — и он заведётся.'
+    },
+    faceless: {
+        name: 'Безликий', short: 'Безликий', kind: 'shnyr', look: 'faceless', ai: 'faceless', hp: 'facelessHp', armor: {},
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'crouch', poses: { crouch: 'Гладкое лицо, тело ходит волной' },
+        attack: 'быстрый укол в любую зону',
+        defense: 'закрывает одну зону и уходит от соседних — по ним вполсилы; дважды подряд одно не закрывает',
+        first: 'Безликий уходит от ударов рядом со своим блоком. Бейте через зону от него.'
+    },
+    drowned: {
+        name: 'Утопленник', short: 'Утопленник', kind: 'rotter', look: 'drowned', ai: 'drowned', hp: 'drownedHp', armor: { legs: 'drownedLegsPct' },
+        reach: ['head', 'arms', 'body'],
+        pose: 'hunch', poses: { hunch: 'По пояс в чёрной воде, набирает её в грудь', overhead: 'Руки подняты — обрушит воду' },
+        attack: 'ритм в два счёта: набрал воду — ударил сверху',
+        defense: 'ноги под водой — по ним без толку; набирая воду, прикрывает корпус',
+        first: 'Утопленник стоит по пояс в воде: по ногам — пустой расход. Считайте его ритм.'
+    },
+    communicant: {
+        name: 'Причастник', short: 'Причастник', kind: 'shnyr', look: 'communicant', ai: 'communicant', hp: 'communicantHp', armor: {},
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'hunch', poses: { hunch: 'Голова в бинтах, губы шевелятся', neutral: 'Раскрыл руки для объятия' },
+        attack: 'объятие — руки и корпус (держит размен), или укус',
+        defense: 'голова в бинтах закрыта всегда',
+        first: 'Причастник держит голову закрытой. Его объятие стоит вам размена — закройте руки и корпус.'
+    },
+    scribe: {
+        name: 'Писарь', short: 'Писарь', kind: 'shnyr', look: 'scribe', ai: 'scribe', hp: 'scribeHp', armor: {},
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Перо наготове, книга раскрыта' },
+        attack: 'перо — туда, что вы закрывали реже всех',
+        defense: 'закрывает, куда вы били чаще всех за бой — всё записано',
+        first: 'Писарь всё записывает: куда вы чаще бьёте, то и закроет. Книга открыта — читайте.'
+    },
+    executioner: {
+        name: 'Палач', short: 'Палач', kind: 'rotter', look: 'executioner', ai: 'executioner', hp: 'execHp', armor: { body: 'execBodyPct' },
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Топор на плече, колпак опущен', overhead: 'Топор занесён к шее' },
+        attack: 'топор; раз в три размена примеряется — и рубит в голову',
+        defense: 'кольчуга под балахоном — по корпусу вполсилы',
+        first: 'Палач примеряется к шее перед казнящим ударом. Голову держите закрытой, когда он целится.'
+    },
+    gatekeeper: {
+        name: 'Привратник', short: 'Привратник', kind: 'rotter', look: 'gatekeeper', ai: 'gatekeeper', hp: 'gateHp', armor: {}, boss: true,
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Стоит у Врат в цепях', overhead: 'Цепи отведены вверх', crouch: 'Цепи отведены вниз' },
+        attack: 'цепи по двум зонам; раз в три размена — тяжёлый удар туда, куда метил',
+        defense: 'закрывает, куда вы били в прошлый раз',
+        first: 'Привратник показывает, куда метит тяжёлым. Порвутся цепи — покажет только верх или низ.'
+    },
+    renye: {
+        name: 'Ренье Бонне', short: 'Ренье', kind: 'rotter', look: 'renye', ai: 'drowned', hp: 'renyeHp', armor: { legs: 'drownedLegsPct' }, boss: true,
+        reach: ['head', 'arms', 'body'],
+        pose: 'hunch', poses: { hunch: 'Фонарь сросся с рукой, вода по пояс', overhead: 'Поднял фонарь и воду' },
+        attack: 'ритм утопленника; ранен — обрушивает воду на две зоны',
+        defense: 'ноги под водой; набирая воду, прикрывает корпус',
+        first: 'Ренье был проводником. Ритм тот же, что у утопленников, — пока не ранен.'
+    },
+    collector: {
+        name: 'Коллектор', short: 'Коллектор', kind: 'shnyr', look: 'collector', ai: 'collector', hp: 'collectorHp', armor: {}, boss: true,
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Маска, книга, весы' },
+        attack: 'взыскание: называет зону; не закрыли — следующий тяжелее',
+        defense: 'закрывает, куда вы чаще всего били',
+        first: 'Коллектор называет зону взыскания. Платите вовремя — закрывайте её, иначе набегут проценты.'
+    },
+    judge: {
+        name: 'Судья Ратмир', short: 'Судья', kind: 'shnyr', look: 'judge', ai: 'judge', hp: 'judgeHp', armor: {}, boss: true,
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'crouch', poses: { crouch: 'Мантия подобрана, два клинка', neutral: 'Стоит прямо, меч в руке', hunch: 'Сгорбился, копит удар', overhead: 'Занёс руки над головой', stagger: 'Пошатнулся' },
+        attack: 'всё, чему вас научило Хранилище: ножи Шныря, замах Гнильца, чтение Тени',
+        defense: 'по приговору: как те, чьи приёмы берёт',
+        first: 'Судья судит тем, что вы уже видели. Приметы поз он не прячет.'
+    }
+});
+
+/** Which planner plays each habit (Brawl.plan). @type {Record<string, string>} */
+const BRAWL_PLANS = {
+    shnyr: 'planShnyr', rotter: 'planRotter', shade: 'planShade', warden: 'planWarden', chained: 'planChained', faceless: 'planFaceless',
+    drowned: 'planDrowned', communicant: 'planCommunicant', scribe: 'planScribe', executioner: 'planExecutioner', gatekeeper: 'planGatekeeper',
+    collector: 'planCollector', judge: 'planJudge'
+};
+
+/** The Warden's rota: what he covers, exchange after exchange. */
+const BRAWL_ROTA = ['head', 'body', 'legs', 'arms'];
+
 /** The Seal's remarks (dry bookkeeping humour, GDD §11.1). */
 const BRAWL_SEAL_LINES = {
     win: 'Расход принят. Враг списан.',

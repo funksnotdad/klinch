@@ -47,6 +47,23 @@ const STANDIN_STRIKES = {
     rot_rake: [{ to: { torsoX: 0.25, armRZ: 1.3, armRX: -0.9, hipsX: 10 }, dur: 0.2 }]
 };
 
+/** The deep tiers' figures (#82, Lore bestiariy.md and the artbook's sheets 33–40): the same greybox
+ *  body re-dressed — scale, skin and cloth colours, the head's shape, ears, the weapon in the right
+ *  hand ('blade' | 'club' | 'axe' | 'chain' | 'stylus' | 'lantern' | 'none') and props. */
+const STANDIN_LOOKS = {
+    warden: { scale: 1.08, skin: 0x6a6250, cloth: 0x5b4636, weapon: 'club', props: ['helmet', 'mail', 'keys'] },
+    chained: { scale: 1.45, skin: 0x6b5d50, cloth: 0x3e3a34, weapon: 'chain', props: ['collar'] },
+    faceless: { scale: 1, skin: 0xa39788, cloth: 0x2e2a28, head: [1, 1.15, 0.95], ears: false, weapon: 'blade', props: [] },
+    drowned: { scale: 1.3, skin: 0x56664f, cloth: 0x2f3a33, head: [1.05, 0.95, 1.1], ears: false, weapon: 'none', props: ['weeds'] },
+    communicant: { scale: 1, skin: 0x7a6a58, cloth: 0x5c5248, ears: false, weapon: 'none', props: ['bandage', 'robe'] },
+    scribe: { scale: 1.12, skin: 0x8a7a66, cloth: 0x3a3026, head: [0.9, 1.2, 0.9], ears: false, weapon: 'stylus', props: ['book', 'robe'] },
+    executioner: { scale: 1.35, skin: 0x6a5a4a, cloth: 0x4a1616, ears: false, weapon: 'axe', props: ['hood', 'mail'] },
+    gatekeeper: { scale: 1.55, skin: 0x5e5650, cloth: 0x3a3530, ears: false, weapon: 'chain', props: ['collar', 'chainL', 'keys'] },
+    renye: { scale: 1.35, skin: 0x50604c, cloth: 0x283028, ears: false, weapon: 'lantern', props: ['weeds', 'robe'] },
+    collector: { scale: 1.15, skin: 0x8a8070, cloth: 0x1e1b1a, ears: false, weapon: 'stylus', props: ['mask', 'robe', 'book'] },
+    judge: { scale: 1.2, skin: 0x7a6e60, cloth: 0x141212, ears: false, weapon: 'blade', props: ['robe', 'cap'] }
+};
+
 class StandIn3D {
     /**
      * @param {View3D} view
@@ -59,12 +76,15 @@ class StandIn3D {
     constructor(view, kind, x, y, heading, look) {
         const s = view.scene, M = BABYLON.MeshBuilder;
         this.view = view;
+        // an enemy id (the deep tiers' guards and walkers) names its body and its look
+        const e = typeof BRAWL_ENEMIES !== 'undefined' ? BRAWL_ENEMIES[kind] : null;
+        if (e && kind !== 'shnyr' && kind !== 'rotter') { look = look || e.look; kind = e.kind; }
         this.kind = kind;
-        const rotter = kind === 'rotter';
+        const rotter = kind === 'rotter', L = look ? STANDIN_LOOKS[look] : null;
         this.root = new BABYLON.Mesh('standin-' + kind, s);
         this.root.position.set(x, 0, y);
         this.root.rotation.y = -heading;
-        const scale = rotter ? 1.3 : 1;
+        const scale = StandIn3D.scaleOf(kind, look);
         this.root.scaling.set(scale, scale, scale);
         this.baseScale = scale;
         const mat = (name, hex, spec) => {
@@ -74,8 +94,8 @@ class StandIn3D {
             m.maxSimultaneousLights = 6;
             return m;
         };
-        this.skin = mat('standin-skin', rotter ? 0x5f6656 : 0x5d5a3f, 0.08);
-        this.cloth = mat('standin-cloth', rotter ? 0x4b463e : 0x4a3a2c, 0.03);
+        this.skin = mat('standin-skin', L ? L.skin : rotter ? 0x5f6656 : 0x5d5a3f, 0.08);
+        this.cloth = mat('standin-cloth', L ? L.cloth : rotter ? 0x4b463e : 0x4a3a2c, 0.03);
         this.steel = mat('standin-steel', 0x7d7a74, 0.6);
         this.steel.specularPower = 40;
         this.mats = [this.skin, this.cloth, this.steel];
@@ -98,7 +118,8 @@ class StandIn3D {
         part(M.CreateCapsule('body', { height: 56, radius: 15, tessellation: 12 }, s), this.cloth, this.torso, 0, 30, 0);
         const head = part(M.CreateSphere('head', { diameter: 26, segments: 12 }, s), this.skin, this.torso, 6, 64, 0);
         head.scaling.set(rotter ? 0.9 : 1, rotter ? 1.1 : 1, 1);
-        if (!rotter) {
+        if (L && L.head) head.scaling.set(L.head[0], L.head[1], L.head[2]);
+        if (L ? L.ears !== false : !rotter) {
             for (const z of [15, -15]) {
                 const ear = part(M.CreateCylinder('ear', { height: 16, diameterTop: 0, diameterBottom: 7, tessellation: 8 }, s), this.skin, this.torso, 4, 68, z);
                 ear.rotation.x = z > 0 ? -1.2 : 1.2;
@@ -110,7 +131,9 @@ class StandIn3D {
         part(M.CreateSphere('handR', { diameter: 10, segments: 6 }, s), this.skin, this.shoulderR, 0, -44, 0);
         part(M.CreateCylinder('armL', { height: 44, diameter: 8, tessellation: 8 }, s), this.skin, this.shoulderL, 0, -22, 0);
         part(M.CreateSphere('handL', { diameter: 10, segments: 6 }, s), this.skin, this.shoulderL, 0, -44, 0);
-        part(M.CreateBox('blade', { width: 3, height: 46, depth: 7 }, s), this.steel, this.shoulderR, 0, -70, 0);
+        const weapon = L ? L.weapon : 'blade';
+        if (weapon === 'blade') part(M.CreateBox('blade', { width: 3, height: 46, depth: 7 }, s), this.steel, this.shoulderR, 0, -70, 0);
+        if (L) this.dress(L, weapon, mat, part, head);
         if (look === 'shade') {
             // YOUR bag: the same canvas sack on its back, a leather strap across the chest (M14).
             const sackMat = mat('standin-sack', 0x6b5a42, 0.05), strapMat = mat('standin-strap', 0x2b1d14, 0.1);
@@ -133,6 +156,76 @@ class StandIn3D {
         this.apply();
         World3D.addObject(view, this.root, 'actor', { castShadow: false, ink: false, outline: false });
         for (const m of this.mats) m.maxSimultaneousLights = 6;
+    }
+
+    // How big a body is: the Rotter's 1.3, a deep tier's look its own.
+    static scaleOf(kind, look) {
+        const L = look ? STANDIN_LOOKS[look] : null;
+        return L && L.scale ? L.scale : kind === 'rotter' ? 1.3 : 1;
+    }
+
+    // A deep tier's look (#82): its weapon in the right hand and its props, from primitives.
+    dress(L, weapon, mat, part, head) {
+        const s = this.view.scene, M = BABYLON.MeshBuilder;
+        const rust = mat('standin-rust', 0x6e5a48, 0.35), dark = mat('standin-dark', 0x1c1816, 0.05), pale = mat('standin-pale', 0xd8d0bc, 0.05);
+        const weed = mat('standin-weed', 0x2f4a2c, 0.05), wood = mat('standin-wood', 0x4a3524, 0.05);
+        this.mats.push(rust, dark, pale, weed, wood);
+        const R = this.shoulderR, Lh = this.shoulderL, T = this.torso;
+        const chain = (parent, n, y0) => {
+            for (let k = 0; k < n; k++) {
+                const ring = part(M.CreateTorus('chain', { diameter: 8, thickness: 2, tessellation: 8 }, s), rust, parent, 0, y0 - k * 7, 0);
+                ring.rotation.set(k % 2 ? Math.PI / 2 : 0, 0, Math.PI / 2);
+            }
+        };
+        if (weapon === 'club') part(M.CreateCylinder('club', { height: 50, diameterTop: 10, diameterBottom: 5, tessellation: 8 }, s), wood, R, 0, -66, 0);
+        if (weapon === 'axe') {
+            part(M.CreateCylinder('haft', { height: 70, diameter: 4, tessellation: 8 }, s), wood, R, 0, -72, 0);
+            part(M.CreateBox('axehead', { width: 3, height: 22, depth: 24 }, s), this.steel, R, 0, -100, 10);
+        }
+        if (weapon === 'chain') chain(R, 9, -48);
+        if (weapon === 'stylus') {
+            const q = part(M.CreateCylinder('stylus', { height: 30, diameterTop: 1, diameterBottom: 3, tessellation: 6 }, s), this.steel, R, 0, -58, 0);
+            q.rotation.z = 0.2;
+        }
+        if (weapon === 'lantern') {
+            const glow = mat('standin-lantern', 0xb8d27a, 0.2);
+            glow.emissiveColor = World3D.hexColor3(0x9fc46a);
+            this.mats.push(glow);
+            part(M.CreateBox('lantern', { width: 12, height: 16, depth: 12 }, s), glow, R, 0, -54, 0);
+        }
+        for (const prop of L.props || []) {
+            if (prop === 'helmet') part(M.CreateCylinder('helmet', { height: 14, diameterTop: 22, diameterBottom: 29, tessellation: 12 }, s), rust, T, 6, 74, 0);
+            if (prop === 'mail') part(M.CreateCapsule('mail', { height: 44, radius: 16.5, tessellation: 12 }, s), rust, T, 0, 28, 0);
+            if (prop === 'keys') {
+                const ring = part(M.CreateTorus('keyring', { diameter: 12, thickness: 2, tessellation: 10 }, s), rust, this.hips, 6, -4, -17);
+                ring.rotation.x = Math.PI / 2;
+                for (const dy of [-8, -10, -7]) part(M.CreateBox('key', { width: 2, height: 10, depth: 3 }, s), rust, this.hips, 6 + dy / 4, -4 + dy, -17);
+            }
+            if (prop === 'collar') {
+                const c = part(M.CreateTorus('collar', { diameter: 24, thickness: 5, tessellation: 12 }, s), rust, T, 4, 54, 0);
+                c.rotation.z = 0.1;
+                chain(T, 4, 48);
+            }
+            if (prop === 'chainL') chain(Lh, 8, -48);
+            if (prop === 'bandage') {
+                const b = part(M.CreateSphere('bandage', { diameter: 28, segments: 10 }, s), pale, T, 7, 66, 0);
+                b.scaling.set(1, 1.05, 1.05);
+                part(M.CreateBox('lips', { width: 3, height: 3, depth: 8 }, s), mat('standin-lips', 0x6a2a24, 0.1), T, 20, 58, 0);
+            }
+            if (prop === 'robe') part(M.CreateCylinder('robe', { height: 46, diameterTop: 30, diameterBottom: 46, tessellation: 14 }, s), this.cloth, this.hips, 0, -18, 0);
+            if (prop === 'hood') part(M.CreateCylinder('hood', { height: 34, diameterTop: 2, diameterBottom: 30, tessellation: 12 }, s), this.cloth, T, 6, 76, 0);
+            if (prop === 'cap') part(M.CreateBox('cap', { width: 22, height: 10, depth: 22 }, s), dark, T, 6, 80, 0);
+            if (prop === 'mask') {
+                const m = part(M.CreateCylinder('mask', { height: 3, diameter: 22, tessellation: 16 }, s), pale, T, 19, 64, 0);
+                m.rotation.z = Math.PI / 2;
+            }
+            if (prop === 'book') part(M.CreateBox('book', { width: 16, height: 22, depth: 6 }, s), wood, Lh, 4, -44, 0);
+            if (prop === 'weeds') {
+                for (const [dx, dz, h] of [[4, 12, 30], [-4, -10, 36], [8, -2, 26], [-8, 6, 22]]) part(M.CreateCylinder('weed', { height: h, diameter: 2.5, tessellation: 5 }, s), weed, T, dx, 56 - h / 2, dz);
+                part(M.CreateSphere('weedhat', { diameter: 28, segments: 8 }, s), weed, T, 5, 70, 0).scaling.set(1, 0.4, 1);
+            }
+        }
+        if (head) head.isVisible = !(L.props || []).includes('bandage');
     }
 
     // The pose held between events; tweened over `sec`.
