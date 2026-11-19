@@ -23,8 +23,9 @@ class FirstPerson {
         this.bob = 0;
         /** @type {{ kind: string, t: number, dur: number, x0: number, y0: number, x1: number, y1: number, yaw0: number, yaw1: number } | null} */
         this.move = null;
-        /** @type {string | null} */
-        this.queued = null;
+        /** @type {string[]} commands that came mid-animation, in order (PT 2026-11-19: one slot lost
+         *  the second of two — the eye drifted off the hero's cell and facing) */
+        this.queued = [];
         this.stats = { steps: 0, turns: 0, bumps: 0 };
         this.advance = 0;          // px the eye leans toward the facing (a duel: half a cell)
         this.advanceTarget = 0;
@@ -104,9 +105,10 @@ class FirstPerson {
         });
     }
 
-    // forward | back | left | right. A command that arrives mid-animation waits for its end.
+    // forward | back | left | right. A command that arrives mid-animation waits for its end — every
+    // one of them, in order: the eye must end where the rules put the hero.
     command(cmd) {
-        if (this.move) { this.queued = cmd; return; }
+        if (this.move) { this.queued.push(cmd); return; }
         if (cmd === 'left' || cmd === 'right') {
             const d = cmd === 'left' ? -1 : 1;
             this.facing = (this.facing + d + 4) % 4;
@@ -130,7 +132,7 @@ class FirstPerson {
     // The eye on a cell at once, facing that way (a sortie resumed from a save, #79).
     place(i, j, facing) {
         const p = this.dungeon.cellCenter(i, j);
-        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, move: null, queued: null });
+        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, move: null, queued: [] });
         this.yaw = this.facing * Math.PI / 2;
         this.apply();
         this.publish();
@@ -181,8 +183,7 @@ class FirstPerson {
                 this.roll = 0;
                 this.nod = 0;
                 this.publish();
-                const q = this.queued;
-                this.queued = null;
+                const q = this.queued.shift();
                 if (q) this.command(q);
             }
         }

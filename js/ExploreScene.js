@@ -86,7 +86,7 @@ class ExploreScene {
 
     // One move may wait for the current animation; more clicks are dropped (no drift between them).
     canAct() {
-        return !this.dead && !this.locked && !this.encounter && !this.map.isOpen && !(this.hero.move && this.hero.queued);
+        return !this.dead && !this.locked && !this.encounter && !this.map.isOpen && !(this.hero.move && this.hero.queued.length);
     }
 
     dispose() {
@@ -466,6 +466,7 @@ class ExploreScene {
 
     update(dt) {
         this.arches.update(dt);
+        this.keepEye();
         for (const id in this.walkers) {
             const wk = this.walkers[id];
             if (wk.t >= 1) continue;
@@ -496,6 +497,17 @@ class ExploreScene {
         if (this.overlay) this.overlay.textContent = 'cell ' + this.s.i + ',' + this.s.j + '  facing ' + this.s.facing +
             '  room ' + (this.s.room || '—') + '\nactions ' + this.s.actions + '  inked ' + Object.keys(this.s.inked).length +
             '  queue ' + this.queue.length + '  fps ' + Math.round(World3D.engine.getFps());
+    }
+
+    // The eye at rest stands where the rules put the hero (PT 2026-11-19): if anything ever leaves
+    // them apart — the fight would spawn off to the side, the lit cell ahead would be far away — it
+    // is put back at once (and said in the console: that is a bug to find).
+    keepEye() {
+        const h = this.hero, s = this.s;
+        if (h.move || h.queued.length || (h.i === s.i && h.j === s.j && h.facing === s.facing)) return;
+        console.warn('ExploreScene: глаз (' + h.i + ',' + h.j + ' ' + h.facing + ') не там, где герой (' + s.i + ',' + s.j + ' ' + s.facing + ') — поставлен на место');
+        h.place(s.i, s.j, s.facing);
+        this.placeMarker();
     }
 
     bindKeys() {
