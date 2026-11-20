@@ -46,7 +46,8 @@ class KlinchGame {
         this.hero = null;
         /** @type {(() => void) | null} */
         this.afterReport = null;
-        this.cardT = 0;                    // #82 a painted card on screen: seconds left
+        this.cardOn = false;               // #82 a painted card is on screen
+        this.cardT = 0;                    // its seconds left
         /** @type {Record<string, any> | null} #82 who follows the hero onto the next tier */
         this.carryFollower = null;
         /** @type {(() => void) | null} what comes after the card */
@@ -84,6 +85,8 @@ class KlinchGame {
         const r = Save.write(Store, KLINCH_SAVE_KEY, Object.assign(rec, { when: Date.now() }));
         this.saveError = r.ok ? '' : r.error;
         if (!r.ok) console.warn('KlinchGame: запись не удалась (' + r.error + ')');
+        else if (where === 'sortie' && !this.lastSavedSortie) GameLog.event('сохранение: вылазка пишется');
+        this.lastSavedSortie = where === 'sortie';
     }
 
     // The save as it can be read (Save.read: the main record, or its backup): { rec, from, error }.
@@ -132,6 +135,7 @@ class KlinchGame {
     menuContinue() {
         const d = KlinchGame.loadSave();
         if (!d) return;
+        GameLog.event('меню: продолжить', { at: d.at, run: !!d.run, tier: d.run && d.run.sortie ? d.run.sortie.tier || 1 : 0 });
         this.profile = KlinchGame.profileFrom(d.profile);
         this.greeted = true;
         Talk.load().then(() => Talk.restore(this.profile.ink));    // what was said before
@@ -165,6 +169,7 @@ class KlinchGame {
     // way down (the stairs room). A new depth is remembered (the lift in Кромка goes there).
     changeTier(n, way) {
         if (!LEVEL_TIERS[n] || !this.sortie) return;
+        GameLog.event('ярус: смена', { from: this.sortie.tier, to: n, way });
         const sc = this.scene;
         if (sc && sc.s) this.saveMap(sc.s);
         // who follows the hero comes down (or up) the stairs with him
@@ -185,6 +190,7 @@ class KlinchGame {
     // skips what is left of the prologue.
     quickTravel(v, absolute) {
         const sc = this.scene;
+        GameLog.event('быстрый переход', { v, absolute });
         if (this.inMenu || this.afterReport || !sc || sc.dead) return;
         if (sc.encounter || sc.locked && !(sc instanceof PrologueScene) || (sc.talk && sc.talk.open)) return;
         if (this.heroWin.isOpen) this.heroWin.close();
@@ -199,6 +205,7 @@ class KlinchGame {
     }
 
     menuNew() {
+        GameLog.event('меню: новая игра', { confirm: this.newConfirm });
         if (KlinchGame.loadSave() && !this.newConfirm) {
             this.newConfirm = true;
             this.text('menuNew', 'Точно? Сохранение будет стёрто');
@@ -308,6 +315,7 @@ class KlinchGame {
 
     // A place of Кромка (#69): its room, its person; the plan between places.
     toTown(place, line) {
+        GameLog.event('Кромка: ' + place);
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         const app = this.build(LEVEL_TOWN[place] || LEVEL_TOWN.crypt);
         this.sortie = null;
@@ -320,6 +328,7 @@ class KlinchGame {
 
     // A descent: by the Пролом to tier I, or by the Order's lift to a tier reached before (#82).
     descend(tier) {
+        GameLog.event('спуск', { tier: tier || 1, depth: this.profile.depth, layout: this.profile.layout, moon: this.profile.moon });
         this.show('hubHud', false);
         for (const id of ['talkDim', 'prolDim', 'prolText', 'prolSub', 'prolHint', 'prolSeal']) this.show(id, false);
         this.sortie = Sortie.begin(this.profile, tier || 1);
@@ -346,6 +355,7 @@ class KlinchGame {
     // A live exit at the entrance: settlement, then the town.
     exitSortie() {
         const sc = this.scene;
+        GameLog.event('выход наверх', { tier: this.sortie && this.sortie.tier, hp: this.sortie && this.sortie.hp });
         sc.over = true;                     // the sortie is settled: no more writing itself
         this.saveMap(sc.s);
         sc.locked = true;
@@ -378,6 +388,7 @@ class KlinchGame {
     // Death: one atomic result, shown before the return (GDD §9.3). applied — the death already
     // applied at the fatal exchange.
     onDeath(room, bs, applied) {
+        GameLog.event('гибель', { room, enemy: bs && bs.enemyId, tier: this.sortie && this.sortie.tier });
         const { d, carried } = applied || this.applyDeath();
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
@@ -395,18 +406,22 @@ class KlinchGame {
     // band — a tier's first arrival, «Первый огонь» (C02), the return after a death (C01). `sec`
     // seconds or a click or a key; then `then`.
     card(pic, title, sub, sec, then) {
+        GameLog.event('карточка: ' + title, { sec });
         const e = UI.get('tierCard');
         if (!e) { if (then) then(); return; }
         e.setImage(pic);
         this.text('tierTitle', title);
         this.text('tierSub', sub);
         e.show(true);
+        this.cardOn = true;
         this.cardT = sec;
         this.cardThen = then || null;
     }
 
     endCard() {
-        if (!(this.cardT > 0)) return;
+        if (!this.cardOn) return;          // (not «seconds left > 0»: the timer gets here at ≤ 0 — PT 2026-11-20)
+        GameLog.event('карточка закрыта');
+        this.cardOn = false;
         this.cardT = 0;
         this.show('tierCard', false);
         const f = this.cardThen;
@@ -418,6 +433,7 @@ class KlinchGame {
     // and then — the guard's ending goes on (back to the slab, the Vault still below); the other two
     // end the game: the menu says how it ended, «Новая игра» starts again.
     ending(kind) {
+        GameLog.event('финал: ' + kind, { echo: this.profile.echo, silence: this.profile.silence });
         const p = this.profile, full = p.echo >= Sortie.params().fullEcho;
         p.ending = kind;
         if (this.scene) this.scene.over = true;
@@ -472,7 +488,7 @@ class KlinchGame {
             if (ev.code === 'PageDown' || ev.code === 'PageUp' || digit) { ev.preventDefault(); this.quickTravel(digit || (ev.code === 'PageDown' ? 1 : -1), !!digit); }
         });
         // a card ends at a click or a key, and that click or key does nothing else
-        const skip = (ev) => { if (this.cardT > 0 && !ev.repeat) { ev.stopPropagation(); ev.preventDefault(); this.endCard(); } };
+        const skip = (ev) => { if (this.cardOn && !ev.repeat) { ev.stopPropagation(); ev.preventDefault(); this.endCard(); } };
         window.addEventListener('pointerdown', skip, true);
         window.addEventListener('keydown', skip, true);
         const e = UI.get('reportBtn');
@@ -493,7 +509,29 @@ class KlinchGame {
         try { Sound3D.music(KLINCH_AMBIENCE[key] || null); } catch (e) { /* no audio */ }
     }
 
+    // «Where the player is» for the log (GameLog.where): the scene and what is open over it.
+    whereLine() {
+        const sc = this.scene, p = this.profile;
+        if (this.inMenu) return 'меню';
+        let at = 'нет сцены';
+        if (sc instanceof TownScene) at = 'Кромка: ' + this.place + (sc.talk.open ? ' · разговор ' + sc.talk.id : '') + (sc.mapOpen ? ' · план города' : '');
+        else if (sc instanceof PrologueScene) at = 'пролог: ' + sc.kind + (sc.locked ? ' · заблокирован' : '');
+        else if (sc instanceof SortieScene) {
+            const s = sc.s, f = sc.fight;
+            at = 'ярус ' + ((this.sortie && this.sortie.tier) || 1) + ' · клетка ' + s.i + ',' + s.j + ' · ' + (s.room || 'коридор') + ' · HP ' + (this.sortie ? this.sortie.hp : '?')
+                + (sc.encounter ? ' · бой: ' + (f.s ? f.s.enemyId + ', размен ' + f.s.round : sc.encounter) : '') + (sc.talk.open ? ' · разговор ' + sc.talk.id : '')
+                + (sc.map.isOpen ? ' · карта' : '') + (sc.locked && !sc.encounter && !sc.talk.open ? ' · заблокирован' : '') + (s.follow ? ' · ' + s.follow.id + ': ' + s.follow.mode : '');
+        }
+        return at + (this.cardOn ? ' · карточка' : '') + (this.afterReport ? ' · отчёт' : '') + (this.heroWin && this.heroWin.isOpen ? ' · окно героя' : '')
+            + ' · Луна ' + p.moon + ' · пролог ' + p.prologue;
+    }
+
     update(dt) {
+        this.whereT = (this.whereT || 0) - dt;
+        if (this.whereT <= 0) {
+            this.whereT = typeof GAME_LOG_WHERE_SEC !== 'undefined' ? GAME_LOG_WHERE_SEC : 1;
+            try { GameLog.where(this.whereLine()); } catch (e) { /* the log never breaks the game */ }
+        }
         // a talk or a report: the ambience steps back (audio-design: ducking under speech)
         const m = typeof Sound3D !== 'undefined' ? Sound3D._music : null;
         if (m && m.setVolume) {
@@ -501,7 +539,7 @@ class KlinchGame {
             this.duck = (this.duck == null ? 1 : this.duck) + (want - (this.duck == null ? 1 : this.duck)) * Math.min(1, dt * 3);
             m.setVolume(this.duck);
         }
-        if (this.cardT > 0 && (this.cardT -= Math.min(dt, 0.1)) <= 0) this.endCard();     // not the long first frame after a build
+        if (this.cardOn && (this.cardT -= Math.min(dt, 0.1)) <= 0) this.endCard();     // not the long first frame after a build
         if (this.hero) this.hero.update(dt);
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);

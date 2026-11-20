@@ -7,7 +7,10 @@
 //   2. correct MIME types (.mjs, .mp3, .ttf, .webp, .glb);
 //   3. Range requests — Chrome sends them for audio;
 //   4. at startup — an asset check: missing files are visible right away;
-//   5. quiet console: /favicon.ico gets 204 instead of 404.
+//   5. quiet console: /favicon.ico gets 204 instead of 404;
+//   6. the game's log (js/GameLog.js): POST /api/log appends to logs/game.log — errors, warnings,
+//      the game's events and «where the player is», whatever browser the game runs in. Over
+//      LOG_MAX the file is moved to game.1.log and a new one starts.
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -68,6 +71,36 @@ async function preflight() {
   }
 }
 
+const LOG_DIR = path.join(ROOT, 'logs'), LOG_FILE = path.join(LOG_DIR, 'game.log'), LOG_MAX = 4 * 1024 * 1024;
+
+// One batch from the game -> text lines «time [session] level message {data}».
+async function appendLog(req, res) {
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > 512 * 1024) return send(res, 413, { 'Content-Type': 'text/plain' }, 'Too large');
+    chunks.push(c);
+  }
+  let batch;
+  try { batch = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(res, 400, { 'Content-Type': 'text/plain' }, 'Bad JSON'); }
+  const session = String(batch.session || '?').slice(0, 12), entries = Array.isArray(batch.entries) ? batch.entries.slice(0, 1000) : [];
+  const lines = entries.map(e => {
+    const d = e.d === undefined ? '' : ' ' + JSON.stringify(e.d);
+    return `${String(e.t || new Date().toISOString())} [${session}] ${String(e.lv || 'log').padEnd(5)} ${String(e.msg || '').replace(/\r?\n/g, ' | ')}${d}`;
+  });
+  try {
+    await fsp.mkdir(LOG_DIR, { recursive: true });
+    const st = await fsp.stat(LOG_FILE).catch(() => null);
+    if (st && st.size > LOG_MAX) await fsp.rename(LOG_FILE, path.join(LOG_DIR, 'game.1.log')).catch(() => {});
+    if (lines.length) await fsp.appendFile(LOG_FILE, lines.join('\n') + '\n', 'utf8');
+  } catch (err) {
+    return send(res, 500, { 'Content-Type': 'text/plain' }, 'Log write failed');
+  }
+  for (const e of entries) if (e.lv === 'error') console.log(`  ${C.red}игра:${C.r} ${String(e.msg || '').slice(0, 200)}`);
+  return send(res, 204, { 'Cache-Control': 'no-store' });
+}
+
 function send(res, code, headers, body) {
   res.writeHead(code, headers);
   if (body === undefined) res.end(); else res.end(body);
@@ -80,6 +113,7 @@ const server = http.createServer(async (req, res) => {
   } catch {
     return send(res, 400, { 'Content-Type': 'text/plain' }, 'Bad URL');
   }
+  if (pathname === '/api/log' && req.method === 'POST') return appendLog(req, res);
   if (pathname === '/') pathname = '/index.html';
 
   // guard against escaping the root

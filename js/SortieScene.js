@@ -249,6 +249,7 @@ class SortieScene extends ExploreScene {
     // A knot of the Vault's story in the talk window: the sortie stands still under it.
     say(knot) {
         if (this.talk.open) return false;
+        GameLog.event('разговор: ' + knot);
         if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story) this.say(knot); }); return false; }
         this.locked = true;
         this.queue = [];
@@ -327,6 +328,7 @@ class SortieScene extends ExploreScene {
     // --- The fight in the room -------------------------------------------------------
 
     showEncounter(room, enemy) {
+        GameLog.event('бой', { room, enemy, cell: [this.s.i, this.s.j] });
         this.queue = [];
         this.encounter = room;
         this.encounterKind = enemy;
@@ -361,6 +363,7 @@ class SortieScene extends ExploreScene {
     // The fight is over: 'won' | 'lost' | 'retreated' (a step back; the enemy follows) | 'fled' (the
     // Shade ran with your bag: gone this descent, back in his room the next one).
     onFightEnd(kind, bs) {
+        GameLog.event('бой окончен: ' + kind, { room: this.encounter, enemy: bs && bs.enemyId, round: bs && bs.round, hp: bs && bs.hero && bs.hero.hp });
         const room = this.encounter, so = this.sortie, h = bs.hero, wasBoss = !!(this.world.rooms[room] && this.world.rooms[room].boss);
         so.hp = h.hp;
         this.profile.belt = this.fight.beltSlots.slice();

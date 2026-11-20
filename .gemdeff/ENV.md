@@ -34,6 +34,7 @@ TEST: node tools/check.mjs
 BUILD: node tools/build.mjs
 CAPTURE: node tools/capture.mjs --serve --url http://localhost:9378/ --wait "window.__GAME__ && window.__GAME__.ready" --out .gemdeff/captures/hello --frames 3 --every 1 --bench
 EDITOR: node _utils/editor/server.mjs --port=8090
+LOGS: logs/game.log — what the game writes while it runs (js/GameLog.js -> POST /api/log of tools/dev-server.mjs): errors, warnings, events, «where» lines; any browser, while the game is served by dev-server (game.bat, run.bat, gym-*.bat); over 4 MB it moves to logs/game.1.log
 
 ## Pitfalls
 - Пользователь запускает двойным кликом `run.bat` (игра) и `editor.bat` (редактор); агент — командой RUN в фоне и открывает браузер сам.

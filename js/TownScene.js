@@ -298,6 +298,7 @@ class TownScene {
         // the talks (Ink, #73) load when the game starts; a click before that waits for them
         if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story && !this.talk.open) this.talkTo(); }); return; }
         this.showChrome(false);
+        GameLog.event('разговор: ' + id);
         this.talk.start(id);
     }
 
@@ -376,7 +377,7 @@ class TownScene {
     // --- Clicks in the room ------------------------------------------------------------------------
 
     busy() {
-        return this.dead || this.talk.open || this.mapOpen || this.game.heroWin.isOpen || !!this.game.afterReport || this.game.inMenu || this.game.cardT > 0;
+        return this.dead || this.talk.open || this.mapOpen || this.game.heroWin.isOpen || !!this.game.afterReport || this.game.inMenu || this.game.cardOn;
     }
 
     bindPointer() {
