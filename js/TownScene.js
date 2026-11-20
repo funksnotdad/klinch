@@ -572,7 +572,7 @@ class TownScene {
         for (let n = 2; n <= 5; n++) {
             const on = this.place === 'descent' && p.depth >= n && !this.talk.open;
             this.show('hubLift' + n, on);
-            if (on) this.text('hubLift' + n, 'Подъёмник Ордена · ярус ' + Klinch.roman(n) + ' — ' + LEVEL_TIERS[n].short + ' · Shift+' + n);
+            if (on) this.text('hubLift' + n, 'Подъёмник Ордена · ярус ' + Klinch.roman(n) + ' — ' + LEVEL_TIERS[n].short);
         }
         this.text('hubHint', this.hintLine());
         this.applyForge();

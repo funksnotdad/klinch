@@ -157,7 +157,7 @@ const explore = [
   t('mapHint', 'mapPanel', 'bottom-center', 0, 74, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
   b('mapGo', 'mapPanel', 'bottom-center', -215, 16, 170, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
   // PT 2026-11-20: the way out simulated — the steps and the risk of meeting a living enemy on it
-  b('mapExit', 'mapPanel', 'bottom-center', 0, 16, 240, 46, 'Идти к выходу', { fontSize: 14, visible: 0 }),
+  b('mapExit', 'mapPanel', 'bottom-center', 0, 16, 240, 46, 'Идти к выходу · F', { fontSize: 13, visible: 0 }),
   b('mapClose', 'mapPanel', 'bottom-center', 215, 16, 170, 46, 'Закрыть · M', { fontSize: 16 }),
   // A room with a living enemy stops the hero (GDD §5.2); the duel joins the sortie in M05.
   p('encPanel', '', 'bottom-center', 0, 100, 460, 150, { border: '#e0a35a', alpha: 0.95, visible: 0 }),
@@ -266,6 +266,34 @@ const talk = [
 ];
 
 // The start menu (M08, #64): over the town at launch — continue the save or begin anew.
+// The developer's window (PT 2026-11-20, «~»): every cheat in one place, nothing of it on the
+// game's own keys — the tiers, an enemy to fight, immortality, the win now, silver, an item, the
+// map, the world, the story. Rows of buttons, a section name at the left of each; the last action's
+// result at the bottom. DevPanel.js gives the buttons their work.
+const DEV_ROWS = [
+  ['Переход', [['devTown', 'Кромка', 110], ['devT1', 'Ярус I', 96], ['devT2', 'Ярус II', 96], ['devT3', 'Ярус III', 96], ['devT4', 'Ярус IV', 96], ['devT5', 'Ярус V', 96]]],
+  ['На ярусе', [['devToBoss', 'К хозяину яруса', 170], ['devToDown', 'К лестнице вниз', 170], ['devToExit', 'К выходу', 120], ['devMap', 'Открыть карту', 150]]],
+  ['Бой', [['devFoePrev', '◀', 40], ['devFoe', 'Шнырь', 170], ['devFoeNext', '▶', 40], ['devSpawn', 'Вызвать', 110], ['devWin', 'Победа сейчас', 150], ['devGod', 'Бессмертие: выкл', 190]]],
+  ['Герой', [['devHeal', 'HP полностью', 140], ['devSilver', 'Серебро +100', 140], ['devSilverSet', 'Серебро = …', 130], ['devDebt', 'Долг = 0', 100], ['devBelt', 'Пояс: бинты', 130]]],
+  ['Вещи', [['devItemPrev', '◀', 40], ['devItem', 'Железный меч', 210], ['devItemNext', '▶', 40], ['devGive', 'В мешок', 110]]],
+  ['Мир', [['devKill', 'Убить всех на ярусе', 190], ['devCalm', 'Чутьё = 0', 110], ['devShift', 'Шевеление сейчас', 170], ['devMoon', 'Новая Луна (A↔B)', 180]]],
+  ['Сюжет', [['devKeys', 'Все три Ключа', 150], ['devEcho', 'Эхо +5', 90], ['devPrologue', 'Пролог пройден', 160], ['devDoor', 'К Двери Голода', 160]]]
+];
+const devRow = ([name, btns], k) => {
+  const y = 64 + k * 54, out = [t('devSec' + k, 'devPanel', 'top-left', 24, y + 8, name, 13, { color: '#8a7c6a' })];
+  let x = 130;
+  for (const [id, text, w] of btns) { out.push(b(id, 'devPanel', 'top-left', x, y, w, 36, text, { fontSize: 13 })); x += w + 8; }
+  return out;
+};
+const dev = [
+  p('devDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('devShade', 'devDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#050404', border: '', radius: 0, alpha: 0.55 }),
+  p('devPanel', 'devDim', 'middle-center', 0, 0, 1040, 520, { fill: '#1a1512', border: '#7d93a6', alpha: 0.97 }),
+  t('devTitle', 'devPanel', 'top-left', 24, 16, 'Окно разработчика · ~ или Esc — закрыть', 18, { color: '#b9c4cc' }),
+  ...DEV_ROWS.flatMap(devRow),
+  t('devLog', 'devPanel', 'bottom-left', 24, 18, '', 14, { color: '#e0a35a' })
+];
+
 const menu = [
   p('menuDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('menuShade', 'menuDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72 }),
@@ -578,7 +606,7 @@ const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'bot
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud')];
+  scene('gameHud', 1), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud'), ...inScene(dev, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

@@ -61,6 +61,7 @@ class KlinchGame {
         if (this.gym) this.gymHero();
         this.bindUI();
         this.heroWin = new HeroWindow(this);
+        this.dev = new DevPanel(this);         // «~» — every cheat (PT 2026-11-20)
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
         this.toHub();
         this.ready = this.dungeon.ready;
@@ -185,8 +186,8 @@ class KlinchGame {
     }
 
     // #82 quick travel (playtest 2026-11-19: «a hotkey to the dungeon from Кромка and to every next
-    // tier»): PageDown — a tier deeper (from the town — tier I), PageUp — a tier up (from tier I —
-    // out, settled), Shift+1…5 — straight to that tier. Not out of a fight, a talk or a report; it
+    // tier»; since 2026-11-20 — the developer's window, DevPanel.js): v — a step (±1) or, absolute,
+    // that tier. Not out of a fight, a talk or a report; it
     // skips what is left of the prologue.
     quickTravel(v, absolute) {
         const sc = this.scene;
@@ -484,10 +485,6 @@ class KlinchGame {
         m('menuNew', () => this.menuNew());
         window.addEventListener('keydown', (ev) => {
             if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave()) this.menuContinue(); else this.menuNew(); }
-            const t = /** @type {HTMLElement} */ (ev.target);
-            if (ev.repeat || this.gym || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
-            const digit = ev.shiftKey && /^Digit[1-5]$/.test(ev.code) ? Number(ev.code.slice(5)) : 0;
-            if (ev.code === 'PageDown' || ev.code === 'PageUp' || digit) { ev.preventDefault(); this.quickTravel(digit || (ev.code === 'PageDown' ? 1 : -1), !!digit); }
         });
         // a card ends at a click or a key, and that click or key does nothing else
         const skip = (ev) => { if (this.cardOn && !ev.repeat) { ev.stopPropagation(); ev.preventDefault(); this.endCard(); } };

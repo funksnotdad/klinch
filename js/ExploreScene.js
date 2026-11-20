@@ -535,6 +535,7 @@ class ExploreScene {
                 KeyA: () => this.turn(-1), KeyQ: () => this.turn(-1), ArrowLeft: () => this.turn(-1),
                 KeyD: () => this.turn(1), KeyE: () => this.turn(1), ArrowRight: () => this.turn(1),
                 KeyM: () => this.toggleMap(),
+                KeyF: () => this.escape(),          // «Идти к выходу» (PT 2026-11-20)
                 Escape: () => { if (this.map.isOpen) this.closeMap(); },
                 Space: () => this.stop(),
                 ...gym

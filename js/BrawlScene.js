@@ -148,6 +148,16 @@ class BrawlScene {
         } else this.start(enemyId, o.hero);
     }
 
+    // The developer's window: the enemy falls now, the fight ends as a victory.
+    devWin() {
+        if (!this.active || !this.s) return;
+        this.timeline = [];
+        this.s.foe.hp = 0;
+        this.s.phase = 'won';
+        if (this.view.figure) this.view.figure.setPose('dead', 0.4);
+        this.endEmbedded('won');
+    }
+
     // The sortie takes over at the end of the fight; the scene sleeps until the next engage.
     endEmbedded(kind) {
         this.active = false;

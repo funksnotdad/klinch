@@ -269,7 +269,7 @@ class SortieScene extends ExploreScene {
         risks.sort((a, b) => a.k - b.k);
         const risk = 1 - risks.reduce((a, x) => a * (1 - x.p / 100), 1);
         const steps = path.length - 1, exit = w.roomAt[path[steps][1]][path[steps][0]];
-        return { path, exit, risks, risk, label: 'К выходу · ' + steps + ' шаг. · ' + (risks.length ? 'риск ' + Math.round(risk * 100) + '%' : 'чисто') };
+        return { path, exit, risks, risk, label: 'К выходу (F) · ' + steps + ' шаг. · ' + (risks.length ? 'риск ' + Math.round(risk * 100) + '%' : 'чисто') };
     }
 
     // The cheapest way to any exit cell: a step costs 1, a cell of a room with a living guard 40
@@ -395,6 +395,68 @@ class SortieScene extends ExploreScene {
         Explore.patrolContact(w, s, out);
         const enc = out.find(x => x.type === 'encounter');
         if (enc) this.showEncounter(enc.room, enc.enemy);
+    }
+
+    // --- The developer's window (DevPanel.js) ----------------------------------------------------
+
+    // The hero at the threshold of a room — the tier's master, its way down, its nearest exit:
+    // in the corridor cell before its arch, facing in.
+    devGoTo(kind) {
+        const w = this.world, rooms = Object.values(w.rooms);
+        const r = kind === 'boss' ? rooms.find(x => x.boss) || rooms.find(x => x.id === this.lair)
+            : kind === 'down' ? rooms.find(x => x.kind === 'stairs' || x.kind === 'door')
+            : rooms.find(x => x.kind === 'exit');
+        if (!r) return 'на этом ярусе такого нет';
+        const a = w.arches.find(x => x.room === r.id);
+        if (!a) return 'нет входа в ' + r.name;
+        if (a.door) this.s.open[a.id] = true;
+        Object.assign(this.s, { i: a.ci, j: a.cj, facing: (a.dir + 2) % 4 });
+        this.hero.place(this.s.i, this.s.j, this.s.facing);
+        this.queue = [];
+        Explore.arrive(w, this.s);
+        if (a.door) this.arches.open(a.id);
+        this.refresh();
+        return 'у входа: ' + r.name;
+    }
+
+    // The whole tier inked: every floor cell, every arch seen, every room entered.
+    devRevealMap() {
+        const w = this.world, s = this.s;
+        for (let j = 0; j < w.h; j++) for (let i = 0; i < w.w; i++) if (Explore.isFloor(w, i, j)) s.inked[i + ',' + j] = true;
+        for (const a of w.arches) s.seen[a.id] = true;
+        for (const id of Object.keys(w.rooms)) s.entered[id] = true;
+        for (const g of w.gates) { s.gateSeen[g.id] = true; s.gateSaw[g.id] = !!s.gates[g.id]; }
+        this.refresh();
+        return 'карта яруса открыта';
+    }
+
+    // Every enemy of the tier beaten where he stands (the Shade too: your bag is on his body).
+    devKillAll() {
+        const w = this.world, p = this.profile;
+        let n = 0;
+        for (const id of [...Object.keys(w.enemies), ...w.patrols.map(x => x.id)]) {
+            if (this.s.defeated[id]) continue;
+            this.s.defeated[id] = true;
+            p.defeated[id] = true;
+            const f = this.enemies[id];
+            if (f) { f.setPose('dead', 0.4); p.fallen[id] = { x: f.root.position.x, y: f.root.position.z, h: -f.root.rotation.y }; }
+            if (id === this.lair && p.shade && (p.shade.tier || 1) === this.tier) { Sortie.dropBag(p); this.map.marks = []; this.makeBody(id, f, 'shade_sack'); }
+            n++;
+        }
+        this.refresh();
+        return 'побеждено: ' + n;
+    }
+
+    // A fight with any enemy right here: he steps in front of the hero (turned to an open side).
+    devFight(enemyId) {
+        if (this.encounter || this.fight.active) return 'уже идёт бой';
+        const s = this.s, p = this.profile;
+        for (let d = 0; d < 4; d++) { if (Explore.canStep(this.world, s, false).ok) break; Explore.turn(s, 1); }
+        this.hero.place(s.i, s.j, s.facing);
+        for (const box of [p.duels, p.defeated, p.fallen, this.s.defeated, p.containers]) delete box[box === p.containers ? 'body_dev' : 'dev'];
+        this.locked = false;
+        this.showEncounter('dev', enemyId);
+        return 'бой: ' + (BRAWL_ENEMIES[enemyId] ? BRAWL_ENEMIES[enemyId].name : enemyId);
     }
 
     // The tier's card on the first arrival (its artbook sheet, its name): a few seconds, a click ends it.
@@ -630,8 +692,8 @@ class SortieScene extends ExploreScene {
         if (r.kind === 'exit') return { label: r.out || 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
         // #82 the stairs: down to the next tier (the same sortie goes on), up to the one above
         const T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS : {};
-        if (r.kind === 'stairs' && T[this.tier + 1]) return { label: 'Спуститься · ярус ' + Klinch.roman(this.tier + 1) + ' — ' + T[this.tier + 1].short + ' · PageDown', fn: () => this.game.changeTier(this.tier + 1, 'down') };
-        if (r.kind === 'up' && T[this.tier - 1]) return { label: 'Подняться · ярус ' + Klinch.roman(this.tier - 1) + ' — ' + T[this.tier - 1].short + ' · PageUp', fn: () => this.game.changeTier(this.tier - 1, 'up') };
+        if (r.kind === 'stairs' && T[this.tier + 1]) return { label: 'Спуститься · ярус ' + Klinch.roman(this.tier + 1) + ' — ' + T[this.tier + 1].short, fn: () => this.game.changeTier(this.tier + 1, 'down') };
+        if (r.kind === 'up' && T[this.tier - 1]) return { label: 'Подняться · ярус ' + Klinch.roman(this.tier - 1) + ' — ' + T[this.tier - 1].short, fn: () => this.game.changeTier(this.tier - 1, 'up') };
         if (r.kind === 'door') return { label: 'Подойти к Двери Голода', fn: () => this.say('door') };
         return null;
     }

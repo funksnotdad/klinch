@@ -24,6 +24,7 @@
 const Brawl = {
     /** @type {Record<string, any> | null} the gym's live tuning; null — Constants.js */
     tuning: null,
+    god: false,                   // the developer's window: the hero's HP never drops below 1
 
     // All the exchange's numbers with their defaults (tests run without Constants.js too).
     params() {
@@ -651,6 +652,7 @@ const Brawl = {
 
         // At the same time.
         h.hp -= toHero;
+        if (this.god && h.hp < 1) h.hp = 1;
         f.hp -= toFoe;
         s.taken += toHero;
         s.dealt += toFoe;
