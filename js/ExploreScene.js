@@ -311,6 +311,9 @@ class ExploreScene {
     escapeInfo() { return null; }
     escape() { /* the sortie (SortieScene) */ }
 
+    // The exit gate clicked (the sortie: up and settled; the gym says where it is).
+    exitGate(roomId) { this.seal('Ворота выхода: ' + (this.world.rooms[roomId] ? this.world.rooms[roomId].name : roomId) + '.'); }
+
     // The warning before the way out (the sortie: SortieScene); asked again — go.
     escapeAsk() { /* the sortie */ }
     escapeCancel() {
@@ -354,6 +357,7 @@ class ExploreScene {
             if (e.button !== 0 || !this.canAct()) return;
             this.hoverAt(e.offsetX, e.offsetY);
             if (this.hover === 'loot') this.lootClick(this.hoverLoot);
+            else if (this.hover === 'exit') this.exitGate(this.hoverExit);
             else if (this.hover === 'shut') this.shutDoor(this.hoverDoor);
             else if (this.hover === 'left' || this.hover === 'right') this.turn(this.hover === 'left' ? -1 : 1);
             else if (this.hover === 'back') this.back();
@@ -377,6 +381,8 @@ class ExploreScene {
         const s = this.s;
         const loot = this.arches.pickLoot(px, py);
         if (loot) { this.hoverLoot = loot; this.setHover('loot'); return; }
+        const gate = this.arches.pickExit(px, py);
+        if (gate) { this.hoverExit = gate; this.setHover('exit'); return; }
         const picked = this.arches.pickDoor(px, py), door = Explore.doorAhead(this.world, s);
         if (picked && !(door && picked === door.id) && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
         const z = this.zoneAt(px, py);
@@ -390,6 +396,7 @@ class ExploreScene {
         // The loot glows when a click would take it.
         const l = kind === 'loot' ? this.world.loot.find(x => x.source === this.hoverLoot) : null;
         this.arches.glowLoot(l && Explore.lootReach(this.world, this.s, l).ok ? l.source : '');
+        this.arches.glowExit(kind === 'exit' && this.s.room === this.hoverExit ? this.hoverExit : '');
         this.placeMarker();
     }
 

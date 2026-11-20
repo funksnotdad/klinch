@@ -305,6 +305,50 @@ class Arch3D {
         this.loot[source] = { root: fig.root, lid: null, parts: [], mats: [], fig, look: 'body', t: 1, opened: false, gone: false };
     }
 
+    // PT 2026-11-20: the way up of an exit room is a gate in its wall (the Пролом's steps behind it,
+    // the Order's lift cage, the gravediggers' hatch) — on a wall cell with no arch, its middle one
+    // first; its meshes answer a pick (metadata.exitGate) and glow under the cursor.
+    addExitGate(r) {
+        const s = this.scene, cell = this.dungeon.c.cell, archOf = new Set(this.world.arches.filter(a => a.room === r.id).map(a => a.i + ',' + a.j + ':' + a.dir));
+        const sides = [];
+        for (let dir = 0; dir < 4; dir++) {
+            const [dx, dy] = Explore.DIRS[dir], cells = [];
+            if (dy) for (let i = r.i; i < r.i + r.w; i++) cells.push([i, dy < 0 ? r.j : r.j + r.h - 1]);
+            else for (let j = r.j; j < r.j + r.h; j++) cells.push([dx < 0 ? r.i : r.i + r.w - 1, j]);
+            cells.sort((a, b) => Math.abs(a[0] + a[1] - (r.i + r.j + (r.w + r.h) / 2 - 1)) - Math.abs(b[0] + b[1] - (r.i + r.j + (r.w + r.h) / 2 - 1)));
+            for (const [i, j] of cells) if (!archOf.has(i + ',' + j + ':' + dir) && !Explore.isFloor(this.world, i + dx, j + dy)) { sides.push({ i, j, dir }); break; }
+        }
+        const at = sides[0];
+        if (!at) return;
+        const f = this.frame({ i: at.i, j: at.j, dir: at.dir }), oh = Math.min(this.OH, (r.vault || this.dungeon.c.ceiling) - 60), ow = Math.round(cell * 0.42);
+        const gold = new BABYLON.StandardMaterial('exit-gate-glow-' + r.id, s);
+        gold.diffuseColor = World3D.hexColor3(0x8a6a3a);
+        gold.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+        const parts = [];
+        const put = (mesh, mat) => { mesh.material = mat; mesh.metadata = { exitGate: r.id }; parts.push(this.register(mesh)); return mesh; };
+        // the posts and the lintel, a step out of the wall; two wooden leaves with iron bands; a lamp over it
+        put(this.boxAt(f, 'exit-post', 40, oh + 30, 50, -ow / 2 - 20, -18, (oh + 30) / 2), this.mats.darkWood);
+        put(this.boxAt(f, 'exit-post', 40, oh + 30, 50, ow / 2 + 20, -18, (oh + 30) / 2), this.mats.darkWood);
+        put(this.boxAt(f, 'exit-lintel', ow + 80, 40, 56, 0, -18, oh + 40), this.mats.darkWood);
+        put(this.boxAt(f, 'exit-leaf', ow / 2 - 4, oh, 14, -ow / 4, -10, oh / 2), gold);
+        put(this.boxAt(f, 'exit-leaf', ow / 2 - 4, oh, 14, ow / 4, -10, oh / 2), gold);
+        for (const y of [oh * 0.25, oh * 0.7]) put(this.boxAt(f, 'exit-band', ow, 12, 18, 0, -12, y), this.mats.iron);
+        const lamp = put(this.boxAt(f, 'exit-lamp', 22, 30, 22, 0, -40, oh + 90), this.mats.ember);
+        void lamp;
+        this.exitGates = this.exitGates || {};
+        this.exitGates[r.id] = { parts, mat: gold };
+    }
+
+    // The exit gate under the canvas point: its room id or ''.
+    pickExit(px, py) {
+        const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));
+        return r && r.hit && r.pickedMesh && r.pickedMesh.metadata && r.pickedMesh.metadata.exitGate || '';
+    }
+
+    glowExit(id) {
+        for (const k in this.exitGates || {}) this.exitGates[k].mat.emissiveColor = k === id ? new BABYLON.Color3(0.3, 0.2, 0.08) : new BABYLON.Color3(0, 0, 0);
+    }
+
     // The loot under the canvas point, if nothing stands in front of it: its source id or ''.
     pickLoot(px, py) {
         const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));
@@ -390,6 +434,7 @@ class Arch3D {
                 put(M.CreateSphere('fire-stone', { diameter: 22, segments: 6 }, s), this.dungeon.wallMat, cx + Math.cos(a) * 52, 6, cy + Math.sin(a) * 52);
             }
         }
+        if (r.kind === 'exit') this.addExitGate(r);
         if (r.kind === 'stairs') {
             put(M.CreateGround('stairs-pit', { width: 220, height: 220 }, s), this.mats.pit, cx, 1, cy);
             for (const [u, v, w, d] of [[0, -118, 256, 16], [0, 118, 256, 16], [-118, 0, 16, 220], [118, 0, 16, 220]]) {

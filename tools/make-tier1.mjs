@@ -451,11 +451,16 @@ function levelOf(variant, b) {
     const half = b.grid[j][i] === CH.main ? 280 : 180;      // on the wall of its tunnel
     lights.push({ i, j, dx: side[0] * half, dy: side[1] * half, h: 250, scale: 0.55 });
   }
+  // PT 2026-11-20 waypoints: a walker patrols a chain — the nearest room, its own collector, two more
+  // rooms; never the entrance, the exits, the stairs (Explore.viaRoute lays the cells between)
+  const walkable = ROOMS.filter(r => !['exit', 'stairs'].includes(r.kind) && !r.secret && !r.tap && r.id !== 'G');
+  const center = (r) => [r.i + Math.floor((r.w - 1) / 2), r.j + Math.floor((r.h - 1) / 2)];
   const patrols = PATROLS.map(p => {
     const t = b.runs.find(x => x.id === p.tunnel);
     if (!t) throw new Error('нет хода ' + p.tunnel + ' для ' + p.id);
-    const route = t.cells.slice(p.from, p.to + 1);
-    return { id: p.id, kind: p.kind, pose: p.pose, start: Math.floor(route.length / 2), route };
+    const anchor = t.cells[Math.floor((p.from + p.to) / 2)];
+    const near = walkable.map(r => ({ c: center(r), d: Math.hypot(center(r)[0] - anchor[0], center(r)[1] - anchor[1]) })).sort((x, y) => x.d - y.d).slice(0, 3);
+    return { id: p.id, kind: p.kind, pose: p.pose, via: [anchor, near[0].c, near[1].c, near[2].c], route: [anchor] };
   });
   const gates = SEAMS[variant].map(s => {
     const r = ROOMS.find(x => x.id === s.room), a = archesOf(b, r).find(x => x.ci === s.at[0] && x.cj === s.at[1]);

@@ -161,11 +161,11 @@ const explore = [
   b('mapClose', 'mapPanel', 'bottom-center', 215, 16, 170, 46, 'Закрыть · M', { fontSize: 16 }),
   // PT 2026-11-20: before the way out — the warning with its chance: the steps, the risk, who may stop you
   // (over the map, not in it: the map's cells are made at run time inside mapPanel and would cover it)
-  p('escAsk', '', 'middle-center', 0, -10, 500, 250, { fill: '#2a211b', border: BRASS, radius: 8, alpha: 0.97, visible: 0 }),
+  p('escAsk', '', 'middle-center', 0, -10, 500, 190, { fill: '#2a211b', border: BRASS, radius: 8, alpha: 0.97, visible: 0 }),
   t('escAskTitle', 'escAsk', 'top-center', 0, 14, 'Идти к выходу?', 19, { color: '#f0dcb4' }),
   t('escAskSteps', 'escAsk', 'top-center', 0, 46, '', 14, { color: '#d8c8a8' }),
-  t('escAskRisk', 'escAsk', 'top-center', 0, 72, '', 17, { color: '#e0a35a' }),
-  t('escAskList', 'escAsk', 'top-center', 0, 102, '', 13, { color: '#bfae90' }),
+  t('escAskRisk', 'escAsk', 'top-center', 0, 56, '', 17, { color: '#e0a35a' }),
+  t('escAskList', 'escAsk', 'top-center', 0, 88, '', 13, { color: '#bfae90' }),
   b('escAskGo', 'escAsk', 'bottom-center', -110, 16, 190, 44, 'Идти · F', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8 }),
   b('escAskNo', 'escAsk', 'bottom-center', 110, 16, 190, 44, 'Отмена · Esc', { fontSize: 15 }),
   // A room with a living enemy stops the hero (GDD §5.2); the duel joins the sortie in M05.

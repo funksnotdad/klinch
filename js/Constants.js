@@ -182,6 +182,7 @@ const TIER_CARD_SEC = 4.5;              // #82: s a tier's card stays on the fir
 const EXPLORE_PRESSURE_MAX = 6;             // Чутьё 0…max (GDD §8.4); at max — no Привал
 const EXPLORE_SIGHT = 3;                // cells: an enemy notices the hero this near (by the way, through open doors) and gives chase (#68)
 const EXPLORE_LEASH = 7;                // cells: farther than this, a chasing enemy loses the hero and walks back to its post
+const EXPLORE_BOSS_TETHER = 2;          // cells: a tier's master chases no farther from his post (he keeps the way down)
 const EXPLORE_FLEE = 4;                 // cells: the Shade with your bag runs from the hero this near (#68)
 const EXPLORE_AUTOPATH_PAUSE = 0.05;     // s between autopath moves (M03): each step stays readable
 const EXPLORE_TAP_SIDE = 0.2;           // share of the screen width at each side: a click there turns (PT 2026-11-19, as in the prologue)

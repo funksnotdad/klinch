@@ -144,12 +144,12 @@ const LEVEL_TIER1_A = {
         {"i":11,"j":28,"facing":1,"kind":"rotter","pose":"hunch","room":"X2"}
     ],
     patrols: [
-        {"id":"P1","kind":"shnyr","pose":"weight_right","start":3,"route":[[54,28],[53,28],[52,28],[51,28],[50,28],[49,28],[48,28]]},
-        {"id":"P2","kind":"shnyr","pose":"overhead","start":3,"route":[[39,23],[39,22],[39,21],[39,20],[39,19],[39,18]]},
-        {"id":"P3","kind":"shnyr","pose":"weight_right","start":4,"route":[[34,37],[33,37],[32,37],[31,37],[30,37],[29,37],[28,37],[27,37]]},
-        {"id":"P4","kind":"shnyr","pose":"overhead","start":4,"route":[[21,17],[21,16],[21,15],[21,14],[21,13],[21,12],[21,11],[21,10]]},
-        {"id":"P5","kind":"rotter","pose":"hunch","start":7,"route":[[24,8],[25,8],[26,8],[27,8],[28,8],[29,8],[30,8],[31,8],[32,8],[33,8],[34,8],[35,8],[36,8],[37,8]]},
-        {"id":"P6","kind":"shnyr","pose":"weight_right","start":3,"route":[[47,20],[48,20],[49,20],[50,20],[51,20],[52,20],[53,20]]}
+        {"id":"P1","kind":"shnyr","pose":"weight_right","via":[[51,28],[56,28],[45,28],[56,24]],"route":[[51,28]]},
+        {"id":"P2","kind":"shnyr","pose":"overhead","via":[[39,21],[38,24],[36,19],[39,17]],"route":[[39,21]]},
+        {"id":"P3","kind":"shnyr","pose":"weight_right","via":[[31,37],[31,40],[26,37],[35,40]],"route":[[31,37]]},
+        {"id":"P4","kind":"shnyr","pose":"overhead","via":[[21,14],[20,19],[14,24],[29,24]],"route":[[21,14]]},
+        {"id":"P5","kind":"rotter","pose":"hunch","via":[[30,8],[31,4],[39,9],[35,16]],"route":[[30,8]]},
+        {"id":"P6","kind":"shnyr","pose":"weight_right","via":[[50,20],[54,18],[46,16],[48,14]],"route":[[50,20]]}
     ],
     loot: [
         {"source":"cache_g","look":"sack","i":63,"j":11,"dx":0.3,"dy":-0.3,"facing":3},
@@ -377,12 +377,12 @@ const LEVEL_TIER1_B = {
         {"i":11,"j":28,"facing":1,"kind":"rotter","pose":"hunch","room":"X2"}
     ],
     patrols: [
-        {"id":"P1","kind":"shnyr","pose":"weight_right","start":3,"route":[[54,28],[53,28],[52,28],[51,28],[50,28],[49,28],[48,28]]},
-        {"id":"P2","kind":"shnyr","pose":"overhead","start":3,"route":[[39,23],[39,22],[39,21],[39,20],[39,19],[39,18]]},
-        {"id":"P3","kind":"shnyr","pose":"weight_right","start":4,"route":[[34,37],[33,37],[32,37],[31,37],[30,37],[29,37],[28,37],[27,37]]},
-        {"id":"P4","kind":"shnyr","pose":"overhead","start":4,"route":[[21,17],[21,16],[21,15],[21,14],[21,13],[21,12],[21,11],[21,10]]},
-        {"id":"P5","kind":"rotter","pose":"hunch","start":7,"route":[[24,8],[25,8],[26,8],[27,8],[28,8],[29,8],[30,8],[31,8],[32,8],[33,8],[34,8],[35,8],[36,8],[37,8]]},
-        {"id":"P6","kind":"shnyr","pose":"weight_right","start":3,"route":[[47,20],[48,20],[49,20],[50,20],[51,20],[52,20],[53,20]]}
+        {"id":"P1","kind":"shnyr","pose":"weight_right","via":[[51,28],[56,28],[45,28],[56,24]],"route":[[51,28]]},
+        {"id":"P2","kind":"shnyr","pose":"overhead","via":[[39,21],[38,24],[36,19],[39,17]],"route":[[39,21]]},
+        {"id":"P3","kind":"shnyr","pose":"weight_right","via":[[31,37],[31,40],[26,37],[35,40]],"route":[[31,37]]},
+        {"id":"P4","kind":"shnyr","pose":"overhead","via":[[21,14],[20,19],[14,24],[29,24]],"route":[[21,14]]},
+        {"id":"P5","kind":"rotter","pose":"hunch","via":[[30,8],[31,4],[39,9],[35,16]],"route":[[30,8]]},
+        {"id":"P6","kind":"shnyr","pose":"weight_right","via":[[50,20],[54,18],[46,16],[48,14]],"route":[[50,20]]}
     ],
     loot: [
         {"source":"cache_g","look":"sack","i":63,"j":11,"dx":0.3,"dy":-0.3,"facing":3},

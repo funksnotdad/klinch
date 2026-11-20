@@ -102,7 +102,61 @@ const Explore = {
             a.secret = secretAt.has(k);
             a.door = (world.rooms[a.room].doors || []).includes(a.far) || doorsAt.has(k) || a.secret;
         }
+        // PT 2026-11-20 waypoints: a walker with `via` patrols through those cells — the shortest floor
+        // between them, there and back; a master of a tier keeps near his hall (tether)
+        for (const p of world.patrols) {
+            if (p.via) { p.route = this.viaRoute(world, p.via); p.start = Math.floor(p.route.length / 2); }
+            if (p.guard && world.rooms[p.room] && world.rooms[p.room].boss) p.tether = this.aiParams().tether;
+        }
         return world;
+    },
+
+    // Rooms a walker never enters by himself (the hero may lead him there in a chase): the entrance
+    // and every way up, the stairs, the Door, a master's hall.
+    offLimits(world, roomId) {
+        const r = roomId && world.rooms[roomId];
+        return !!r && (r.kind === 'exit' || r.kind === 'up' || r.kind === 'stairs' || r.kind === 'door' || !!r.boss);
+    },
+
+    // The route through the waypoints: shortest floor paths joined, never through a door, a seam, a
+    // bridge or a grate, never into an off-limits room; waypoints that cannot be reached are dropped.
+    viaRoute(world, via) {
+        const key = (i, j) => i + ',' + j, ok = (i, j, ni, nj) => {
+            if (!this.isFloor(world, ni, nj) || this.offLimits(world, world.roomAt[nj][ni])) return false;
+            const a = world.archAt[key(i, j) + '>' + key(ni, nj)];
+            return !(a && a.door) && !world.gateAt[key(i, j) + '>' + key(ni, nj)];
+        };
+        const path = (a, b) => {
+            const from = { [key(a[0], a[1])]: '' }, q = [a];
+            while (q.length) {
+                const [i, j] = q.shift();
+                if (i === b[0] && j === b[1]) { const out = []; for (let c = key(i, j); c; c = from[c]) out.unshift(c.split(',').map(Number)); return out; }
+                for (const [dx, dy] of this.DIRS) { const ni = i + dx, nj = j + dy; if (key(ni, nj) in from || !ok(i, j, ni, nj)) continue; from[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
+            }
+            return null;
+        };
+        let route = [via[0]];
+        for (let k = 1; k < via.length; k++) {
+            const p = path(route[route.length - 1], via[k]);
+            if (p && p.length > 1) route = route.concat(p.slice(1));
+        }
+        if (route.length < 3) {
+            // shut in by doors: he walks to the farthest cell he can reach, and back
+            const seen = { [key(via[0][0], via[0][1])]: 0 }, q = [via[0]];
+            let far = via[0];
+            while (q.length) {
+                const [i, j] = q.shift();
+                for (const [dx, dy] of this.DIRS) {
+                    const ni = i + dx, nj = j + dy;
+                    if (key(ni, nj) in seen || !ok(i, j, ni, nj)) continue;
+                    seen[key(ni, nj)] = seen[key(i, j)] + 1;
+                    if (seen[key(ni, nj)] > seen[key(far[0], far[1])]) far = [ni, nj];
+                    q.push([ni, nj]);
+                }
+            }
+            route = path(via[0], far) || route;
+        }
+        return route;
     },
 
     // Floor: '.' a hall, ',' a collector, ':' the main collector, ';' a crawl (#81).
@@ -483,7 +537,8 @@ const Explore = {
         return {
             sight: typeof EXPLORE_SIGHT !== U ? EXPLORE_SIGHT : 3,
             leash: typeof EXPLORE_LEASH !== U ? EXPLORE_LEASH : 7,
-            flee: typeof EXPLORE_FLEE !== U ? EXPLORE_FLEE : 4
+            flee: typeof EXPLORE_FLEE !== U ? EXPLORE_FLEE : 4,
+            tether: typeof EXPLORE_BOSS_TETHER !== U ? EXPLORE_BOSS_TETHER : 2
         };
     },
 
@@ -572,6 +627,16 @@ const Explore = {
                 ps.lost = 0;
             }
             if (ps.mode === 'chase') {
+                if (d <= P.leash && pt.tether != null) {
+                    const [pi, pj] = pt.route[0], next = toHero[0];
+                    if (Math.abs(next[0] - pi) + Math.abs(next[1] - pj) > pt.tether) {
+                        // at the end of his tether: he stands and watches the hero go
+                        const f = this.dirTo(ps.i, ps.j, next[0], next[1]);
+                        if (f >= 0 && f !== ps.facing) { ps.facing = f; ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: f, blocked: true }); }
+                        if (++ps.lost >= 3) ps.mode = 'home';
+                        continue;
+                    }
+                }
                 if (d <= P.leash) { this.moveWalker(ps, toHero[0], pt.id, ev); continue; }
                 if (++ps.lost >= 2) ps.mode = 'home';
                 else continue;

@@ -393,11 +393,15 @@ function levelOf(T, v, b, plan, r) {
       if (x.loot.rare) sources[src].boss = x.loot.rare;
     }
   }
-  // walkers: on corridors at least five cells long, by the tier's list
+  // walkers (PT 2026-11-20 waypoints): each patrols a chain — a long corridor and the three nearest
+  // rooms it may walk into (not the stairs up, the lift, the way down, the master's hall, a niche)
   const long = b.runs.filter(t => t.cells.length >= 5).sort((a, c) => c.cells.length - a.cells.length);
+  const walkable = b.rooms.filter(x => !['up', 'exit', 'stairs', 'door'].includes(x.kind) && !x.boss && !x.secret);
+  const center = (x) => [x.i + Math.floor((x.w - 1) / 2), x.j + Math.floor((x.h - 1) / 2)];
   const patrols = T.patrols.slice(0, long.length).map((kind, k) => {
-    const t = long[k];
-    return { id: T.id + 'P' + (k + 1), kind, pose: 'neutral', start: Math.floor(t.cells.length / 2), route: t.cells };
+    const t = long[k], anchor = t.cells[Math.floor(t.cells.length / 2)];
+    const near = walkable.map(x => ({ c: center(x), d: Math.hypot(center(x)[0] - anchor[0], center(x)[1] - anchor[1]) })).sort((x, y) => x.d - y.d).slice(0, 3);
+    return { id: T.id + 'P' + (k + 1), kind, pose: 'neutral', via: [anchor, near[0].c, near[1].c, near[2].c], route: [anchor] };
   });
   // the Шевеление pair: two seams on loop edges (each on a cycle — sealing one keeps every cell reachable)
   const loopRuns = b.runs.filter(t => b.loops.includes(t.edge));

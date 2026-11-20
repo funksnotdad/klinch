@@ -37,7 +37,7 @@ interface LevelDef {
      *  dx/dy in cells from its centre, facing — where its front looks; clicked to be taken. */
     loot?: { source: string; look: string; i: number; j: number; dx?: number; dy?: number; facing?: number }[];
     /** M17 patrols: an enemy (BRAWL_ENEMIES kind) walking `route` (cells) back and forth from route[start]. */
-    patrols?: { id: string; kind: string; pose?: string; start?: number; route: number[][] }[];
+    patrols?: { id: string; kind: string; pose?: string; start?: number; route: number[][]; via?: number[][] }[];
     start: { i: number; j: number; facing: number };
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor;
      *  color — another light than the candle's (hex: the cold sky over a ravine). */

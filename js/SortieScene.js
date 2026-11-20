@@ -220,6 +220,14 @@ class SortieScene extends ExploreScene {
         return false;
     }
 
+    // The exit room's gate clicked (PT 2026-11-20): from inside the room — up and settled.
+    exitGate(roomId) {
+        const r = this.world.rooms[roomId];
+        if (!r) return;
+        if (this.s.room !== roomId) { this.seal('Ворота далеко — подойдите к ним.'); return; }
+        this.game.exitSortie();
+    }
+
     // --- «Идти к выходу» (PT 2026-11-20): the way out simulated -------------------------------------
     // The shortest way to the nearest exit of this tier (doors are opened on the way, a sealed seam
     // stops it, a room with a living guard is gone round when it can be). Every living enemy on it
@@ -269,7 +277,7 @@ class SortieScene extends ExploreScene {
         risks.sort((a, b) => a.k - b.k);
         const risk = 1 - risks.reduce((a, x) => a * (1 - x.p / 100), 1);
         const steps = path.length - 1, exit = w.roomAt[path[steps][1]][path[steps][0]];
-        return { path, exit, risks, risk, label: 'К выходу (F) · ' + steps + ' шаг. · ' + (risks.length ? 'риск ' + Math.round(risk * 100) + '%' : 'чисто') };
+        return { path, exit, risks, risk, label: 'Идти к выходу · F' };
     }
 
     // The cheapest way to any exit cell: a step costs 1, a cell of a room with a living guard 40
@@ -309,15 +317,12 @@ class SortieScene extends ExploreScene {
         if (this.asking) { this.escape(); return; }
         const e = this.escapeInfo();
         if (!e || !e.path || e.path.length < 2 || this.locked || this.encounter || this.dead) { if (e) this.seal(e.label + '.'); return; }
-        const w = this.world, names = e.risks.map(x => {
-            if (x.kind === 'guard') { const r = w.rooms[x.id], kind = w.enemies[x.id]; return (BRAWL_ENEMIES[kind] ? BRAWL_ENEMIES[kind].name : 'страж') + ' — путь через «' + (r ? r.name : x.id) + '»: ' + x.p + '%'; }
-            const pt = w.patrols.find(z => z.id === x.id);
-            return (pt && BRAWL_ENEMIES[pt.kind] ? BRAWL_ENEMIES[pt.kind].name : 'ходок') + ' — рядом с путём: ' + x.p + '%';
-        });
-        const shown = names.slice(0, 4).concat(names.length > 4 ? ['…и ещё ' + (names.length - 4)] : []);
-        this.text('escAskSteps', 'До выхода ' + (e.path.length - 1) + ' шагов · «' + (w.rooms[e.exit] ? w.rooms[e.exit].name : 'выход') + '»');
-        this.text('escAskRisk', e.risks.length ? 'Шанс наткнуться на врага: ' + Math.round(e.risk * 100) + '%' : 'Живых врагов на пути нет — выйдете спокойно');
-        this.text('escAskList', e.risks.length ? shown.join('\n') + '\nНаткнётесь — бой там, где он стоит.' : '');
+        // only the chance, in words (PT 2026-11-20): no steps, no names, no percents
+        const safe = 1 - e.risk;
+        const word = !e.risks.length ? 'наверняка — живых врагов на пути нет' : safe >= 0.75 ? 'высокий' : safe >= 0.45 ? 'средний' : 'низкий';
+        this.text('escAskSteps', '');
+        this.text('escAskRisk', 'Шанс выйти без встречи: ' + word);
+        this.text('escAskList', e.risks.length ? 'Наткнётесь — бой там, где он стоит.' : '');
         this.asking = true;
         this.show('escAsk', true);
     }
