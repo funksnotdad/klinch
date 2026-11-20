@@ -48,7 +48,7 @@ const LOW = new Set(['home', 'tavern', 'forge', 'merchant', 'herbs', 'watch', 'y
 // lair (the Shade with your bag), H the stairs.
 const ROOMS = [
   // east: the Пролом, the ravines by the fissure, the cliff-edge houses
-  { id: 'A', name: 'Ступени Пролома', short: 'Пролом', kind: 'exit', i: 65, j: 27, w: 2, h: 2, own: 'entry' },
+  { id: 'A', name: 'Ступени Пролома', short: 'Пролом', kind: 'exit', to: 'descent', i: 65, j: 27, w: 2, h: 2, own: 'entry' },
   { id: 'R1', name: 'Первый провал', short: 'Провал', kind: 'fork', i: 66, j: 19, w: 2, h: 3, own: 'ravine', sky: true },
   { id: 'R2', name: 'Овраг у разлома', short: 'Овраг', kind: 'fork', i: 66, j: 34, w: 3, h: 2, own: 'ravine', sky: true },
   { id: 'H2', name: 'Водосброс в глубину', short: 'Водосброс', kind: 'stairs', i: 68, j: 39, w: 1, h: 1, own: 'well' },
@@ -92,13 +92,13 @@ const ROOMS = [
   // the north: the convoy yard's cellar and Marten's crawl up into the yard
   { id: 'YD', name: 'Погреб постоялого двора', short: 'Двор', kind: 'fight', extra: 'stash', i: 31, j: 4, w: 2, h: 1, own: 'yard',
     guard: { kind: 'shnyr', pose: 'overhead' }, loot: { source: 'chest_o', look: 'chest' } },
-  { id: 'ML', name: 'Лаз Мартена', short: 'Лаз', kind: 'exit', i: 35, j: 4, w: 1, h: 1, own: 'yard', out: 'Вылезти лазом на Обозный двор · расчёт' },
+  { id: 'ML', name: 'Лаз Мартена', short: 'Лаз', kind: 'exit', to: 'cemetery', i: 35, j: 4, w: 1, h: 1, own: 'yard', out: 'Вылезти лазом на Обозный двор · расчёт' },
   { id: 'SN2', name: 'Замурованная ниша', short: 'Ниша', kind: 'stash', i: 35, j: 7, w: 1, h: 1, own: 'niche', tap: [35, 8], secret: true,
     loot: { source: 'chest_q', look: 'chest' } },
   // the crypt road with a well, the gravediggers: their cellars under the crypt (a way up only) and
   // their stair down
   { id: 'N4', name: 'Колодец у дороги к склепу', short: 'Колодец', kind: 'empty', i: 29, j: 24, w: 1, h: 1, own: 'well' },
-  { id: 'Z', name: 'Погреба Земляных', short: 'Склеп', kind: 'exit', echo: 'grave', i: 12, j: 15, w: 2, h: 2, own: 'grave', out: 'Подняться в склеп · расчёт' },
+  { id: 'Z', name: 'Погреба Земляных', short: 'Склеп', kind: 'exit', to: 'crypt', echo: 'grave', i: 12, j: 15, w: 2, h: 2, own: 'grave', out: 'Подняться в склеп · расчёт' },
   { id: 'H', name: 'Лестница Земляных', short: 'Лестница', kind: 'stairs', i: 21, j: 8, w: 2, h: 2, own: 'grave' },
   { id: 'SN4', name: 'Ниша с костями', short: 'Ниша', kind: 'empty', i: 22, j: 14, w: 1, h: 1, own: 'niche', tap: [21, 14] },
   { id: 'N5', name: 'Осыпь', short: 'Осыпь', kind: 'empty', i: 14, j: 24, w: 1, h: 1, own: 'well' },
@@ -399,6 +399,7 @@ function levelOf(variant, b) {
     if (r.chain) rec.chain = true;
     if (r.out) rec.out = r.out;
     if (r.echo) rec.echo = r.echo;                 // #82: a memory read there (vault.ink)
+    if (r.to) rec.to = r.to;                       // an exit: the place of Кромка it comes out at
     if (r.id === 'G') rec.lair = true;             // the Shade waits with your bag here
     Object.assign(rec, { i: r.i, j: r.j, w: r.w, h: r.h, own: r.own });
     if (LOW.has(r.own)) rec.vault = CELLAR_VAULT;

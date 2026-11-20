@@ -57,7 +57,9 @@ interface LevelDef {
         /** px: this room's vault (a house cellar is low) instead of the level's ceiling */
         vault?: number;
         /** an exit's own label of the way up (a second exit: «Подняться в склеп») */
-        out?: string; echo?: string; boss?: boolean; lair?: boolean }[];
+        out?: string; echo?: string; boss?: boolean; lair?: boolean;
+        /** an exit: the place of Кромка (TOWN_PLACES) the hero comes out at */
+        to?: string }[];
     /** Doors on given arches: 'i,j>ci,cj' — the room cell, the corridor cell (a generated level, #81). */
     doorsAt?: string[];
     /** Secret doors (#81): masonry on these arches that gives way when pushed ('i,j>ci,cj'). */

@@ -345,6 +345,7 @@ function levelOf(T, v, b, plan, r) {
   for (const x of b.rooms) {
     const rec = { id: x.id, name: x.name, short: x.name.split(' ')[0], kind: x.kind };
     if (x.out) rec.out = x.out;
+    if (x.kind === 'exit') rec.to = 'descent';     // the Order's lift comes up at the Пролом
     if (x.echo) rec.echo = x.echo;
     if (x.boss) rec.boss = true;
     if (x.lair) rec.lair = true;

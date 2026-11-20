@@ -155,8 +155,10 @@ const explore = [
   t('mapHero', 'mapPanel', 'top-left', 40, 46, '▲', 13, { color: SEAL, shadow: '' }),
   t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Тяните мышью, колесо или W A S D — сдвинуть карту', 12, { color: '#6e5f4a', shadow: '' }),
   t('mapHint', 'mapPanel', 'bottom-center', 0, 74, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
-  b('mapGo', 'mapPanel', 'bottom-center', -110, 16, 190, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
-  b('mapClose', 'mapPanel', 'bottom-center', 110, 16, 190, 46, 'Закрыть · M', { fontSize: 16 }),
+  b('mapGo', 'mapPanel', 'bottom-center', -215, 16, 170, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
+  // PT 2026-11-20: the way out simulated — the steps and the risk of meeting a living enemy on it
+  b('mapExit', 'mapPanel', 'bottom-center', 0, 16, 240, 46, 'Идти к выходу', { fontSize: 14, visible: 0 }),
+  b('mapClose', 'mapPanel', 'bottom-center', 215, 16, 170, 46, 'Закрыть · M', { fontSize: 16 }),
   // A room with a living enemy stops the hero (GDD §5.2); the duel joins the sortie in M05.
   p('encPanel', '', 'bottom-center', 0, 100, 460, 150, { border: '#e0a35a', alpha: 0.95, visible: 0 }),
   t('encTitle', 'encPanel', 'top-center', 0, 14, 'Бой: Гнилец', 22, { color: '#f0dcb4' }),
@@ -230,6 +232,8 @@ const hub = [
 const prol = [
   p('prolDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#000000', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('prolWhite', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#e8ecee', border: '', radius: 0, alpha: 1, visible: 0 }),
+  // PT 2026-11-20 «Идти к выходу»: the world darkens while the way out is walked fast
+  p('escDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#050404', border: '', radius: 0, alpha: 0.8, visible: 0 }),
   t('prolText', '', 'middle-center', 0, -12, '', 22, { color: '#e6d5b8', visible: 0 }),
   t('prolSub', '', 'middle-center', 0, 26, '', 15, { color: '#a8977a', visible: 0 }),
   t('prolHint', '', 'bottom-center', 0, 64, '', 14, { color: '#bfae90', visible: 0 }),

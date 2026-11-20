@@ -352,9 +352,10 @@ class KlinchGame {
         this.profile.maps[this.sortie ? this.sortie.tier : 1] = m;
     }
 
-    // A live exit at the entrance: settlement, then the town.
+    // A live exit: settlement, then the town — at the place this exit comes out at (PT 2026-11-20:
+    // the Пролом's steps — the descent, the gravediggers' cellars — the crypt), not the slab.
     exitSortie() {
-        const sc = this.scene;
+        const sc = this.scene, er = sc.world.rooms[sc.s.room], place = (er && er.to && TOWN_PLACES[er.to]) ? er.to : 'descent';
         GameLog.event('выход наверх', { tier: this.sortie && this.sortie.tier, hp: this.sortie && this.sortie.hp });
         sc.over = true;                     // the sortie is settled: no more writing itself
         this.saveMap(sc.s);
@@ -372,7 +373,8 @@ class KlinchGame {
             'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
             (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами',
             home === 'janek' ? 'Янек дома: Карма молча ставит на стол вторую миску' : home === 'senna' ? 'Сенна в Кромке: Карма даст ей угол и работу' : ''
-        ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.', () => this.toHub());
+        ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.',
+            () => this.toTown(place, r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.'));
     }
 
     // Death, applied and written at once (the fatal exchange, #79): a reload under the reveal or the

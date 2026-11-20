@@ -301,7 +301,15 @@ class ExploreScene {
         this.map.setRoute(null);
         this.show('mapGo', false);
         this.text('mapHint', 'Нажмите на клетку с тушью — проложу путь');
+        const ex = this.escapeInfo();
+        this.show('mapExit', !!ex);
+        if (ex) this.text('mapExit', ex.label);
     }
+
+    // «Идти к выходу» (PT 2026-11-20): the sortie simulates the way out; the gym has no exit to go to.
+    /** @returns {{ label: string } | null} */
+    escapeInfo() { return null; }
+    escape() { /* the sortie (SortieScene) */ }
 
     closeMap() {
         this.map.close();
@@ -394,6 +402,7 @@ class ExploreScene {
         on('miniClick', () => this.toggleMap());     // #62: the minimap opens the map (and M)
         on('mapClose', () => this.closeMap());
         on('mapGo', () => this.go());
+        on('mapExit', () => this.escape());
         on('stopBtn', () => this.stop());
         on('encSkip', () => this.skipDuel());
         on('restBtn', () => this.rest());

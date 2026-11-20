@@ -218,6 +218,183 @@ class SortieScene extends ExploreScene {
         return false;
     }
 
+    // --- «Идти к выходу» (PT 2026-11-20): the way out simulated -------------------------------------
+    // The shortest way to the nearest exit of this tier (doors are opened on the way, a sealed seam
+    // stops it, a room with a living guard is gone round when it can be). Every living enemy on it
+    // is a chance to be stopped: a guard whose room it crosses (SORTIE_ESCAPE_GUARD_PCT), a walker
+    // standing near it (SORTIE_ESCAPE_WALKER_PCT); the Shade runs, he does not stop anyone. The roll
+    // is made at the click and written at once; the screen darkens, the steps run fast — then the
+    // exit (the settlement, Кромка), or the enemy where he stood.
+
+    escapeParams() {
+        const U = 'undefined';
+        return {
+            guard: typeof SORTIE_ESCAPE_GUARD_PCT !== U ? SORTIE_ESCAPE_GUARD_PCT : 70,
+            walker: typeof SORTIE_ESCAPE_WALKER_PCT !== U ? SORTIE_ESCAPE_WALKER_PCT : 35,
+            near: typeof SORTIE_ESCAPE_NEAR !== U ? SORTIE_ESCAPE_NEAR : 2,
+            perSec: typeof SORTIE_ESCAPE_STEPS_SEC !== U ? SORTIE_ESCAPE_STEPS_SEC : 24,
+            maxSec: typeof SORTIE_ESCAPE_MAX_SEC !== U ? SORTIE_ESCAPE_MAX_SEC : 3
+        };
+    }
+
+    // The way out and its risks: { path (cells from the hero's), exit (room id), risks: [{ k, id,
+    // kind, p }] in the order they come, risk 0..1, label }; null — no exit on this level.
+    escapeInfo() {
+        const w = this.world, s = this.s, P = this.escapeParams();
+        const exits = Object.values(w.rooms).filter(r => r.kind === 'exit');
+        if (!exits.length || this.encounter) return null;
+        const here = w.rooms[s.room];
+        if (here && here.kind === 'exit') return { path: [[s.i, s.j]], exit: here.id, risks: [], risk: 0, label: 'Вы у выхода' };
+        const path = this.escapePath();
+        if (!path) return { path: null, exit: '', risks: [], risk: 0, label: 'Пути к выходу нет' };
+        const risks = [], seen = new Set();
+        path.forEach((c, k) => {
+            const room = w.roomAt[c[1]][c[0]];
+            if (!room || room === s.room || seen.has(room) || !Explore.hostile(w, s, room)) return;
+            const g = s.patrols[room];
+            if (g && (w.roomAt[g.j][g.i] !== room || g.flee)) return;       // out of his room, or the Shade
+            seen.add(room);
+            risks.push({ k, id: room, kind: 'guard', p: P.guard });
+        });
+        for (const pt of w.patrols) {
+            const ps = s.patrols[pt.id];
+            if (!ps || s.defeated[pt.id] || ps.flee || seen.has(pt.id)) continue;
+            if (pt.guard && w.roomAt[ps.j][ps.i] === pt.room) continue;     // at his post: his room counts above
+            let best = -1, bd = Infinity;
+            path.forEach((c, k) => { const d = Math.abs(c[0] - ps.i) + Math.abs(c[1] - ps.j); if (d < bd) { bd = d; best = k; } });
+            if (bd <= P.near && best > 0) risks.push({ k: best, id: pt.id, kind: 'walker', p: P.walker });
+        }
+        risks.sort((a, b) => a.k - b.k);
+        const risk = 1 - risks.reduce((a, x) => a * (1 - x.p / 100), 1);
+        const steps = path.length - 1, exit = w.roomAt[path[steps][1]][path[steps][0]];
+        return { path, exit, risks, risk, label: 'К выходу · ' + steps + ' шаг. · ' + (risks.length ? 'риск ' + Math.round(risk * 100) + '%' : 'чисто') };
+    }
+
+    // The cheapest way to any exit cell: a step costs 1, a cell of a room with a living guard 40
+    // more (gone round when possible); doors are opened on the way, a sealed seam is a wall.
+    escapePath() {
+        const w = this.world, s = this.s, key = (i, j) => i + ',' + j;
+        const cost = { [key(s.i, s.j)]: 0 }, from = { [key(s.i, s.j)]: '' }, open = [[s.i, s.j]];
+        while (open.length) {
+            let m = 0;
+            for (let n = 1; n < open.length; n++) if (cost[key(...open[n])] < cost[key(...open[m])]) m = n;
+            const [i, j] = open.splice(m, 1)[0], c0 = cost[key(i, j)];
+            const room = w.roomAt[j][i];
+            if (room && w.rooms[room].kind === 'exit') {
+                const out = [];
+                for (let c = key(i, j); c; c = from[c]) out.unshift(c.split(',').map(Number));
+                return out;
+            }
+            for (const [dx, dy] of Explore.DIRS) {
+                const ni = i + dx, nj = j + dy;
+                if (!Explore.isFloor(w, ni, nj)) continue;
+                const g = Explore.gate(w, i, j, ni, nj);
+                if (g && !s.gates[g.id]) continue;
+                const r2 = w.roomAt[nj][ni];
+                const c = c0 + 1 + (r2 && r2 !== s.room && Explore.hostile(w, s, r2) ? 40 : 0), k = key(ni, nj);
+                if (k in cost && cost[k] <= c) continue;
+                if (!(k in cost)) open.push([ni, nj]);
+                cost[k] = c;
+                from[k] = key(i, j);
+            }
+        }
+        return null;
+    }
+
+    escape() {
+        const e = this.escapeInfo();
+        if (!e || !e.path || e.path.length < 2 || this.locked || this.encounter || this.dead) { if (e) this.seal(e.label + '.'); return; }
+        this.map.close();
+        const P = this.escapeParams(), s = this.s;
+        let hit = null;
+        for (const x of e.risks) if (Math.random() * 100 < x.p) { hit = x; break; }
+        const upto = hit ? hit.k : e.path.length - 1;
+        // the cells walked are known now; the steps count as world actions
+        for (let k = 0; k <= upto; k++) s.inked[e.path[k][0] + ',' + e.path[k][1]] = true;
+        s.steps += upto;
+        s.actions += upto;
+        GameLog.event('к выходу', { steps: e.path.length - 1, risk: Math.round(e.risk * 100), stopped: hit ? hit.id + ' на шаге ' + hit.k : '' });
+        this.queue = [];
+        this.locked = true;
+        this.setHover('');
+        this.show('exploreHud', false);
+        this.show('sortieHud', false);
+        this.show('escDim', true);
+        this.show('prolText', true);
+        this.show('prolSub', true);
+        this.text('prolText', 'Путь к выходу');
+        this.escapeRun = { t: 0, dur: Math.min(P.maxSec, Math.max(1.2, upto / P.perSec)), steps: upto, hit, e, tick: 0 };
+        this.checkpoint();
+    }
+
+    escapeUpdate(dt) {
+        const r = this.escapeRun;
+        if (!r) return;
+        r.t += Math.min(dt, 0.1);
+        const n = Math.min(r.steps, Math.floor(r.steps * r.t / r.dur));
+        this.text('prolSub', 'шаг ' + n + ' из ' + r.steps + (r.hit ? '' : ' · до выхода'));
+        if ((r.tick -= dt) <= 0) {
+            r.tick = 0.09;
+            try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.16, rate: 1.3 + Math.random() * 0.3 }); } catch (e) { /* no audio */ }
+        }
+        if (r.t >= r.dur) this.escapeEnd();
+    }
+
+    escapeEnd() {
+        const r = this.escapeRun, s = this.s, w = this.world, path = r.e.path;
+        this.escapeRun = null;
+        this.show('escDim', false);
+        this.show('prolText', false);
+        this.show('prolSub', false);
+        const put = (c, facing) => { Object.assign(s, { i: c[0], j: c[1], facing }); this.hero.place(s.i, s.j, s.facing); };
+        const dirTo = (a, b) => Explore.dirTo(a[0], a[1], b[0], b[1]);
+        if (!r.hit) {
+            const end = path[path.length - 1];
+            put(end, dirTo(path[path.length - 2], end));
+            Explore.arrive(w, s);
+            this.game.exitSortie();
+            return;
+        }
+        const k = r.hit.k;
+        this.locked = false;
+        this.show('exploreHud', true);
+        this.show('sortieHud', true);
+        if (r.hit.kind === 'guard') {
+            // at his room's threshold, stepping in: he is home
+            put(path[k - 1], dirTo(path[k - 1], path[k]));
+            Explore.arrive(w, s);
+            const ev = Explore.step(w, s, false);
+            this.hero.place(s.i, s.j, s.facing);
+            this.handle(ev);
+            this.refresh();
+            const enc = ev.find(x => x.type === 'encounter');
+            this.seal('На пути к выходу — ' + (w.rooms[r.hit.id] ? w.rooms[r.hit.id].name : 'страж') + '. Не обойти.');
+            if (enc) this.showEncounter(enc.room, enc.enemy);
+            return;
+        }
+        // a walker: on the way, right ahead of the hero, turned to him
+        const ahead = path[k + 1] || path[k - 1];
+        put(path[k], dirTo(path[k], ahead));
+        Explore.arrive(w, s);
+        const ps = s.patrols[r.hit.id];
+        Object.assign(ps, { i: ahead[0], j: ahead[1], facing: dirTo(ahead, path[k]), mode: 'chase', lost: 0 });
+        const wk = this.walkers[r.hit.id];
+        if (wk) {
+            const c = this.dungeon.cellCenter(ahead[0], ahead[1]), h = Dungeon3D.headingOf(ps.facing);
+            Object.assign(wk, { x0: c.x, y0: c.y, x1: c.x, y1: c.y, h0: h, h1: h, t: 1 });
+            wk.fig.root.position.x = c.x;
+            wk.fig.root.position.z = c.y;
+            wk.fig.root.rotation.y = -h;
+        }
+        this.refresh();
+        const pt = w.patrols.find(x => x.id === r.hit.id);
+        this.seal('На пути к выходу навстречу вышел ' + (BRAWL_ENEMIES[pt.kind] ? BRAWL_ENEMIES[pt.kind].name : 'враг') + '.');
+        const out = [];
+        Explore.patrolContact(w, s, out);
+        const enc = out.find(x => x.type === 'encounter');
+        if (enc) this.showEncounter(enc.room, enc.enemy);
+    }
+
     // The tier's card on the first arrival (its artbook sheet, its name): a few seconds, a click ends it.
     tierCard() {
         const n = this.tier || 1, key = 'tier' + n, card = typeof TIER_CARDS !== 'undefined' ? TIER_CARDS[n] : '';
@@ -542,5 +719,6 @@ class SortieScene extends ExploreScene {
         super.update(dt);
         this.fight.update(dt);
         this.talk.update(dt);
+        this.escapeUpdate(dt);
     }
 }
