@@ -11,6 +11,14 @@ export const load = (o) => {
   const { get } = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Brawl.js']);
   const B = get('Brawl');
   B.tuning = Object.assign({}, B.params(), { dnd: o && o.dnd ? 1 : 0 });
+  // plain: the rules without the balance — fixed stat blocks, no kit's D&D damage factor (PT 2026-11-20)
+  if (o && o.plain) {
+    const S = get('BRAWL_DND_STATS');
+    Object.assign(S.warden, { ac: 15, hp: 30, atk: 4, dmg: 1 });
+    Object.assign(S.rotter, { ac: 8, hp: 30, atk: 3, dmg: 1 });
+    Object.assign(S.chained, { ac: 11, hp: 34, atk: 5, dmg: 1 });
+    for (const k of Object.values(get('BRAWL_KITS'))) for (const st of k.stances) for (const b of st.blows) delete b.dmul;
+  }
   return { Brawl: B, ZONES: get('BRAWL_ZONES'), ENEMIES: get('BRAWL_ENEMIES'), KITS: get('BRAWL_KITS'), CYCLE: get('BRAWL_KIT_CYCLE'),
     ITEMS: get('BRAWL_ITEMS'), DB: get('ITEM_DB'), index: get('brawlIndex'), BASE: get('BRAWL_GROUP_BASE') };
 };

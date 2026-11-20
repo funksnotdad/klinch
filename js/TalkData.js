@@ -24,7 +24,9 @@ const TALK_PEOPLE = {
     witness: { name: 'Свидетели', role: 'лицом к стене', mark: '…' },
     janek: { name: 'Янек', role: 'сын Кармы, проводник', mark: 'Я' },
     senna: { name: 'Сенна', role: 'в клетке десятины', mark: 'С' },
-    narr: { name: '', role: '', mark: '' }
+    narr: { name: '', role: '', mark: '' },
+    // PT 2026-11-20: the guardhouse
+    orsa: { name: 'Орса', role: 'караул и разведка', mark: 'О' }
 };
 
 // #82 the artbook in the talks (tools/make-art.mjs makes assets/art from ../Артбук): a speaker's
@@ -33,6 +35,7 @@ const TALK_PEOPLE = {
 /** @type {Record<string, string>} */
 const TALK_FACES = {
     karma: 'assets/art/18-karma.jpg',
+    orsa: 'assets/art/23-orsa.jpg',
     ulrich: 'assets/art/51-ulrikh.jpg',
     mey: 'assets/art/26-mey-echo.jpg',
     renye: 'assets/art/31-renye-drowned.jpg',

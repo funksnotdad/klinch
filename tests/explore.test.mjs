@@ -221,6 +221,7 @@ const tick = (Explore, world, s) => { const ev = [], out = []; Explore.patrolTur
 test('погоня (#68): страж замечает героя в 3 клетках, выходит из комнаты и догоняет; потерял — возвращается на пост', () => {
   const { Explore, level, world } = load();
   const s = Explore.start(world, level);
+  s.pressure = 3;                 // PT 2026-11-20: from Чутьё 3 the enemies hear the hero 3 cells off
   s.defeated.P1 = true;
   Object.assign(s, { i: 15, j: 9, facing: 1 });
   const g = s.patrols.G;
@@ -239,6 +240,7 @@ test('погоня (#68): страж замечает героя в 3 клетк
 test('Гнилец медлительный (#68): за героем — через ход; ожидающий после отступления враг поворачивается к герою', () => {
   const { Explore, level, world } = load();
   const s = Explore.start(world, level);
+  s.pressure = 3;                 // PT 2026-11-20: from Чутьё 3 the enemies hear the hero 3 cells off
   s.open[world.arches.find(a => a.room === 'C' && a.door).id] = true;
   Object.assign(s, { i: 3, j: 11, facing: 0 });
   const r = s.patrols.C, seen = [r.i + ',' + r.j];
@@ -446,6 +448,7 @@ test('ходоки на 400 действий героя в A и B и в ярус
 test('закрытая дверь прячет героя от стража: сквозь неё не замечает, открыта — замечает', () => {
   const { Explore, level, world } = load();
   const st = Explore.start(world, level);
+  st.pressure = 3;                 // PT 2026-11-20: from Чутьё 3 the enemies hear the hero 3 cells off
   for (const pt of world.patrols) if (pt.id !== 'P1') st.defeated[pt.id] = true;
   const p = st.patrols.P1, door = world.arches.find(a => a.room === 'E' && a.door);
   Object.assign(p, { i: 10, j: 9, facing: 0, mode: 'idle', k: 2 });
@@ -575,4 +578,49 @@ test('рычаги и места под ящики: мостки и решётк
     assert.equal(level.spots.filter(x => x.sure).length, world.gates.filter(x => x.kind === 'grate').length, level.name + ': за каждой решёткой сундук');
     for (const p of level.props) assert.ok(Explore.isFloor(world, p.i, p.j), level.name + ': пропс ' + p.t + ' на полу');
   }
+});
+
+// PT 2026-11-20 Чутьё as hearing: below 3 only right beside the hero; 3 — 3 cells, 4 — 5, 5 — 10; at the
+// top every walker of the tier hunts him and the Шевеление comes again. The Shade opens doors.
+test('Чутьё: враги слышат героя за 0 / 3 / 5 / 10 клеток, на шести идут все; на шести второе Шевеление', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
+  const Explore = s.get('Explore'), level = s.get('LEVEL_TIER1_A'), world = Explore.build(level);
+  const pt = world.patrols.find(p => !p.guard), base = Explore.start(world, level);
+  const ps0 = base.patrols[pt.id];
+  // cells the hero can stand on k steps from the walker, along a long way through the tier
+  const far = level.map.flatMap((row, j) => [...row].map((ch, i) => [i, j])).filter(([i, j]) => Explore.isFloor(world, i, j))
+    .map(c => ({ c, p: Explore.pathTo(world, base, ps0.i, ps0.j, c[0], c[1], 80) })).filter(x => x.p && x.p.length >= 30)[0].p;
+  const heard = (pressure, k) => {
+    const st = Explore.start(world, level);
+    for (const q of world.patrols) if (q.id !== pt.id) st.defeated[q.id] = true;
+    st.pressure = pressure;
+    const [i, j] = far[k - 1];
+    Object.assign(st, { i, j });
+    const ev = [];
+    Explore.patrolTurn(world, st, ev);
+    return st.patrols[pt.id].mode === 'chase';
+  };
+  assert.deepEqual([heard(2, 2), heard(3, 3), heard(3, 5), heard(4, 5), heard(4, 7), heard(5, 10), heard(5, 13), heard(6, 28)],
+    [false, true, false, true, false, true, false, true]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(p => Explore.hearing({ pressure: p })), [0, 0, 0, 3, 5, 10, Infinity]);
+  // the top: the hunt and the second Шевеление (the first already spent)
+  const g = s.get('LEVEL_EXPLORE'), gw = Explore.build(g), st = Explore.start(gw, g);
+  st.pressure = 5;
+  st.shift.phase = 'done';
+  const ev = [];
+  Explore.addPressure(gw, st, 1, 'fight', ev);
+  Explore.afterAction(gw, st, ev, 5);
+  assert.ok(ev.some(e => e.type === 'hunt') && ev.some(e => e.type === 'shift'), 'охота и второе Шевеление');
+  assert.equal(st.shift.second, true);
+});
+
+test('Тень открывает двери: проходит закрытую, дверь остаётся открытой; другие ходоки — нет', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
+  const Explore = s.get('Explore'), level = s.get('LEVEL_TIER1_A'), world = Explore.build(level), st = Explore.start(world, level);
+  const a = world.arches.find(x => x.door && !x.secret);
+  assert.equal(Explore.passable(world, st, a.ci, a.cj, a.i, a.j), false);
+  assert.equal(Explore.passable(world, st, a.ci, a.cj, a.i, a.j, { doors: true }), true);
+  const ps = { i: a.ci, j: a.cj, facing: 0 }, ev = [];
+  Explore.moveWalker(ps, [a.i, a.j], 'G', ev, world, st, { doors: true });
+  assert.ok(st.open[a.id] && ev.some(e => e.type === 'walkerDoor' && e.arch === a.id));
 });

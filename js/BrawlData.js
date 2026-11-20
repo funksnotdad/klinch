@@ -51,7 +51,7 @@ const BRAWL_ENEMIES = {
     shade: {
         name: 'Тень', short: 'Тень', kind: 'shnyr', look: 'shade', ai: 'shade', hp: 'shadeHp', armor: {},
         reach: ['head', 'arms', 'body', 'legs'],
-        pose: 'neutral', poses: { neutral: 'Стоит ровно, меч наготове', stagger: 'Пятится к выходу' },
+        pose: 'neutral', poses: { neutral: 'Стоит ровно, оружие наготове', stagger: 'Пятится к выходу' },
         attack: 'меч, достаёт везде; бьёт, где вы давно не закрывались',
         defense: 'закрывает, куда вы били в прошлый раз; ранен — удирает',
         first: 'Тень помнит, куда вы били и что закрывали. Не повторяйтесь.'
@@ -65,22 +65,26 @@ const BRAWL_STRIKE_ANIMS = { head: 'chop_top', arms: 'chop_right', body: 'thrust
 /** PT 2026-11-20 the enemies' stat blocks under the D&D 5 rules (BRAWL_DND): ac — armor class, hp —
  *  hit points, atk — bonus to hit, dex — the Ловкость modifier (initiative), save — the bonus of his
  *  saving throws (to stay on his feet, to break free). The damage of his blows: their «Зоны» numbers
- *  turned into dice (Brawl.diceFor, BRAWL_DND_DMG_SCALE). @type {Record<string, { ac: number, hp: number, atk: number, dex: number, save: number }>} */
+ *  turned into dice (Brawl.diceFor, BRAWL_DND_DMG_SCALE) times dmg (his own factor, 1 if none).
+ *  @type {Record<string, { ac: number, hp: number, atk: number, dex: number, save: number, dmg?: number }>} */
 const BRAWL_DND_STATS = {
-    shnyr: { ac: 13, hp: 16, atk: 4, dex: 2, save: 0 },
-    rotter: { ac: 8, hp: 30, atk: 3, dex: -2, save: 1 },
-    shade: { ac: 13, hp: 26, atk: 4, dex: 2, save: 1 },
-    warden: { ac: 15, hp: 30, atk: 4, dex: 0, save: 3 },
-    chained: { ac: 11, hp: 34, atk: 5, dex: -1, save: 4 },
-    faceless: { ac: 14, hp: 20, atk: 5, dex: 3, save: 1 },
-    drowned: { ac: 10, hp: 34, atk: 4, dex: -2, save: 3 },
-    communicant: { ac: 11, hp: 24, atk: 3, dex: 0, save: 2 },
-    scribe: { ac: 12, hp: 28, atk: 4, dex: 1, save: 0 },
-    executioner: { ac: 15, hp: 40, atk: 6, dex: 0, save: 4 },
-    gatekeeper: { ac: 15, hp: 52, atk: 6, dex: -1, save: 5 },
-    renye: { ac: 13, hp: 56, atk: 5, dex: -1, save: 4 },
-    collector: { ac: 13, hp: 40, atk: 5, dex: 1, save: 3 },
-    judge: { ac: 16, hp: 60, atk: 6, dex: 2, save: 5 }
+    // PT 2026-11-20 balance (tools/balance-dnd.mjs, the kit bots): the Shnyr — bare fists win ~10%,
+    // every kit 18..45%; the Rotter about the same; the deep tiers — the best kit ~40%, masters ~35%.
+    // The Shade in a sortie is the hero himself (his stats, the weapon he died with): Brawl.mirror.
+    shnyr: { ac: 13, hp: 24, atk: 4, dex: 2, save: 0, dmg: 3.7 },
+    rotter: { ac: 10, hp: 64, atk: 3, dex: -2, save: 1, dmg: 5 },
+    shade: { ac: 13, hp: 30, atk: 5, dex: 2, save: 5, dmg: 1 },
+    warden: { ac: 15, hp: 34, atk: 4, dex: 0, save: 3, dmg: 1.5 },
+    chained: { ac: 11, hp: 40, atk: 5, dex: -1, save: 4, dmg: 3.5 },
+    faceless: { ac: 14, hp: 24, atk: 5, dex: 3, save: 1, dmg: 3 },
+    drowned: { ac: 10, hp: 80, atk: 4, dex: -2, save: 3, dmg: 5 },
+    communicant: { ac: 11, hp: 64, atk: 3, dex: 0, save: 2, dmg: 3 },
+    scribe: { ac: 12, hp: 40, atk: 4, dex: 1, save: 0, dmg: 2.5 },
+    executioner: { ac: 15, hp: 56, atk: 6, dex: 0, save: 4, dmg: 1 },
+    gatekeeper: { ac: 15, hp: 56, atk: 6, dex: -1, save: 5, dmg: 1.5 },
+    renye: { ac: 13, hp: 48, atk: 5, dex: -1, save: 4, dmg: 2.5 },
+    collector: { ac: 13, hp: 40, atk: 5, dex: 1, save: 3, dmg: 1.5 },
+    judge: { ac: 16, hp: 56, atk: 6, dex: 2, save: 5, dmg: 1 }
 };
 
 // --- The deep tiers (#82): Lore/worldbuilding/systems/bestiariy.md, one readable habit each -------

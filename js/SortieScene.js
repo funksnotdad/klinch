@@ -57,8 +57,9 @@ class SortieScene extends ExploreScene {
                 if (wk) Object.assign(wk, { x0: at.x, y0: at.y, x1: at.x, y1: at.y, h0: at.h, h1: at.h, t: 1 });
             }
         }
+        // PT 2026-11-20: the Shade is always on the first tier, wherever the hero fell
         const mar = this.profile.shade, G = this.lair;
-        if (mar && (mar.tier || 1) === this.tier && this.enemies[G] && !this.profile.defeated[G]) {
+        if (mar && this.tier === 1 && this.enemies[G] && !this.profile.defeated[G]) {
             const old = this.enemies[G], d = (level.dummies || []).find(x => x.room === G);
             old.root.setEnabled(false);
             const p = this.dungeon.cellCenter(d.i, d.j);
@@ -68,6 +69,8 @@ class SortieScene extends ExploreScene {
             this.enemies[G] = m;
             if (this.walkers[G]) this.walkers[G].fig = m;          // he walks — and runs (#68)
             if (this.s.patrols[G]) this.s.patrols[G].flee = true;
+            this.shadeWanders(G);
+            Diary.think(this.profile, 'shade');
             const r = this.world.rooms[G];
             this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
         }
@@ -95,14 +98,33 @@ class SortieScene extends ExploreScene {
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
-        const here = mar && (mar.tier || 1) === this.tier, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
-        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : here ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.'
-            : sack && sack.items.length && (sack.tier || 1) === this.tier ? 'Ваш мешок — на теле Тени в её логове: кликните по телу.'
+        const here = mar && this.tier === 1, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
+        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : here ? 'Ваш мешок у Тени. Она бродит по первому ярусу и открывает двери; увидит вас и побежит. Загоните её в тупик.'
+            : sack && sack.items.length && this.tier === 1 ? 'Ваш мешок на теле Тени: кликните по телу.'
             : this.tier > 1 ? 'Ярус ' + Klinch.roman(this.tier) + ' — ' + (T ? T.name + ', «' + T.short + '»' : '') + '. Наверх — лестница или подъёмник Ордена. Расчёт — наверху.'
             : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
         if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
         else if (!run && !this.tierCard()) this.echoHere(this.s.room);   // #82: a memory where the hero arrives
+    }
+
+    // PT 2026-11-20: the Shade does not wait in the lair: she wanders the first tier — her lair and four
+    // rooms near and far — and opens the doors on her way (the patrol has `doors`).
+    shadeWanders(G) {
+        const w = this.world, pt = w.patrols.find(p => p.id === G), ps = this.s.patrols[G];
+        if (!pt || !ps) return;
+        const lair = w.rooms[G], at = (r) => [r.i + Math.floor((r.w - 1) / 2), r.j + Math.floor((r.h - 1) / 2)], home = at(lair);
+        const dist = (r) => Math.abs(at(r)[0] - home[0]) + Math.abs(at(r)[1] - home[1]);
+        const rooms = Object.values(w.rooms).filter(r => r.id !== G && !r.secret && !Explore.offLimits(w, r.id)).sort((a, b) => dist(a) - dist(b));
+        const pick = [1, 4, 8, 12].map(k => rooms[Math.min(k, rooms.length - 1)]).filter(Boolean);
+        pt.doors = true;
+        pt.via = [home, ...pick.map(at)];
+        pt.route = Explore.viaRoute(w, pt.via, true);
+        if (pt.route.length < 2) return;
+        // on her round from the nearest cell of it
+        let k = 0, best = Infinity;
+        pt.route.forEach(([i, j], n) => { const d = Math.abs(i - ps.i) + Math.abs(j - ps.j); if (d < best) { best = d; k = n; } });
+        Object.assign(ps, { k, dir: 1 });
     }
 
     // --- Writing itself (#79): a reload continues from here -----------------------------------------
@@ -635,13 +657,17 @@ class SortieScene extends ExploreScene {
         }
         const dummy = this.enemies[room];
         if (dummy) dummy.root.setEnabled(false);
-        const so = this.sortie, shade = room === 'G' && !!this.profile.shade;
+        const so = this.sortie, shade = room === this.lair && this.tier === 1 && !!this.profile.shade;
+        // PT 2026-11-20 the diary: met once, Орса can be asked about it; the hero's first thought of it
+        Diary.meet(this.profile, shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr');
         this.locked = true;
         this.setHover('');
         this.show('exploreHud', false);
         this.show('sortieHud', false);
         this.fight.engage(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
-            { hero: { hp: so.hp, belt: this.profile.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null });
+            { hero: { hp: so.hp, belt: this.profile.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null,
+                // PT 2026-11-20: the Shade fights as the hero did, with the weapons he died with
+                mirror: shade ? (this.profile.shade.hands || this.profile.hands) : null });
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
         this.checkpoint();
     }
@@ -800,6 +826,7 @@ class SortieScene extends ExploreScene {
         this.text('sMoon', 'Ярус ' + Klinch.roman(this.tier || 1) + ' · Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt + (p.echo ? ' · Эхо ' + p.echo : ''));
         // M21: the tracked quest's current step in the corner
         const tl = this.game.heroWin ? this.game.heroWin.trackLine() : null;
+        if (this.game.heroWin) this.game.heroWin.badge();
         this.show('sQuest', !!tl);
         if (tl) {
             this.text('sQuestT', tl.title);

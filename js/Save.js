@@ -6,7 +6,7 @@
 // is refused, not half-read. Pure: the store is passed in ({ get, set, remove } — Store in the game).
 
 /** The version written now; a record without one is version 1. */
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 
 /** @satisfies {Record<string, any>} */
 const Save = {
@@ -40,6 +40,16 @@ const Save = {
             p.depth = p.depthOpen ? 2 : 1;
             const r = Object.assign({}, d, { profile: p });
             if (r.run && r.run.sortie) r.run = Object.assign({}, r.run, { sortie: Object.assign({ tier: 1 }, r.run.sortie) });
+            return r;
+        },
+        // 5 → 6 (PT 2026-11-20): the fight on the D&D rules — the hero has 30 hit points (a sortie under
+        // way keeps its share of them); the diary and the enemies met; the Shade waits on the first
+        // tier with the hands the hero has.
+        5: (d) => {
+            const p = Object.assign({ foesMet: {}, diary: { foes: {}, thoughts: [] } }, d.profile);
+            if (p.shade) p.shade = Object.assign({}, p.shade, { tier: 1 }, p.shade.hands ? {} : { hands: Object.assign({ r: 'fist', l: 'fist' }, p.hands) });
+            const r = Object.assign({}, d, { profile: p }), so = r.run && r.run.sortie;
+            if (so && (so.hpMax || 100) > 30) r.run = Object.assign({}, r.run, { sortie: Object.assign({}, so, { hp: Math.max(1, Math.round((so.hp || 0) * 30 / (so.hpMax || 100))), hpMax: 30 }) });
             return r;
         }
     },

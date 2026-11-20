@@ -254,6 +254,13 @@ const LEVEL_TOWN = {
         start: { i: 3, j: 3, facing: 0 },
         lights: [{ i: 2, j: 2, dx: 0, dy: 0, h: 170, scale: 1.3 }, { i: 3, j: 1, dy: 60, h: 40, scale: 0.5 }]
     },
+    // PT 2026-11-20: Орса's guardhouse — a rack of spears, a table with a map of the descent, a lantern
+    watch: {
+        name: 'town-watch', ceiling: 420, wallColor: 0x5a5248, floorColor: 0x3c362e, fogDensity: 0.0006, fillIntensity: 0.26,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 2, j: 1, dx: -60, dy: -150, h: 190 }, { i: 4, j: 2, dx: 120, dy: 20, h: 170, scale: 0.8 }]
+    },
     // M24: the Western gate under the cemetery hill — Ульрих and his journal; beyond the open leaves,
     // the fog of the West road.
     gate: {

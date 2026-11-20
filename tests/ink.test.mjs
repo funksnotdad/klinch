@@ -129,3 +129,25 @@ test('первый разговор со Жданом дарит лопату н
     if (notes) assert.ok(notes.some(t => new RegExp('^game_id:\\s*"?' + id + '"?\\s*$', 'm').test(t)), 'заметка с game_id «' + id + '» в Lore/quests');
   }
 });
+
+// PT 2026-11-20 Орса in the guardhouse: what she knows of every enemy goes into the diary. The talk
+// has five answer buttons, so she offers four enemies at a time (ask:<kind>, TownScene.when).
+test('Орса рассказывает о каждом враге из дневника, не больше четырёх за раз; разговор всегда можно закончить', () => {
+  const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/DiaryData.js']);
+  const Talk = s.get('Talk'), kinds = Object.keys(s.get('DIARY_FOES'));
+  assert.ok(s.get('TALK_PEOPLE').orsa, 'Орса есть среди людей');
+  const story = Talk.compile(source());
+  const learned = new Set();
+  for (let g = 0; g < kinds.length; g += 4) {
+    const conds = { metAny: true };
+    kinds.forEach((k, n) => { conds['ask:' + k] = n >= g && n < g + 4; });
+    const r = walk(Talk, story, 'orsa', conds);
+    assert.ok(r.ends > 0);
+    for (const d of r.deeds) {
+      assert.ok(d === 'think:orsa' || d.startsWith('learn:') && kinds.includes(d.slice(6)), 'дело ' + d);
+      if (d.startsWith('learn:')) learned.add(d.slice(6));
+    }
+  }
+  assert.deepEqual([...learned].sort(), [...kinds].sort(), 'о каждом враге');
+  assert.ok(walk(Talk, story, 'orsa', { metAny: false, ...Object.fromEntries(kinds.map(k => ['ask:' + k, false])) }).ends > 0);
+});

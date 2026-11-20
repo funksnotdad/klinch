@@ -165,8 +165,12 @@ const Sortie = {
             iron: 0,
             forgeLit: false,
             depthOpen: false,
-            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number } | null} his bag (he carries it until beaten; #82 on the tier where the hero died) */
+            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number, hands?: { r: string, l: string } } | null} his bag (he carries it until beaten; PT 2026-11-20: always on the first tier, with the hands the hero died with) */
             shade: null,
+            /** @type {Record<string, boolean>} PT 2026-11-20: the enemies met in the Vault (Орса can tell of them) */
+            foesMet: {},
+            /** @type {{ foes: Record<string, boolean>, thoughts: string[], seen?: number }} the hero's diary: what Орса told, his thoughts */
+            diary: { foes: {}, thoughts: [] },
             settlements: 0,
             log: []
         };
@@ -390,7 +394,8 @@ const Sortie = {
         profile.containers = {};
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;
-        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: (sortie && sortie.tier) || 1 } : null;
+        // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with
+        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l } } : null;
         profile.bag = profile.bag.filter(x => x.bound);
         const beltLost = Inventory.beltCount(profile.belt);
         profile.belt = profile.belt.map(() => '');
@@ -403,7 +408,7 @@ const Sortie = {
     // Seal returns the hero to the slab, and what was in his fist (the ribbon) stays with his Shade.
     stagedDeath(profile) {
         const gone = profile.bag.filter(x => !x.bound);
-        profile.shade = gone.length ? { coins: 0, items: gone.map(x => Object.assign({}, x)), moon: profile.moon } : null;
+        profile.shade = gone.length ? { coins: 0, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l } } : null;
         profile.bag = profile.bag.filter(x => x.bound);
         profile.log.push('Возврат (пролог): без долга.');
         return { items: gone.length };
@@ -440,7 +445,7 @@ const Sortie = {
             }
             if (ok) box = b;
         }
-        if (box) box.tier = m.tier || 1;          // #82: it lies on the tier where the Shade was beaten
+        if (box) box.tier = 1;                    // PT 2026-11-20: the Shade is beaten on the first tier, always
         profile.containers.shade_sack = box;
         profile.shade = null;
         return box;

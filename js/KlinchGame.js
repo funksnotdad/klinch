@@ -177,6 +177,7 @@ class KlinchGame {
         const f = sc && sc.s && sc.s.follow;
         this.carryFollower = f && f.mode === 'follow' ? { id: f.id, mode: 'follow', facing: 0 } : null;
         this.sortie.tier = n;
+        if (n >= 2) Diary.think(this.profile, 'tier' + n);
         if (n > this.profile.depth) this.profile.depth = n;
         if (n >= 2) this.profile.depthOpen = true;
         const level = this.sortieLevel(n);
@@ -217,6 +218,7 @@ class KlinchGame {
         Talk.load().then(() => Talk.restore(''));                   // the talks start afresh
         this.greeted = false;
         Inventory.add(this.profile, 'ribbon');                         // M24: in his fist when he wakes
+        Diary.think(this.profile, 'start');                            // the diary's first page
         this.cellar();
     }
 
@@ -333,6 +335,8 @@ class KlinchGame {
         this.show('hubHud', false);
         for (const id of ['talkDim', 'prolDim', 'prolText', 'prolSub', 'prolHint', 'prolSeal']) this.show(id, false);
         this.sortie = Sortie.begin(this.profile, tier || 1);
+        Diary.think(this.profile, 'descent');
+        if (this.sortie.tier >= 2) Diary.think(this.profile, 'tier' + this.sortie.tier);
         const level = this.sortieLevel(this.sortie.tier);
         const app = this.build(level);
         this.scene = new SortieScene(app, level, this);
@@ -344,6 +348,11 @@ class KlinchGame {
         const p = this.profile, m = p.maps[this.sortie ? this.sortie.tier : 1];
         if (m) for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw', 'pulled']) Object.assign(s[k], m[k] || {});
         for (const id of Object.keys(s.pulled || {})) if (id in s.gates) s.gates[id] = true;     // bridges stay down, grates up
+        // PT 2026-11-20: each tier has its own Чутьё; left, it kept at most 5; its first Шевеление is spent
+        if (m && m.pressure) {
+            s.pressure = m.pressure;
+            if (s.pressure >= 3) s.shift.phase = 'done';
+        }
         Object.assign(s.defeated, p.defeated);
         s.rested = p.restMoon === p.moon;
     }
@@ -351,6 +360,7 @@ class KlinchGame {
     saveMap(s) {
         const m = {};
         for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw', 'pulled']) m[k] = Object.assign({}, s[k]);
+        m.pressure = Math.min(s.pressure || 0, typeof EXPLORE_KEEP_PRESSURE !== 'undefined' ? EXPLORE_KEEP_PRESSURE : 5);
         this.profile.maps[this.sortie ? this.sortie.tier : 1] = m;
     }
 
@@ -385,6 +395,7 @@ class KlinchGame {
         if (this.scene) this.scene.over = true;
         const carried = Sortie.carried(this.profile);
         const d = Sortie.die(this.profile, this.sortie);
+        Diary.think(this.profile, 'death');
         this.save('town');
         return { d, carried };
     }

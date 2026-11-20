@@ -192,6 +192,7 @@ const sortie = [
   t('sQuestS', 'sQuest', 'top-left', 10, 26, '', 11, { color: '#d8c8a8' }),
   b('sHeroBtn', '', 'top-right', 16, 344, 190, 32, 'Снаряжение · I', { fontSize: 13 }),
   b('sQuestBtn', '', 'top-right', 16, 382, 190, 32, 'Журнал · J', { fontSize: 13 }),
+  b('sDiaryBtn', '', 'top-right', 16, 420, 190, 32, 'Дневник (N)', { fontSize: 13 }),
   b('sAct', '', 'bottom-right', 24, 96, 300, 50, 'Взять', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
 ];
 
@@ -209,6 +210,7 @@ const hub = [
   b('hubHeroBtn', '', 'top-right', 16, 16, 200, 38, 'Снаряжение · I', { fontSize: 14 }),
   b('hubQuestBtn', '', 'top-right', 16, 60, 200, 38, 'Журнал · J', { fontSize: 14 }),
   b('hubStashBtn', '', 'top-right', 16, 104, 200, 38, 'Кладовая · K', { fontSize: 14 }),
+  b('hubDiaryBtn', '', 'top-right', 16, 148, 200, 38, 'Дневник (N)', { fontSize: 14 }),
   b('hubMapBtn', '', 'bottom-center', 0, 24, 320, 52, 'Выйти в Кромку · M', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   b('hubAct', '', 'bottom-center', 0, 86, 320, 44, '', { fontSize: 15, visible: 0 }),
   // #82 the Order's lift by the Пролом: one button per tier reached (shown at the descent)
@@ -555,6 +557,12 @@ const questRow = (k) => [
   p('hwQ' + k + 'On', 'hwPageQuests', 'top-left', 22, 64 + k * 58, 364, 54, { fill: '', border: GOLD, radius: 8, visible: 0 }),
   b('hwQ' + k, 'hwPageQuests', 'top-left', 24, 66 + k * 58, 360, 50, '', { fill: '#1a1512', border: '#4e3e2a', radius: 6, fontSize: 14, visible: 0 }),
 ];
+// The diary (PT 2026-11-20): two sub-tabs, enemies and thoughts; a list of 14 rows on the left
+// (thoughts page by 14), the chosen entry on the right.
+const diaryRow = (k) => [
+  p('hwD' + k + 'On', 'hwPageDiary', 'top-left', 22, 104 + k * 30, 364, 30, { fill: '', border: GOLD, radius: 6, visible: 0 }),
+  b('hwD' + k, 'hwPageDiary', 'top-left', 24, 106 + k * 30, 360, 26, '', { fill: '#1a1512', border: '#4e3e2a', radius: 5, fontSize: 13, visible: 0 }),
+];
 const heroWin = [
   p('hwDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('hwShade', 'hwDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.78 }),
@@ -564,6 +572,8 @@ const heroWin = [
   p('hwTabQuestsOn', 'hwPanel', 'top-left', 208, 12, 184, 42, { fill: '#3a2c1c', border: GOLD, radius: 8, visible: 0 }),
   b('hwTabHero', 'hwPanel', 'top-left', 20, 14, 180, 38, 'ГЕРОЙ · I', { fontSize: 15, fill: '', border: '' }),
   b('hwTabQuests', 'hwPanel', 'top-left', 210, 14, 180, 38, 'ЖУРНАЛ · J', { fontSize: 15, fill: '', border: '' }),
+  p('hwTabDiaryOn', 'hwPanel', 'top-left', 398, 12, 184, 42, { fill: '#3a2c1c', border: GOLD, radius: 8, visible: 0 }),
+  b('hwTabDiary', 'hwPanel', 'top-left', 400, 14, 180, 38, 'ДНЕВНИК (N)', { fontSize: 15, fill: '', border: '' }),
   b('hwClose', 'hwPanel', 'top-right', 16, 14, 150, 38, 'Закрыть · Esc', { fontSize: 14 }),
   t('hwSeal', 'hwPanel', 'bottom-right', 24, 16, '', 13, { color: '#c9a07a' }),
   // Hero page
@@ -612,6 +622,19 @@ const heroWin = [
   t('hwQSteps', 'hwPageQuests', 'top-left', 412, 240, '', 15, { color: '#e6d5b8' }),
   t('hwQReward', 'hwPageQuests', 'top-left', 412, 372, '', 14, { color: GOLD }),
   b('hwQTrack', 'hwPageQuests', 'top-left', 412, 410, 260, 40, 'Следить на вылазке', { fontSize: 14 }),
+  // Diary page
+  p('hwPageDiary', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('hwDiaryFoesOn', 'hwPageDiary', 'top-left', 22, 62, 178, 36, { fill: '#3a2c1c', border: GOLD, radius: 7 }),
+  b('hwDiaryFoes', 'hwPageDiary', 'top-left', 24, 64, 174, 32, 'ВРАГИ', { fontSize: 14, fill: '', border: '' }),
+  p('hwDiaryThoughtsOn', 'hwPageDiary', 'top-left', 208, 62, 178, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
+  b('hwDiaryThoughts', 'hwPageDiary', 'top-left', 210, 64, 174, 32, 'МЫСЛИ', { fontSize: 14, fill: '', border: '' }),
+  ...Array.from({ length: 14 }, (_, k) => k).flatMap(diaryRow),
+  b('hwDPrev', 'hwPageDiary', 'top-left', 24, 532, 176, 30, 'Позже', { fontSize: 13, visible: 0 }),
+  b('hwDNext', 'hwPageDiary', 'top-left', 208, 532, 176, 30, 'Раньше', { fontSize: 13, visible: 0 }),
+  t('hwDEmpty', 'hwPageDiary', 'top-left', 24, 110, '', 13, { color: '#8a7c6a', visible: 0 }),
+  t('hwDTitle', 'hwPageDiary', 'top-left', 412, 66, '', 24, { color: GOLD }),
+  t('hwDSub', 'hwPageDiary', 'top-left', 412, 102, '', 12, { color: '#8a7c6a' }),
+  t('hwDText', 'hwPageDiary', 'top-left', 412, 130, '', 14, { color: '#d8c8a8' }),
   // Over everything in the window: the held item and the tooltip (templates; copies follow the cursor)
   p('hwHeld', 'hwDim', 'top-left', 0, 0, 54, 54, { fill: '#2a2119', border: GOLD, radius: 5, alpha: 0.92, visible: 0 }),
   img('hwHeldImg', 'hwHeld', 'top-left', 3, 3, 0, 0, { stretch: 'both' }),

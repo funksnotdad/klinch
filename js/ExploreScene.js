@@ -184,7 +184,10 @@ class ExploreScene {
         const w = this.world, sh = w.shift;
         for (const e of ev) {
             if (e.type === 'patrolMove') this.walk(e);
-            if (e.type === 'chase') this.seal((e.kind === 'rotter' ? 'Гнилец' : 'Шнырь') + ' заметил вас — идёт следом.');
+            if (e.type === 'chase' && !e.hunt) this.seal((e.kind === 'rotter' ? 'Гнилец' : 'Шнырь') + (e.heard ? ' услышал вас и идёт на звук.' : ' заметил вас — идёт следом.'));
+            if (e.type === 'hunt') { this.rumble(0.8); this.seal('Хранилище проснулось: все, кто жив на ярусе, идут к вам.'); }
+            // the Shade opens a door as she goes (PT 2026-11-20)
+            if (e.type === 'walkerDoor') { this.arches.open(e.arch); try { Sound3D.play('assets/sounds/door.wav', { volume: 0.4 }); } catch (err) { /* no audio */ } }
             if (e.type === 'pressure') this.seal(e.by === 'fight' ? 'Новый бой — Чутьё ' + e.pressure + '.' : e.by === 'rest' ? 'Привал — Чутьё ' + e.pressure + '.' : 'Чутьё ' + e.pressure + '.');
             if (e.type === 'shiftWarn') {
                 this.queue = [];
@@ -470,6 +473,9 @@ class ExploreScene {
         // Чутьё and the Шевеление warning.
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
         this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);
+        // PT 2026-11-20: what Чутьё means now — how far the enemies hear the hero
+        const hear = Explore.hearing(s);
+        this.text('pressureNote', hear === Infinity ? 'все враги яруса идут к вам' : hear ? 'враги слышат вас за ' + hear + ' клеток' : 'бой +1, Привал +1, шаги бесплатны');
         const bar = UI.get('pressureBar');
         if (bar) bar.setValue(s.pressure / max);
         const sh = w.shift;

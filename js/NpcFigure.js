@@ -9,7 +9,9 @@ const NPC_LOOKS = {
     radim: { coat: 0x3d3128, upper: 0x6a4428, skin: 0xb88a68, hat: 0x2a211b, tool: 'hammer', big: true, apron: 0x5a3a22 },
     karma: { coat: 0x5e3434, upper: 0x6a3d3a, skin: 0xd2ad8e, hat: 0xb9a37a, tool: 'mug', dress: true },
     // Ульрих (M24): a faded town tabard, a dented helmet, the halberd
-    ulrich: { coat: 0x5c5644, upper: 0x7a6a4c, skin: 0xc09a7c, hat: 0x7d7b74, tool: 'halberd', long: true }
+    ulrich: { coat: 0x5c5644, upper: 0x7a6a4c, skin: 0xc09a7c, hat: 0x7d7b74, tool: 'halberd', long: true },
+    // Орса (PT 2026-11-20): dark skin, short grey hair, the old order gambeson with its marks cut off, a spear
+    orsa: { coat: 0x4a463e, upper: 0x6a5f4c, skin: 0x6b4a36, hat: 0x8f8a80, tool: 'halberd', long: true }
 };
 
 class NpcFigure {

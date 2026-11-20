@@ -148,7 +148,7 @@ class BrawlScene {
             for (const id of ['bResultDim', 'bFoeHit', 'bHeroHit', 'bHurt']) this.show(id, false);
             this.seal(cornered ? 'Загнана. Бежать Тени некуда — счёт закрываем здесь.' : 'Враг ждал: бой продолжается.');
             this.openWindow();
-        } else this.start(enemyId, o.hero);
+        } else this.start(enemyId, o.hero, o.mirror);
     }
 
     // The developer's window: the enemy falls now, the fight ends as a victory.
@@ -205,11 +205,11 @@ class BrawlScene {
     }
 
     // carry — the hero's HP from the previous fight (a series). The belt is the slots, as they are.
-    start(enemyId, carry) {
+    start(enemyId, carry, mirror) {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
         const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots) };
-        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l) });
+        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), mirror: mirror || null });
         this.view.setHands(this.hands.r, this.hands.l);
         this.timeline = [];
         this.entries = [];
@@ -870,7 +870,7 @@ class BrawlScene {
         let what;
         if (atkSide && s.dnd) {
             // D&D: the roll against his armor class, the damage dice
-            const i = Math.max(0, next.atk.indexOf(z)), b = Brawl.blow(nst, i, s.hero.items), w = Brawl.weapon(b.w, s.hero.items), ac = Brawl.statsOf(s.enemyId).ac;
+            const i = Math.max(0, next.atk.indexOf(z)), b = Brawl.blow(nst, i, s.hero.items), w = Brawl.weapon(b.w, s.hero.items), ac = Brawl.foeStats(s).ac;
             const dice = w.dice + (w.mod > 0 ? '+' + w.mod : ''), pct = Brawl.zonePct(s, z);
             what = (nst.span ? 'Удар по ' + next.atk.length + ' соседним: ' + names(next.atk) + ', ' : 'Бить ' + BRAWL_ZONE_TO[z] + ': ')
                 + 'd20+' + w.hit + ' против КД ' + ac + ' (закроет: ' + (ac + Brawl.params().guardAc) + '), урон ' + dice + (pct < 100 ? ', зона берёт ' + pct + '%' : '');
@@ -951,7 +951,9 @@ class BrawlScene {
         this.text('bHeroHpText', (s.dnd ? 'Хиты ' : 'HP ') + hp + ' / ' + h.hpMax);
         if (s.dnd) this.text('bEnemyHpText', 'Хиты ' + foeHp + ' / ' + f.hpMax);
         // D&D (PT 2026-11-20): the armor classes, the conditions in force
-        const st = s.dnd ? Brawl.statsOf(s.enemyId) : null, conds = (c) => Object.keys(c || {}).map(k => BRAWL_COND_NAMES[k] || k);
+        const st = s.dnd ? Brawl.foeStats(s) : null, conds = (c) => Object.keys(c || {}).map(k => BRAWL_COND_NAMES[k] || k);
+        // the Shade with your weapons (PT 2026-11-20)
+        if (f.mirror) this.text('bEnemyAtk', 'Бьёт: ' + f.mirror.items.map(x => (x === 'fist' ? 'кулак' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name.toLowerCase() : x)).join(' и ') + ', как бились вы');
         this.text('bEnemyAc', st ? 'КД ' + st.ac + ', атака +' + st.atk : '');
         this.text('bHeroAc', s.dnd ? 'КД ' + Brawl.heroAc(s) : '');
         const hc = conds(h.cond);

@@ -22,7 +22,7 @@ const OUT = path.join(ROOT, 'assets', 'art');
 const SHEETS = [
   ['18-karma', 'portrait'], ['51-ulrikh', 'portrait'], ['26-mey-echo', 'portrait'], ['31-renye-drowned', 'portrait'],
   ['06a-ratmir', 'portrait'], ['06c-veda', 'portrait'], ['38-executioner', 'portrait'], ['40-witness', 'portrait'],
-  ['20-senna', 'portrait'], ['24-son-karma', 'portrait'],
+  ['20-senna', 'portrait'], ['24-son-karma', 'portrait'], ['23-orsa', 'portrait'],
   ['02-zhdan-echo', 'scene'], ['11-radim-forge', 'scene'], ['11c-radim-forge-quench', 'scene'], ['08-gatekeeper', 'scene'],
   ['09-collector', 'scene'], ['32-hunger-absence', 'scene'], ['04-three-keys', 'scene'], ['01-kromka', 'scene'], ['13-awakening', 'scene'],
   ['05a-stoki-pogreba', 'scene'], ['05b-ossuary', 'scene'], ['05c-topi', 'scene'], ['05d-offices', 'scene'], ['05e-judgment-hall', 'scene']

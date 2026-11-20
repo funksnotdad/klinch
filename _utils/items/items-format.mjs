@@ -57,7 +57,9 @@ export const STANCE_FIELDS = {
 export const BLOW_FIELDS = {
     mul: { label: '×', kind: 'number', min: 0, max: 5, step: 0.05, def: 1, hint: 'множитель урона предмета' },
     crit: { label: 'Крит, %', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'шанс крита при попадании; 100 — всегда (и сквозь блок)' },
-    pierce: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: null, hint: 'пусто — как у предмета' }
+    pierce: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: null, hint: 'пусто — как у предмета' },
+    // PT 2026-11-20: the D&D rules have their own balance of the kits
+    dmul: { label: '× D&D', kind: 'number', min: 0, max: 5, step: 0.05, def: null, hint: 'множитель урона удара по правилам D&D (кубик + модификатор); пусто — как ×' }
 };
 
 /** Container fields (PT 2026-11-20): key → label, kind, range, default, hint. */
@@ -224,7 +226,7 @@ const stanceDefaults = Object.fromEntries(Object.entries(STANCE_FIELDS).filter((
 const blowDefaults = { mul: 1, crit: 0 };
 
 // A blow inside a stance line: { w, mul, crit, pierce } without defaults.
-const blowObj = (bl) => JSON.parse(line(bl, ['w', 'mul', 'crit', 'pierce'], blowDefaults));
+const blowObj = (bl) => JSON.parse(line(bl, ['w', 'mul', 'crit', 'pierce', 'dmul'], blowDefaults));
 
 /** The whole ItemsData.js text for a database (validated first by the caller). */
 export function formatItems(db) {

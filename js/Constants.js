@@ -180,7 +180,12 @@ const TALK_WRAP = 80;                   // letters per line in the talk box
 const TALK_PAGE = 260;                  // #82: letters of one speaker shown as one page (a new speaker — a new page)
 const TIER_CARD_SEC = 4.5;              // #82: s a tier's card stays on the first arrival (a click ends it)
 const EXPLORE_PRESSURE_MAX = 6;             // Чутьё 0…max (GDD §8.4); at max — no Привал
-const EXPLORE_SIGHT = 3;                // cells: an enemy notices the hero this near (by the way, through open doors) and gives chase (#68)
+const EXPLORE_SIGHT = 1;                // cells: an enemy notices the hero this near while Чутьё is low (PT 2026-11-20: only right beside him)
+// PT 2026-11-20 Чутьё: from 3 the enemies HEAR the hero (by the way, through open doors) and chase him
+const EXPLORE_HEAR_3 = 3;               // cells at Чутьё 3 (the Шевеление comes once)
+const EXPLORE_HEAR_4 = 5;               // cells at Чутьё 4
+const EXPLORE_HEAR_5 = 10;              // cells at Чутьё 5; at the top (6) a second Шевеление and every enemy of the tier hunts the hero
+const EXPLORE_KEEP_PRESSURE = 5;        // a tier left (down, up or out to Кромка) keeps at most this much Чутьё for the next visit
 const EXPLORE_LEASH = 7;                // cells: farther than this, a chasing enemy loses the hero and walks back to its post
 const EXPLORE_BOSS_TETHER = 2;          // cells: a tier's master chases no farther from his post (he keeps the way down)
 const EXPLORE_FLEE = 4;                 // cells: the Shade with your bag runs from the hero this near (#68)
@@ -292,6 +297,7 @@ const BRAWL_HERO_AC = 13;               // armor class: a leather jerkin (11) + 
 const BRAWL_SHIELD_AC = 2;              // a shield in a hand adds this to the armor class
 const BRAWL_GUARD_AC = 5;               // a covered zone: + this to the armor class there (three-quarters cover)
 const BRAWL_PARRY_AC = 2;               // the hero's reaction with a weapon in hand: + this against one hit an exchange
+const BRAWL_PARRY_FINESSE = 0;          // 1 — only a finesse weapon parries (the Defensive Duelist); 0 — any weapon in hand
 const BRAWL_DND_DMG_SCALE = 0.27;       // the enemies' «Зоны» blows into dice: the average is this share
 const BRAWL_INIT_ONCE = 0;              // 1 — initiative rolled once a fight (as in the book); 0 — every exchange
 // The hero's weapons, stances and their numbers — js/ItemsData.js (the items editor, items.bat).

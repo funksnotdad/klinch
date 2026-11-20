@@ -27,6 +27,8 @@ class HeroWindow {
         this.target = null;
         this.quest = '';
         this.tracked = '';
+        // the diary (PT 2026-11-20): which part, the chosen entry, the thoughts' page
+        this.diary = { part: 'foes', foe: '', thought: '', page: 0 };
         /** @type {{ source: string, data: any, stash?: boolean, shop?: string } | null} the open container (#61), the stash (#62) or a merchant (#65) */
         this.box = null;
         /** @type {string[]} runtime copies to remove on the next render */
@@ -124,6 +126,13 @@ class HeroWindow {
         on('hwClose', () => this.close());
         on('hwTabHero', () => this.toggle('hero'));
         on('hwTabQuests', () => this.toggle('quests'));
+        on('hwTabDiary', () => this.toggle('diary'));
+        on('hwDiaryFoes', () => { this.diary.part = 'foes'; this.render(); });
+        on('hwDiaryThoughts', () => { this.diary.part = 'thoughts'; this.render(); });
+        on('hwDPrev', () => { this.diary.page = Math.max(0, this.diary.page - 1); this.render(); });
+        on('hwDNext', () => { this.diary.page++; this.render(); });
+        for (let k = 0; k < 14; k++) on('hwD' + k, () => this.pickDiary(k));
+        for (const id of ['hubDiaryBtn', 'sDiaryBtn']) on(id, () => this.toggle('diary'));
         on('hwQTrack', () => { this.tracked = this.quest; this.render(); });
         on('hwTakeAll', () => this.takeAll());
         on('hubStashBtn', () => { if (this.isOpen && this.box && this.box.stash) this.close(); else this.openStash(); });
@@ -154,12 +163,14 @@ class HeroWindow {
         if (!this.isOpen) {
             if (e.code === 'KeyI' && this.game.canOpenWindow()) { e.preventDefault(); this.open('hero'); }
             if (e.code === 'KeyJ' && this.game.canOpenWindow()) { e.preventDefault(); this.open('quests'); }
+            if (e.code === 'KeyN' && this.game.canOpenWindow()) { e.preventDefault(); this.open('diary'); }
             if (e.code === 'KeyK' && this.openStash()) e.preventDefault();
             return;
         }
         if (e.code === 'KeyK' && this.box && this.box.stash) { this.close(); e.preventDefault(); return; }
         if (e.code === 'KeyI') this.toggle('hero');
         else if (e.code === 'KeyJ') this.toggle('quests');
+        else if (e.code === 'KeyN') this.toggle('diary');
         else if (e.code === 'Escape') { if (this.held) this.cancelHeld(); else this.close(); }
         else if (e.code === 'KeyR' && this.held) { this.held.rot = this.held.rot ? 0 : 1; this.drawHeld(); this.updateTarget(); }
         else if (e.code === 'KeyF' && this.box && !this.held) this.takeAll();
@@ -187,12 +198,13 @@ class HeroWindow {
         if (!this.isOpen) return;
         this.clearMade();
         this.target = null;
-        const hero = this.tab === 'hero';
-        this.show('hwPageHero', hero);
-        this.show('hwPageQuests', !hero);
-        this.show('hwTabHeroOn', hero);
-        this.show('hwTabQuestsOn', !hero);
-        if (hero) this.renderHero(); else this.renderQuests();
+        const tab = this.tab;
+        for (const [id, name] of [['Hero', 'hero'], ['Quests', 'quests'], ['Diary', 'diary']]) {
+            this.show('hwPage' + id, tab === name);
+            this.show('hwTab' + id + 'On', tab === name);
+        }
+        if (tab === 'hero') this.renderHero(); else if (tab === 'quests') this.renderQuests(); else this.renderDiary();
+        this.badge();
         this.drawHeld();
     }
 
@@ -386,6 +398,71 @@ class HeroWindow {
         this.show('hwQTrack', !!x && !x.done);
         this.text('hwQTrack', tracked && x && tracked.title === x.q.title ? 'Отслеживается ◎' : 'Следить на вылазке');
         this.text('hwQStepsHead', x ? 'ШАГИ' : '');
+    }
+
+    // --- Diary (PT 2026-11-20) --------------------------------------------------------------------
+
+    // The rows of the open part: the enemies met, or the thoughts newest first, 14 a page.
+    diaryRows() {
+        const p = this.profile, d = this.diary;
+        if (d.part === 'foes') return Diary.foes(p).map(x => ({ id: x.id, label: x.name + (x.known ? '' : '  (спросить Орсу)') }));
+        const all = Diary.thoughts(p), pages = Math.max(1, Math.ceil(all.length / 14));
+        d.page = Math.min(d.page, pages - 1);
+        return all.slice(d.page * 14, d.page * 14 + 14).map(x => ({ id: x.id, label: x.title }));
+    }
+
+    pickDiary(k) {
+        const r = this.diaryRows()[k];
+        if (!r) return;
+        if (this.diary.part === 'foes') this.diary.foe = r.id; else this.diary.thought = r.id;
+        this.render();
+    }
+
+    // The diary's buttons say how many entries are new.
+    badge() {
+        const n = Diary.unread(this.profile), label = 'Дневник (N)' + (n ? ', новое: ' + n : '');
+        for (const id of ['hubDiaryBtn', 'sDiaryBtn']) this.text(id, label);
+        this.text('hwTabDiary', 'ДНЕВНИК (N)' + (n ? ' +' + n : ''));
+    }
+
+    renderDiary() {
+        Diary.read(this.profile);
+        const p = this.profile, d = this.diary, foes = d.part === 'foes', rows = this.diaryRows();
+        this.show('hwDiaryFoesOn', foes);
+        this.show('hwDiaryThoughtsOn', !foes);
+        const n = Diary.thoughts(p).length;
+        this.text('hwDiaryFoes', 'ВРАГИ (' + Diary.foes(p).length + ')');
+        this.text('hwDiaryThoughts', 'МЫСЛИ (' + n + ')');
+        const key = foes ? 'foe' : 'thought';
+        if (!rows.some(r => r.id === d[key])) d[key] = rows.length ? rows[0].id : '';
+        for (let k = 0; k < 14; k++) {
+            const r = rows[k];
+            this.show('hwD' + k, !!r);
+            this.show('hwD' + k + 'On', !!r && r.id === d[key]);
+            if (r) this.text('hwD' + k, r.label);
+        }
+        const more = !foes && n > 14;
+        this.show('hwDPrev', more && d.page > 0);
+        this.show('hwDNext', more && (d.page + 1) * 14 < n);
+        this.show('hwDEmpty', !rows.length);
+        this.text('hwDEmpty', foes ? 'Пока никого. Кого встречу в Хранилище,\nо том можно спросить Орсу в караулке.' : 'Пусто.');
+        let title = '', sub = '', body = '';
+        if (foes && d.foe) {
+            const f = DIARY_FOES[d.foe], known = !!Diary.of(p).foes[d.foe], mine = DIARY_THOUGHTS['foe:' + d.foe];
+            const st = Brawl.params().dnd && d.foe !== 'shade' ? Brawl.statsOf(d.foe) : null;
+            title = f.name;
+            sub = known ? 'Со слов Орсы' + (st ? '. КД ' + st.ac + ', хиты ' + st.hp + '.' : '') : 'Встречен. Спросить Орсу в караулке.';
+            const own = mine && Diary.of(p).thoughts.includes('foe:' + d.foe) ? Talk.wrap('Моё: ' + mine.text, 86) : '';
+            body = [known ? Talk.wrap(f.text, 86) : '', own].filter(Boolean).join('\n\n');
+        } else if (!foes && d.thought) {
+            const t = DIARY_THOUGHTS[d.thought];
+            title = t.title;
+            sub = 'Мысли';
+            body = Talk.wrap(t.text, 86);
+        }
+        this.text('hwDTitle', title);
+        this.text('hwDSub', sub);
+        this.text('hwDText', body);
     }
 
     // --- Pointer: pick up, carry, put down ---------------------------------------------------------

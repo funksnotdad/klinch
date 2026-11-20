@@ -245,3 +245,26 @@ test('серебро контейнера: минимум с шансом 90%, �
   assert.ok(Math.abs(any / 10000 - 0.9) < 0.01, 'хоть что-то в 90%: ' + any);
   assert.ok(ge50 / 10000 > 0.02 && ge50 / 10000 < 0.9, 'середина реже минимума и чаще максимума: ' + ge50);
 });
+
+// PT 2026-11-20 the diary rides in the save: an enemy met once, a thought written once, what Орса
+// told; she offers the enemies met in the diary's order.
+test('дневник: встреча пишет мысль один раз, Орса рассказывает, новое считается до открытия', () => {
+  const s = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js', 'js/DiaryData.js']);
+  const Sortie = s.get('Sortie'), Diary = s.get('Diary');
+  const p = Sortie.newProfile();
+  assert.equal(Diary.meet(p, 'rotter'), 'Гнилец');
+  assert.equal(Diary.meet(p, 'rotter'), '', 'второй раз не пишет');
+  assert.equal(Diary.meet(p, 'nobody'), '');
+  Diary.meet(p, 'shnyr');
+  assert.deepEqual(Array.from(Diary.askable(p)), ['shnyr', 'rotter'], 'в порядке дневника');
+  assert.equal(Diary.learn(p, 'rotter'), true);
+  assert.equal(Diary.learn(p, 'rotter'), false);
+  assert.deepEqual(Array.from(Diary.askable(p)), ['shnyr']);
+  assert.deepEqual(Array.from(Diary.foes(p), x => x.id + ':' + x.known), ['shnyr:false', 'rotter:true']);
+  Diary.think(p, 'death');
+  assert.deepEqual(Array.from(Diary.thoughts(p), x => x.id), ['death', 'foe:shnyr', 'foe:rotter'], 'новые сверху');
+  assert.equal(Diary.unread(p), 4);
+  Diary.read(p);
+  assert.equal(Diary.unread(p), 0);
+  assert.equal(JSON.parse(JSON.stringify(p)).diary.seen, 4, 'едет в сохранении');
+});

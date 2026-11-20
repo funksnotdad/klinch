@@ -24,6 +24,10 @@
 // notices the hero (EXPLORE_SIGHT cells by the way, through open doors) CHASES him one cell per
 // action and, losing him (EXPLORE_LEASH), walks back; the Gnilets is slow (every other action); the
 // Shade with your bag (flee) RUNS from the hero — he is caught in a dead end or behind a shut door.
+// PT 2026-11-20 Чутьё as the Vault's hearing: below 3 an enemy notices the hero only right beside
+// him; at 3 the Шевеление comes (once) and the enemies hear him 3 cells off and chase; at 4 — 5 cells,
+// at 5 — 10; at the top, 6, the Шевеление comes again and every enemy of the tier hunts him by the
+// shortest way. The Shade (a walker with `doors`) opens doors as she goes.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -122,11 +126,11 @@ const Explore = {
 
     // The route through the waypoints: shortest floor paths joined, never through a door, a seam, a
     // bridge or a grate, never into an off-limits room; waypoints that cannot be reached are dropped.
-    viaRoute(world, via) {
+    viaRoute(world, via, doors) {
         const key = (i, j) => i + ',' + j, ok = (i, j, ni, nj) => {
             if (!this.isFloor(world, ni, nj) || this.offLimits(world, world.roomAt[nj][ni])) return false;
             const a = world.archAt[key(i, j) + '>' + key(ni, nj)];
-            return !(a && a.door) && !world.gateAt[key(i, j) + '>' + key(ni, nj)];
+            return !(a && a.door && !doors) && !world.gateAt[key(i, j) + '>' + key(ni, nj)];
         };
         const path = (a, b) => {
             const from = { [key(a[0], a[1])]: '' }, q = [a];
@@ -304,7 +308,18 @@ const Explore = {
     // After every world action: the countdown runs, the pair switches, a fresh threshold warns.
     // The action that crossed the threshold does not count (GDD §8.4).
     afterAction(world, s, ev, pressureBefore) {
-        const sh = world.shift;
+        const sh = world.shift, max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
+        // PT 2026-11-20: the top of Чутьё — the whole tier hunts the hero, and the Шевеление comes again
+        if (pressureBefore < max && s.pressure >= max) {
+            ev.push({ type: 'hunt' });
+            if (sh && s.shift.phase === 'warn') { s.shift.left = 0; s.shift.second = true; }      // the one counting down comes now
+            else if (sh && !s.shift.second) s.shift.again = true;
+        }
+        if (sh && s.shift.again && s.shift.phase !== 'warn') {
+            const n = ev.length;
+            this.trySwitch(world, s, ev);
+            if (ev.slice(n).some(e => e.type === 'shift')) { s.shift.again = false; s.shift.second = true; }
+        }
         if (!sh) return;
         if (s.shift.phase === 'warn' && pressureBefore >= sh.warnAt) {
             if (s.shift.left > 0) s.shift.left--;
@@ -575,18 +590,29 @@ const Explore = {
 
     // --- Patrols (M17, #66) -------------------------------------------------------------------
 
-    // Can a patrol pass between two neighbour cells: no shut door, no sealed seam (it opens nothing).
-    passable(world, s, i, j, ni, nj) {
+    // Can a patrol pass between two neighbour cells: no shut door, no sealed seam (it opens nothing);
+    // pt — the walker: one with `doors` (the Shade, PT 2026-11-20) opens a shut door.
+    passable(world, s, i, j, ni, nj, pt) {
         const a = this.arch(world, i, j, ni, nj);
-        if (a && a.door && !s.open[a.id]) return false;
+        if (a && a.door && !s.open[a.id] && !(pt && pt.doors)) return false;
         const g = this.gate(world, i, j, ni, nj);
         return !(g && !s.gates[g.id]);
+    },
+
+    // PT 2026-11-20: how far the enemies hear the hero at this Чутьё (cells; Infinity — they hunt him).
+    hearing(s) {
+        const U = 'undefined', p = s.pressure, max = typeof EXPLORE_PRESSURE_MAX !== U ? EXPLORE_PRESSURE_MAX : 6;
+        if (p >= max) return Infinity;
+        if (p >= 5) return typeof EXPLORE_HEAR_5 !== U ? EXPLORE_HEAR_5 : 10;
+        if (p >= 4) return typeof EXPLORE_HEAR_4 !== U ? EXPLORE_HEAR_4 : 5;
+        if (p >= 3) return typeof EXPLORE_HEAR_3 !== U ? EXPLORE_HEAR_3 : 3;
+        return 0;
     },
 
     aiParams() {
         const U = 'undefined';
         return {
-            sight: typeof EXPLORE_SIGHT !== U ? EXPLORE_SIGHT : 3,
+            sight: typeof EXPLORE_SIGHT !== U ? EXPLORE_SIGHT : 1,
             leash: typeof EXPLORE_LEASH !== U ? EXPLORE_LEASH : 7,
             flee: typeof EXPLORE_FLEE !== U ? EXPLORE_FLEE : 4,
             tether: typeof EXPLORE_BOSS_TETHER !== U ? EXPLORE_BOSS_TETHER : 2
@@ -595,7 +621,7 @@ const Explore = {
 
     // The shortest way between two cells over floor a walker may pass (doors and seams as they are):
     // the cells after the start, up to max steps; null — no way that short.
-    pathTo(world, s, fi, fj, ti, tj, max) {
+    pathTo(world, s, fi, fj, ti, tj, max, pt) {
         if (fi === ti && fj === tj) return [];
         const start = this.key(fi, fj), goal = this.key(ti, tj);
         /** @type {Record<string, string>} */
@@ -606,7 +632,7 @@ const Explore = {
             for (const [i, j] of frontier) {
                 for (const [dx, dy] of this.DIRS) {
                     const ni = i + dx, nj = j + dy, k = this.key(ni, nj);
-                    if (k in from || !this.isFloor(world, ni, nj) || !this.passable(world, s, i, j, ni, nj)) continue;
+                    if (k in from || !this.isFloor(world, ni, nj) || !this.passable(world, s, i, j, ni, nj, pt)) continue;
                     from[k] = this.key(i, j);
                     if (k === goal) {
                         const path = [];
@@ -621,12 +647,21 @@ const Explore = {
         return null;
     },
 
-    // A walker steps into a neighbour cell, facing where it goes.
-    moveWalker(ps, cell, id, ev) {
+    // A walker steps into a neighbour cell, facing where it goes; one that opens doors opens the shut
+    // door between (world, s, pt given — the view swings it: walkerDoor).
+    moveWalker(ps, cell, id, ev, world, s, pt) {
+        if (world && pt && pt.doors) this.walkerDoor(world, s, ps.i, ps.j, cell[0], cell[1], id, ev);
         ps.facing = this.dirTo(ps.i, ps.j, cell[0], cell[1]);
         ps.i = cell[0];
         ps.j = cell[1];
         ev.push({ type: 'patrolMove', id, i: ps.i, j: ps.j, facing: ps.facing });
+    },
+
+    walkerDoor(world, s, i, j, ni, nj, id, ev) {
+        const a = this.arch(world, i, j, ni, nj);
+        if (!a || !a.door || s.open[a.id]) return;
+        s.open[a.id] = true;
+        ev.push({ type: 'walkerDoor', arch: a.id, id });
     },
 
     // The Shade with your bag (#68): to the neighbour cell farthest from the hero; none farther —
@@ -635,11 +670,11 @@ const Explore = {
         let best = null, bestD = d;
         for (const [dx, dy] of this.DIRS) {
             const ni = ps.i + dx, nj = ps.j + dy;
-            if (!this.isFloor(world, ni, nj) || !this.passable(world, s, ps.i, ps.j, ni, nj) || (ni === s.i && nj === s.j)) continue;
+            if (!this.isFloor(world, ni, nj) || !this.passable(world, s, ps.i, ps.j, ni, nj, pt) || (ni === s.i && nj === s.j)) continue;
             const p = this.pathTo(world, s, s.i, s.j, ni, nj, 30), dd = p ? p.length : 99;
             if (dd > bestD) { bestD = dd; best = [ni, nj]; }
         }
-        if (best) this.moveWalker(ps, best, pt.id, ev);
+        if (best) this.moveWalker(ps, best, pt.id, ev, world, s, pt);
         else {
             const p = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, 2);
             if (p && p.length === 1) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
@@ -651,12 +686,15 @@ const Explore = {
     // its route, back at its ends, a shut way turning it round; a guard stands. Events: patrolMove,
     // chase (a walker has just taken up the chase — the view says so: the hero may not see it).
     patrolTurn(world, s, ev) {
-        const P = this.aiParams();
+        const P = this.aiParams(), hear = this.hearing(s), hunt = hear === Infinity;
+        // Чутьё (PT 2026-11-20): the enemies notice the hero as far as they hear him, and keep after him farther
+        const notice = Math.max(P.sight, hunt ? 0 : hear), leash = hunt ? Infinity : Math.max(P.leash, hear + 2);
+        const reach = hunt ? world.w + world.h + 40 : Math.max(leash, P.flee) + 1;
         s.tick = (s.tick || 0) + 1;
         for (const pt of world.patrols) {
             const ps = s.patrols[pt.id];
             if (!ps || s.defeated[pt.id]) continue;
-            const toHero = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, Math.max(P.leash, P.flee) + 1);
+            const toHero = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, reach, pt);
             const d = toHero ? toHero.length : Infinity;
             if (pt.id === s.hold) continue;               // the hero is stepping back from it right now
             if (s.waiting[pt.id]) {                       // a head start: stands while he is near, turns to him beside it
@@ -672,13 +710,13 @@ const Explore = {
             if (this.facesHero(world, s, ps)) continue;
             if (pt.kind === 'rotter' && s.tick % 2) continue;   // the Gnilets is slow
             if (ps.flee) { if (d <= P.flee) this.fleeStep(world, s, pt, ps, d, ev); continue; }
-            if (d <= P.sight) {
-                if (ps.mode !== 'chase') ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr' });
+            if (d <= notice || (hunt && toHero)) {
+                if (ps.mode !== 'chase') ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr', heard: d > P.sight, hunt });
                 ps.mode = 'chase';
                 ps.lost = 0;
             }
             if (ps.mode === 'chase') {
-                if (d <= P.leash && pt.tether != null) {
+                if (d <= leash && pt.tether != null && !hunt) {
                     const [pi, pj] = pt.route[0], next = toHero[0];
                     if (Math.abs(next[0] - pi) + Math.abs(next[1] - pj) > pt.tether) {
                         // at the end of his tether: he stands and watches the hero go
@@ -688,7 +726,7 @@ const Explore = {
                         continue;
                     }
                 }
-                if (d <= P.leash) { this.moveWalker(ps, toHero[0], pt.id, ev); continue; }
+                if (d <= leash && toHero && toHero.length) { this.moveWalker(ps, toHero[0], pt.id, ev, world, s, pt); continue; }
                 if (++ps.lost >= 2) ps.mode = 'home';
                 else continue;
             }
@@ -696,8 +734,8 @@ const Explore = {
                 const [hi, hj] = pt.route[ps.k];
                 if (ps.i === hi && ps.j === hj) { ps.mode = 'idle'; if (pt.guard) ps.facing = pt.face || 0; }
                 else {
-                    const back = this.pathTo(world, s, ps.i, ps.j, hi, hj, 40);
-                    if (back) { this.moveWalker(ps, back[0], pt.id, ev); continue; }
+                    const back = this.pathTo(world, s, ps.i, ps.j, hi, hj, 40, pt);
+                    if (back) { this.moveWalker(ps, back[0], pt.id, ev, world, s, pt); continue; }
                     ps.mode = 'idle';
                 }
             }
@@ -705,12 +743,13 @@ const Explore = {
             let next = ps.k + ps.dir;
             if (next < 0 || next >= pt.route.length) { ps.dir = -ps.dir; next = ps.k + ps.dir; }
             const [ni, nj] = pt.route[next];
-            if (!this.passable(world, s, ps.i, ps.j, ni, nj)) {
+            if (!this.passable(world, s, ps.i, ps.j, ni, nj, pt)) {
                 ps.dir = -ps.dir;
                 ps.facing = (ps.facing + 2) % 4;
                 ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true });
                 continue;
             }
+            if (pt.doors) this.walkerDoor(world, s, ps.i, ps.j, ni, nj, pt.id, ev);
             ps.facing = this.dirTo(ps.i, ps.j, ni, nj);
             Object.assign(ps, { i: ni, j: nj, k: next });
             ev.push({ type: 'patrolMove', id: pt.id, i: ni, j: nj, facing: ps.facing });

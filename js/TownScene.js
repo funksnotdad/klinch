@@ -111,7 +111,7 @@ class TownScene {
     // --- The rooms -------------------------------------------------------------------------------
 
     build() {
-        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent, gate: this.buildGate }[this.place];
+        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent, gate: this.buildGate, watch: this.buildWatch }[this.place];
         if (f) f.call(this);
         const npc = this.npcId;
         if (npc) {
@@ -251,6 +251,23 @@ class TownScene {
         this.put(M.CreateGround('fissure', { width: 220, height: 1200 }, s), this.m.pit, e.x, 3, e.y);
     }
 
+    // PT 2026-11-20 Орса's guardhouse: a rack of spears by the wall, a table with a map of the descent
+    // and a lamp on it, a bench; she stands by the rack facing the door.
+    buildWatch() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const r = this.at(1, 1, -30, -120);
+        this.put(M.CreateBox('rack', { width: 30, height: 12, depth: 220 }, s), this.m.darkWood, r.x, 120, r.y + 80);
+        for (let k = 0; k < 5; k++) this.put(M.CreateCylinder('spear', { height: 230, diameter: 5, tessellation: 6 }, s), this.m.wood, r.x + 6, 115, r.y + k * 44);
+        const t = this.at(3, 2, 0, 0);
+        this.put(M.CreateBox('table', { width: 200, height: 8, depth: 110 }, s), this.m.wood, t.x, 80, t.y);
+        for (const [dx, dz] of [[-88, -45], [88, -45], [-88, 45], [88, 45]]) this.put(M.CreateBox('table-leg', { width: 8, height: 78, depth: 8 }, s), this.m.darkWood, t.x + dx, 39, t.y + dz);
+        this.put(M.CreateBox('map', { width: 120, height: 1, depth: 80 }, s), this.m.cloth, t.x - 20, 85, t.y);
+        this.put(M.CreateBox('lamp', { width: 16, height: 22, depth: 16 }, s), this.m.glow, t.x + 70, 96, t.y - 30);
+        const b = this.at(5, 3, 0, 40);
+        this.put(M.CreateBox('bench', { width: 60, height: 40, depth: 200 }, s), this.m.wood, b.x, 20, b.y - 60);
+        this.npcAt = this.at(2, 1, 40, 40);
+    }
+
     // M24: the Western gate under the cemetery hill — the arch in the town wall, its leaves open on
     // the fog of the West road (a click — the road), Ульрих by his journal.
     buildGate() {
@@ -321,6 +338,10 @@ class TownScene {
         if (c.startsWith('stage:')) return this.stage === c.slice(6);   // M24: the prologue's stage
         if (c === 'roadTried') return !!p.roadTried;
         if (c.startsWith('flag:')) return !!(p.story && p.story[c.slice(5)]);     // #82 the Vault's story
+        // PT 2026-11-20 Орса and the diary: an enemy met that she has not told about yet, four at a
+        // time (the talk has five answer buttons; the fifth is the way out)
+        if (c.startsWith('ask:')) return Diary.askable(p).slice(0, 4).includes(c.slice(4));
+        if (c === 'metAny') return !!(Diary.of(p) && Object.keys(p.foesMet).length);
         return true;
     }
 
@@ -348,6 +369,14 @@ class TownScene {
             return 'бинт ×2 — в мешке';
         }
         if (d.startsWith('flag:')) { p.story[d.slice(5)] = true; return ''; }
+        // PT 2026-11-20 the diary: what Орса told, the hero's thought
+        if (d.startsWith('learn:')) {
+            const k = d.slice(6);
+            if (!Diary.learn(p, k)) return '';
+            this.game.save('town');
+            return 'записано в дневник: ' + DIARY_FOES[k].name + ' (N)';
+        }
+        if (d.startsWith('think:')) { const t = Diary.think(p, d.slice(6)); return t ? 'мысль в дневнике: ' + t + ' (N)' : ''; }
         if (d.startsWith('shop:')) { const id = d.slice(5); this.after = () => this.game.heroWin.openShop(id); return ''; }
         // M24 the prologue: a stage reached; the road (after the talk); the night and the morning
         if (d.startsWith('stage:')) { p.prologue = d.slice(6); this.refresh(); return ''; }
@@ -551,7 +580,7 @@ class TownScene {
 
     // While someone talks, the room's buttons step aside.
     showChrome(on) {
-        for (const id of ['hubStatus', 'hubSeal', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn', 'hubMapBtn', 'hubAct', 'hubHint']) this.show(id, on);
+        for (const id of ['hubStatus', 'hubSeal', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn', 'hubDiaryBtn', 'hubMapBtn', 'hubAct', 'hubHint']) this.show(id, on);
         for (let n = 2; n <= 5; n++) this.show('hubLift' + n, on && this.place === 'descent' && this.profile.depth >= n);
         if (on) this.show('hubAct', !!this.placeAct());
     }
@@ -560,6 +589,7 @@ class TownScene {
         this.game.save('town');             // M08: every deed in the town is written
         const p = this.profile, sp = Sortie.params(), info = this.info;
         this.text('hubTitle', info.name);
+        if (this.game.heroWin) this.game.heroWin.badge();
         this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.deaths ? ' · смертей ' + p.deaths : ''));

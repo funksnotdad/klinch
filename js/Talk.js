@@ -91,6 +91,11 @@ class Talk {
         story.BindExternalFunction('follow_me', (who) => deed('follow:' + who), false);
         story.BindExternalFunction('flag_is', (f) => when('flag:' + f), true);
         story.BindExternalFunction('karma_gift', () => deed('karmaGift'), false);
+        // PT 2026-11-20 Орса and the hero's diary
+        story.BindExternalFunction('ask_about', (k) => when('ask:' + k), true);
+        story.BindExternalFunction('met_any', () => when('metAny'), true);
+        story.BindExternalFunction('learn', (k) => deed('learn:' + k), false);
+        story.BindExternalFunction('think', (id) => deed('think:' + id), false);
         Talk.story = story;
         return story;
     }

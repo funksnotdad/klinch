@@ -34,6 +34,10 @@ EXTERNAL can_end(kind)          // this ending is open to him now
 EXTERNAL follow_me(who)         // #82 someone walks after the hero now: "janek" | "senna"
 EXTERNAL flag_is(f)             // #82 a story choice made: "janek_home" | "janek_lost" | "senna_home" | …
 EXTERNAL karma_gift()           // #82 two bandages from Карма, once (her son is home)
+EXTERNAL ask_about(kind)        // PT 2026-11-20: met in the Vault, Орса has not told of it yet (four at a time)
+EXTERNAL met_any()              // he has met any enemy at all
+EXTERNAL learn(kind)            // what Орса told goes into the diary
+EXTERNAL think(id)              // a thought of the hero goes into the diary (DIARY_THOUGHTS)
 
 // --- The prologue (M24, Lore/quests q-prolog-*). The lines follow the book of voices
 // (Lore/worldbuilding/systems/golosa-personazhey.md): Ждан — short, homely, care through grumbling,
@@ -309,8 +313,134 @@ EXTERNAL karma_gift()           // #82 two bandages from Карма, once (her s
 + [Найду.] -> END
 
 = shade
-Ходит в погребах твоя Тень — отрывается от тебя, когда умираешь, и уносит твой мешок. Догнать её трудно — бегает. Загони в тупик или закрой за ней дверь.
+Ходит по первому ярусу твоя Тень. Отрывается от тебя, когда умираешь, и уносит твой мешок. Двери ей не помеха. Догнать трудно, бегает. Загони в тупик.
 + [Учту.] -> END
+
+// PT 2026-11-20 Орса in the guardhouse: what she knows of an enemy the hero has met goes into his
+// diary (learn). Short, dry, no word about her past (Lore golosa-personazhey.md).
+=== orsa ===
+{orsa == 1: (Орса поднимает глаза от копья. Стоит так, чтобы видеть дверь.)}
+{orsa == 1: Новый Ключник. Ждан говорил. Спускаешься, значит. Я посчитаю, кто вернётся.|Вернулся. Уже неплохо.}
+~ think("orsa")
+- (ask)
++ {ask_about("shnyr")} [Внизу Шнырь.] -> o_shnyr
++ {ask_about("rotter")} [Гнилец. Тяжёлый.] -> o_rotter
++ {ask_about("shade")} [Моя Тень.] -> o_shade
++ {ask_about("warden")} [Надзиратель в ржавом доспехе.] -> o_warden
++ {ask_about("chained")} [Цепной.] -> o_chained
++ {ask_about("faceless")} [Безликий.] -> o_faceless
++ {ask_about("drowned")} [Утопленник.] -> o_drowned
++ {ask_about("communicant")} [Причастник. Шепчет.] -> o_communicant
++ {ask_about("scribe")} [Писарь с книгой.] -> o_scribe
++ {ask_about("executioner")} [Палач.] -> o_executioner
++ {ask_about("gatekeeper")} [Привратник у Врат.] -> o_gatekeeper
++ {ask_about("renye")} [Ренье Бонне.] -> o_renye
++ {ask_about("collector")} [Коллектор.] -> o_collector
++ {ask_about("judge")} [Судья Ратмир.] -> o_judge
++ {not met_any()} [Что там, внизу?]
+    Внизу те, кого сюда свезли. И те, кто тут жил. Встретишь кого, приходи. Расскажу, что знаю.
+    -> ask
++ [Пойду.]
+    Иди. Лицом к выходу.
+    -> END
+
+= o_shnyr
+Узник нижней тюрьмы. Сидел там ещё до меня. Рот ему зашили, чтобы не просил.
+Два ножа, бьёт низко. До головы не достаёт, ростом не вышел.
+Что закрывал в прошлый раз, второй раз подряд не закроет. Туда и бей.
+~ learn("shnyr")
+-> ask
+
+= o_rotter
+Пекарь. Или булочник с Нижней улицы, они все в фартуках ходили.
+Руки заносит заранее. Над головой, значит удар сверху. У пола, снизу.
+В брюхо не бей, меч вязнет. Пока замахивается, он открыт. Бей тогда.
+~ learn("rotter")
+-> ask
+
+= o_shade
+(Она долго молчит.) Это ты. Тот, каким ты был, когда упал.
+Бьётся, как ты. Тем, что было у тебя в руках. Помнит, куда ты бил.
+Ходит по первому ярусу, двери открывает. Загони в тупик. Побежит, режь по ногам.
+~ learn("shade")
+-> ask
+
+= o_warden
+Надзиратели. Я с такими в одной смене стояла.
+Закрываются по уставу, по кругу: голова, корпус, ноги, руки. Дубина через раз, сверху и снизу.
+Шлем и кольчуга. В голову и в корпус бей, когда больше некуда.
+~ learn("warden")
+-> ask
+
+= o_chained
+Его держали на цепи у Врат. Чтобы новенькие видели.
+Не закрывается вовсе. Цепь метёт две зоны рядом.
+Не повторяйся. Ударишь два раза одно и то же, он звереет. Цепь пойдёт вдвое тяжелее.
+~ learn("chained")
+-> ask
+
+= o_faceless
+Лицо съел Голод. Как он видит, не знаю. Видит.
+Закрывает одно и уходит от соседнего. Рядом с закрытым попадёшь вполсилы.
+Одно и то же дважды подряд не закрывает.
+~ learn("faceless")
+-> ask
+
+= o_drowned
+Кто тонул в Топях, тот так и ходит.
+Ниже пояса вода. По ногам бить без толку.
+Сначала набирает воду, корпус закрыт. Потом бьёт сверху. Тяжело. Жди и закрывайся.
+~ learn("drowned")
+-> ask
+
+= o_communicant
+Эти пошли к Голоду сами. Не жалей.
+Голову закрывает всегда. Раскинул руки, значит обнимет. Не закроешь руки и корпус, будет держать.
+Шепчет. Не слушай.
+~ learn("communicant")
+-> ask
+
+= o_scribe
+Писари Контор. Ведут книгу. На тебя тоже.
+Закрывает то, куда ты бьёшь чаще. Бьёт, где ты закрываешься реже. Книга у него открыта.
+Меняй всё.
+~ learn("scribe")
+-> ask
+
+= o_executioner
+(Она смотрит на твою шею.) Не спрашивай.
+Каждый третий размен примеряется к шее. Не бьёт. Следующим рубит в голову. Закрой её, что бы ни было.
+Под мантией кольчуга.
+~ learn("executioner")
+-> ask
+
+= o_gatekeeper
+Его приковали у Врат, когда я ещё ключи носила.
+Хлещет цепями по двум зонам. Каждый третий размен отводит цепи и показывает, куда ударит тяжело. Смотри.
+Ранишь вполовину, цепи порвутся. Тогда видно только, сверху или снизу.
+~ learn("gatekeeper")
+-> ask
+
+= o_renye
+Ренье водил людей через Топи. Потом остался там сам.
+Ритм как у утопленника. Только иногда бьёт снизу. Ранишь вполовину, обрушит воду на две зоны, и не видно куда.
+Не смотри на фонарь.
+~ learn("renye")
+-> ask
+
+= o_collector
+Взыскивает. Всегда объявляет, куда.
+Называет зоны. Закрыл названную, уплачено. Не закрыл, долг растёт, удар тяжелее.
+Пеню берёт там, где ты реже закрывался. Платить лучше вовремя.
+~ learn("collector")
+-> ask
+
+= o_judge
+Ратмир. (Молчит.) Он подписывал мой приказ.
+Внизу он делает то, чему его научило Хранилище. Сначала как Шнырь. Потом как Гнилец. Под конец читает тебя, как Тень.
+Всё, что узнал наверху, там пригодится. Позы он не прячет.
+~ learn("judge")
+-> ask
 
 // Fallbacks for Inky (the game binds the real functions and never uses these): in Inky every deed
 // does nothing and every check lets the answer show, so each branch can be played there.
@@ -342,3 +472,11 @@ EXTERNAL karma_gift()           // #82 two bandages from Карма, once (her s
 ~ return true
 === function road_tried() ===
 ~ return false
+=== function ask_about(kind) ===
+~ return true
+=== function met_any() ===
+~ return true
+=== function learn(kind) ===
+~ return
+=== function think(id) ===
+~ return

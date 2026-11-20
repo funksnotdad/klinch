@@ -451,7 +451,7 @@ test('инициатива: бросок скрыт и свой — привыч
 // --- PT 2026-11-20 the D&D 5 rules (SRD 5.1): the dice are set by hand (opts.rolls: d20s and
 // damage dice in the order they fall), the enemy's orders by the script.
 test('D&D: d20 + 5 против КД; закрытая зона +5 (в блок, удар стоит Стойкости); 20 — крит сквозь блок, кубики дважды; 1 — промах', () => {
-  const { Brawl } = load({ dnd: true });
+  const { Brawl } = load({ dnd: true, plain: true });
   const s = Brawl.start('warden', { kit: 'swords+fists', script: [order({}, 'legs'), order({}, 'legs'), order({}, 'legs'), order({}, 'legs')], rolls: [10, 6, 12, 5, 20, 4, 4, 1] });
   assert.deepEqual([s.hero.hp, s.foe.hp, s.foe.hpMax, Brawl.heroAc(s)], [30, 30, 30, 13]);
   Brawl.resolve(s, { atk: 'arms', block: 'body' });        // 10 + 5 = 15 против КД 15: меч свободной рукой 1d10 = 6, +3
@@ -467,7 +467,7 @@ test('D&D: d20 + 5 против КД; закрытая зона +5 (в блок,
 });
 
 test('D&D: преимущество (враг сбит с ног) — больший из двух d20; помеха (отравлен) — меньший', () => {
-  const { Brawl } = load({ dnd: true });
+  const { Brawl } = load({ dnd: true, plain: true });
   const s = Brawl.start('warden', { kit: 'swords+fists', script: [order({}, 'head'), order({}, 'head')], rolls: [3, 15, 6, 15, 3] });
   s.foe.cond.prone = 1;
   Brawl.resolve(s, { atk: 'arms', block: 'body' });
@@ -480,7 +480,7 @@ test('D&D: преимущество (враг сбит с ног) — больш
 });
 
 test('D&D: его удар против КД героя, закрытая зона +5; реакция — парирование оружием; 20 не парируется', () => {
-  const { Brawl } = load({ dnd: true });
+  const { Brawl } = load({ dnd: true, plain: true });
   const hit = (zone) => order({ [zone]: 10 }, 'head');      // 10 по «Зонам» — 1d4 по D&D
   const s = Brawl.start('warden', { kit: 'swords+fists', script: [hit('legs'), hit('legs'), hit('legs'), hit('legs')], rolls: [9, 3, 12, 4, 12, 2, 20, 3, 4] });
   assert.equal(Brawl.foeDice(10), '1d4');
@@ -495,7 +495,7 @@ test('D&D: его удар против КД героя, закрытая зон
 });
 
 test('D&D: тяжёлый размах попал — спасбросок Силы, провал — сбит с ног: следующий размен бьёте с помехой', () => {
-  const { Brawl } = load({ dnd: true });
+  const { Brawl } = load({ dnd: true, plain: true });
   const swing = { act: 'swing', strikes: [{ zone: 'head', dmg: 22, heavy: true }], block: '' };
   const s = Brawl.start('rotter', { kit: 'fists+fists', script: [swing, order({}, 'legs')], rolls: [15, 5, 3, 18, 4] });
   Brawl.resolve(s, { block: 'body' });                       // 15 + 3 попал; 1d8+1 = 6; спасбросок 3 + 5 против 11 — провал
@@ -506,7 +506,7 @@ test('D&D: тяжёлый размах попал — спасбросок Си�
 });
 
 test('D&D: настой — бонусное действие (лечит кубиками, удар остаётся), бинт — действие; вторая рука без модификатора', () => {
-  const { Brawl } = load({ dnd: true });
+  const { Brawl } = load({ dnd: true, plain: true });
   const s = Brawl.start('warden', { kit: 'swords+fists', hero: { hp: 10 }, script: [order({}, 'legs'), order({}, 'legs')], rolls: [3, 2, 10, 6, 4] });
   Brawl.resolve(s, { atk: 'arms', block: 'body', use: 'draught' });     // 2d4+2 = 7, и удар
   assert.deepEqual([s.history[0].hero.healed, s.hero.hp, s.history[0].hero.atk.length, s.foe.hp], [7, 17, 1, 21]);
@@ -533,10 +533,41 @@ test('D&D: у каждого врага блок характеристик и �
   }
 });
 
-test('D&D: ярусы 2–5 — читающий бот побеждает каждого врага мечом со щитом или двуручным топором', () => {
-  const { Brawl, ENEMIES } = load({ dnd: true });
-  for (const enemy of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
-    const best = Math.max(...['swords+shields', 'axes2h'].map(k => simKit(Brawl, enemy, k, 50).win));
-    assert.ok(best >= (ENEMIES[enemy].boss ? 0.6 : 0.85), enemy + ': ' + (best * 100).toFixed(0) + '%');
+test('D&D баланс (PT 2026-11-20): Шнырь без оружия около 10%, связки не выше 45%; Гнилец так же; глубокие: лучшая связка 15..50%', () => {
+  const { Brawl } = load({ dnd: true });
+  const w = (e, k, n) => simKit(Brawl, e, k, n).win;
+  const fists = w('shnyr', 'fists+fists', 200);
+  assert.ok(fists >= 0.03 && fists <= 0.2, 'кулаки против Шныря: ' + (fists * 100).toFixed(0) + '%');
+  for (const k of ['knives+shields', 'polearms', 'swords2h', 'axes2h', 'knives+knives', 'swords+shields', 'shovel']) {
+    const x = w('shnyr', k, 300);
+    assert.ok(x <= 0.48 && x >= 0.1, 'Шнырь, ' + k + ': ' + (x * 100).toFixed(0) + '% (цель не выше 45)');
   }
+  const rf = w('rotter', 'fists+fists', 150);
+  assert.ok(rf <= 0.25, 'кулаки против Гнильца: ' + (rf * 100).toFixed(0) + '%');
+  for (const k of ['knives+knives', 'swords+knives', 'shields+fists', 'knives+shields', 'swords+axes']) { const x = w('rotter', k, 200); assert.ok(x <= 0.5, 'Гнилец, ' + k + ': ' + (x * 100).toFixed(0) + '% (цель не выше 45)'); }
+  for (const e of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
+    const best = Math.max(...['swords+shields', 'axes2h', 'knives+knives', 'polearms'].map(k => w(e, k, 40)));
+    assert.ok(best >= 0.12 && best <= 0.6, e + ': лучшая связка ' + (best * 100).toFixed(0) + '%');
+  }
+});
+
+
+test('Тень (PT 2026-11-20): характеристики героя и оружие, с которым он погиб', () => {
+  const { Brawl } = load({ dnd: true });
+  const s = Brawl.start('shade', { mirror: { r: 'old_sword2h', l: '' } });
+  const m = s.foe.mirror;
+  assert.deepEqual([s.foe.hpMax, m.ac, m.atk, m.dice, s.foe.postureMax], [30, 13, 5, '2d6+3', s.hero.postureMax]);
+  const t = Brawl.start('shade', { mirror: { r: 'iron_sword', l: 'shield' } });
+  assert.deepEqual([t.foe.mirror.ac, t.foe.mirror.dice], [15, '1d8+3'], 'со щитом КД 15, меч одной рукой 1d8');
+  assert.equal(Brawl.foeStats(t).ac, 15);
+  // his blow rolls the hero's weapon
+  const u = Brawl.start('shade', { mirror: { r: 'old_sword2h', l: '' }, kit: 'fists+fists', script: [order({ head: 10 }, 'legs')], rolls: [15, 4, 5] });
+  Brawl.resolve(u, { block: 'body' });
+  assert.equal(u.history[0].foe.blows[0].dmg, Math.round((4 + 5 + 3) * u.foe.mirror.mul));
+  // as many blows as the hero's stance with those hands: the shovel sweeps two adjacent zones
+  const v = Brawl.start('shade', { mirror: { r: 'shovel', l: '' } });
+  const zones = v.foe.plan.strikes.map(x => x.zone), at = zones.map(z => ['head', 'arms', 'body', 'legs'].indexOf(z));
+  assert.equal(zones.length, 2);
+  assert.equal(Math.abs(at[0] - at[1]), 1, 'соседние зоны: ' + zones);
+  assert.equal(Brawl.start('shade', { mirror: { r: 'iron_sword', l: 'shield' } }).foe.plan.strikes.length, 1);
 });
