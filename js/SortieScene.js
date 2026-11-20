@@ -303,7 +303,27 @@ class SortieScene extends ExploreScene {
         return null;
     }
 
+    // The warning first (PT 2026-11-20): the steps, the chance to be stopped and by whom; F again
+    // or «Идти» — go, Esc or «Отмена» — stay. The numbers are the very ones the roll will use.
+    escapeAsk() {
+        if (this.asking) { this.escape(); return; }
+        const e = this.escapeInfo();
+        if (!e || !e.path || e.path.length < 2 || this.locked || this.encounter || this.dead) { if (e) this.seal(e.label + '.'); return; }
+        const w = this.world, names = e.risks.map(x => {
+            if (x.kind === 'guard') { const r = w.rooms[x.id], kind = w.enemies[x.id]; return (BRAWL_ENEMIES[kind] ? BRAWL_ENEMIES[kind].name : 'страж') + ' — путь через «' + (r ? r.name : x.id) + '»: ' + x.p + '%'; }
+            const pt = w.patrols.find(z => z.id === x.id);
+            return (pt && BRAWL_ENEMIES[pt.kind] ? BRAWL_ENEMIES[pt.kind].name : 'ходок') + ' — рядом с путём: ' + x.p + '%';
+        });
+        const shown = names.slice(0, 4).concat(names.length > 4 ? ['…и ещё ' + (names.length - 4)] : []);
+        this.text('escAskSteps', 'До выхода ' + (e.path.length - 1) + ' шагов · «' + (w.rooms[e.exit] ? w.rooms[e.exit].name : 'выход') + '»');
+        this.text('escAskRisk', e.risks.length ? 'Шанс наткнуться на врага: ' + Math.round(e.risk * 100) + '%' : 'Живых врагов на пути нет — выйдете спокойно');
+        this.text('escAskList', e.risks.length ? shown.join('\n') + '\nНаткнётесь — бой там, где он стоит.' : '');
+        this.asking = true;
+        this.show('escAsk', true);
+    }
+
     escape() {
+        this.escapeCancel();
         const e = this.escapeInfo();
         if (!e || !e.path || e.path.length < 2 || this.locked || this.encounter || this.dead) { if (e) this.seal(e.label + '.'); return; }
         this.map.close();

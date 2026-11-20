@@ -311,7 +311,15 @@ class ExploreScene {
     escapeInfo() { return null; }
     escape() { /* the sortie (SortieScene) */ }
 
+    // The warning before the way out (the sortie: SortieScene); asked again — go.
+    escapeAsk() { /* the sortie */ }
+    escapeCancel() {
+        this.asking = false;
+        this.show('escAsk', false);
+    }
+
     closeMap() {
+        this.escapeCancel();
         this.map.close();
         this.refresh();
     }
@@ -402,7 +410,9 @@ class ExploreScene {
         on('miniClick', () => this.toggleMap());     // #62: the minimap opens the map (and M)
         on('mapClose', () => this.closeMap());
         on('mapGo', () => this.go());
-        on('mapExit', () => this.escape());
+        on('mapExit', () => this.escapeAsk());
+        on('escAskGo', () => this.escape());
+        on('escAskNo', () => this.escapeCancel());
         on('stopBtn', () => this.stop());
         on('encSkip', () => this.skipDuel());
         on('restBtn', () => this.rest());
@@ -535,8 +545,9 @@ class ExploreScene {
                 KeyA: () => this.turn(-1), KeyQ: () => this.turn(-1), ArrowLeft: () => this.turn(-1),
                 KeyD: () => this.turn(1), KeyE: () => this.turn(1), ArrowRight: () => this.turn(1),
                 KeyM: () => this.toggleMap(),
-                KeyF: () => this.escape(),          // «Идти к выходу» (PT 2026-11-20)
-                Escape: () => { if (this.map.isOpen) this.closeMap(); },
+                // «Идти к выходу» (PT 2026-11-20): only on the open map; first the warning, F again — go
+                KeyF: () => { if (this.map.isOpen) this.escapeAsk(); },
+                Escape: () => { if (this.asking) this.escapeCancel(); else if (this.map.isOpen) this.closeMap(); },
                 Space: () => this.stop(),
                 ...gym
             };
