@@ -55,7 +55,7 @@ export async function listLore(root) {
             status: statusOf(fm), fm, mtime: st.mtimeMs,
             links: [...new Set([...links.filter(l => !l.embed).map(l => l.target), ...fmLinks])],
             images: [...new Set(links.filter(l => l.embed && IMAGE_RE.test(l.target)).map(l => l.target.split('/').pop()))],
-            branches: [...body.matchAll(/^\s*-\s+\*\*(.+?)\*\*[^→\n]*→\s*\[\[([^\]|#]+)/gm)].map(m => ({ label: m[1].trim(), to: m[2].trim() }))
+            branches: [...body.matchAll(/^\s*-\s+\*\*(.+?)\*\*[^\n]*?(?:→|->)\s*\[\[([^\]|#]+)/gm)].map(m => ({ label: m[1].trim(), to: m[2].trim() }))
         });
     }
     return { ok: true, lore, entries };
