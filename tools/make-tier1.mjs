@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import { dressLevel, checkDressed } from './level-kit.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'js', 'LevelsTier1.js');
@@ -533,6 +534,12 @@ for (let tries = 0; ; tries++) {
 }
 const errors = checkLevel(variants.A).concat(checkLevel(variants.B));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
+// PT 2026-11-20: dead ends, grates with hidden buttons, bridges over pits with levers, props and the
+// spots of loot containers (tools/level-kit.mjs); every cell still leads to the entrance
+dressLevel(variants.A, { seed: seedA * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5 });
+dressLevel(variants.B, { seed: seedB * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5 });
+const dressed = checkDressed(variants.A).concat(checkDressed(variants.B));
+if (dressed.length) { console.error(dressed.join('\n')); process.exit(1); }
 
 const dump = (name, level) => {
   const { breaks, ...rec } = level;
@@ -566,6 +573,11 @@ fs.writeFileSync(OUT, text);
 const floor = (l) => l.map.join('').replace(/#/g, '').length;
 console.log('LevelsTier1.js: A ' + floor(variants.A) + ' клеток пола, B ' + floor(variants.B) + '; комнат ' + ROOMS.length + ', стражей '
   + variants.A.dummies.length + ', ходоков ' + PATROLS.length + ', тайников ' + variants.A.loot.length + ' (за кладкой ' + variants.A.secretAt.length + '), огней ' + variants.A.lights.length);
+for (const v of ['A', 'B']) {
+  const l = variants[v], g = (k) => l.gates.filter(x => x.kind === k).length;
+  console.log(v + ': мостков ' + g('bridge') + ', решёток ' + g('grate') + ', пропсов ' + l.props.length + ', мест для ящиков и сундуков ' + l.spots.length
+    + ' (богатых ' + l.spots.filter(x => x.type === 'rich_chest').length + ')');
+}
 console.log('A: ' + breakLine(variants.A));
 console.log('B: ' + breakLine(variants.B));
 if (process.argv.includes('--print')) for (const v of ['A', 'B']) console.log('\n' + v + '\n' + variants[v].map.join('\n'));

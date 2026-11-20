@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import { dressLevel, checkDressed } from './level-kit.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'js', 'LevelsDeep.js');
@@ -473,6 +474,9 @@ for (const T of TIERS) {
       const { level, sources } = levelOf(T, name, b, plan);
       const errs = checkLevel(level, b.W, b.H);
       if (errs.length) { seed += 97; continue; }
+      // PT 2026-11-20: dead ends, grates, bridges with levers, props, loot spots (tools/level-kit.mjs)
+      dressLevel(level, { seed: seed * 31 + 5, tier: T.n, spurs: 7, bridges: 2, grates: 2, rich: 4 });
+      if (checkDressed(level).length) { seed += 97; continue; }
       v[name] = { level, sources, seed, b };
       break;
     }
@@ -481,7 +485,10 @@ for (const T of TIERS) {
   out.push({ T, v });
   const floor = (l) => l.map.join('').replace(/#/g, '').length;
   report.push('ярус ' + T.n + ' «' + T.name + '»: ' + v.A.b.W + '×' + v.A.b.H + ', A ' + floor(v.A.level) + ' клеток (seed ' + v.A.seed + '), B ' + floor(v.B.level) + ' (seed ' + v.B.seed + '); комнат ' + v.A.level.rooms.length + '/' + v.B.level.rooms.length
-    + ', стражей ' + v.A.level.dummies.length + ', ходоков ' + v.A.level.patrols.length + '/' + v.B.level.patrols.length + ', тайников ' + v.A.level.loot.length + ', огней ' + v.A.level.lights.length);
+    + ', стражей ' + v.A.level.dummies.length + ', ходоков ' + v.A.level.patrols.length + '/' + v.B.level.patrols.length + ', тайников ' + v.A.level.loot.length + ', огней ' + v.A.level.lights.length
+    + '; мостков ' + v.A.level.gates.filter(g => g.kind === 'bridge').length + '/' + v.B.level.gates.filter(g => g.kind === 'bridge').length
+    + ', решёток ' + v.A.level.gates.filter(g => g.kind === 'grate').length + '/' + v.B.level.gates.filter(g => g.kind === 'grate').length
+    + ', пропсов ' + v.A.level.props.length + ', мест под ящики и сундуки ' + v.A.level.spots.length);
 }
 
 const dump = (name, level) => {

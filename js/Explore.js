@@ -77,7 +77,9 @@ const Explore = {
             exit: exits[0] || null,
             exits,
             /** @type {Record<string, any>[]} loot in cells, with the room it stands in ('' — a corridor) */
-            loot: (level.loot || []).map(l => Object.assign({ room: roomAt[l.j] ? roomAt[l.j][l.i] || '' : '' }, l)) };
+            loot: (level.loot || []).map(l => Object.assign({ room: roomAt[l.j] ? roomAt[l.j][l.i] || '' : '' }, l)),
+            /** @type {Record<string, any>[]} PT 2026-11-20 greybox props (the view draws them; rules ignore them) */
+            props: level.props || [] };
         for (const r of level.rooms || []) {
             for (let j = r.j; j < r.j + r.h; j++) {
                 for (let i = r.i; i < r.i + r.w; i++) {
@@ -237,6 +239,8 @@ const Explore = {
             gateSeen: {},
             /** @type {Record<string, boolean>} seam id → open, as the hero last saw it */
             gateSaw: {},
+            /** @type {Record<string, boolean>} PT 2026-11-20: levers pulled (bridges lowered, grates up) */
+            pulled: {},
             shift: { phase: 'idle', left: 0 },   // idle → warn → done
             /** @type {Record<string, { k: number, dir: number, i: number, j: number, facing: number, mode?: string, lost?: number, flee?: boolean }>} M17: where each walker is, what it does (#68) */
             patrols: {},
@@ -399,6 +403,19 @@ const Explore = {
         return seen;
     },
 
+    // The same, once every lever the hero can reach is pulled (PT 2026-11-20: a bridge, a grate are
+    // shut until then; the cells behind them still lead to the entrance).
+    reachableAll(world, gates) {
+        const open = Object.assign({}, gates);
+        let reach = this.reachable(world, open);
+        for (let more = true; more;) {
+            more = false;
+            for (const g of world.gates) if (g.lever && !open[g.id] && reach[this.key(g.lever.i, g.lever.j)]) { open[g.id] = true; more = true; }
+            if (more) reach = this.reachable(world, open);
+        }
+        return reach;
+    },
+
     // Where the nearest way up is from the hero's eyes: «впереди», «сзади слева»…
     exitDirection(world, s) {
         const dist = (x) => Math.abs(x.i + x.w / 2 - s.i - 0.5) + Math.abs(x.j + x.h / 2 - s.j - 0.5);
@@ -420,7 +437,7 @@ const Explore = {
         if (!this.isFloor(world, ni, nj)) return { ok: false, reason: 'стена', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
         const g = this.gate(world, s.i, s.j, ni, nj);
-        if (g && !s.gates[g.id]) return { ok: false, reason: 'проход замурован', ni, nj, arch };
+        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : 'проход замурован', ni, nj, arch };
         if (arch && arch.door && !s.open[arch.id]) return { ok: false, reason: 'дверь закрыта', ni, nj, arch };
         return { ok: true, reason: '', ni, nj, arch };
     },
@@ -516,6 +533,40 @@ const Explore = {
         s.actions++;
         /** @type {Record<string, any>[]} */
         const ev = [{ type: 'doorClosed', arch: a.id }];
+        this.afterAction(world, s, ev, before);
+        this.patrolTurn(world, s, ev);
+        this.patrolContact(world, s, ev);
+        return ev;
+    },
+
+    // --- Levers (PT 2026-11-20) ---------------------------------------------------------------
+    // A bridge over a pit stands raised, a grate is down. A lever in the wall of the cell before it
+    // lowers the bridge; a hidden button (a stone that sits a little out of the wall) raises the
+    // grate. It stays so for the Moon (s.pulled). The hero pulls it standing in that cell: a world action.
+
+    lever(world, id) {
+        return world.gates.find(g => g.id === id && g.lever) || null;
+    },
+
+    canPull(world, s, id) {
+        const g = this.lever(world, id);
+        if (!g) return { ok: false, reason: '' };
+        if (s.gates[id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки уже опущены' : 'решётка уже поднята' };
+        if (s.i !== g.lever.i || s.j !== g.lever.j) return { ok: false, reason: 'не дотянуться, подойдите ближе' };
+        return { ok: true, reason: '' };
+    },
+
+    pull(world, s, id) {
+        /** @type {Record<string, any>[]} */
+        const ev = [];
+        if (!this.canPull(world, s, id).ok) return ev;
+        const g = this.lever(world, id), before = s.pressure;
+        s.gates[id] = true;
+        s.pulled[id] = true;
+        s.gateSeen[id] = true;
+        s.gateSaw[id] = true;
+        s.actions++;
+        ev.push({ type: 'lever', id, kind: g.kind });
         this.afterAction(world, s, ev, before);
         this.patrolTurn(world, s, ev);
         this.patrolContact(world, s, ev);

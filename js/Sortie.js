@@ -305,7 +305,7 @@ const Sortie = {
     // Does a container of a kind stand at its spot this Moon (its spawn chance, the Moon's dice)?
     present(profile, source) {
         const src = SORTIE_SOURCES[source], t = src && src.type ? this.containerType(src.type) : null;
-        return !t || this.roll(profile, source, 9) * 100 < t.spawn;
+        return !t || !!src.sure || this.roll(profile, source, 9) * 100 < t.spawn;
     },
 
     // A container's dice (#56): seeded by the Moon and the source — the same Moon, the same chest, the

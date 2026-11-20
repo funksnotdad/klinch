@@ -67,6 +67,7 @@ class ExploreScene {
         this.hover = '';                // 'floor' | 'door' | 'shut' | 'loot' | ''
         this.hoverDoor = '';            // an open door under the cursor (#61: a click shuts it)
         this.hoverLoot = '';            // the loot source under the cursor
+        this.hoverLever = '';           // PT 2026-11-20: the lever (or hidden button) under the cursor
         this.encounter = '';            // the room whose enemy stopped the hero
         this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0, rests: 0, shifts: 0 };
         /** @type {HTMLDivElement | null} */
@@ -206,7 +207,7 @@ class ExploreScene {
                 // GDD §8.4 invariant: every floor cell still leads to the entrance.
                 let floor = 0;
                 for (const row of this.level.map) for (const ch of row) if ('.,:;'.includes(ch)) floor++;
-                const reach = Object.keys(Explore.reachable(w, this.s.gates)).length;
+                const reach = Object.keys(Explore.reachableAll(w, this.s.gates)).length;
                 if (reach !== floor) console.error('Explore: после Шевеления ко входу ведут ' + reach + ' из ' + floor + ' клеток');
             }
         }
@@ -311,6 +312,21 @@ class ExploreScene {
     escapeInfo() { return null; }
     escape() { /* the sortie (SortieScene) */ }
 
+    // PT 2026-11-20: a lever pulled (a hidden button pressed) from its cell: the bridge goes down over
+    // the pit, the grate goes up; a world action, like a door.
+    pullLever(id) {
+        if (!this.canAct()) return;
+        const can = Explore.canPull(this.world, this.s, id);
+        if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
+        const g = Explore.lever(this.world, id), ev = Explore.pull(this.world, this.s, id);
+        this.arches.setLever(id, true);
+        try { Sound3D.play('assets/sounds/chain.wav', { volume: 0.7 }); } catch (e) { /* no audio */ }
+        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
+        this.handle(ev);
+        this.refresh();
+        this.encounterIn(ev);
+    }
+
     // The exit gate clicked (the sortie: up and settled; the gym says where it is).
     exitGate(roomId) { this.seal('Ворота выхода: ' + (this.world.rooms[roomId] ? this.world.rooms[roomId].name : roomId) + '.'); }
 
@@ -358,6 +374,7 @@ class ExploreScene {
             this.hoverAt(e.offsetX, e.offsetY);
             if (this.hover === 'loot') this.lootClick(this.hoverLoot);
             else if (this.hover === 'exit') this.exitGate(this.hoverExit);
+            else if (this.hover === 'lever') this.pullLever(this.hoverLever);
             else if (this.hover === 'shut') this.shutDoor(this.hoverDoor);
             else if (this.hover === 'left' || this.hover === 'right') this.turn(this.hover === 'left' ? -1 : 1);
             else if (this.hover === 'back') this.back();
@@ -383,6 +400,8 @@ class ExploreScene {
         if (loot) { this.hoverLoot = loot; this.setHover('loot'); return; }
         const gate = this.arches.pickExit(px, py);
         if (gate) { this.hoverExit = gate; this.setHover('exit'); return; }
+        const lever = this.arches.pickLever(px, py);
+        if (lever && !s.gates[lever]) { this.hoverLever = lever; this.setHover('lever'); return; }
         const picked = this.arches.pickDoor(px, py), door = Explore.doorAhead(this.world, s);
         if (picked && !(door && picked === door.id) && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
         const z = this.zoneAt(px, py);
@@ -397,6 +416,7 @@ class ExploreScene {
         const l = kind === 'loot' ? this.world.loot.find(x => x.source === this.hoverLoot) : null;
         this.arches.glowLoot(l && Explore.lootReach(this.world, this.s, l).ok ? l.source : '');
         this.arches.glowExit(kind === 'exit' && this.s.room === this.hoverExit ? this.hoverExit : '');
+        this.arches.glowLever(kind === 'lever' && Explore.canPull(this.world, this.s, this.hoverLever).ok ? this.hoverLever : '');
         this.placeMarker();
     }
 
@@ -443,7 +463,9 @@ class ExploreScene {
         this.text('roomOmens', '');
         const door = Explore.doorAhead(w, s);
         const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
-        this.text('doorHint', g && !s.gates[g.id] ? 'Проход завален камнем' : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
+        const lv = g && g.lever && g.lever.i === s.i && g.lever.j === s.j;
+        this.text('doorHint', g && !s.gates[g.id] ? (g.kind === 'bridge' ? (lv ? 'Мостки подняты. Рычаг в стене рядом' : 'Мостки подняты, через яму не перейти')
+            : g.kind === 'grate' ? 'Решётка опущена' : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
             : door ? 'Дверь — клик, чтобы открыть' : '');
         // Чутьё and the Шевеление warning.
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;

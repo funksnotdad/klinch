@@ -350,10 +350,10 @@ test('Тень вырвалась из боя (PT 2026-11-19): не исчеза
 // start and after its pair switches — read from the level, not written here), keeps a way from each
 // floor cell to the entrance, so no seam can wall the hero in; a new layout is covered by itself.
 test('каждая планировка со швами: в любом положении, которое швы могут принять, из каждой клетки есть путь ко входу', () => {
-  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Explore.js']);
   const Explore = s.get('Explore');
-  // every LEVEL_* of Levels.js and LevelsTier1.js (top-level consts are not fields of the vm context: found in the source)
-  const names = ['js/Levels.js', 'js/LevelsTier1.js'].flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/^const (LEVEL_\w+)/gm)].map(m => m[1]));
+  // every LEVEL_* of Levels.js, LevelsTier1.js and LevelsDeep.js (top-level consts are not fields of the vm context: found in the source)
+  const names = ['js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js'].flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/^const (LEVEL_\w+)/gm)].map(m => m[1]));
   const withGates = names.map(n => s.get(n)).filter(l => l && Array.isArray(l.gates) && l.gates.length);
   assert.ok(withGates.length >= 4, 'A и B, ярус 1 A и B — со швами');
   for (const level of withGates) {
@@ -368,9 +368,18 @@ test('каждая планировка со швами: в любом поло�
       for (const id of level.shift.pair) after[id] = !after[id];
       states.push(after);
     }
-    for (const gates of states) {
-      const reach = Explore.reachable(world, gates);
-      assert.equal(Object.keys(reach).length, floor, level.name + ' ' + JSON.stringify(gates) + ': каждая клетка ведёт ко входу');
+    for (const shut of states) {
+      // PT 2026-11-20: a lever gate (a bridge, a grate) is shut until the hero pulls its lever; every
+      // lever is reached with all of them shut, and once the reached ones are pulled, every cell
+      const gates = Object.assign({}, shut), levers = level.gates.filter(g => g.lever);
+      let reach = Explore.reachable(world, gates);
+      for (const g of levers) assert.ok(reach[g.lever.i + ',' + g.lever.j], level.name + ': рычаг ' + g.id + ' достать');
+      for (let more = true; more;) {
+        more = false;
+        for (const g of levers) if (!gates[g.id] && reach[g.lever.i + ',' + g.lever.j]) { gates[g.id] = true; more = true; }
+        reach = Explore.reachable(world, gates);
+      }
+      assert.equal(Object.keys(reach).length, floor, level.name + ' ' + JSON.stringify(shut) + ': каждая клетка ведёт ко входу');
       for (const id of Object.keys(world.rooms)) {
         const r = world.rooms[id];
         assert.ok(reach[r.i + ',' + r.j], level.name + ': комната ' + id + ' достижима');
@@ -530,4 +539,40 @@ test('ярусы 2–5 (#82): наверх, подъёмник, Привал, х
   // room ids never clash between tiers (the profile keeps beaten enemies by room id)
   const all = Object.values(TIERS).flatMap(T => T.A.rooms.map(r => r.id));
   assert.equal(new Set(all).size, all.length, 'имена комнат разных ярусов не совпадают');
+});
+
+// PT 2026-11-20 levers: a raised bridge or a lowered grate stops the hero (and says which); its lever
+// works only from its own cell, opens it for good, is a world action; the loot spots of every tier are
+// known container kinds on the floor, the one behind a grate is always there.
+test('рычаги и места под ящики: мостки и решётка не пускают, рычаг из своей клетки открывает навсегда; места на полу', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Explore.js', 'js/ItemsData.js']);
+  const Explore = s.get('Explore'), TIERS = s.get('LEVEL_TIERS'), DB = s.get('ITEM_DB');
+  const kinds = new Set(DB.containers.map(c => c.id));
+  for (const n of Object.keys(TIERS)) for (const v of ['A', 'B']) {
+    const level = TIERS[n][v], world = Explore.build(level);
+    for (const kind of ['bridge', 'grate']) {
+      const g = world.gates.find(x => x.kind === kind);
+      assert.ok(g, level.name + ': есть ' + kind);
+      const st = Explore.start(world, level), dir = Explore.dirTo(g.i, g.j, g.ni, g.nj);
+      for (const pt of world.patrols) st.defeated[pt.id] = true;     // the hero is set down by hand: no walker under him
+      Object.assign(st, { i: g.i, j: g.j, facing: dir });
+      const blocked = Explore.step(world, st, false)[0];
+      assert.equal(blocked.type, 'blocked');
+      assert.equal(blocked.reason, kind === 'bridge' ? 'мостки подняты' : 'решётка опущена');
+      Object.assign(st, { i: g.ni, j: g.nj });
+      assert.equal(Explore.canPull(world, st, g.id).ok, false, 'с другой клетки не дотянуться');
+      Object.assign(st, { i: g.lever.i, j: g.lever.j, facing: dir });
+      const acts = st.actions, ev = Explore.pull(world, st, g.id);
+      assert.ok(ev.some(e => e.type === 'lever') && st.gates[g.id] && st.pulled[g.id] && st.actions === acts + 1);
+      Object.assign(st, { i: g.i, j: g.j, facing: dir });
+      assert.equal(Explore.step(world, st, false)[0].type, 'step', level.name + ': ' + g.id + ' открыт');
+    }
+    assert.equal(new Set(level.spots.map(x => x.source)).size, level.spots.length, level.name + ': места не повторяются');
+    for (const sp of level.spots) {
+      assert.ok(kinds.has(sp.type), level.name + ': вид ' + sp.type + ' есть в ITEM_DB.containers');
+      assert.ok(Explore.isFloor(world, sp.i, sp.j), level.name + ': ' + sp.source + ' на полу');
+    }
+    assert.equal(level.spots.filter(x => x.sure).length, world.gates.filter(x => x.kind === 'grate').length, level.name + ': за каждой решёткой сундук');
+    for (const p of level.props) assert.ok(Explore.isFloor(world, p.i, p.j), level.name + ': пропс ' + p.t + ' на полу');
+  }
 });

@@ -50,6 +50,8 @@ class Arch3D {
         this.meshes = [];
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
+        /** @type {Record<string, { kind: string, open: boolean, t: number, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
+        this.mechs = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
         this.OW = Math.round(cell * 0.55);            // doorway width: 440 in an 8 m hall (#59)
@@ -58,6 +60,7 @@ class Arch3D {
         for (const a of world.arches) if (a.door) this.addDoor(a);
         for (const id of Object.keys(world.rooms)) this.addProps(world.rooms[id]);
         for (const l of world.loot || []) this.addLoot(l);
+        this.addLevelProps(world.props || []);
     }
 
     // The arch frame: n, t, the boundary center c (map px).
@@ -158,6 +161,7 @@ class Arch3D {
     addSeams(gates, state) {
         const OW = this.OW, T = this.T;
         for (const g of gates) {
+            if (g.kind) { this.addMech(g, !!state[g.id]); continue; }
             const a = this.world.arches.find(x => (x.i === g.i && x.j === g.j && x.ci === g.ni && x.cj === g.nj) ||
                 (x.i === g.ni && x.j === g.nj && x.ci === g.i && x.cj === g.j));
             if (!a) continue;
@@ -171,6 +175,224 @@ class Arch3D {
             this.seams[g.id] = { slab, open, t: 1, from: open ? up : down, to: open ? up : down, dust, oh: OH };
         }
         this.setDust(0);
+    }
+
+    // --- Bridges and grates (PT 2026-11-20) ----------------------------------------------------
+
+    // The width and the vault of the way at a cell: a tunnel's own, a room's whole cell.
+    wayAt(i, j) {
+        const t = this.dungeon.tunnelAt(i, j), cell = this.dungeon.c.cell;
+        return t ? { w: t.w, v: t.v } : { w: cell, v: this.dungeon.vaultOf(i, j) };
+    }
+
+    // A bridge: a black pit across the way on the boundary, a plank bridge on a hinge at the lever's
+    // edge (raised it stands up, lowered it lies over the pit) and a lever in the side wall.
+    // A grate: iron bars across the way that slide up into the vault, and a hidden button in the
+    // side wall: a stone a little out of the wall. Lever and button answer a pick (metadata.lever).
+    addMech(g, open) {
+        const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
+        const dir = Explore.DIRS.findIndex(([dx, dy]) => g.i + dx === g.ni && g.j + dy === g.nj);
+        if (dir < 0) return;
+        const f = this.frame({ i: g.i, j: g.j, dir }), a = this.wayAt(g.i, g.j), b = this.wayAt(g.ni, g.nj);
+        const w = Math.min(a.w, b.w), vault = Math.min(a.v, b.v), heading = -Math.atan2(f.ty, f.tx);
+        const glow = new BABYLON.StandardMaterial('lever-' + g.id, s);
+        glow.diffuseColor = this.mats.iron.diffuseColor.clone();
+        glow.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+        glow.maxSimultaneousLights = 6;
+        /** @type {{ kind: string, open: boolean, t: number, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
+        const mech = { kind: g.kind, open, t: 1, mat: glow };
+        this.mechs[g.id] = mech;
+        const node = (name, u, v, y) => {
+            const n = new BABYLON.TransformNode(name, s);
+            n.position.set(f.cx + f.tx * u + f.nx * v, y, f.cy + f.ty * u + f.ny * v);
+            n.rotation.y = heading;
+            return n;
+        };
+        const put = (mesh, mat, parent, x, y, z) => { mesh.material = mat; mesh.parent = parent; mesh.position.set(x, y, z); return this.register(mesh); };
+        if (g.kind === 'bridge') {
+            const D = Math.round(cell * 0.42);
+            this.register(Object.assign(this.boxAt(f, 'pit', w - 8, 3, D, 0, 0, 1.5), { material: this.mats.pit }));
+            for (const v of [-D / 2, D / 2]) this.register(Object.assign(this.boxAt(f, 'pit-rim', w, 8, 14, 0, v, 4), { material: this.dungeon.wallMat }));
+            // the plank bridge: local −Z runs over the pit from the hinge at the lever's side
+            const hinge = node('bridge-hinge', 0, -D / 2, 8), bw = Math.min(w - 30, 220);
+            for (let k = 0; k < 4; k++) put(M.CreateBox('bridge-plank', { width: bw / 4 - 4, height: 7, depth: D + 50 }, s), this.mats.wood, hinge, -bw / 2 + bw / 8 + k * bw / 4, 0, -(D + 50) / 2);
+            for (const z of [-(D + 50) * 0.2, -(D + 50) * 0.8]) put(M.CreateBox('bridge-band', { width: bw + 6, height: 9, depth: 10 }, s), this.mats.darkWood, hinge, 0, 2, z);
+            for (const x of [-bw / 2 - 14, bw / 2 + 14]) {
+                const post = node('bridge-post', 0, -D / 2 - 14, 0);
+                put(M.CreateBox('bridge-post', { width: 14, height: 120, depth: 14 }, s), this.mats.iron, post, x, 60, 0);
+            }
+            mech.plank = hinge;
+            hinge.rotation.x = open ? 0 : 1.35;
+        } else {
+            // the grate: bars across the way at the boundary, rising into the vault when opened
+            const bars = node('grate', 0, 0, 0), h = vault - 4, n = Math.max(3, Math.floor((w - 20) / 26));
+            for (let k = 0; k < n; k++) put(M.CreateCylinder('grate-bar', { height: h, diameter: 7, tessellation: 6 }, s), this.mats.iron, bars, -w / 2 + 10 + (k + 0.5) * (w - 20) / n, h / 2, 0);
+            for (const y of [h * 0.3, h * 0.75]) put(M.CreateBox('grate-cross', { width: w - 10, height: 9, depth: 9 }, s), this.mats.iron, bars, 0, y, 0);
+            mech.bars = bars;
+            mech.lift = h - 30;
+            bars.position.y = open ? mech.lift : 0;
+        }
+        // the lever (or the button) in the side wall of the lever's cell
+        const L = g.lever, [lx, ly] = Explore.DIRS[L.dir], p = this.dungeon.cellCenter(L.i, L.j), half = this.wayAt(L.i, L.j).w / 2;
+        const wall = new BABYLON.TransformNode('lever-base', s);
+        wall.position.set(p.x + lx * half, 0, p.y + ly * half);
+        wall.rotation.y = Math.atan2(lx, ly);        // local +Z into the wall
+        if (L.hidden) {
+            const stone = this.dungeon.wallMat;
+            const btn = put(M.CreateBox('lever-button', { width: 34, height: 30, depth: 16, faceUV: Dungeon3D.boxUV(34, 30, 16), wrap: true }, s), glow, wall, 0, 104, -6);
+            glow.diffuseTexture = /** @type {BABYLON.StandardMaterial} */ (stone).diffuseTexture;
+            glow.diffuseColor = new BABYLON.Color3(0.92, 0.9, 0.86);
+            btn.metadata = { lever: g.id };
+            mech.button = btn;
+            mech.push = [-5, 6];
+            btn.position.z = open ? 6 : -5;
+        } else {
+            const plate = put(M.CreateBox('lever-plate', { width: 30, height: 64, depth: 8 }, s), glow, wall, 0, 120, -4);
+            plate.metadata = { lever: g.id };
+            const pivot = new BABYLON.TransformNode('lever-pivot', s);
+            pivot.parent = wall;
+            pivot.position.set(0, 120, -10);
+            const arm = put(M.CreateCylinder('lever-arm', { height: 56, diameter: 7, tessellation: 8 }, s), glow, pivot, 0, 28, -6);
+            const knob = put(M.CreateSphere('lever-knob', { diameter: 16, segments: 6 }, s), this.mats.darkWood, pivot, 0, 58, -6);
+            arm.metadata = { lever: g.id };
+            knob.metadata = { lever: g.id };
+            mech.handle = pivot;
+            pivot.rotation.x = open ? -2.5 : -0.3;     // up and a little out of the wall; pulled, down
+        }
+    }
+
+    // The lever under the canvas point: its gate id or ''.
+    pickLever(px, py) {
+        const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));
+        return r && r.hit && r.pickedMesh && r.pickedMesh.metadata && r.pickedMesh.metadata.lever || '';
+    }
+
+    glowLever(id) {
+        for (const k in this.mechs) this.mechs[k].mat.emissiveColor = k === id ? new BABYLON.Color3(0.3, 0.2, 0.08) : new BABYLON.Color3(0, 0, 0);
+    }
+
+    // Pulled: the bridge lowers, the grate rises, the lever drops, the button sinks (0.9 s).
+    setLever(id, open) {
+        const m = this.mechs[id];
+        if (!m || m.open === open) return;
+        m.open = open;
+        m.t = 0;
+        m.mat.emissiveColor = new BABYLON.Color3(0, 0, 0);
+    }
+
+    stepMechs(dt) {
+        for (const id in this.mechs) {
+            const m = this.mechs[id];
+            if (m.t >= 1) continue;
+            m.t = Math.min(1, m.t + dt / 0.9);
+            const e = m.t * m.t * (3 - 2 * m.t), k = m.open ? e : 1 - e;
+            if (m.plank) m.plank.rotation.x = 1.35 * (1 - k);
+            if (m.bars) m.bars.position.y = m.lift * k;
+            if (m.handle) m.handle.rotation.x = -0.3 - 2.2 * Math.min(1, k * 2.5);
+            if (m.button) m.button.position.z = m.push[0] + (m.push[1] - m.push[0]) * Math.min(1, k * 3);
+        }
+    }
+
+    // --- Greybox props (PT 2026-11-20) --------------------------------------------------------
+    // The art guide's dressing of each tier (Lore vizualnyy-gid-yarusov.md), tools/level-kit.mjs puts
+    // it against the walls of the rooms: barrels, crates, shelves with jugs, baskets, sacks, braziers,
+    // bones, cages, benches, lecterns, buckets, wrecked boats, candles, desks, books, scales, the wax
+    // cauldron, candlesticks, the block. Built in the prop's own frame (x along the wall, +z into it),
+    // then merged per material: a few draw calls for the whole level. They only stand there.
+    addLevelProps(list) {
+        if (!list || !list.length) return;
+        const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell, P = Math.PI;
+        const mat = (name, hex, spec, glow) => {
+            const key = 'prop-' + name;
+            this.propMats = this.propMats || {};
+            if (this.propMats[key]) return this.propMats[key];
+            const m = new BABYLON.StandardMaterial(key, s);
+            m.diffuseColor = World3D.hexColor3(hex);
+            m.specularColor = new BABYLON.Color3(spec, spec, spec);
+            if (glow) m.emissiveColor = World3D.hexColor3(glow);
+            m.maxSimultaneousLights = 6;
+            return (this.propMats[key] = m);
+        };
+        const mt = { wood: this.mats.wood, dark: this.mats.darkWood, iron: this.mats.iron, canvas: this.mats.canvas, ember: this.mats.ember,
+            clay: mat('clay', 0x7b4b32, 0.06), bone: mat('bone', 0xb9ae95, 0.1), wax: mat('wax', 0xd6c38e, 0.05, 0x2a2010),
+            paper: mat('paper', 0xcdbf9f, 0.02), cloth: mat('cloth', 0x5b2a2a, 0.04), straw: mat('straw', 0x8a7445, 0.03), green: mat('ledger', 0x3d4a36, 0.04) };
+        /** @type {Map<BABYLON.Material, BABYLON.Mesh[]>} */
+        const byMat = new Map();
+        const roots = [];
+        let root = null;
+        const add = (mesh, m, x, y, z, rx, ry, rz) => {
+            mesh.material = m;
+            mesh.parent = root;
+            mesh.position.set(x, y, z);
+            mesh.rotation.set(rx || 0, ry || 0, rz || 0);
+            if (!byMat.has(m)) byMat.set(m, []);
+            byMat.get(m).push(mesh);
+            return mesh;
+        };
+        const box = (w, h, d, x, y, z, m, rx, ry, rz) => add(M.CreateBox('prop', { width: w, height: h, depth: d }, s), m, x, y, z, rx, ry, rz);
+        const cyl = (top, bot, h, x, y, z, m, rx, rz) => add(M.CreateCylinder('prop', { height: h, diameterTop: top, diameterBottom: bot, tessellation: 12 }, s), m, x, y, z, rx, 0, rz);
+        const ball = (d, x, y, z, m, sy) => { const b = add(M.CreateSphere('prop', { diameter: d, segments: 6 }, s), m, x, y, z); b.scaling.y = sy || 1; return b; };
+        const hoops = (d, ys) => { for (const y of ys) cyl(d + 3, d + 3, 5, 0, y, 0, mt.iron); };
+        const T = {
+            barrel: () => { cyl(54, 58, 88, 0, 44, 0, mt.wood); hoops(58, [14, 74]); },
+            barrel_small: () => { cyl(40, 42, 62, 0, 31, 0, mt.wood); hoops(42, [10, 52]); },
+            barrel_broken: () => { cyl(58, 58, 34, 0, 17, 0, mt.wood); hoops(58, [12]); for (let k = 0; k < 4; k++) box(10, 4, 72, -44 + k * 28, 2, -46 - (k % 2) * 14, mt.wood, 0, 0.5 - k * 0.35, 0); },
+            crate: () => { box(70, 62, 64, 0, 31, 0, mt.wood); for (const y of [8, 54]) box(72, 8, 66, 0, y, 0, mt.dark); },
+            crate_broken: () => { box(70, 28, 64, 0, 14, 0, mt.wood); box(72, 6, 66, 0, 26, 0, mt.dark); box(70, 4, 12, -24, 2, -56, mt.wood, 0, 0.5, 0); box(12, 4, 60, 46, 2, -36, mt.wood, 0, -0.3, 0); },
+            shelf: () => {
+                for (const x of [-80, 80]) box(8, 200, 40, x, 100, 60, mt.dark);
+                for (const y of [20, 80, 140, 196]) box(168, 6, 40, 0, y, 60, mt.wood);
+                cyl(18, 24, 30, -44, 98, 60, mt.clay); cyl(14, 20, 24, 8, 95, 58, mt.clay); cyl(22, 22, 26, 50, 36, 60, mt.clay); cyl(16, 16, 22, -52, 154, 62, mt.clay); ball(20, 30, 154, 60, mt.clay);
+            },
+            jugs: () => { cyl(26, 36, 48, 0, 24, 20, mt.clay); cyl(18, 26, 34, 32, 17, 4, mt.clay); cyl(14, 20, 26, -28, 13, 10, mt.clay); },
+            basket: () => { cyl(56, 42, 40, 0, 20, 10, mt.straw); cyl(58, 58, 4, 0, 40, 10, mt.dark); },
+            sack: () => { ball(62, 0, 24, 14, mt.canvas, 0.72); ball(46, 42, 18, 0, mt.canvas, 0.7); },
+            table: () => { box(150, 8, 80, 0, 76, 40, mt.wood); for (const [x, z] of [[-66, 8], [66, 8], [-66, 72], [66, 72]]) box(8, 72, 8, x, 36, z, mt.dark); cyl(10, 12, 12, 30, 86, 30, mt.clay); },
+            mug: () => { cyl(36, 36, 6, 0, 46, 10, mt.wood); for (const a of [0, 2.1, 4.2]) box(5, 44, 5, Math.cos(a) * 12, 22, 10 + Math.sin(a) * 12, mt.dark); cyl(10, 12, 12, 0, 55, 10, mt.clay); },
+            brazier: () => { cyl(8, 8, 72, 0, 36, 0, mt.iron); for (const a of [0, 2.1, 4.2]) box(5, 6, 40, Math.cos(a) * 16, 3, Math.sin(a) * 16, mt.iron, 0, -a, 0); cyl(62, 30, 22, 0, 82, 0, mt.iron); cyl(48, 48, 6, 0, 92, 0, mt.ember); },
+            bones: () => { ball(22, 0, 10, 20, mt.bone, 0.9); for (let k = 0; k < 6; k++) box(6, 6, 40 + k * 4, -30 + k * 12, 3 + (k % 2) * 4, 10 + (k % 3) * 10, mt.bone, 0, k * 0.9, 0); ball(18, 34, 8, 30, mt.bone, 0.9); },
+            cage: () => {
+                for (const x of [-56, 56]) for (const z of [-20, 92]) box(7, 176, 7, x, 88, z, mt.iron);
+                for (const y of [4, 174]) { box(120, 6, 6, 0, y, -20, mt.iron); box(120, 6, 6, 0, y, 92, mt.iron); box(6, 6, 118, -56, y, 36, mt.iron); box(6, 6, 118, 56, y, 36, mt.iron); }
+                for (let k = 1; k < 6; k++) box(4, 170, 4, -56 + k * 18.7, 88, -20, mt.iron);
+            },
+            bench: () => { box(210, 8, 42, 0, 46, 50, mt.wood); for (const x of [-84, 84]) box(8, 42, 36, x, 21, 50, mt.dark); },
+            lectern: () => { box(10, 110, 10, 0, 55, 20, mt.dark); box(40, 6, 40, 0, 3, 20, mt.dark); box(60, 6, 44, 0, 116, 20, mt.wood, -0.45, 0, 0); box(44, 3, 32, 0, 120, 18, mt.paper, -0.45, 0, 0); },
+            bucket: () => { cyl(36, 30, 36, 0, 18, 10, mt.wood); cyl(37, 37, 4, 0, 30, 10, mt.iron); },
+            planks: () => { box(160, 6, 22, 0, 3, 20, mt.wood, 0, 0.2, 0); box(140, 6, 20, 10, 8, 40, mt.wood, 0, -0.3, 0.05); box(120, 6, 18, -20, 3, 0, mt.dark, 0, 0.6, 0); },
+            candles: () => { for (let k = 0; k < 5; k++) { const h = 14 + (k * 7) % 20, x = -24 + k * 12, z = 20 + (k % 2) * 12; cyl(6, 6, h, x, h / 2, z, mt.wax); ball(4, x, h + 4, z, mt.ember, 2); } },
+            bowl: () => { cyl(52, 30, 14, 0, 7, 20, mt.clay); cyl(44, 44, 2, 0, 13, 20, mt.dark); },
+            boat: () => { box(230, 26, 90, 0, 13, 40, mt.dark, 0, 0, 0.22); box(200, 4, 66, 0, 22, 40, mt.wood, 0, 0, 0.22); box(10, 4, 120, 60, 2, -30, mt.wood, 0, 0.4, 0); },
+            rope: () => { for (let k = 0; k < 3; k++) add(M.CreateTorus('prop', { diameter: 46 - k * 6, thickness: 9, tessellation: 12 }, s), mt.straw, 0, 5 + k * 8, 20); },
+            desk: () => { box(140, 8, 72, 0, 82, 44, mt.dark); for (const x of [-64, 64]) box(8, 78, 64, x, 39, 44, mt.dark); box(32, 1, 24, -24, 86.5, 36, mt.paper, 0, 0.2, 0); cyl(9, 9, 10, 34, 91, 50, mt.iron); box(2, 2, 26, 36, 98, 48, mt.paper, 0.5, 0, 0); },
+            books: () => { let y = 0; for (let k = 0; k < 6; k++) { const hh = 8 + (k % 3) * 2; box(34 - k, hh, 26 - (k % 2) * 3, (k % 2) * 4, y + hh / 2, 20, k % 2 ? mt.cloth : mt.green, 0, k * 0.15, 0); y += hh; } box(30, 9, 24, 40, 4.5, 30, mt.cloth, 0, 0.6, 0); },
+            paper: () => { for (let k = 0; k < 6; k++) box(30, 1, 22, -40 + k * 16, 0.6 + k * 0.3, (k % 3) * 14, mt.paper, 0, k * 0.7, 0); },
+            scales: () => { cyl(40, 50, 10, 0, 5, 20, mt.dark); box(10, 120, 10, 0, 64, 20, mt.iron); box(110, 5, 6, 0, 124, 20, mt.iron); for (const x of [-50, 50]) { box(2, 30, 2, x, 108, 20, mt.iron); cyl(32, 32, 3, x, 92, 20, mt.iron); } },
+            wax: () => { cyl(72, 60, 50, 0, 25, 20, mt.iron); cyl(64, 64, 4, 0, 49, 20, mt.wax); for (const a of [0, 2.1, 4.2]) box(16, 16, 16, Math.cos(a) * 26, 8, 20 + Math.sin(a) * 26, mt.ember); },
+            stool: () => { cyl(36, 36, 6, 0, 46, 10, mt.wood); for (const a of [0, 2.1, 4.2]) box(5, 44, 5, Math.cos(a) * 12, 22, 10 + Math.sin(a) * 12, mt.dark); },
+            candlestick: () => { cyl(36, 40, 8, 0, 4, 0, mt.iron); cyl(8, 8, 180, 0, 94, 0, mt.iron); cyl(22, 10, 10, 0, 188, 0, mt.iron); cyl(7, 7, 22, 0, 204, 0, mt.wax); ball(5, 0, 219, 0, mt.ember, 2); },
+            block: () => { cyl(72, 76, 62, 0, 31, 10, mt.dark); box(70, 8, 6, 0, 62, 10, mt.iron); box(26, 4, 30, 50, 2, -20, mt.wood, 0, 0.4, 0); },
+            urn: () => { cyl(30, 44, 60, 0, 30, 20, mt.clay); cyl(24, 30, 14, 0, 67, 20, mt.clay); }
+        };
+        for (const p of list) {
+            const build = T[p.t];
+            if (!build) continue;
+            const c = this.dungeon.cellCenter(p.i, p.j), [wx, wy] = Explore.DIRS[p.r || 0];
+            root = new BABYLON.TransformNode('prop-' + p.t, s);
+            root.position.set(c.x + (p.dx || 0) * cell, 0, c.y + (p.dy || 0) * cell);
+            root.rotation.y = Math.atan2(wx, wy);          // local +Z toward the wall
+            roots.push(root);
+            build();
+            root.computeWorldMatrix(true);
+        }
+        for (const [m, meshes] of byMat) {
+            const merged = BABYLON.Mesh.MergeMeshes(meshes, true, true);
+            if (!merged) continue;
+            merged.name = 'props-' + m.name;
+            merged.material = m;
+            this.register(merged);
+        }
+        for (const r of roots) r.dispose();
     }
 
     // Dust from under the vault on one face of a seam arch (off until the countdown).
@@ -279,6 +501,21 @@ class Arch3D {
             lid.position.set(0, 52, 30);
             part(M.CreateBox('chest-lid', { width: 100, height: 14, depth: 64 }, s), wood, 0, 7, -32, lid);
             for (const x of [-32, 32]) part(M.CreateBox('chest-lid-band', { width: 8, height: 16, depth: 66 }, s), iron, x, 7, -32, lid);
+        } else if (l.look === 'box') {
+            // PT 2026-11-20 a loot crate (ITEM_DB.containers 'crate'): slats, a lid on a hinge at the back
+            part(M.CreateBox('box', { width: 70, height: 58, depth: 62 }, s), wood, 0, 29, 0);
+            for (const y of [8, 50]) part(M.CreateBox('box-slat', { width: 72, height: 8, depth: 64 }, s), iron, 0, y, 0);
+            lid = new BABYLON.TransformNode('box-hinge', s);
+            lid.parent = root;
+            lid.position.set(0, 58, 31);
+            part(M.CreateBox('box-lid', { width: 74, height: 7, depth: 64 }, s), wood, 0, 3.5, -32, lid);
+        } else if (l.look === 'barrel') {
+            part(M.CreateCylinder('barrel', { height: 84, diameterTop: 54, diameterBottom: 58, tessellation: 14 }, s), wood, 0, 42, 0);
+            for (const y of [14, 70]) part(M.CreateCylinder('barrel-hoop', { height: 5, diameter: 61, tessellation: 14 }, s), iron, 0, y, 0);
+            lid = new BABYLON.TransformNode('barrel-hinge', s);
+            lid.parent = root;
+            lid.position.set(0, 84, 27);
+            part(M.CreateCylinder('barrel-lid', { height: 5, diameter: 52, tessellation: 14 }, s), wood, 0, 2.5, -27, lid);
         } else if (l.look === 'crate') {
             part(M.CreateBox('contract-crate', { size: 74 }, s), wood, 0, 37, 0);
             const seal = own(this.mats.seal);
@@ -380,6 +617,7 @@ class Arch3D {
         if (!x || x.gone) return;
         x.gone = true;
         if (x.fig) { x.fig.hot = false; return; }        // a searched body still lies there
+        if (x.look === 'box' || x.look === 'barrel') { for (const m of x.mats) m.emissiveColor = new BABYLON.Color3(0, 0, 0); return; }   // it stays, lid open
         for (const m of x.mats) m.emissiveColor = new BABYLON.Color3(0, 0, 0);
         x.root.setEnabled(false);
     }
@@ -392,6 +630,7 @@ class Arch3D {
             const e = 1 - (1 - x.t) * (1 - x.t) * (1 - x.t);
             x.lid.rotation.x = ARCH_LID_OPEN * e;
         }
+        this.stepMechs(dt);
         for (const id in this.seams) {
             const sm = this.seams[id];
             if (sm.t >= 1) continue;

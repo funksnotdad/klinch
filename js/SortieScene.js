@@ -71,6 +71,19 @@ class SortieScene extends ExploreScene {
             const r = this.world.rooms[G];
             this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
         }
+        // PT 2026-11-20 loot spots (tools/level-kit.mjs): crates, barrels and rich chests. Whether one
+        // stands there this Moon is its kind's spawn chance (the Moon's dice); a spot of a crate or a
+        // barrel left empty keeps a plain one that holds nothing.
+        const plain = [];
+        for (const sp of level.spots || []) {
+            if (!SORTIE_SOURCES[sp.source]) SORTIE_SOURCES[sp.source] = sp.sure ? { type: sp.type, sure: true } : { type: sp.type };
+            if (Sortie.present(this.profile, sp.source)) {
+                const l = Object.assign({ room: this.world.roomAt[sp.j][sp.i] || '' }, sp);
+                this.world.loot.push(l);
+                this.arches.addLoot(l);
+            } else if (sp.look !== 'chest') plain.push({ t: sp.look === 'box' ? 'crate' : 'barrel', i: sp.i, j: sp.j, dx: sp.dx, dy: sp.dy, r: (sp.facing + 2) % 4 });
+        }
+        this.arches.addLevelProps(plain);
         // Containers opened this Moon (#61): chests stand open, emptied crates and sacks are gone.
         for (const [id, box] of Object.entries(this.profile.containers)) {
             if (!box) continue;
@@ -728,7 +741,7 @@ class SortieScene extends ExploreScene {
         if (!this.game.heroWin.openBox(l.source)) return;
         if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
             this.arches.openLoot(l.source);
-            if (l.look === 'chest') try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
+            if (l.look === 'chest' || l.look === 'box' || l.look === 'barrel') try { Sound3D.play('assets/sounds/door.wav', { volume: l.look === 'chest' ? 0.5 : 0.3 }); } catch (e) { /* no audio */ }
         }
     }
 
