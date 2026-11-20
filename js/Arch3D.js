@@ -42,7 +42,7 @@ class Arch3D {
         this.mats.pit.disableLighting = true;
         /** @type {Record<string, BABYLON.Mesh[]>} props by room */
         this.roomProps = {};
-        /** @type {Record<string, { root: BABYLON.TransformNode, lid: BABYLON.TransformNode | null, parts: BABYLON.Mesh[], mats: BABYLON.StandardMaterial[], look: string, t: number, opened: boolean, gone: boolean }>} loot by source */
+        /** @type {Record<string, { root: BABYLON.TransformNode, lid: BABYLON.TransformNode | null, parts: BABYLON.Mesh[], mats: BABYLON.StandardMaterial[], look: string, t: number, opened: boolean, gone: boolean, fig?: StandIn3D }>} loot by source (fig — a body, PT 2026-11-20) */
         this.loot = {};
         /** @type {Record<string, { hinge: BABYLON.TransformNode, slab: BABYLON.Mesh, t: number, open: boolean, t0: number }>} */
         this.doors = {};
@@ -295,6 +295,16 @@ class Arch3D {
         this.loot[l.source] = { root, lid, parts, mats, look: l.look, t: 0, opened: false, gone: false };
     }
 
+    // PT 2026-11-20: a beaten enemy's body is a container — the figure itself answers the pick (its
+    // meshes carry the source), glows under the cursor, stays where it lies when emptied.
+    addBody(source, fig) {
+        for (const m of fig.root.getChildMeshes()) {
+            m.isPickable = true;
+            m.metadata = Object.assign({}, m.metadata || {}, { loot: source });
+        }
+        this.loot[source] = { root: fig.root, lid: null, parts: [], mats: [], fig, look: 'body', t: 1, opened: false, gone: false };
+    }
+
     // The loot under the canvas point, if nothing stands in front of it: its source id or ''.
     pickLoot(px, py) {
         const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));
@@ -306,6 +316,7 @@ class Arch3D {
     glowLoot(id) {
         for (const k in this.loot) {
             const on = k === id;
+            if (this.loot[k].fig) { this.loot[k].fig.hot = on; continue; }     // a body: its own glow (StandIn3D)
             for (const m of this.loot[k].mats) m.emissiveColor = on ? new BABYLON.Color3(0.32, 0.2, 0.08) : new BABYLON.Color3(0, 0, 0);
         }
     }
@@ -324,6 +335,7 @@ class Arch3D {
         const x = this.loot[id];
         if (!x || x.gone) return;
         x.gone = true;
+        if (x.fig) { x.fig.hot = false; return; }        // a searched body still lies there
         for (const m of x.mats) m.emissiveColor = new BABYLON.Color3(0, 0, 0);
         x.root.setEnabled(false);
     }

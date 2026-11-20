@@ -155,9 +155,17 @@ class StandIn3D {
         this.step = null;
         this.flash = 0;
         this.punch = 0;
+        this.hot = false;                 // PT 2026-11-20: a body under the cursor, to be searched
         this.apply();
         World3D.addObject(view, this.root, 'actor', { castShadow: false, ink: false, outline: false });
+        // a figure is never what a click is for: a body must not hide the loot behind it (PT 2026-11-20)
+        for (const m of this.root.getChildMeshes()) m.isPickable = false;
         for (const m of this.mats) m.maxSimultaneousLights = 6;
+    }
+
+    // The Shade's body searched to the bottom: your bag is no longer on his back.
+    dropBag() {
+        for (const m of this.root.getChildMeshes()) if (/^(sack|sack-neck|strap)$/.test(m.name)) m.setEnabled(false);
     }
 
     // How big a body is: the Rotter's 1.3, a deep tier's look its own.
@@ -303,7 +311,7 @@ class StandIn3D {
         this.shoulderL.rotation.set(j.armLX, 0, j.armLZ);
         // the hit flash, over a faint light of its own: an enemy never sinks into the dark (ART_BIBLE:
         // the enemy's face, shoulders and hands read in the cellars)
-        const f = this.flash * 0.6, g = typeof DUNGEON_ENEMY_GLOW !== 'undefined' ? DUNGEON_ENEMY_GLOW : 0.2;
+        const f = this.flash * 0.6 + (this.hot ? 0.28 : 0), g = typeof DUNGEON_ENEMY_GLOW !== 'undefined' ? DUNGEON_ENEMY_GLOW : 0.2;
         for (const m of this.mats) m.emissiveColor = new BABYLON.Color3(f + m.diffuseColor.r * g, f * 0.7 + m.diffuseColor.g * g, f * 0.45 + m.diffuseColor.b * g);
         const sc = this.baseScale * (1 + 0.06 * this.punch);
         this.root.scaling.set(sc, sc, sc);

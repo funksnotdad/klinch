@@ -74,7 +74,9 @@ class SortieScene extends ExploreScene {
         // Containers opened this Moon (#61): chests stand open, emptied crates and sacks are gone.
         for (const [id, box] of Object.entries(this.profile.containers)) {
             if (!box) continue;
-            if (id === 'shade_sack') { if (box.items.length && (box.tier || 1) === this.tier) this.dropSack(); continue; }
+            // the bodies of this Moon: the Shade's carries your bag, the others what they had (PT 2026-11-20)
+            if (id === 'shade_sack') { if ((box.tier || 1) === this.tier) this.makeBody(this.lair, this.enemies[this.lair], id); continue; }
+            if (id.startsWith('body_')) { const room = id.slice(5); if (this.profile.defeated[room]) this.makeBody(room, this.enemies[room], id); continue; }
             this.arches.openLoot(id, true);
             if (box.look !== 'chest' && !box.items.length) this.arches.hideLoot(id);
         }
@@ -82,7 +84,7 @@ class SortieScene extends ExploreScene {
         const sack = this.profile.containers.shade_sack;
         const here = mar && (mar.tier || 1) === this.tier, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
         this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : here ? 'Ваш мешок у Тени — она побежит: загоните её в тупик или отрежьте закрытой дверью.'
-            : sack && sack.items.length && (sack.tier || 1) === this.tier ? 'Ваш мешок лежит в комнате Тени.'
+            : sack && sack.items.length && (sack.tier || 1) === this.tier ? 'Ваш мешок — на теле Тени в её логове: кликните по телу.'
             : this.tier > 1 ? 'Ярус ' + Klinch.roman(this.tier) + ' — ' + (T ? T.name + ', «' + T.short + '»' : '') + '. Наверх — лестница или подъёмник Ордена. Расчёт — наверху.'
             : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
@@ -492,14 +494,21 @@ class SortieScene extends ExploreScene {
         return true;
     }
 
-    // The beaten Shade's sack lies in his room: a container to open (#61).
-    dropSack() {
-        if (this.world.loot.some(l => l.source === 'shade_sack')) return;
-        const d = (this.level.dummies || []).find(x => x.room === 'G');
-        if (!d) return;
-        const l = { source: 'shade_sack', look: 'sack', i: d.i, j: d.j, dx: -0.25, dy: 0.25, facing: 0, room: 'G' };
-        this.world.loot.push(l);
-        this.arches.addLoot(l);
+    // A beaten enemy's body is a container (PT 2026-11-20, the user's own idea): a click on the body
+    // opens what he carried — the Shade's body, your bag. Reached like a chest: from his room, or
+    // from the next cell in a corridor. Emptied, it still lies there (no longer clickable).
+    makeBody(room, fig, source) {
+        const box = this.profile.containers[source];
+        if (!fig || !box) return;
+        const cell = this.dungeon.c.cell, i = Math.floor(fig.root.position.x / cell), j = Math.floor(fig.root.position.z / cell);
+        const at = (this.world.roomAt[j] && this.world.roomAt[j][i]) || '';
+        this.world.loot = this.world.loot.filter(l => l.source !== source);
+        this.world.loot.push({ source, look: 'body', i, j, dx: 0, dy: 0, facing: 0, room: at });
+        fig.root.setEnabled(true);
+        // the fight's figure is nobody's after the fight: the dungeon animates it from now on (its fall, its glow)
+        if (!this.dungeon.dummies.includes(fig)) this.dungeon.dummies.push(fig);
+        this.arches.addBody(source, fig);
+        if (!box.items.length) { this.arches.hideLoot(source); if (source === 'shade_sack') fig.dropBag(); }
     }
 
     // --- The fight in the room -------------------------------------------------------
@@ -560,9 +569,13 @@ class SortieScene extends ExploreScene {
             if (room === this.lair && this.profile.shade && (this.profile.shade.tier || 1) === this.tier) {
                 Sortie.dropBag(this.profile);
                 this.map.marks = [];
-                this.dropSack();
-                line = 'Тень повержена. Ваш мешок лежит здесь — откройте его.';
+                this.makeBody(room, body, 'shade_sack');
+                line = 'Тень повержена. Ваш мешок — на ней: кликните по телу.';
                 this.jingle(1);
+            } else if (body && BRAWL_ENEMIES[bs.enemyId]) {
+                Sortie.bodyBox(this.profile, room, bs.enemyId, BRAWL_ENEMIES[bs.enemyId].name);
+                this.makeBody(room, body, 'body_' + room);
+                line += ' Тело можно обыскать.';
             }
             this.seal(line);
             // #82: the master's last words (his Key, his choice), or the memory of the room
@@ -635,7 +648,11 @@ class SortieScene extends ExploreScene {
     // The container's window closed: an emptied crate or sack is carried off; the bag rings.
     afterBox(source) {
         const box = this.profile.containers[source];
-        if (box && box.look !== 'chest' && !box.items.length) this.arches.hideLoot(source);
+        if (box && box.look !== 'chest' && !box.items.length) {
+            const x = this.arches.loot[source];
+            if (source === 'shade_sack' && x && x.fig) x.fig.dropBag();       // your bag is off his back
+            this.arches.hideLoot(source);
+        }
         const coins = Sortie.bagCoins(this.profile);
         if (coins > 0) this.jingle(Math.min(1, 0.2 + coins / 120));
         if (Sortie.carried(this.profile) && source === 'contract_f') this.seal('Пакет железа для Радима — в мешке, привязан: смерть его не отнимет.');

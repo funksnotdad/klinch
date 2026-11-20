@@ -63,6 +63,24 @@ const SORTIE_SHOPS = {
 /** What a chest may rarely hold (#56): the base weapons and shields. */
 const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h', 'axe2h'];
 
+/** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
+ *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
+const SORTIE_BODY_LOOT = {
+    shnyr: { coins: [2, 6], extra: [['bandage', 0.15]] },
+    rotter: { coins: [3, 8], extra: [['bandage', 0.25]] },
+    warden: { coins: [5, 12], extra: [['bandage', 0.2]] },
+    chained: { coins: [4, 10] },
+    faceless: { coins: [3, 9], extra: [['draught', 0.1]] },
+    drowned: { coins: [4, 10], extra: [['bandage', 0.2]] },
+    communicant: { coins: [3, 8], extra: [['draught', 0.15]] },
+    scribe: { coins: [8, 16] },
+    executioner: { coins: [10, 20], extra: [['draught', 0.3]] },
+    gatekeeper: { coins: [15, 30], extra: [['draught', 0.5]] },
+    renye: { coins: [15, 30], extra: [['draught', 0.5]] },
+    collector: { coins: [25, 45] },
+    judge: { coins: [20, 40], extra: [['draught', 0.5]] }
+};
+
 /** The Shade's sack, when he is beaten: your bag's things lie in it (6 wide, as tall as needed). */
 const SORTIE_SACK = { name: 'Мешок Тени', look: 'sack', w: 6, h: 7 };
 
@@ -343,6 +361,20 @@ const Sortie = {
         profile.bag = profile.bag.filter(x => x.bound);
         profile.log.push('Возврат (пролог): без долга.');
         return { items: gone.length };
+    },
+
+    // A beaten enemy's body as a container (PT 2026-11-20): made once, at the victory — what he
+    // carried, by SORTIE_BODY_LOOT and the Moon's dice; it stays this Moon (a new one clears it).
+    bodyBox(profile, room, enemyId, name) {
+        const id = 'body_' + room;
+        if (profile.containers[id]) return profile.containers[id];
+        const t = SORTIE_BODY_LOOT[enemyId] || SORTIE_BODY_LOOT.shnyr;
+        const box = { name: 'Тело: ' + (name || 'враг'), look: 'body', w: 4, h: 3, items: [] }, g = Inventory.boxGrid(box);
+        const coins = t.coins[0] + Math.floor(this.roll(profile, id, 1) * (t.coins[1] - t.coins[0] + 1));
+        if (coins > 0) Inventory.addIn(profile, g, 'silver_pouch', { source: id, coins });
+        (t.extra || []).forEach(([item, chance], k) => { if (this.roll(profile, id, 2 + k) < chance) Inventory.addIn(profile, g, item, { source: id }); });
+        profile.containers[id] = box;
+        return box;
     },
 
     // The Shade is beaten: your bag's things lie in his sack in his room — a container to take
