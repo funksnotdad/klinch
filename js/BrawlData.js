@@ -24,12 +24,14 @@ const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'кор
  *  weapon gets to; armor — zone → params key (% of a blow that zone takes); ai — the habit
  *  (Brawl.plan<Ai>); pose — the silhouette between blows; poses — each silhouette in words (the
  *  HUD's «что видно»); attack / defense — its way to attack and to defend, as the HUD says it;
- *  first — the Seal's hint on the first meeting. */
+ *  first — the Seal's hint on the first meeting; init (PT 2026-11-20) — added to his roll of
+ *  initiative (quick +1, heavy and slow −1); posture — his Стойкость, % of his HP, instead of
+ *  BRAWL_FOE_POSTURE_PCT (the big slow Rotter is hard to topple). */
 /** @type {Record<string, any>} */
 const BRAWL_ENEMIES = {
     // Shnyr raider: short, two knives — two zones an exchange, never the head; a hopping guard.
     shnyr: {
-        name: 'Шнырь', short: 'Шнырь', kind: 'shnyr', look: '', ai: 'shnyr', hp: 'shnyrHp', armor: {},
+        name: 'Шнырь', short: 'Шнырь', kind: 'shnyr', look: '', ai: 'shnyr', hp: 'shnyrHp', init: 1, armor: {},
         reach: ['arms', 'body', 'legs'], knife1: { legs: 4, body: 2, arms: 1 },
         pose: 'crouch', poses: { crouch: 'Пригнулся, ножи держит низко' },
         attack: 'два ножа — в две зоны за размен; низкий: до головы не достаёт',
@@ -38,7 +40,7 @@ const BRAWL_ENEMIES = {
     },
     // Гнилец: slow and big — a spit, or a wind-up that shows the half of the next exchange's swing.
     rotter: {
-        name: 'Гнилец', short: 'Гнилец', kind: 'rotter', look: '', ai: 'rotter', hp: 'rotterHp', armor: { body: 'rotterBodyPct' },
+        name: 'Гнилец', short: 'Гнилец', kind: 'rotter', look: '', ai: 'rotter', hp: 'rotterHp', init: -1, posture: 80, armor: { body: 'rotterBodyPct' },
         reach: ['head', 'arms', 'body', 'legs'],
         pose: 'neutral', poses: { neutral: 'Стоит, покачивается', hunch: 'Сгорбился, набирает слюну', overhead: 'Руки занесены над головой', crouch: 'Присел, руки опущены к полу' },
         attack: 'плевок; или замах — потом тяжёлый размах (верх или низ — по позе)',
@@ -72,7 +74,7 @@ Object.assign(BRAWL_ENEMIES, {
         first: 'Надзиратель несёт службу по уставу: закрывается по кругу — голова, корпус, ноги, руки.'
     },
     chained: {
-        name: 'Цепной', short: 'Цепной', kind: 'rotter', look: 'chained', ai: 'chained', hp: 'chainedHp', armor: {},
+        name: 'Цепной', short: 'Цепной', kind: 'rotter', look: 'chained', ai: 'chained', hp: 'chainedHp', init: -1, armor: {},
         reach: ['head', 'arms', 'body', 'legs'],
         pose: 'hunch', poses: { hunch: 'Цепь в обеих руках, ошейник натянут', overhead: 'Цепь над головой — заведён' },
         attack: 'цепь сметает две соседние зоны; повторы его заводят — вдвое',
@@ -80,7 +82,7 @@ Object.assign(BRAWL_ENEMIES, {
         first: 'Цепной не закрывается. Но повторов не любит: те же удары дважды — и он заведётся.'
     },
     faceless: {
-        name: 'Безликий', short: 'Безликий', kind: 'shnyr', look: 'faceless', ai: 'faceless', hp: 'facelessHp', armor: {},
+        name: 'Безликий', short: 'Безликий', kind: 'shnyr', look: 'faceless', ai: 'faceless', hp: 'facelessHp', init: 1, armor: {},
         reach: ['head', 'arms', 'body', 'legs'],
         pose: 'crouch', poses: { crouch: 'Гладкое лицо, тело ходит волной' },
         attack: 'быстрый укол в любую зону',
@@ -88,7 +90,7 @@ Object.assign(BRAWL_ENEMIES, {
         first: 'Безликий уходит от ударов рядом со своим блоком. Бейте через зону от него.'
     },
     drowned: {
-        name: 'Утопленник', short: 'Утопленник', kind: 'rotter', look: 'drowned', ai: 'drowned', hp: 'drownedHp', armor: { legs: 'drownedLegsPct' },
+        name: 'Утопленник', short: 'Утопленник', kind: 'rotter', look: 'drowned', ai: 'drowned', hp: 'drownedHp', init: -1, armor: { legs: 'drownedLegsPct' },
         reach: ['head', 'arms', 'body'],
         pose: 'hunch', poses: { hunch: 'По пояс в чёрной воде, набирает её в грудь', overhead: 'Руки подняты — обрушит воду' },
         attack: 'ритм в два счёта: набрал воду — ударил сверху',
@@ -112,7 +114,7 @@ Object.assign(BRAWL_ENEMIES, {
         first: 'Писарь всё записывает: куда вы чаще бьёте, то и закроет. Книга открыта — читайте.'
     },
     executioner: {
-        name: 'Палач', short: 'Палач', kind: 'rotter', look: 'executioner', ai: 'executioner', hp: 'execHp', armor: { body: 'execBodyPct' },
+        name: 'Палач', short: 'Палач', kind: 'rotter', look: 'executioner', ai: 'executioner', hp: 'execHp', init: -1, armor: { body: 'execBodyPct' },
         reach: ['head', 'arms', 'body', 'legs'],
         pose: 'neutral', poses: { neutral: 'Топор на плече, колпак опущен', overhead: 'Топор занесён к шее' },
         attack: 'топор; раз в три размена примеряется — и рубит в голову',
@@ -120,7 +122,7 @@ Object.assign(BRAWL_ENEMIES, {
         first: 'Палач примеряется к шее перед казнящим ударом. Голову держите закрытой, когда он целится.'
     },
     gatekeeper: {
-        name: 'Привратник', short: 'Привратник', kind: 'rotter', look: 'gatekeeper', ai: 'gatekeeper', hp: 'gateHp', armor: {}, boss: true,
+        name: 'Привратник', short: 'Привратник', kind: 'rotter', look: 'gatekeeper', ai: 'gatekeeper', hp: 'gateHp', init: -1, armor: {}, boss: true,
         reach: ['head', 'arms', 'body', 'legs'],
         pose: 'neutral', poses: { neutral: 'Стоит у Врат в цепях', overhead: 'Цепи отведены вверх', crouch: 'Цепи отведены вниз' },
         attack: 'цепи по двум зонам; раз в три размена — тяжёлый удар туда, куда метил',
@@ -128,7 +130,7 @@ Object.assign(BRAWL_ENEMIES, {
         first: 'Привратник показывает, куда метит тяжёлым. Порвутся цепи — покажет только верх или низ.'
     },
     renye: {
-        name: 'Ренье Бонне', short: 'Ренье', kind: 'rotter', look: 'renye', ai: 'drowned', hp: 'renyeHp', armor: { legs: 'drownedLegsPct' }, boss: true,
+        name: 'Ренье Бонне', short: 'Ренье', kind: 'rotter', look: 'renye', ai: 'drowned', hp: 'renyeHp', init: -1, armor: { legs: 'drownedLegsPct' }, boss: true,
         reach: ['head', 'arms', 'body'],
         pose: 'hunch', poses: { hunch: 'Фонарь сросся с рукой, вода по пояс', overhead: 'Поднял фонарь и воду' },
         attack: 'ритм утопленника; ранен — обрушивает воду на две зоны',
@@ -176,7 +178,12 @@ const BRAWL_SEAL_LINES = {
     timeout2: 'Второй пропуск подряд. Оформляем отход.',
     caught: 'Подрезан. Мешок остаётся в помещении.',
     windup: 'Замах занесён. Размах — следующим разменом.',
-    flee: 'Тень пятится к выходу. С вашим мешком. Ноги — её слабое место.'
+    flee: 'Тень пятится к выходу. С вашим мешком. Ноги — её слабое место.',
+    // PT 2026-11-20 Стойкость
+    brokenFoe: 'Стойкость врага сломлена: на коленях, без защиты. Добейте.',
+    brokenHero: 'Ваша Стойкость на нуле. Этот размен вас шатает: ни удара, ни блока.',
+    finish: 'Добит. Списан одним ударом.',
+    finishBoss: 'Удар прошёл, но хозяин яруса поднимается.'
 };
 
 // --- The hero's kit (PT-12): what is in the hands sets the stances of an exchange -----------

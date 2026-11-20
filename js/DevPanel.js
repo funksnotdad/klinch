@@ -60,6 +60,7 @@ class DevPanel {
         on('devFoe', () => { this.foe = (this.foe + 1) % this.foes.length; return ''; });
         on('devSpawn', () => this.sortie((sc) => { const r = sc.devFight(this.foes[this.foe]); if (r.startsWith('бой')) this.toggle(); return r; }));
         on('devWin', () => this.sortie((sc) => { if (!sc.fight.active) return 'боя нет'; sc.fight.devWin(); this.toggle(); return 'победа'; }));
+        on('devBreak', () => this.sortie((sc) => { if (!sc.fight.active) return 'боя нет'; if (!sc.fight.devBreak()) return 'сейчас нельзя'; this.toggle(); return 'Стойкость врага на нуле'; }));
         on('devGod', () => { Brawl.god = !Brawl.god; return 'бессмертие ' + (Brawl.god ? 'включено: HP в бою не падает ниже 1' : 'выключено'); });
         on('devHeal', () => {
             const g = this.game;

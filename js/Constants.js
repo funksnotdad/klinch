@@ -262,6 +262,21 @@ const BRAWL_WINDUP_SEC = 0.45;          // s: M23 — both sides draw back befor
 const BRAWL_HITSTOP_SEC = 0.05;         // s: M23 — the exchange nearly stops on an impact (a crit or a heavy blow — twice that)
 const BRAWL_URGENT_SEC = 3;             // s: with the timer on — its last seconds turn red and tick
 const BRAWL_HERO_HP = 100;              // hero HP (does not grow: no levels)
+// PT 2026-11-20 Стойкость (posture): a blow stopped by a guard costs the striker as much Стойкость as
+// the guard stopped (a zone under armor, or one he sways from: the share it took). At zero: the next
+// exchange without blows and guards; a broken enemy is finished off (the button), a broken hero
+// takes the enemy's blows in full. Initiative: before each choice a hidden die for each side.
+const BRAWL_HERO_POSTURE = 40;          // hero Стойкость
+const BRAWL_FOE_POSTURE_PCT = 50;       // %: an enemy's Стойкость is this share of his HP
+const BRAWL_POSTURE_COST_PCT = 100;     // %: of the stopped damage the striker loses in Стойкость
+const BRAWL_POSTURE_REGEN = 4;          // back at the end of an exchange in which the side lost none
+const BRAWL_POSTURE_AFTER_PCT = 50;     // %: of the maximum back once the broken exchange is over
+const BRAWL_BROKEN_HIT_PCT = 150;       // %: the enemy's blows into a broken hero
+const BRAWL_FINISH_BOSS_PCT = 30;       // %: of a master's HP the finishing blow takes (others die)
+const BRAWL_INIT_DIE = 6;               // sides of the initiative die
+const BRAWL_INIT_KNIFE = 1;             // a knife in a hand: added to the hero's roll
+const BRAWL_INIT_HEAVY = -1;            // a two-handed weapon: added to the hero's roll
+const BRAWL_INIT_CUT_PCT = 50;          // %: the second striker's blows when the first one landed
 // The hero's weapons, stances and their numbers — js/ItemsData.js (the items editor, items.bat).
 const BRAWL_ROUND_LIMIT = 24;           // exchanges: then the fight ends in a retreat without reward
 const BRAWL_SHNYR_HP = 40;             // shnyr raider

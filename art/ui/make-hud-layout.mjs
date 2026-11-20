@@ -282,7 +282,7 @@ const talk = [
 const DEV_ROWS = [
   ['Переход', [['devTown', 'Кромка', 110], ['devT1', 'Ярус I', 96], ['devT2', 'Ярус II', 96], ['devT3', 'Ярус III', 96], ['devT4', 'Ярус IV', 96], ['devT5', 'Ярус V', 96]]],
   ['На ярусе', [['devToBoss', 'К хозяину яруса', 170], ['devToDown', 'К лестнице вниз', 170], ['devToExit', 'К выходу', 120], ['devMap', 'Открыть карту', 150]]],
-  ['Бой', [['devFoePrev', '◀', 40], ['devFoe', 'Шнырь', 170], ['devFoeNext', '▶', 40], ['devSpawn', 'Вызвать', 110], ['devWin', 'Победа сейчас', 150], ['devGod', 'Бессмертие: выкл', 190]]],
+  ['Бой', [['devFoePrev', '◀', 40], ['devFoe', 'Шнырь', 170], ['devFoeNext', '▶', 40], ['devSpawn', 'Вызвать', 110], ['devWin', 'Победа сейчас', 150], ['devGod', 'Бессмертие: выкл', 190], ['devBreak', 'Сломить врага', 130]]],
   ['Герой', [['devHeal', 'HP полностью', 140], ['devSilver', 'Серебро +100', 140], ['devSilverSet', 'Серебро = …', 130], ['devDebt', 'Долг = 0', 100], ['devBelt', 'Пояс: бинты', 130]]],
   ['Вещи', [['devItemPrev', '◀', 40], ['devItem', 'Железный меч', 210], ['devItemNext', '▶', 40], ['devGive', 'В мешок', 110]]],
   ['Мир', [['devKill', 'Убить всех на ярусе', 190], ['devCalm', 'Чутьё = 0', 110], ['devShift', 'Шевеление сейчас', 170], ['devMoon', 'Новая Луна (A↔B)', 180]]],
@@ -437,19 +437,24 @@ const handSlot = (H, x, label) => [
 const brawl = [
   p('bHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
   // Enemy (top-left): name, HP, how he attacks and how he defends
-  p('bEnemyPanel', '', 'top-left', 16, 16, 450, 128),
+  p('bEnemyPanel', '', 'top-left', 16, 16, 450, 146),
   t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
   bar('bEnemyHp', 'bEnemyPanel', 12, 38, 280, HP),
   t('bEnemyHpText', 'bEnemyPanel', 'top-left', 302, 35, 'HP 40 / 40', 13, { color: '#c9b89a' }),
-  t('bEnemyAtk', 'bEnemyPanel', 'top-left', 12, 60, 'Бьёт: два ножа', 12, { color: '#e2b796' }),
-  t('bEnemyDef', 'bEnemyPanel', 'top-left', 12, 82, 'Защита: вертлявый', 12, { color: '#b9c4cc' }),
-  t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 104, '', 13, { color: GOLD }),
+  // PT 2026-11-20 Стойкость: a thin steel bar under the HP
+  Object.assign(bar('bEnemyPost', 'bEnemyPanel', 12, 56, 280, POSTURE), { h: 8 }),
+  t('bEnemyPostText', 'bEnemyPanel', 'top-left', 302, 52, 'Стойкость 20 / 20', 12, { color: '#aab6c0' }),
+  t('bEnemyAtk', 'bEnemyPanel', 'top-left', 12, 76, 'Бьёт: два ножа', 12, { color: '#e2b796' }),
+  t('bEnemyDef', 'bEnemyPanel', 'top-left', 12, 98, 'Защита: вертлявый', 12, { color: '#b9c4cc' }),
+  t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 120, '', 13, { color: GOLD }),
   t('bFoeHit', '', 'middle-center', 0, -96, '−12', 34, { color: '#f0dcb4', visible: 0 }),
   // What his body shows now (top-center, right of the enemy panel): the pose and its tell
   p('bTellPanel', '', 'top-center', 60, 16, 380, 82, { border: '#8e3a24' }),
   t('bRound', 'bTellPanel', 'top-center', 0, 6, 'РАЗМЕН 1 · ЧТО ВИДНО', 11, { color: '#8a7c6a' }),
   t('bTell', 'bTellPanel', 'top-center', 0, 24, 'Пригнулся, ножи держит низко', 19, { color: '#f0dcb4' }),
   t('bTell2', 'bTellPanel', 'top-center', 0, 54, '', 13, { color: '#e2483f' }),
+  // PT 2026-11-20: whose blow comes first this exchange (the hidden roll of initiative)
+  t('bInit', '', 'top-center', 60, 106, '', 15, { color: GOLD }),
   // The log of exchanges (bottom-right): the last lines — you, then him; the last exchange bright
   p('bLogPanel', '', 'bottom-right', 16, 16, 500, 206, { alpha: 0.88 }),
   t('bLogTitle', 'bLogPanel', 'top-left', 12, 6, 'ЖУРНАЛ РАЗМЕНОВ · последний внизу', 11, { color: '#8a7c6a' }),
@@ -468,24 +473,29 @@ const brawl = [
   t('bOrder', 'bChoose', 'bottom-center', -110, 96, 'Бьёте: голова · закрываете: корпус', 15, { color: '#f0dcb4' }),
   t('bHover', 'bChoose', 'bottom-center', -110, 122, '', 13, { color: '#bfae90' }),
   b('bCommit', 'bChoose', 'bottom-center', -110, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  // PT 2026-11-20: the enemy's Стойкость broke: the zones go, «Добить» stands in their place
+  b('bFinish', '', 'bottom-center', -110, 16, 320, 72, 'ДОБИТЬ (Пробел)', { fontSize: 22, color: '#f0dcb4', fill: '#8e1a1f', border: '#f0dcb4', radius: 8, visible: 0 }),
+  t('bFinishHint', '', 'bottom-center', -110, 100, 'Враг на коленях: не бьёт и не закрывается', 15, { color: '#f0dcb4', visible: 0 }),
   // The sortie (#56): step back out of the fight — this exchange without a blow, the enemy waits
   b('bRetreat', 'bChoose', 'middle-left', 16, 100, 270, 44, 'Отступить · Backspace', { fontSize: 14, visible: 0 }),
   Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
   Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
   // Hero (bottom-left)
-  p('bHeroPanel', '', 'bottom-left', 16, 16, 250, 70),
+  p('bHeroPanel', '', 'bottom-left', 16, 16, 290, 84),
   t('bHeroTitle', 'bHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
   bar('bHeroHp', 'bHeroPanel', 12, 40, 140, HP),
   t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 37, 'HP 100 / 100', 12, { color: '#c9b89a' }),
-  t('bHeroHit', '', 'bottom-left', 280, 40, '−7', 30, { color: '#e2483f', visible: 0 }),
-  t('bHeroHeal', '', 'bottom-left', 280, 76, '+15', 26, { color: '#8fbf6a', visible: 0 }),
+  Object.assign(bar('bHeroPost', 'bHeroPanel', 12, 60, 140, POSTURE), { h: 8 }),
+  t('bHeroPostText', 'bHeroPanel', 'top-left', 160, 56, 'Стойкость 40 / 40', 11, { color: '#aab6c0' }),
+  t('bHeroHit', '', 'bottom-left', 320, 40, '−7', 30, { color: '#e2483f', visible: 0 }),
+  t('bHeroHeal', '', 'bottom-left', 320, 76, '+15', 26, { color: '#8fbf6a', visible: 0 }),
   // The belt (#52): bandages and draughts above the hero panel, keys Q W E; gold — this exchange
   ...[0, 1, 2].flatMap(k => [
-    p('bBelt' + k + 'Sel', '', 'bottom-left', 14 + k * 88, 90, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
-    b('bBelt' + k, '', 'bottom-left', 16 + k * 88, 92, 82, 40, '', { fontSize: 12, visible: 0 }),
+    p('bBelt' + k + 'Sel', '', 'bottom-left', 14 + k * 88, 104, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+    b('bBelt' + k, '', 'bottom-left', 16 + k * 88, 106, 82, 40, '', { fontSize: 12, visible: 0 }),
   ]),
-  t('bSeal', '', 'bottom-left', 16, 152, '', 14, { color: '#c9a07a' }),
-  t('bGymHint', '', 'top-left', 16, 152, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  t('bSeal', '', 'bottom-left', 16, 166, '', 14, { color: '#c9a07a' }),
+  t('bGymHint', '', 'top-left', 16, 170, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('bResultPanel', 'bResultDim', 'middle-center', 0, 0, 560, 262, { alpha: 1 }),

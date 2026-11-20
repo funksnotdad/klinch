@@ -16,7 +16,9 @@ const STANDIN_POSES = {
     crouch: { hipsY: 30, hipsX: -4, torsoZ: -0.4, armLZ: 1.0, armLX: 0.15, armRZ: 0.55, armRX: -0.8 },
     hunch: { hipsY: 40, hipsX: -2, torsoZ: -0.5, torsoX: 0.1, armRZ: 0.9, armRX: -0.5, armLZ: 0.9, armLX: 0.5 },
     stagger: { hipsY: 40, hipsX: -10, torsoZ: 0.35, armRZ: 0.2, armRX: -0.3, armLZ: 0.2, armLX: 0.3 },
-    dead: { hipsY: 14, hipsX: -30, torsoZ: 1.4, armRZ: 0.1, armRX: -0.6, armLZ: 0.1, armLX: 0.6 }
+    dead: { hipsY: 14, hipsX: -30, torsoZ: 1.4, armRZ: 0.1, armRX: -0.6, armLZ: 0.1, armLX: 0.6 },
+    // PT 2026-11-20: Стойкость broken: sunk low, slumped forward (torsoZ < 0 bends forward), the arms hanging
+    broken: { hipsY: 22, hipsX: 6, torsoZ: -0.9, torsoX: 0.1, armRZ: 0.05, armRX: -0.1, armLZ: 0.05, armLX: 0.15 }
 };
 
 /** M23: the wind-up before each attack — the arm drawn back the other way, the body loaded; held

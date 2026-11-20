@@ -332,10 +332,10 @@ class SortieScene extends ExploreScene {
         if (!e || !e.path || e.path.length < 2 || this.locked || this.encounter || this.dead) { if (e) this.seal(e.label + '.'); return; }
         // only the chance, in words (PT 2026-11-20): no steps, no names, no percents
         const safe = 1 - e.risk;
-        const word = !e.risks.length ? 'наверняка — живых врагов на пути нет' : safe >= 0.75 ? 'высокий' : safe >= 0.45 ? 'средний' : 'низкий';
+        const word = !e.risks.length ? 'наверняка' : safe >= 0.75 ? 'высокий' : safe >= 0.45 ? 'средний' : 'низкий';
         this.text('escAskSteps', '');
         this.text('escAskRisk', 'Шанс выйти без встречи: ' + word);
-        this.text('escAskList', e.risks.length ? 'Наткнётесь — бой там, где он стоит.' : '');
+        this.text('escAskList', e.risks.length ? 'Наткнётесь на врага, и бой будет там, где он стоит.' : 'Живых врагов на пути нет.');
         this.asking = true;
         this.show('escAsk', true);
     }

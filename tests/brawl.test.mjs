@@ -35,6 +35,7 @@ test('Шнырь: два ножа в разные зоны, до головы н
   for (let seed = 1; seed <= 200; seed++) {
     const s = Brawl.start('shnyr', { seed });
     for (let k = 0; k < 6 && s.phase === 'choose'; k++) {
+      if (s.foe.broken) break;                 // PT 2026-11-20: his Стойкость broke on your guard — he kneels
       const pl = s.foe.plan, zones = pl.strikes.map(x => x.zone);
       assert.equal(zones.length, 2);
       assert.notEqual(zones[0], zones[1]);
@@ -97,7 +98,8 @@ test('боты: стоять на месте и случайные зоны те
     assert.ok(own.win >= 0.95, tag);
     assert.ok(own.hpLost <= 40, tag);
     assert.ok(own.hpLost <= random.hpLost * 0.75, tag + ' против случайных ' + random.hpLost.toFixed(1));
-    assert.ok(still.hpLost > own.hpLost + 8 || still.win < own.win - 0.2, tag + ' против стоящего ' + still.hpLost.toFixed(1));
+    // PT 2026-11-20: the initiative lowered every side's damage; the gap is measured as a share too
+    assert.ok(still.hpLost > own.hpLost + 8 || still.hpLost > own.hpLost * 1.2 || still.win < own.win - 0.2, tag + ' против стоящего ' + still.hpLost.toFixed(1));
     for (const other of ['shnyr', 'rotter', 'shade']) {
       if (other === enemy) continue;
       const x = sim(Brawl, enemy, other, 300);
@@ -353,4 +355,95 @@ test('ярусы 2–5 (#82): каждого нового врага читаю�
     const best = Math.max(...['swords+shields', 'axes2h'].map(k => simKit(Brawl, enemy, k, 60).win));
     assert.ok(best >= (ENEMIES[enemy].boss ? 0.6 : 0.9), enemy + ': ' + (best * 100).toFixed(0) + '%');
   }
+});
+
+// PT 2026-11-20 Стойкость and initiative: the numbers that silently decide fights.
+test('Стойкость: удар в блок стоит бьющему остановленное, в броню — её долю; без потерь — возвращается', () => {
+  const { Brawl } = load();
+  const p = Brawl.params();
+  const s = Brawl.start('shade', { script: [order({ body: 10 }, 'head'), order({ legs: 10 }, 'arms')] });
+  const sword = Math.round(Brawl.blow(Brawl.stance(s, ''), 0, s.hero.items).dmg);
+  Brawl.resolve(s, { atk: 'head', block: 'body' });
+  assert.equal(s.foe.posture, s.foe.postureMax - 10, 'его удар в мой блок');
+  assert.equal(s.hero.posture, s.hero.postureMax - sword, 'мой удар в его блок');
+  Brawl.resolve(s, { atk: 'head', block: 'body' });
+  assert.equal(s.foe.posture, s.foe.postureMax - 10 + p.postureRegen, 'ничего не остановлено: возвращается');
+  assert.equal(s.hero.posture, s.hero.postureMax - sword + p.postureRegen);
+  // the Rotter's belly takes half: half the blow costs the striker
+  const r = Brawl.start('rotter', { script: [order({}, 'legs')] });
+  Brawl.resolve(r, { atk: 'body', block: 'head' });
+  assert.equal(r.hero.posture, r.hero.postureMax - Math.round(sword / 2));
+});
+
+test('Стойкость на нуле: враг на коленях, добивание убивает; хозяин яруса теряет долю HP и встаёт', () => {
+  const { Brawl } = load();
+  const p = Brawl.params();
+  const s = Brawl.start('shade', { script: [order({ body: 10 }, 'legs'), order({ head: 10 }, 'legs')] });
+  s.foe.posture = 6;
+  const ev = Brawl.resolve(s, { atk: 'head', block: 'body' });
+  assert.ok(ev.some(e => e.type === 'broken' && e.who === 'foe') && s.foe.broken);
+  assert.equal(s.foe.plan.act, 'broken', 'не бьёт и не закрывается');
+  assert.equal(s.foe.plan.strikes.length, 0);
+  assert.equal(s.init.who, 'hero');
+  assert.equal(s.script.length, 1, 'приказ из сценария не потрачен');
+  const fin = Brawl.resolve(s, { atk: 'legs', block: 'head' });
+  assert.ok(fin.some(e => e.type === 'finisher' && e.dead));
+  assert.equal(s.phase, 'won');
+  const b = Brawl.start('gatekeeper', { script: [order({ body: 10 }, 'legs')] });
+  b.foe.posture = 1;
+  Brawl.resolve(b, { atk: 'head', block: 'body' });
+  const before = b.foe.hp;
+  Brawl.resolve(b, null);
+  assert.equal(before - b.foe.hp, Math.round(b.foe.hpMax * p.finishBossPct / 100));
+  assert.equal(b.phase, 'choose');
+  assert.equal(b.foe.broken, false);
+  assert.equal(b.foe.posture, Math.round(b.foe.postureMax * p.postureAfterPct / 100));
+});
+
+test('Стойкость героя на нуле: размен без удара и блока, его удары сильнее; потом встаёт с половиной', () => {
+  const { Brawl } = load();
+  const p = Brawl.params();
+  const s = Brawl.start('shade', { script: [order({}, 'head'), order({ body: 10 }, 'legs')] });
+  s.hero.posture = 3;
+  const ev = Brawl.resolve(s, { atk: 'head', block: 'body' });
+  assert.ok(ev.some(e => e.type === 'broken' && e.who === 'hero') && s.hero.broken);
+  assert.equal(s.init.who, 'foe');
+  const hp = s.hero.hp, foeHp = s.foe.hp;
+  Brawl.resolve(s, { atk: 'arms', block: 'body' });
+  assert.equal(hp - s.hero.hp, Math.round(10 * p.brokenHitPct / 100), 'блока нет, удар сильнее');
+  assert.equal(s.foe.hp, foeHp, 'своего удара нет');
+  assert.equal(s.hero.broken, false);
+  assert.equal(s.hero.posture, Math.round(s.hero.postureMax * p.postureAfterPct / 100));
+});
+
+test('инициатива: первый попал — второй бьёт вполсилы; первый убил — второй не бьёт; поровну — разом', () => {
+  const { Brawl } = load();
+  const p = Brawl.params();
+  const s = Brawl.start('shade', { script: [order({ body: 10 }, 'legs', { init: 'hero' }), order({ body: 10 }, 'legs', { init: 'foe' })] });
+  const sword = Math.round(Brawl.blow(Brawl.stance(s, ''), 0, s.hero.items).dmg);
+  Brawl.resolve(s, { atk: 'head', block: 'arms' });
+  assert.equal(s.hero.hp, 100 - Math.round(10 * p.initCutPct / 100), 'его удар после моего попадания');
+  assert.equal(s.foe.hp, s.foe.hpMax - sword);
+  const foeHp = s.foe.hp;
+  Brawl.resolve(s, { atk: 'head', block: 'arms' });
+  assert.equal(foeHp - s.foe.hp, Math.round(sword * p.initCutPct / 100), 'мой удар после его попадания');
+  const k = Brawl.start('shade', { hero: { hp: 5 }, script: [order({ head: 10 }, 'legs', { init: 'hero' })] });
+  k.foe.hp = 5;
+  Brawl.resolve(k, { atk: 'arms', block: 'body' });
+  assert.deepEqual([k.phase, k.mutual, k.hero.hp], ['won', false, 5], 'убил первым — его удара нет');
+});
+
+test('инициатива: бросок скрыт и свой — привычки врагов не меняются; нож быстрее двуручного', () => {
+  const { Brawl } = load();
+  for (let seed = 1; seed <= 50; seed++) {
+    const a = Brawl.start('shnyr', { seed }), b = Brawl.start('shnyr', { seed, init: 'both' });
+    assert.equal(JSON.stringify(a.foe.plan), JSON.stringify(b.foe.plan), 'бросок инициативы не трогает его кости');
+  }
+  const share = (kit) => {
+    let mine = 0, n = 0;
+    for (let seed = 1; seed <= 400; seed++) { const s = Brawl.start('shade', { seed, kit }); n++; if (s.init.who === 'hero') mine++; }
+    return mine / n;
+  };
+  const knives = share('knives+knives'), axe = share('axes2h');
+  assert.ok(knives > axe + 0.15, 'ножи ' + knives.toFixed(2) + ', двуручный ' + axe.toFixed(2));
 });
