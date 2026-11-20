@@ -447,3 +447,96 @@ test('инициатива: бросок скрыт и свой — привыч
   const knives = share('knives+knives'), axe = share('axes2h');
   assert.ok(knives > axe + 0.15, 'ножи ' + knives.toFixed(2) + ', двуручный ' + axe.toFixed(2));
 });
+
+// --- PT 2026-11-20 the D&D 5 rules (SRD 5.1): the dice are set by hand (opts.rolls: d20s and
+// damage dice in the order they fall), the enemy's orders by the script.
+test('D&D: d20 + 5 против КД; закрытая зона +5 (в блок, удар стоит Стойкости); 20 — крит сквозь блок, кубики дважды; 1 — промах', () => {
+  const { Brawl } = load({ dnd: true });
+  const s = Brawl.start('warden', { kit: 'swords+fists', script: [order({}, 'legs'), order({}, 'legs'), order({}, 'legs'), order({}, 'legs')], rolls: [10, 6, 12, 5, 20, 4, 4, 1] });
+  assert.deepEqual([s.hero.hp, s.foe.hp, s.foe.hpMax, Brawl.heroAc(s)], [30, 30, 30, 13]);
+  Brawl.resolve(s, { atk: 'arms', block: 'body' });        // 10 + 5 = 15 против КД 15: меч свободной рукой 1d10 = 6, +3
+  assert.equal(s.foe.hp, 21);
+  const post = s.hero.posture;
+  Brawl.resolve(s, { atk: 'legs', block: 'body' });        // 12 + 5 = 17: по КД 15 попал бы, но ноги закрыты (20) — в блок
+  const b = s.history[1].hero.blows[0];
+  assert.deepEqual([b.blocked, b.miss, s.foe.hp, s.hero.posture], [true, false, 21, post - 8], 'в блок: остановленные 5 + 3 стоят Стойкости');
+  Brawl.resolve(s, { atk: 'legs', block: 'body' });        // натуральная 20: сквозь блок, 2d10 = 4 + 4, +3
+  assert.deepEqual([s.history[2].hero.blows[0].crit, s.foe.hp], [true, 10]);
+  Brawl.resolve(s, { atk: 'arms', block: 'body' });        // натуральная 1: мимо
+  assert.deepEqual([s.history[3].hero.blows[0].miss, s.foe.hp], [true, 10]);
+});
+
+test('D&D: преимущество (враг сбит с ног) — больший из двух d20; помеха (отравлен) — меньший', () => {
+  const { Brawl } = load({ dnd: true });
+  const s = Brawl.start('warden', { kit: 'swords+fists', script: [order({}, 'head'), order({}, 'head')], rolls: [3, 15, 6, 15, 3] });
+  s.foe.cond.prone = 1;
+  Brawl.resolve(s, { atk: 'arms', block: 'body' });
+  const r = s.history[0].hero.blows[0].roll;
+  assert.deepEqual([r.adv, r.nat, s.foe.hp], [1, 15, 30 - 9]);
+  assert.equal(s.foe.cond.prone, undefined, 'встал после размена');
+  s.hero.cond.poisoned = 1;
+  Brawl.resolve(s, { atk: 'arms', block: 'body' });
+  assert.deepEqual([s.history[1].hero.blows[0].roll.adv, s.history[1].hero.blows[0].miss], [-1, true]);
+});
+
+test('D&D: его удар против КД героя, закрытая зона +5; реакция — парирование оружием; 20 не парируется', () => {
+  const { Brawl } = load({ dnd: true });
+  const hit = (zone) => order({ [zone]: 10 }, 'head');      // 10 по «Зонам» — 1d4 по D&D
+  const s = Brawl.start('warden', { kit: 'swords+fists', script: [hit('legs'), hit('legs'), hit('legs'), hit('legs')], rolls: [9, 3, 12, 4, 12, 2, 20, 3, 4] });
+  assert.equal(Brawl.foeDice(10), '1d4');
+  Brawl.resolve(s, { block: 'body' });                       // 9 + 4 = 13 против 13: попал бы, но парирование (+2)
+  assert.deepEqual([s.history[0].foe.blows[0].parried, s.hero.hp, s.foe.posture], [true, 30, s.foe.postureMax - 3]);
+  Brawl.resolve(s, { block: 'body' });                       // 16: и с парированием попал
+  assert.equal(s.hero.hp, 26);
+  Brawl.resolve(s, { block: 'legs' });                       // 16 против 13 + 5: в блок
+  assert.deepEqual([s.history[2].foe.blows[0].blocked, s.hero.hp], [true, 26]);
+  Brawl.resolve(s, { block: 'legs' });                       // 20: сквозь блок и парирование, кубик дважды
+  assert.deepEqual([s.history[3].foe.blows[0].crit, s.hero.hp], [true, 19]);
+});
+
+test('D&D: тяжёлый размах попал — спасбросок Силы, провал — сбит с ног: следующий размен бьёте с помехой', () => {
+  const { Brawl } = load({ dnd: true });
+  const swing = { act: 'swing', strikes: [{ zone: 'head', dmg: 22, heavy: true }], block: '' };
+  const s = Brawl.start('rotter', { kit: 'fists+fists', script: [swing, order({}, 'legs')], rolls: [15, 5, 3, 18, 4] });
+  Brawl.resolve(s, { block: 'body' });                       // 15 + 3 попал; 1d8+1 = 6; спасбросок 3 + 5 против 11 — провал
+  assert.deepEqual([s.hero.hp, s.hero.cond.prone], [24, 1]);
+  Brawl.resolve(s, { atk: 'arms', block: 'body' });          // с помехой: 18 и 4 — берётся 4; 4 + 5 = 9 против КД 8 — попал, кулак 1 + 3
+  const r = s.history[1].hero.blows[0].roll;
+  assert.deepEqual([r.adv, r.nat, s.foe.hp, s.hero.cond.prone], [-1, 4, 30 - 4, undefined]);
+});
+
+test('D&D: настой — бонусное действие (лечит кубиками, удар остаётся), бинт — действие; вторая рука без модификатора', () => {
+  const { Brawl } = load({ dnd: true });
+  const s = Brawl.start('warden', { kit: 'swords+fists', hero: { hp: 10 }, script: [order({}, 'legs'), order({}, 'legs')], rolls: [3, 2, 10, 6, 4] });
+  Brawl.resolve(s, { atk: 'arms', block: 'body', use: 'draught' });     // 2d4+2 = 7, и удар
+  assert.deepEqual([s.history[0].hero.healed, s.hero.hp, s.history[0].hero.atk.length, s.foe.hp], [7, 17, 1, 21]);
+  Brawl.resolve(s, { atk: 'arms', block: 'body', use: 'bandage' });     // 1d4+2 = 6, удара нет
+  assert.deepEqual([s.history[1].hero.healed, s.hero.hp, s.history[1].hero.atk.length], [6, 23, 0]);
+  const k = Brawl.start('chained', { kit: 'knives+knives', script: [order({}, '')], rolls: [15, 15, 15, 15, 2, 2, 2, 2] });
+  Brawl.resolve(k, { stance: 'a4', atk: ['head', 'arms', 'body', 'legs'], block: [] });
+  assert.deepEqual(Array.from(k.history[0].hero.blows, x => x.dmg), [5, 2, 5, 2], 'нож правой 1d4+3, левой 1d4');
+});
+
+test('D&D: у каждого врага блок характеристик и хиты, у каждого оружия кубик; новые группы в своих наборах', () => {
+  const { Brawl, ENEMIES, ITEMS, KITS } = load({ dnd: true });
+  for (const id of Object.keys(ENEMIES)) {
+    const s = Brawl.start(id, {});
+    assert.ok(s.foe.hpMax > 0 && s.foe.hpMax <= 80, id + ': хиты ' + s.foe.hpMax);
+  }
+  for (const n of [2.1, 3, 5.9, 11.4, 20]) assert.ok(Math.abs(Brawl.avgDice(Brawl.diceFor(n)) - n) <= 1.01, 'кубики для ' + n + ': ' + Brawl.diceFor(n));
+  const weapons = Object.values(ITEMS).filter(it => it.category === 'weapon');
+  assert.ok(weapons.length >= 30, 'оружия ' + weapons.length);
+  for (const it of weapons) assert.ok(/^(\d+d\d+|\d+)$/.test(it.dice || ''), it.id + ': кубик ' + it.dice);
+  for (const id of ['club', 'mace', 'warhammer', 'flail', 'spear', 'quarterstaff', 'glaive', 'halberd', 'pike', 'maul', 'greatclub', 'whip', 'rapier', 'scimitar', 'shortsword', 'handaxe', 'sickle']) {
+    const two = Brawl.handsOf(id) === 2, k = Brawl.kitKey(id, two ? '' : 'fist');
+    assert.ok(KITS[k] && !/набора нет/.test(KITS[k].trait || ''), id + ': свой набор, а не запасной (' + k + ')');
+  }
+});
+
+test('D&D: ярусы 2–5 — читающий бот побеждает каждого врага мечом со щитом или двуручным топором', () => {
+  const { Brawl, ENEMIES } = load({ dnd: true });
+  for (const enemy of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
+    const best = Math.max(...['swords+shields', 'axes2h'].map(k => simKit(Brawl, enemy, k, 50).win));
+    assert.ok(best >= (ENEMIES[enemy].boss ? 0.6 : 0.85), enemy + ': ' + (best * 100).toFixed(0) + '%');
+  }
+});

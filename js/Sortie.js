@@ -55,13 +55,14 @@ const TIER_EATEN = { 1: 'здесь съедены вещи', 2: 'здесь с�
 /** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;
  *  open(p) — the shop works now (Radim's — once the forge is lit). */
 const SORTIE_SHOPS = {
-    radim: { name: 'Кузня Радима', sells: ['iron_sword', 'knife', 'axe', 'shield', 'old_sword2h', 'axe2h'], buys: ['weapon', 'shield'],
+    radim: { name: 'Кузня Радима', sells: ['iron_sword', 'knife', 'axe', 'shield', 'old_sword2h', 'axe2h', 'mace', 'shortsword'], buys: ['weapon', 'shield'],
         open: (p) => p.forgeLit, closed: 'горн холодный — кузня не работает' },
     zhdan: { name: 'Лавка Ждана', sells: ['bandage', 'draught'], buys: ['consumable'], open: () => true, closed: '' }
 };
 
 /** What a chest may rarely hold (#56): the base weapons and shields. */
-const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h', 'axe2h'];
+// PT 2026-11-20: the D&D 5 weapons too, now and then
+const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h', 'axe2h', 'club', 'mace', 'spear', 'handaxe', 'shortsword', 'scimitar', 'quarterstaff', 'warhammer', 'flail', 'morningstar', 'war_pick', 'rapier', 'halberd', 'glaive', 'maul', 'greatclub', 'trident', 'whip', 'sickle', 'javelin', 'light_hammer', 'pike', 'lance'];
 
 /** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
  *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
@@ -102,7 +103,8 @@ const Sortie = {
             zhdanBandages: typeof SORTIE_ZHDAN_BANDAGES !== U ? SORTIE_ZHDAN_BANDAGES : 2,
             forgeSilver: typeof SORTIE_FORGE_SILVER !== U ? SORTIE_FORGE_SILVER : 60,
             forgeIron: typeof SORTIE_FORGE_IRON !== U ? SORTIE_FORGE_IRON : 1,
-            heroHp: typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100,
+            // PT 2026-11-20: under the D&D rules of the fight the hero has its hit points
+            heroHp: typeof BRAWL_DND !== U && BRAWL_DND ? (typeof BRAWL_DND_HERO_HP !== U ? BRAWL_DND_HERO_HP : 30) : typeof BRAWL_HERO_HP !== U ? BRAWL_HERO_HP : 100,
             // #82 the endings (Lore arc-klyuchnik): break the Seal — the three Keys, Echo ≥ endEcho and
             // Silence ≤ endSilenceMax; open the Vault — Silence ≥ openSilence; accept — always
             endEcho: typeof SORTIE_END_ECHO !== U ? SORTIE_END_ECHO : 20,
@@ -185,11 +187,19 @@ const Sortie = {
         if (!it || !(it.heal > 0)) return { ok: false, reason: 'это не применить', healed: 0 };
         if (!sortie) return { ok: false, reason: 'в городе раны лечат даром', healed: 0 };
         if (sortie.hp >= sortie.hpMax) return { ok: false, reason: 'HP и так полны', healed: 0 };
-        const healed = Math.min(it.heal, sortie.hpMax - sortie.hp);
+        const healed = Math.min(this.healOf(id), sortie.hpMax - sortie.hp);
         sortie.hp += healed;
         if (ref.belt != null) profile.belt[ref.belt] = '';
         else Inventory.remove(profile, ref.bag);
         return { ok: true, reason: '', healed };
+    },
+
+    // How much a remedy heals outside a fight: under the D&D rules — its dice on average (PT 2026-11-20).
+    healOf(id) {
+        const it = BRAWL_ITEM_DB[id];
+        if (!it) return 0;
+        const m = typeof BRAWL_DND !== 'undefined' && BRAWL_DND && it.healDice ? /^(\d+)d(\d+)([+-]\d+)?$/.exec(String(it.healDice).replace(/\s+/g, '')) : null;
+        return m ? Math.round(+m[1] * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0)) : it.heal;
     },
 
     // A descent: full HP (the town heals for free); the gear goes as it is (the profile's). The

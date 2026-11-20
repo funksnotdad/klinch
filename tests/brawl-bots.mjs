@@ -6,9 +6,12 @@
 import { loadScripts } from './browser-scripts.mjs';
 export { kitBot, simKit } from '../tools/brawl-sim.mjs';
 
-export const load = () => {
+// The «Зоны» rules (BRAWL_DND 0) unless asked: load({ dnd: true }) — the D&D 5 rules (PT 2026-11-20).
+export const load = (o) => {
   const { get } = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Brawl.js']);
-  return { Brawl: get('Brawl'), ZONES: get('BRAWL_ZONES'), ENEMIES: get('BRAWL_ENEMIES'), KITS: get('BRAWL_KITS'), CYCLE: get('BRAWL_KIT_CYCLE'),
+  const B = get('Brawl');
+  B.tuning = Object.assign({}, B.params(), { dnd: o && o.dnd ? 1 : 0 });
+  return { Brawl: B, ZONES: get('BRAWL_ZONES'), ENEMIES: get('BRAWL_ENEMIES'), KITS: get('BRAWL_KITS'), CYCLE: get('BRAWL_KIT_CYCLE'),
     ITEMS: get('BRAWL_ITEMS'), DB: get('ITEM_DB'), index: get('brawlIndex'), BASE: get('BRAWL_GROUP_BASE') };
 };
 

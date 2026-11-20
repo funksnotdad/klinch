@@ -62,6 +62,27 @@ const BRAWL_ENEMIES = {
 /** @type {Record<string, string>} */
 const BRAWL_STRIKE_ANIMS = { head: 'chop_top', arms: 'chop_right', body: 'thrust', legs: 'grab' };
 
+/** PT 2026-11-20 the enemies' stat blocks under the D&D 5 rules (BRAWL_DND): ac — armor class, hp —
+ *  hit points, atk — bonus to hit, dex — the Ловкость modifier (initiative), save — the bonus of his
+ *  saving throws (to stay on his feet, to break free). The damage of his blows: their «Зоны» numbers
+ *  turned into dice (Brawl.diceFor, BRAWL_DND_DMG_SCALE). @type {Record<string, { ac: number, hp: number, atk: number, dex: number, save: number }>} */
+const BRAWL_DND_STATS = {
+    shnyr: { ac: 13, hp: 16, atk: 4, dex: 2, save: 0 },
+    rotter: { ac: 8, hp: 30, atk: 3, dex: -2, save: 1 },
+    shade: { ac: 13, hp: 26, atk: 4, dex: 2, save: 1 },
+    warden: { ac: 15, hp: 30, atk: 4, dex: 0, save: 3 },
+    chained: { ac: 11, hp: 34, atk: 5, dex: -1, save: 4 },
+    faceless: { ac: 14, hp: 20, atk: 5, dex: 3, save: 1 },
+    drowned: { ac: 10, hp: 34, atk: 4, dex: -2, save: 3 },
+    communicant: { ac: 11, hp: 24, atk: 3, dex: 0, save: 2 },
+    scribe: { ac: 12, hp: 28, atk: 4, dex: 1, save: 0 },
+    executioner: { ac: 15, hp: 40, atk: 6, dex: 0, save: 4 },
+    gatekeeper: { ac: 15, hp: 52, atk: 6, dex: -1, save: 5 },
+    renye: { ac: 13, hp: 56, atk: 5, dex: -1, save: 4 },
+    collector: { ac: 13, hp: 40, atk: 5, dex: 1, save: 3 },
+    judge: { ac: 16, hp: 60, atk: 6, dex: 2, save: 5 }
+};
+
 // --- The deep tiers (#82): Lore/worldbuilding/systems/bestiariy.md, one readable habit each -------
 // look — StandIn3D's STANDIN_LOOKS (the figure); boss — a tier's master (his room, his Key).
 Object.assign(BRAWL_ENEMIES, {
@@ -183,6 +204,11 @@ const BRAWL_SEAL_LINES = {
     brokenFoe: 'Стойкость врага сломлена: на коленях, без защиты. Добейте.',
     brokenHero: 'Ваша Стойкость на нуле. Этот размен вас шатает: ни удара, ни блока.',
     finish: 'Добит. Списан одним ударом.',
+    // PT 2026-11-20 conditions of the D&D rules
+    proneFoe: 'Враг сбит с ног: следующий размен по нему с преимуществом, он бьёт с помехой.',
+    proneHero: 'Вас сбили с ног: следующий размен бьёте с помехой, по вам с преимуществом.',
+    poisoned: 'Слюна Гнильца в ране: два размена бьёте с помехой.',
+    restrained: 'Вас держат: следующий размен бьёте с помехой, по вам с преимуществом.',
     finishBoss: 'Удар прошёл, но хозяин яруса поднимается.'
 };
 

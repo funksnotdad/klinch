@@ -95,7 +95,8 @@ export const kitBot = (Brawl, enemy, main, seed) => {
         let st = Brawl.readyStance(s, main);
         const most = ready.reduce((a, b) => (b.a > a.a ? b : a), st);
         if (v.act === 'windup' || v.act === 'back') st = most;
-        if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) st = ready.filter(x => x.b >= 2).sort((a, b) => b.a - a.a)[0] || st;
+        // (D&D, PT 2026-11-20: a guard lets blows through on the dice — never give up the blows for it)
+        if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) st = ready.filter(x => x.b >= 2 && (!s.dnd || x.a > 0)).sort((a, b) => b.a - a.a)[0] || st;
         return { stance: st.id, atk: z.atk.slice(0, st.a), block: z.block.slice(0, st.b) };
     };
 };

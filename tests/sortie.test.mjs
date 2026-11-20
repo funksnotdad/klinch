@@ -116,9 +116,9 @@ test('Привал один на Луну; горн — 60 серебра и п�
   const Sortie = load();
   const p = Sortie.newProfile();
   const s = Sortie.begin(p);
-  s.hp = 20;
+  s.hp = 2;
   assert.equal(Sortie.rest(p, s), true);
-  assert.equal(s.hp, 100);
+  assert.equal(s.hp, s.hpMax);
   assert.equal(Sortie.rest(p, Sortie.begin(p)), false, 'та же Луна — кострище использовано');
   p.debt = 40;
   Sortie.Inventory.addIn(p, Sortie.Inventory.boxGrid(p.stash.pages[0]), 'silver_pouch', { coins: 80 });
@@ -157,11 +157,12 @@ test('снадобья вне боя (#62): бинт с пояса или из �
   p.belt = ['bandage', '', ''];
   const d = Sortie.Inventory.add(p, 'draught');
   assert.equal(Sortie.useItem(p, s, { belt: 0 }).reason, 'HP и так полны');
-  s.hp = 70;
-  assert.deepEqual({ ...Sortie.useItem(p, s, { belt: 0 }) }, { ok: true, reason: '', healed: 15 });
-  assert.deepEqual([s.hp, p.belt[0]], [85, '']);
-  assert.equal(Sortie.useItem(p, s, { bag: d.uid }).healed, 15, 'лишнее сверх максимума пропадает');
-  assert.deepEqual([s.hp, p.bag.length], [100, 0]);
+  const heal = Sortie.healOf('bandage');           // PT 2026-11-20: by the rules of the fight (D&D — the dice on average)
+  s.hp = s.hpMax - heal - 1;
+  assert.deepEqual({ ...Sortie.useItem(p, s, { belt: 0 }) }, { ok: true, reason: '', healed: heal });
+  assert.deepEqual([s.hp, p.belt[0]], [s.hpMax - 1, '']);
+  assert.equal(Sortie.useItem(p, s, { bag: d.uid }).healed, 1, 'лишнее сверх максимума пропадает');
+  assert.deepEqual([s.hp, p.bag.length], [s.hpMax, 0]);
   assert.equal(Sortie.useItem(p, null, { belt: 1 }).ok, false);
 });
 

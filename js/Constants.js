@@ -277,6 +277,23 @@ const BRAWL_INIT_DIE = 6;               // sides of the initiative die
 const BRAWL_INIT_KNIFE = 1;             // a knife in a hand: added to the hero's roll
 const BRAWL_INIT_HEAVY = -1;            // a two-handed weapon: added to the hero's roll
 const BRAWL_INIT_CUT_PCT = 50;          // %: the second striker's blows when the first one landed
+// PT 2026-11-20 the D&D 5 rules (SRD 5.1) of the fight: a blow is d20 + bonus against the armor class,
+// the damage is the weapon's die + the ability modifier, a natural 20 crits (the dice twice), a
+// natural 1 misses; advantage and disadvantage; saving throws and conditions (prone, poisoned,
+// restrained); the draught is a bonus action, the parry and the opportunity attack are reactions.
+// The enemies' stat blocks: BRAWL_DND_STATS (BrawlData.js). 0 — the old «Зоны» numbers.
+const BRAWL_DND = 1;
+const BRAWL_DND_HERO_HP = 30;           // hero hit points (a third-level fighter)
+const BRAWL_HERO_STR = 16;              // Сила: +3 to hit and to damage
+const BRAWL_HERO_DEX = 14;              // Ловкость: +2 (finesse weapons, initiative)
+const BRAWL_HERO_CON = 14;              // Телосложение: +2 (saves against poison)
+const BRAWL_PROF = 2;                   // proficiency bonus (to hit and to his saves of Сила and Телосложение)
+const BRAWL_HERO_AC = 13;               // armor class: a leather jerkin (11) + Ловкость
+const BRAWL_SHIELD_AC = 2;              // a shield in a hand adds this to the armor class
+const BRAWL_GUARD_AC = 5;               // a covered zone: + this to the armor class there (three-quarters cover)
+const BRAWL_PARRY_AC = 2;               // the hero's reaction with a weapon in hand: + this against one hit an exchange
+const BRAWL_DND_DMG_SCALE = 0.27;       // the enemies' «Зоны» blows into dice: the average is this share
+const BRAWL_INIT_ONCE = 0;              // 1 — initiative rolled once a fight (as in the book); 0 — every exchange
 // The hero's weapons, stances and their numbers — js/ItemsData.js (the items editor, items.bat).
 const BRAWL_ROUND_LIMIT = 24;           // exchanges: then the fight ends in a retreat without reward
 const BRAWL_SHNYR_HP = 40;             // shnyr raider

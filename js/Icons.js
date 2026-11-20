@@ -27,6 +27,20 @@ const Icons = {
         if (g === 'axes') return 'axe';
         if (g === 'axes2h') return 'axe2h';
         if (g === 'shields') return 'shield';
+        // PT 2026-11-20 the D&D weapons
+        if (id === 'sickle') return 'sickle';
+        if (id === 'club' || id === 'greatclub') return 'club';
+        if (id === 'light_hammer' || id === 'warhammer' || id === 'maul') return 'hammer';
+        if (id === 'war_pick') return 'pick';
+        if (id === 'flail') return 'flail';
+        if (g === 'maces') return 'mace';
+        if (id === 'trident') return 'trident';
+        if (id === 'quarterstaff') return 'staff';
+        if (g === 'spears') return 'spear';
+        if (id === 'halberd' || id === 'glaive') return 'halberd';
+        if (g === 'polearms') return 'spear';
+        if (g === 'mauls') return 'hammer';
+        if (g === 'whips') return 'whip';
         if (g === 'fists') return 'fist';
         if (id === 'bandage') return 'bandage';
         if (it && it.heal > 0) return 'draught';
@@ -131,6 +145,95 @@ const Icons = {
         }
         this.rect(ctx, C.iron, cx - W * 0.1, H * 0.07, W * 0.2, H * 0.13);
         for (const y of [0.55, 0.8]) this.rect(ctx, C.leather, cx - W * 0.09, H * y, W * 0.18, H * 0.05, 2);
+    },
+
+    // --- PT 2026-11-20 the D&D weapons ---
+
+    haft(ctx, W, H, from, to, w) {
+        this.rect(ctx, this.C.wood, W / 2 - W * (w || 0.07), H * from, W * (w || 0.07) * 2, H * (to - from));
+    },
+
+    d_mace(ctx, W, H, id) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.2, 0.97);
+        if (id === 'morningstar') for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            this.shape(ctx, C.steel, () => { ctx.moveTo(cx + Math.cos(a) * W * 0.18, H * 0.13 + Math.sin(a) * W * 0.18); ctx.lineTo(cx + Math.cos(a) * W * 0.38, H * 0.13 + Math.sin(a) * W * 0.38); ctx.lineTo(cx + Math.cos(a + 0.3) * W * 0.18, H * 0.13 + Math.sin(a + 0.3) * W * 0.18); ctx.closePath(); }, 2);
+        }
+        this.shape(ctx, C.iron, () => ctx.arc(cx, H * 0.13, W * 0.22, 0, Math.PI * 2));
+        if (id !== 'morningstar') for (const dx of [-0.12, 0, 0.12]) { ctx.strokeStyle = C.steelDark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + W * dx, H * 0.05); ctx.lineTo(cx + W * dx, H * 0.21); ctx.stroke(); }
+    },
+
+    d_club(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.shape(ctx, C.wood, () => { ctx.moveTo(cx - W * 0.08, H * 0.97); ctx.lineTo(cx - W * 0.22, H * 0.08); ctx.quadraticCurveTo(cx, H * 0.0, cx + W * 0.22, H * 0.08); ctx.lineTo(cx + W * 0.08, H * 0.97); ctx.closePath(); });
+        for (const y of [0.15, 0.3]) this.rect(ctx, C.iron, cx - W * 0.2, H * y, W * 0.4, H * 0.025, 2);
+    },
+
+    d_hammer(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.12, 0.97);
+        this.rect(ctx, C.iron, cx - W * 0.36, H * 0.05, W * 0.72, H * 0.13);
+        this.rect(ctx, C.steel, cx - W * 0.4, H * 0.06, W * 0.08, H * 0.11, 2);
+    },
+
+    d_pick(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.1, 0.97);
+        this.shape(ctx, C.steel, () => { ctx.moveTo(cx - W * 0.1, H * 0.08); ctx.lineTo(cx - W * 0.45, H * 0.16); ctx.lineTo(cx - W * 0.1, H * 0.14); ctx.closePath(); });
+        this.rect(ctx, C.iron, cx - W * 0.12, H * 0.06, W * 0.24, H * 0.1);
+    },
+
+    d_flail(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.45, 0.97);
+        ctx.strokeStyle = C.iron; ctx.lineWidth = 3;
+        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(cx + Math.sin(k) * W * 0.06, H * (0.42 - k * 0.05), W * 0.05, 0, Math.PI * 2); ctx.stroke(); }
+        this.shape(ctx, C.iron, () => ctx.arc(cx, H * 0.12, W * 0.18, 0, Math.PI * 2));
+    },
+
+    d_spear(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.2, 0.98, 0.05);
+        this.shape(ctx, C.steel, () => { ctx.moveTo(cx, H * 0.01); ctx.quadraticCurveTo(cx + W * 0.2, H * 0.1, cx + W * 0.07, H * 0.2); ctx.lineTo(cx - W * 0.07, H * 0.2); ctx.quadraticCurveTo(cx - W * 0.2, H * 0.1, cx, H * 0.01); ctx.closePath(); });
+    },
+
+    d_trident(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.16, 0.98, 0.05);
+        this.rect(ctx, C.iron, cx - W * 0.3, H * 0.15, W * 0.6, H * 0.03);
+        for (const dx of [-0.26, 0, 0.26]) this.shape(ctx, C.steel, () => { ctx.moveTo(cx + W * dx, H * 0.02); ctx.lineTo(cx + W * (dx + 0.05), H * 0.15); ctx.lineTo(cx + W * (dx - 0.05), H * 0.15); ctx.closePath(); }, 2);
+    },
+
+    d_staff(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.02, 0.98, 0.08);
+        for (const y of [0.02, 0.92]) this.rect(ctx, C.iron, cx - W * 0.1, H * y, W * 0.2, H * 0.06, 2);
+    },
+
+    d_halberd(ctx, W, H, id) {
+        const C = this.C, cx = W / 2;
+        this.haft(ctx, W, H, 0.12, 0.98, 0.05);
+        if (id === 'glaive') this.shape(ctx, C.steel, () => { ctx.moveTo(cx - W * 0.05, H * 0.3); ctx.quadraticCurveTo(cx + W * 0.4, H * 0.12, cx + W * 0.05, H * 0.01); ctx.lineTo(cx - W * 0.05, H * 0.12); ctx.closePath(); });
+        else {
+            this.shape(ctx, C.steel, () => { ctx.moveTo(cx, H * 0.01); ctx.lineTo(cx + W * 0.05, H * 0.1); ctx.lineTo(cx - W * 0.05, H * 0.1); ctx.closePath(); }, 2);
+            this.shape(ctx, C.steel, () => { ctx.moveTo(cx + W * 0.05, H * 0.1); ctx.quadraticCurveTo(cx + W * 0.5, H * 0.08, cx + W * 0.42, H * 0.24); ctx.quadraticCurveTo(cx + W * 0.25, H * 0.2, cx + W * 0.05, H * 0.21); ctx.closePath(); });
+            this.shape(ctx, C.iron, () => { ctx.moveTo(cx - W * 0.05, H * 0.13); ctx.lineTo(cx - W * 0.3, H * 0.16); ctx.lineTo(cx - W * 0.05, H * 0.18); ctx.closePath(); }, 2);
+        }
+    },
+
+    d_whip(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.rect(ctx, C.leather, cx - W * 0.08, H * 0.7, W * 0.16, H * 0.28);
+        ctx.strokeStyle = C.leather; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(cx, H * 0.7); ctx.bezierCurveTo(cx + W * 0.5, H * 0.5, cx - W * 0.5, H * 0.3, cx + W * 0.2, H * 0.04); ctx.stroke();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
+    },
+
+    d_sickle(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        this.rect(ctx, C.wood, cx - W * 0.1, H * 0.6, W * 0.2, H * 0.38);
+        this.shape(ctx, C.steel, () => { ctx.moveTo(cx - W * 0.05, H * 0.6); ctx.quadraticCurveTo(cx - W * 0.5, H * 0.25, cx + W * 0.3, H * 0.05); ctx.quadraticCurveTo(cx - W * 0.25, H * 0.3, cx + W * 0.08, H * 0.6); ctx.closePath(); });
     },
 
     d_shovel(ctx, W, H) {

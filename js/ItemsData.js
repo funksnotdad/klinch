@@ -8,9 +8,9 @@
 /** @type {any} */
 const ITEM_DB = {
     categories: [
-        {"id":"weapon","name":"Оружие","desc":"То, чем бьют: берётся в одну или обе руки.","fields":["group","dmg","critMul","cleave","short","count","size","price"]},
-        {"id":"shield","name":"Щиты","desc":"Берётся в руку и закрывает вторую зону.","fields":["group","dmg","critMul","cleave","short","count","size","price"]},
-        {"id":"consumable","name":"Снадобья","desc":"Бинты, настои, зелья: на поясе, в размене — вместо удара.","fields":["heal","short","count","price","weight","size"]},
+        {"id":"weapon","name":"Оружие","desc":"То, чем бьют: берётся в одну или обе руки.","fields":["group","dmg","critMul","cleave","short","count","size","price","dice","vers","dtype","props"]},
+        {"id":"shield","name":"Щиты","desc":"Берётся в руку и закрывает вторую зону.","fields":["group","dmg","critMul","cleave","short","count","size","price","dice","dtype","props"]},
+        {"id":"consumable","name":"Снадобья","desc":"Бинты, настои, зелья: на поясе. Бинт занимает действие, настой пьют бонусным действием.","fields":["heal","short","count","price","weight","size","healDice","bonus"]},
         {"id":"valuable","name":"Ценности","desc":"Монеты, украшения, трофеи — то, что выносят из Хранилища.","fields":["price","weight","size","stack"]},
         {"id":"ingredient","name":"Ингредиенты","desc":"Травы, слизь, порошки — для настоев и снадобий.","fields":["price","weight","size"]},
         {"id":"material","name":"Материалы","desc":"Железо, кожа, дерево — для починки и ремесла.","fields":["price","weight","size"]}
@@ -22,19 +22,47 @@ const ITEM_DB = {
         {"id":"axes","name":"Топоры","hands":1,"desc":"Рубят сквозь блок, сами закрываются хуже."},
         {"id":"shields","name":"Щиты","hands":1,"desc":"Вторая закрытая зона; с оружием в другой руке удар вполсилы."},
         {"id":"swords2h","name":"Двуручные мечи","hands":2,"desc":"Длинный клинок в обе руки."},
-        {"id":"axes2h","name":"Двуручные топоры","hands":2,"desc":"Тяжёлый топор в обе руки: бьёт по двум зонам."}
+        {"id":"axes2h","name":"Двуручные топоры","hands":2,"desc":"Тяжёлый топор в обе руки: бьёт по двум зонам."},
+        {"id":"maces","name":"Булавы и молоты","hands":1,"desc":"Дробящее в одной руке: дубинка, булава, молот, цеп, кирка. Дробящий крит может сбить с ног."},
+        {"id":"spears","name":"Копья и посохи","hands":1,"desc":"Копьё, дротик, трезубец, боевой посох. Свободная вторая рука даёт больший кубик."},
+        {"id":"polearms","name":"Древковое","hands":2,"desc":"Глефа, алебарда, пика, длинное копьё: тяжёлое, двумя руками, с досягаемостью."},
+        {"id":"mauls","name":"Тяжёлые молоты","hands":2,"desc":"Кувалда и палица двумя руками: бьют по двум зонам, сбивают с ног."},
+        {"id":"whips","name":"Кнуты","hands":1,"desc":"Кнут: фехтовальное оружие с досягаемостью, урон маленький."}
     ],
     items: [
-        {"id":"fist","name":"Пусто","category":"weapon","desc":"Пустая рука: бьёт кулаком. Удар слабый, блок держит не всё.","group":"fists","dmg":4,"short":"кулак","count":2},
-        {"id":"iron_sword","name":"Железный меч","category":"weapon","desc":"Дешёвый старый меч, который, скорее всего принадлежал какому-нибудь караульному и он продал его по пьянке, ради нескольких монет.","group":"swords","dmg":12,"short":"меч","size":"1x3","count":2,"price":30},
-        {"id":"knife","name":"Нож","category":"weapon","desc":"Короткий клинок: удары слабые, но может критовать.","group":"knives","dmg":5,"critMul":2,"short":"нож","size":"1x2","count":2,"price":18},
-        {"id":"axe","name":"Топор","category":"weapon","desc":"Одноручный топор: рубит сквозь блок, сам закрывается хуже.","group":"axes","dmg":14,"cleave":35,"short":"топор","size":"1x3","count":2,"price":34},
-        {"id":"old_sword2h","name":"Старый двуручный меч","category":"weapon","desc":"Очень старый двуручный меч, по его внешнему виду понятно, что он сменил не одного владельца и ухаживали за ним... да скорее, никак. Местами поржавевший, тупой и тяжелый.","group":"swords2h","dmg":15,"short":"меч","size":"1x4","count":1,"price":40},
-        {"id":"axe2h","name":"Двуручный топор","category":"weapon","desc":"Бьёт сразу по двум соседним зонам; «Всем весом» (две зоны без блока) пробивает блок, но следующий ход пропускаете.","group":"axes2h","dmg":10,"short":"топор","size":"1x4","count":1,"price":45},
-        {"id":"shovel","name":"Лопата","category":"weapon","desc":"Лопата Ждана: ею расчищали спуск от завалов. Бьёт плашмя по двум соседним зонам; «Всем весом» — без блока, пробивает его блок, следующий ход пропускаете.","group":"axes2h","dmg":6,"short":"лопата","size":"1x4","count":1,"price":6},
-        {"id":"shield","name":"Щит","category":"shield","desc":"Закрывает вторую зону. С оружием в другой руке удар вполсилы; толчок щитом слабый.","group":"shields","dmg":4,"short":"щит","size":"2x2","count":1,"price":26},
-        {"id":"bandage","name":"Бинт","category":"consumable","desc":"Тугая перевязка: +15 HP. Перевязываясь, не бьёте; блок — как в стойке.","short":"бинт","size":"1x1","count":2,"heal":15,"price":3,"weight":0.1},
-        {"id":"draught","name":"Целебный настой","category":"consumable","desc":"Алхимический настой: +25 HP. Пока пьёте, не бьёте; блок — как в стойке.","short":"настой","size":"1x1","count":1,"heal":25,"price":12,"weight":0.3},
+        {"id":"fist","name":"Пусто","category":"weapon","desc":"Пустая рука: бьёт кулаком. Удар слабый, блок держит не всё.","group":"fists","dmg":4,"short":"кулак","count":2,"dice":"1","dtype":"дробящий"},
+        {"id":"iron_sword","name":"Железный меч","category":"weapon","desc":"Дешёвый старый меч, который, скорее всего принадлежал какому-нибудь караульному и он продал его по пьянке, ради нескольких монет.","group":"swords","dmg":12,"short":"меч","size":"1x3","count":2,"dice":"1d8","vers":"1d10","dtype":"рубящий","props":"универсальное","price":30},
+        {"id":"knife","name":"Нож","category":"weapon","desc":"Короткий клинок: удары слабые, но может критовать.","group":"knives","dmg":5,"critMul":2,"short":"нож","size":"1x2","count":2,"dice":"1d4","dtype":"колющий","props":"лёгкое фехтовальное метательное","price":18},
+        {"id":"axe","name":"Топор","category":"weapon","desc":"Одноручный топор: рубит сквозь блок, сам закрывается хуже.","group":"axes","dmg":14,"cleave":35,"short":"топор","size":"1x3","count":2,"dice":"1d8","vers":"1d10","dtype":"рубящий","props":"универсальное","price":34},
+        {"id":"old_sword2h","name":"Старый двуручный меч","category":"weapon","desc":"Очень старый двуручный меч, по его внешнему виду понятно, что он сменил не одного владельца и ухаживали за ним... да скорее, никак. Местами поржавевший, тупой и тяжелый.","group":"swords2h","dmg":15,"short":"меч","size":"1x4","count":1,"dice":"2d6","dtype":"рубящий","props":"тяжёлое двуручное","price":40},
+        {"id":"axe2h","name":"Двуручный топор","category":"weapon","desc":"Бьёт сразу по двум соседним зонам; «Всем весом» (две зоны без блока) пробивает блок, но следующий ход пропускаете.","group":"axes2h","dmg":10,"short":"топор","size":"1x4","count":1,"dice":"1d12","dtype":"рубящий","props":"тяжёлое двуручное","price":45},
+        {"id":"shovel","name":"Лопата","category":"weapon","desc":"Лопата Ждана: ею расчищали спуск от завалов. Бьёт плашмя по двум соседним зонам; «Всем весом» — без блока, пробивает его блок, следующий ход пропускаете.","group":"axes2h","dmg":6,"short":"лопата","size":"1x4","count":1,"dice":"1d8","dtype":"дробящий","props":"двуручное","price":6},
+        {"id":"whip","name":"Кнут","category":"weapon","desc":"Кожаный кнут: фехтовальный, с досягаемостью, рубящий 1d4.","group":"whips","dmg":9,"short":"кнут","size":"1x2","count":1,"dice":"1d4","dtype":"рубящий","props":"фехтовальное досягаемость","price":4},
+        {"id":"greatclub","name":"Палица","category":"weapon","desc":"Тяжёлая дубина двумя руками: дробящий 1d8.","group":"mauls","dmg":12,"short":"палица","size":"1x4","count":1,"dice":"1d8","dtype":"дробящий","props":"двуручное","price":2},
+        {"id":"maul","name":"Кувалда","category":"weapon","desc":"Молот двумя руками: дробящий 2d6, сбивает с ног.","group":"mauls","dmg":16,"short":"кувалда","size":"1x4","count":1,"dice":"2d6","dtype":"дробящий","props":"тяжёлое двуручное","price":20},
+        {"id":"lance","name":"Длинное копьё","category":"weapon","desc":"Кавалерийское копьё, пешим двумя руками: колющий 1d12, с досягаемостью.","group":"polearms","dmg":15,"short":"дл. копьё","size":"1x4","count":1,"dice":"1d12","dtype":"колющий","props":"досягаемость двуручное","price":20},
+        {"id":"pike","name":"Пика","category":"weapon","desc":"Очень длинное копьё: колющий 1d10, двумя руками, с досягаемостью.","group":"polearms","dmg":14,"short":"пика","size":"1x4","count":1,"dice":"1d10","dtype":"колющий","props":"тяжёлое досягаемость двуручное","price":10},
+        {"id":"halberd","name":"Алебарда","category":"weapon","desc":"Топор и шип на древке: рубящий 1d10, двумя руками, с досягаемостью.","group":"polearms","dmg":14,"short":"алебарда","size":"1x4","count":1,"dice":"1d10","dtype":"рубящий","props":"тяжёлое досягаемость двуручное","price":40},
+        {"id":"glaive","name":"Глефа","category":"weapon","desc":"Клинок на длинном древке: рубящий 1d10, двумя руками, бьёт с досягаемостью.","group":"polearms","dmg":14,"short":"глефа","size":"1x4","count":1,"dice":"1d10","dtype":"рубящий","props":"тяжёлое досягаемость двуручное","price":40},
+        {"id":"quarterstaff","name":"Боевой посох","category":"weapon","desc":"Окованный посох: дробящий 1d6, свободной второй рукой 1d8.","group":"spears","dmg":10,"short":"посох","size":"1x4","count":1,"dice":"1d6","vers":"1d8","dtype":"дробящий","props":"универсальное","price":2},
+        {"id":"trident","name":"Трезубец","category":"weapon","desc":"Три зубца на древке: колющий 1d6, свободной второй рукой 1d8.","group":"spears","dmg":10,"short":"трезубец","size":"1x4","count":1,"dice":"1d6","vers":"1d8","dtype":"колющий","props":"метательное универсальное","price":10},
+        {"id":"javelin","name":"Дротик","category":"weapon","desc":"Короткое метательное копьё: колющий 1d6.","group":"spears","dmg":10,"short":"дротик","size":"1x3","count":1,"dice":"1d6","dtype":"колющий","props":"метательное","price":4},
+        {"id":"spear","name":"Копьё","category":"weapon","desc":"Древко с наконечником: колющий 1d6, свободной второй рукой 1d8.","group":"spears","dmg":10,"short":"копьё","size":"1x4","count":1,"dice":"1d6","vers":"1d8","dtype":"колющий","props":"метательное универсальное","price":4},
+        {"id":"rapier","name":"Рапира","category":"weapon","desc":"Длинный узкий клинок: фехтовальный, колющий 1d8.","group":"swords","dmg":12,"short":"рапира","size":"1x3","count":1,"dice":"1d8","dtype":"колющий","props":"фехтовальное","price":50},
+        {"id":"scimitar","name":"Скимитар","category":"weapon","desc":"Изогнутый клинок: фехтовальный, лёгкий, рубящий 1d6.","group":"swords","dmg":10,"short":"скимитар","size":"1x3","count":1,"dice":"1d6","dtype":"рубящий","props":"фехтовальное лёгкое","price":50},
+        {"id":"shortsword","name":"Короткий меч","category":"weapon","desc":"Короткий клинок: фехтовальный, лёгкий, колющий 1d6.","group":"swords","dmg":10,"short":"кор. меч","size":"1x2","count":1,"dice":"1d6","dtype":"колющий","props":"фехтовальное лёгкое","price":20},
+        {"id":"sickle","name":"Серп","category":"weapon","desc":"Серп Земляных: лёгкий, рубящий 1d4.","group":"knives","dmg":9,"short":"серп","size":"1x2","count":1,"dice":"1d4","dtype":"рубящий","props":"лёгкое","price":2},
+        {"id":"handaxe","name":"Ручной топор","category":"weapon","desc":"Небольшой топор: лёгкий, рубящий 1d6.","group":"axes","dmg":10,"short":"топорик","size":"1x2","count":1,"dice":"1d6","dtype":"рубящий","props":"лёгкое метательное","price":10},
+        {"id":"flail","name":"Цеп","category":"weapon","desc":"Шар на цепи: дробящий 1d8.","group":"maces","dmg":12,"short":"цеп","size":"1x3","count":1,"dice":"1d8","dtype":"дробящий","price":20},
+        {"id":"war_pick","name":"Боевая кирка","category":"weapon","desc":"Клюв на рукояти пробивает кольчугу: колющий 1d8.","group":"maces","dmg":12,"short":"кирка","size":"1x3","count":1,"dice":"1d8","dtype":"колющий","price":10},
+        {"id":"warhammer","name":"Боевой молот","category":"weapon","desc":"Тяжёлый молот: дробящий 1d8, свободной второй рукой 1d10.","group":"maces","dmg":12,"short":"молот","size":"1x3","count":1,"dice":"1d8","vers":"1d10","dtype":"дробящий","props":"универсальное","price":30},
+        {"id":"morningstar","name":"Моргенштерн","category":"weapon","desc":"Шар с шипами на рукояти: колющий 1d8.","group":"maces","dmg":12,"short":"моргенштерн","size":"1x3","count":1,"dice":"1d8","dtype":"колющий","price":30},
+        {"id":"light_hammer","name":"Лёгкий молот","category":"weapon","desc":"Молот в одну руку: лёгкий, дробящий 1d4.","group":"maces","dmg":9,"short":"молоток","size":"1x2","count":1,"dice":"1d4","dtype":"дробящий","props":"лёгкое метательное","price":4},
+        {"id":"mace","name":"Булава","category":"weapon","desc":"Железное навершие на рукояти: дробящий удар 1d6, крит может сбить с ног.","group":"maces","dmg":10,"short":"булава","size":"1x3","count":1,"dice":"1d6","dtype":"дробящий","price":10},
+        {"id":"club","name":"Дубинка","category":"weapon","desc":"Окованная палка. Простое оружие, лёгкое: дробящий удар 1d4.","group":"maces","dmg":9,"short":"дубинка","size":"1x2","count":1,"dice":"1d4","dtype":"дробящий","props":"лёгкое","price":2},
+        {"id":"shield","name":"Щит","category":"shield","desc":"Закрывает вторую зону. С оружием в другой руке удар вполсилы; толчок щитом слабый.","group":"shields","dmg":4,"short":"щит","size":"2x2","count":1,"dice":"1d4","dtype":"дробящий","price":26},
+        {"id":"bandage","name":"Бинт","category":"consumable","desc":"Тугая перевязка: 1d4+2 хита. Перевязка занимает действие: в этот размен не бьёте, блок как в стойке.","short":"бинт","size":"1x1","count":2,"heal":15,"healDice":"1d4+2","bonus":0,"price":3,"weight":0.1},
+        {"id":"draught","name":"Целебный настой","category":"consumable","desc":"Алхимический настой, зелье лечения из SRD: 2d4+2 хита. Пьётся бонусным действием: бить в этот размен можно.","short":"настой","size":"1x1","count":1,"heal":25,"healDice":"2d4+2","bonus":1,"price":12,"weight":0.3},
         {"id":"silver_pouch","name":"Кошель серебра","category":"valuable","desc":"Кожаный кошель с серебром. Кошели складываются в один — сколько внутри, видно на нём; в доход — при живом выходе, Печать возьмёт свою долю.","size":"1x1","stack":9999,"price":0,"weight":0.3},
         {"id":"iron_pack","name":"Пакет железа","category":"material","desc":"Контракт Радима: железо для горна, перетянуто ремнями, сургуч Печати. Привязан к вам — смерть его не отнимет; вынесите живым.","size":"2x2","price":0,"weight":6},
         {"id":"ribbon","name":"Детская лента","category":"valuable","desc":"Была у вас в кулаке, когда вы очнулись в погребах. Чья — не помните. Печать записала её в опись.","size":"1x1","price":0,"weight":0}
@@ -118,6 +146,37 @@ const ITEM_DB = {
         {"id":"swords2h","hands":["swords2h"],"name":"Двуручный меч","trait":"чистый удар 15; размах по трём соседним зонам — через ход", "stances": [
             {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"swords2h"}]},
             {"id":"sweep","label":"Размах по трём","a":3,"b":1,"span":1,"blows":[{"w":"swords2h","mul":0.34}],"rest":1}
+        ]},
+        {"id":"maces+fists","hands":["maces","fists"],"name":"Булава","trait":"дробит: крит может сбить с ног", "stances": [
+            {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"maces"}]},
+            {"id":"a2","label":"Два удара по ½","a":2,"b":0,"blows":[{"w":"maces","mul":0.5}]},
+            {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[]}
+        ]},
+        {"id":"maces+shields","hands":["maces","shields"],"name":"Булава и щит","trait":"со щитом удар вполсилы, зато два блока", "stances": [
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"maces","mul":0.5}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"maces","mul":0.5}]}
+        ]},
+        {"id":"spears+fists","hands":["spears","fists"],"name":"Копьё","trait":"вторая рука свободна: кубик больше", "stances": [
+            {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"spears"}]},
+            {"id":"a2","label":"Два удара по ½","a":2,"b":0,"blows":[{"w":"spears","mul":0.5}]},
+            {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[]}
+        ]},
+        {"id":"spears+shields","hands":["spears","shields"],"name":"Копьё и щит","trait":"со щитом удар вполсилы, зато два блока", "stances": [
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"spears","mul":0.5}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"spears","mul":0.5}]}
+        ]},
+        {"id":"polearms","hands":["polearms"],"name":"Древковое","trait":"досягаемость: удар издалека; размах по трём соседним зонам через ход", "stances": [
+            {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"polearms"}]},
+            {"id":"sweep","label":"Размах по трём","a":3,"b":1,"span":1,"blows":[{"w":"polearms","mul":0.34}],"rest":1}
+        ]},
+        {"id":"mauls","hands":["mauls"],"name":"Тяжёлый молот","trait":"по двум соседним зонам; удар всем весом сбивает с ног, потом ход пропускаете", "stances": [
+            {"id":"a2b1","label":"Удар по двум зонам","a":2,"b":1,"span":1,"blows":[{"w":"mauls","mul":0.9,"pierce":0}]},
+            {"id":"heavy","label":"Всем весом","a":2,"b":0,"span":1,"blows":[{"w":"mauls","pierce":30}],"skip":1}
+        ]},
+        {"id":"whips+fists","hands":["whips","fists"],"name":"Кнут","trait":"досягаемость, удар слабый", "stances": [
+            {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"whips"}]},
+            {"id":"a2","label":"Два удара по ½","a":2,"b":0,"blows":[{"w":"whips","mul":0.5}]},
+            {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[]}
         ]}
     ],
     containers: [
@@ -125,6 +184,6 @@ const ITEM_DB = {
         {"id":"barrel","name":"Бочка","look":"barrel","w":3,"h":3,"spawn":25,"coinsMin":1,"coinsMax":8,"minChance":60,"maxChance":2,"items":[{"id":"bandage","chance":8}]},
         {"id":"sack","name":"Мешок","look":"sack","w":4,"h":3,"spawn":100,"coinsMin":2,"coinsMax":15,"minChance":90,"maxChance":2,"items":[{"id":"bandage","chance":15},{"id":"draught","chance":5}]},
         {"id":"chest","name":"Сундук","look":"chest","w":6,"h":4,"spawn":100,"coinsMin":5,"coinsMax":35,"minChance":90,"maxChance":2,"items":[{"id":"bandage","chance":25},{"id":"draught","chance":12},{"id":"knife","chance":4},{"id":"shield","chance":3},{"id":"axe","chance":3}]},
-        {"id":"rich_chest","name":"Окованный сундук","look":"chest","w":6,"h":4,"spawn":30,"coinsMin":25,"coinsMax":120,"minChance":90,"maxChance":2,"items":[{"id":"draught","chance":45},{"id":"bandage","chance":40},{"id":"iron_sword","chance":15},{"id":"shield","chance":12},{"id":"axe","chance":12},{"id":"old_sword2h","chance":8},{"id":"axe2h","chance":6}]}
+        {"id":"rich_chest","name":"Окованный сундук","look":"chest","w":6,"h":4,"spawn":30,"coinsMin":25,"coinsMax":120,"minChance":90,"maxChance":2,"items":[{"id":"draught","chance":45},{"id":"bandage","chance":40},{"id":"iron_sword","chance":15},{"id":"shield","chance":12},{"id":"axe","chance":12},{"id":"old_sword2h","chance":8},{"id":"axe2h","chance":6},{"id":"rapier","chance":5},{"id":"warhammer","chance":5},{"id":"halberd","chance":4},{"id":"maul","chance":4},{"id":"morningstar","chance":5},{"id":"glaive","chance":3}]}
     ]
 };

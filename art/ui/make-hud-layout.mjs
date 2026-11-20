@@ -417,17 +417,17 @@ const zoneRow = (side, k) => {
   ];
 };
 // The log's lines: a dim copy (older exchanges) and a bright one (the last) at each place.
-const LOG_N = 8, LOG_Y = (k) => 26 + (k - 1) * 22;
-const logLine = (k) => [t('bLog' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 12, { color: '#9a8c78' }),
-  t('bLogB' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 12, { color: '#f0dcb4', visible: 0 })];
+const LOG_N = 10, LOG_Y = (k) => 26 + (k - 1) * 20;   // PT 2026-11-20: ten lines, the D&D rolls are long
+const logLine = (k) => [t('bLog' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 11, { color: '#9a8c78' }),
+  t('bLogB' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 11, { color: '#f0dcb4', visible: 0 })];
 // The inventory's item tiles: twelve places in three columns, filled at run time from ItemsData.js
 // (the items that go into a hand); the frame behind — the item is in a hand.
-const INV_TILES = 12;
+const INV_TILES = 36;          // PT 2026-11-20: every melee weapon of D&D 5, four columns
 const itemTile = (k) => {
-  const x = 24 + (k % 3) * 148, y = 186 + Math.floor(k / 3) * 60;
+  const x = 24 + (k % 4) * 114, y = 186 + Math.floor(k / 4) * 42;
   return [
-    p('bInvItem' + k + 'Use', 'bInvPanel', 'top-left', x - 4, y - 4, 148, 60, { fill: GOLD, border: '#f0dcb4', radius: 8, alpha: 0.95, visible: 0 }),
-    b('bInvItem' + k, 'bInvPanel', 'top-left', x, y, 140, 52, '', { fontSize: 12 }),
+    p('bInvItem' + k + 'Use', 'bInvPanel', 'top-left', x - 3, y - 3, 114, 42, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+    b('bInvItem' + k, 'bInvPanel', 'top-left', x, y, 108, 36, '', { fontSize: 10 }),
   ];
 };
 const handSlot = (H, x, label) => [
@@ -439,6 +439,7 @@ const brawl = [
   // Enemy (top-left): name, HP, how he attacks and how he defends
   p('bEnemyPanel', '', 'top-left', 16, 16, 450, 146),
   t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
+  t('bEnemyAc', 'bEnemyPanel', 'top-right', 12, 11, '', 13, { color: '#b9c4cc' }),
   bar('bEnemyHp', 'bEnemyPanel', 12, 38, 280, HP),
   t('bEnemyHpText', 'bEnemyPanel', 'top-left', 302, 35, 'HP 40 / 40', 13, { color: '#c9b89a' }),
   // PT 2026-11-20 Стойкость: a thin steel bar under the HP
@@ -456,7 +457,7 @@ const brawl = [
   // PT 2026-11-20: whose blow comes first this exchange (the hidden roll of initiative)
   t('bInit', '', 'top-center', 60, 106, '', 15, { color: GOLD }),
   // The log of exchanges (bottom-right): the last lines — you, then him; the last exchange bright
-  p('bLogPanel', '', 'bottom-right', 16, 16, 500, 206, { alpha: 0.88 }),
+  p('bLogPanel', '', 'bottom-right', 16, 16, 520, 236, { alpha: 0.88 }),
   t('bLogTitle', 'bLogPanel', 'top-left', 12, 6, 'ЖУРНАЛ РАЗМЕНОВ · последний внизу', 11, { color: '#8a7c6a' }),
   ...Array.from({ length: LOG_N }, (_, i) => i + 1).flatMap(logLine),
   // In the hands (middle-left): the kit and the inventory button (I) — its combinations are there
@@ -470,19 +471,20 @@ const brawl = [
   t('bDHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'ЗАКРЫТЬ — что', 15, { color: '#f0dcb4' }),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('A', k)),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('D', k)),
-  t('bOrder', 'bChoose', 'bottom-center', -110, 96, 'Бьёте: голова · закрываете: корпус', 15, { color: '#f0dcb4' }),
-  t('bHover', 'bChoose', 'bottom-center', -110, 122, '', 13, { color: '#bfae90' }),
-  b('bCommit', 'bChoose', 'bottom-center', -110, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  t('bOrder', 'bChoose', 'bottom-center', -120, 92, 'Бьёте: голова · закрываете: корпус', 14, { color: '#f0dcb4' }),
+  t('bHover', 'bChoose', 'bottom-center', -120, 140, '', 13, { color: '#bfae90' }),
+  b('bCommit', 'bChoose', 'bottom-center', -120, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
   // PT 2026-11-20: the enemy's Стойкость broke: the zones go, «Добить» stands in their place
-  b('bFinish', '', 'bottom-center', -110, 16, 320, 72, 'ДОБИТЬ (Пробел)', { fontSize: 22, color: '#f0dcb4', fill: '#8e1a1f', border: '#f0dcb4', radius: 8, visible: 0 }),
-  t('bFinishHint', '', 'bottom-center', -110, 100, 'Враг на коленях: не бьёт и не закрывается', 15, { color: '#f0dcb4', visible: 0 }),
+  b('bFinish', '', 'bottom-center', -120, 16, 320, 72, 'ДОБИТЬ (Пробел)', { fontSize: 22, color: '#f0dcb4', fill: '#8e1a1f', border: '#f0dcb4', radius: 8, visible: 0 }),
+  t('bFinishHint', '', 'bottom-center', -120, 100, 'Враг на коленях: не бьёт и не закрывается', 15, { color: '#f0dcb4', visible: 0 }),
   // The sortie (#56): step back out of the fight — this exchange without a blow, the enemy waits
   b('bRetreat', 'bChoose', 'middle-left', 16, 100, 270, 44, 'Отступить · Backspace', { fontSize: 14, visible: 0 }),
-  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
-  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -110, y: 84, h: 6 }),
+  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -120, y: 84, h: 6 }),
+  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -120, y: 84, h: 6 }),
   // Hero (bottom-left)
   p('bHeroPanel', '', 'bottom-left', 16, 16, 290, 84),
   t('bHeroTitle', 'bHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
+  t('bHeroAc', 'bHeroPanel', 'top-right', 12, 10, '', 13, { color: '#b9c4cc' }),
   bar('bHeroHp', 'bHeroPanel', 12, 40, 140, HP),
   t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 37, 'HP 100 / 100', 12, { color: '#c9b89a' }),
   Object.assign(bar('bHeroPost', 'bHeroPanel', 12, 60, 140, POSTURE), { h: 8 }),
@@ -509,7 +511,7 @@ const brawl = [
   // bInvDim is a clear container: the shade is its own child, so the panel stays opaque.
   p('bInvDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('bInvShade', 'bInvDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.82 }),
-  p('bInvPanel', 'bInvDim', 'middle-center', 0, 0, 960, 540, { alpha: 1 }),
+  p('bInvPanel', 'bInvDim', 'middle-center', 0, 0, 980, 640, { alpha: 1 }),
   t('bInvTitle', 'bInvPanel', 'top-center', 0, 14, 'СНАРЯЖЕНИЕ', 22, { color: '#f0dcb4' }),
   t('bInvHint', 'bInvPanel', 'top-center', 0, 46, 'Выберите руку, потом вещь. Двуручное занимает обе руки. Новое снаряжение — бой заново. Числа — в редакторе предметов (items.bat).', 12, { color: '#8a7c6a' }),
   t('bInvHandsHead', 'bInvPanel', 'top-left', 24, 72, 'РУКИ', 11, { color: '#8a7c6a' }),
@@ -517,7 +519,7 @@ const brawl = [
   ...handSlot('L', 252, 'ЛЕВАЯ РУКА'),
   t('bInvItemsHead', 'bInvPanel', 'top-left', 24, 166, 'ВЕЩИ', 11, { color: '#8a7c6a' }),
   ...Array.from({ length: INV_TILES }, (_, k) => k).flatMap(itemTile),
-  t('bInvDesc', 'bInvPanel', 'top-left', 24, 430, '', 12, { color: '#bfae90' }),
+  t('bInvDesc', 'bInvPanel', 'top-left', 500, 430, '', 12, { color: '#bfae90' }),
   t('bInvKitHead', 'bInvPanel', 'top-left', 500, 72, 'ЧТО МОЖНО С ЭТИМ В РУКАХ · стойку выбирают отмеченные зоны', 11, { color: '#8a7c6a' }),
   t('bInvKitName', 'bInvPanel', 'top-left', 500, 90, 'Меч', 22, { color: '#f0dcb4' }),
   t('bInvKitTrait', 'bInvPanel', 'top-left', 500, 122, '', 13, { color: '#bfae90' }),

@@ -38,10 +38,12 @@ const BRAWL_BELT_LETTERS = ['Q', 'W', 'E'];
 /** Seconds a skipped turn (after «Всем весом») shows before it passes by itself. */
 const BRAWL_SKIP_SEC = 1.1;
 /** The log panel's lines (the HUD has bLog1..8 / bLogB1..8) and how many characters one holds. */
-const BRAWL_LOG_LINES = 8;
-const BRAWL_LOG_WIDTH = 74;
-/** Item tiles in the inventory (the HUD has bInvItem0..11). */
-const BRAWL_INV_TILES = 12;
+const BRAWL_LOG_LINES = 10;
+const BRAWL_LOG_WIDTH = 86;
+/** Item tiles in the inventory (the HUD has bInvItem0..35: every weapon of D&D 5). */
+const BRAWL_INV_TILES = 36;
+/** D&D conditions in words (PT 2026-11-20). @type {Record<string, string>} */
+const BRAWL_COND_NAMES = { prone: 'сбит с ног', poisoned: 'отравлен', restrained: 'схвачен' };
 
 class BrawlScene {
     /**
@@ -259,7 +261,7 @@ class BrawlScene {
     // The stance the marked zones make (with nothing that fits — the kit's first ready one).
     stanceNow() {
         const o = this.order;
-        return Brawl.fit(this.s, o.use ? [] : o.atk, o.block) || Brawl.readyStance(this.s, '');
+        return Brawl.fit(this.s, o.use && !Brawl.isBonus(this.s, o.use) ? [] : o.atk, o.block) || Brawl.readyStance(this.s, '');
     }
 
     // Sitting out this exchange (after «Всем весом», or knocked off balance: Стойкость 0): no picks,
@@ -271,6 +273,21 @@ class BrawlScene {
     // PT 2026-11-20: the enemy's Стойкость broke: no zones, only «Добить».
     finishing() {
         return !!(this.s && this.s.phase === 'choose' && this.s.foe.broken);
+    }
+
+    // What a belt item heals in this fight: D&D — its dice (a draught a bonus action), else its HP.
+    healText(it) {
+        if (!it) return '';
+        if (this.s && this.s.dnd && it.healDice) return it.healDice + ' хитов' + (it.bonus ? ', бонусным действием' : '');
+        return '+' + it.heal + ' HP';
+    }
+
+    // A roll of the D&D rules in the log: the d20 (both under advantage or disadvantage), + bonus = total
+    // against the armor class.
+    rollText(r) {
+        if (!r) return '';
+        const two = r.nats && r.nats.length > 1 ? '(' + r.nats.join(' и ') + (r.adv > 0 ? ', преимущество) ' : ', помеха) ') : '';
+        return two + r.nat + '+' + (r.total - r.nat) + '=' + r.total + ' против КД ' + r.ac;
     }
 
     // The initiative of this exchange in words (the roll itself stays hidden).
@@ -311,8 +328,8 @@ class BrawlScene {
     // cancels the belt.
     pickZone(side, zone) {
         if (!this.can() || this.skipping()) return;
-        const s = this.s, o = this.order, atkSide = side === 'atk';
-        const from = atkSide && o.use ? { atk: [], block: o.block } : o;
+        const s = this.s, o = this.order, atkSide = side === 'atk', bonus = Brawl.isBonus(s, o.use);
+        const from = atkSide && o.use && !bonus ? { atk: [], block: o.block } : o;
         const next = Brawl.toggle(s, from, side, zone);
         const was = atkSide ? from.atk : from.block, now = atkSide ? next.atk : next.block;
         if (!was.includes(zone) && !now.includes(zone)) { this.seal('С этим в руках ' + (atkSide ? 'не бьют' : 'не закрываются') + '.'); return; }
@@ -321,7 +338,7 @@ class BrawlScene {
             const rest = Brawl.kit(s).stances.find(x => !Brawl.ready(s, x.id) && (atkSide ? x.a : x.b) > was.length);
             if (rest) this.seal('«' + rest.label + '» отдыхает: снова — через ход.');
         }
-        if (atkSide) o.use = '';
+        if (atkSide && !bonus) o.use = '';
         o.atk = next.atk;
         o.block = next.block;
         o.stance = this.stanceNow().id;
@@ -341,7 +358,7 @@ class BrawlScene {
         }
         this.order.use = again ? '' : id;
         this.useSlot = again ? -1 : k;
-        if (this.order.use) this.order.atk = [];        // healing instead of the blows
+        if (this.order.use && !Brawl.isBonus(this.s, this.order.use)) this.order.atk = [];   // healing instead of the blows (a bonus action keeps them)
         this.order.stance = this.stanceNow().id;
         this.view.sound('step');
         this.refresh();
@@ -476,6 +493,7 @@ class BrawlScene {
         foeEv.forEach((x, i) => {
             this.later(foeAt(i), () => {
                 taken += x.dmg;
+                if (x.miss) { v.sound('step'); this.flash('bHeroHit', taken ? '−' + taken : 'мимо'); this.refreshNumbers(); return; }   // D&D: the blow missed
                 if (x.blocked) v.guarded(x.zone);
                 else v.missedGuard(x.zone);
                 this.hitStop(!x.blocked && !!x.heavy);
@@ -497,6 +515,13 @@ class BrawlScene {
         heroEv.forEach((x, i) => {
             this.later(Math.max(0, heroAt(i) - 0.1 * k), () => v.strike(x.zone));
             this.later(heroAt(i), () => {
+                if (x.miss) {                               // D&D: the blow missed — he sways from it
+                    v.blow(x.zone, false);
+                    if (v.figure) v.figure.jolt();
+                    v.sound('step');
+                    if (!dealt) this.flash('bFoeHit', 'мимо');
+                    return;
+                }
                 v.blow(x.zone, !x.blocked);
                 this.hitStop(!!x.crit);
                 dealt += x.dmg;
@@ -520,6 +545,9 @@ class BrawlScene {
             for (const x of ev) {
                 if (x.type === 'caught') this.seal(BRAWL_SEAL_LINES.caught);
                 if (x.type === 'backing') this.seal(BRAWL_SEAL_LINES.flee);
+                // D&D conditions gained (PT 2026-11-20)
+                if (x.type === 'gain') this.seal(x.who === 'foe' ? BRAWL_SEAL_LINES.proneFoe : x.cond === 'poisoned' ? BRAWL_SEAL_LINES.poisoned : x.cond === 'restrained' ? BRAWL_SEAL_LINES.restrained : BRAWL_SEAL_LINES.proneHero);
+                if (x.type === 'gain' && x.who === 'foe' && x.cond === 'prone' && v.figure) v.figure.setPose('broken', 0.3);
                 // Стойкость at zero (PT 2026-11-20): he drops to his knees, or your eye reels
                 if (x.type === 'broken' && x.who === 'foe') { if (v.figure) v.figure.setPose('broken', 0.35); v.impact(0.3, 5, 'clash'); this.seal(BRAWL_SEAL_LINES.brokenFoe); }
                 if (x.type === 'broken' && x.who === 'hero') { v.impact(0.5, 12, 'hit'); this.seal(BRAWL_SEAL_LINES.brokenHero); }
@@ -541,6 +569,7 @@ class BrawlScene {
     entry(x, plan, timeout) {
         const e = BRAWL_ENEMIES[this.s.enemyId], h = x.hero;
         if (x.finisher) return this.wrap(x.round + '. Добивание: ' + (this.s.foe.hp > 0 ? '−' + h.dmg + ' HP, хозяин яруса поднимается' : 'бой окончен'), BRAWL_LOG_WIDTH);
+        if (x.dnd) return this.entryDnd(x, plan, timeout);
         const all = h.all ? ' ×' + this.num(Brawl.stance(this.s, h.stance).all) : '';
         const init = x.init === 'hero' ? 'Инициатива ваша.' : x.init === 'foe' ? 'Инициатива у врага.' : 'Удары разом.';
         let hero = x.round + '. ' + init + ' Вы: ';
@@ -558,6 +587,31 @@ class BrawlScene {
         if (!blows.length) blows.push(x.foe.stopped ? 'не успел ударить' : plan.act === 'windup' ? 'не бил — замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan.act === 'back' ? 'не бил — пятится к выходу' : 'не бил');
         if (x.foe.cost) blows.push('Стойкость −' + x.foe.cost);
         const foe = '     ' + e.short + ': ' + blows.join(', ') + ' · ' + (x.foe.block ? 'закрыл ' + BRAWL_ZONE_COVER[x.foe.block] : 'не закрывался');
+        return [...this.wrap(hero, BRAWL_LOG_WIDTH), ...this.wrap(foe, BRAWL_LOG_WIDTH)];
+    }
+
+    // The log under the D&D rules (PT 2026-11-20): each blow with its roll against the armor class and
+    // what came of it (a miss, the guard, a parry, the damage, a crit), the conditions gained.
+    entryDnd(x, plan, timeout) {
+        const e = BRAWL_ENEMIES[this.s.enemyId], h = x.hero, f = x.foe;
+        const init = x.init === 'hero' ? 'Инициатива ваша.' : x.init === 'foe' ? 'Инициатива у врага.' : 'Удары разом.';
+        const out = (b) => (b.miss ? 'мимо' : b.parried ? 'парировали' : b.blocked ? 'в блок' : '−' + b.dmg + (b.crit ? ' крит' : '')) + (b.opp ? ' (вдогонку)' : '');
+        const gained = (who) => (x.gains || []).filter(g => g.who === who).map(g => BRAWL_COND_NAMES[g.cond] + (g.save ? ' (спасбросок ' + g.save.total + ' против ' + g.save.dc + ')' : ''));
+        let hero = x.round + '. ' + init + ' Вы: ';
+        const heal = h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' хитов' : '';
+        if (h.reeling) hero += 'шатает, не били';
+        else if (h.stopped) hero += 'не успели ударить';
+        else if (h.skip) hero += 'пропуск хода, не били';
+        else if (!h.blows.length) hero += (heal ? heal + ', не били' : timeout ? 'время вышло, не били' : 'не били');
+        else hero += (heal ? heal + '; ' : '') + h.blows.map(b => BRAWL_ZONE_TO[b.zone] + ' ' + this.rollText(b.roll) + ': ' + out(b)).join('; ');
+        const gf = gained('foe');
+        if (gf.length) hero += '; враг ' + gf.join(', ');
+        if (x.foe.caught) hero += '; подрезали, не уйдёт';
+        const blows = f.blows.map(b => BRAWL_ZONE_TO[b.zone] + ' ' + this.rollText(b.roll) + ': ' + out(b));
+        if (!blows.length) blows.push(f.stopped ? 'не успел ударить' : plan && plan.act === 'windup' ? 'не бил, замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan && plan.act === 'back' ? 'не бил, пятится к выходу' : 'не бил');
+        const gh = gained('hero');
+        let foe = '     ' + e.short + ': ' + blows.join('; ');
+        if (gh.length) foe += '; вы ' + gh.join(', ');
         return [...this.wrap(hero, BRAWL_LOG_WIDTH), ...this.wrap(foe, BRAWL_LOG_WIDTH)];
     }
 
@@ -715,13 +769,14 @@ class BrawlScene {
             this.show('bInvItem' + k, !!it);
             this.show('bInvItem' + k + 'Use', !!it && (inv.r === id || inv.l === id));
             if (!it) continue;
-            const stats = ['урон ' + (it.dmg || 0)];
+            const dnd = !!(this.s && this.s.dnd && it.dice);
+            const stats = [dnd ? it.dice + (it.vers ? ' (' + it.vers + ')' : '') : 'урон ' + (it.dmg || 0)];
             if (Brawl.handsOf(id) === 2) stats.push('2 руки');
-            if (it.cleave) stats.push('сквозь ' + it.cleave + '%');
+            if (it.cleave && !dnd) stats.push('сквозь ' + it.cleave + '%');
             this.text('bInvItem' + k, (id === 'fist' ? 'Пусто — кулак' : it.name + ((it.count || 1) > 1 ? '  ×' + it.count : '')) + '\n' + stats.join(' · '));
         }
         const shown = BRAWL_ITEMS[this.invInfo] || BRAWL_ITEMS[inv.r];
-        this.text('bInvDesc', shown ? this.wrap(shown.name + ': ' + (shown.desc || ''), 66, '').join('\n') : '');
+        this.text('bInvDesc', shown ? this.wrap(shown.name + ': ' + (shown.desc || ''), 60, '').join('\n') : '');
         const kit = BRAWL_KITS[Brawl.kitKey(inv.r, inv.l)];
         this.text('bInvKitName', kit.name);
         this.text('bInvKitTrait', this.wrap(kit.trait || '', 56, '').join('\n'));
@@ -793,12 +848,13 @@ class BrawlScene {
         if (id === 'retreat') return 'Отступить: в этот размен не бьёте, блок — как отмечен; потом шаг назад. Враг пойдёт следом — догонит, бой продолжится; закрытая дверь его остановит';
         if (id.startsWith('use:')) {
             const it = BRAWL_ITEM_DB[this.beltSlots[Number(id.slice(4))]], why = it ? Brawl.whyNoUse(s, it.id) : '';
-            return it ? it.name + ': +' + it.heal + ' HP до его удара, вместо своего; блок — как в стойке' + (why ? ' · сейчас нельзя: ' + why : '') : 'Пустой слот пояса';
+            const bonus = Brawl.isBonus(s, it && it.id);
+            return it ? it.name + ': ' + this.healText(it) + (bonus ? ' до его удара, бить можно' : ' до его удара, вместо своего; блок как в стойке') + (why ? ' · сейчас нельзя: ' + why : '') : 'Пустой слот пояса';
         }
         if (id === 'equip') return 'Снаряжение (I): что взять в руки и какие сочетания зон с этим можно. Новое — бой заново';
         if (id.startsWith('item:')) return '';
         if (this.skipping()) return 'Пропуск хода: вы не бьёте и не закрываетесь — размен пройдёт сам';
-        const atkSide = id.startsWith('atk:'), o = this.order, from = atkSide && o.use ? { atk: [], block: o.block } : o;
+        const atkSide = id.startsWith('atk:'), o = this.order, from = atkSide && o.use && !Brawl.isBonus(s, o.use) ? { atk: [], block: o.block } : o;
         const mine = atkSide ? from.atk : from.block;
         if (!atkSide && !Brawl.reaches(s, z) && !mine.includes(z)) return e.short + ' до ' + (z === 'head' ? 'головы' : BRAWL_ZONE_COVER[z]) + ' не достаёт — закрывать незачем';
         const next = Brawl.toggle(s, from, atkSide ? 'atk' : 'block', z), nst = Brawl.fit(s, next.atk, next.block) || st;
@@ -812,7 +868,16 @@ class BrawlScene {
         const lost = (atkSide ? lostBlock : lostAtk).length ? ' · снимет ' + (atkSide ? 'блок: ' + names(lostBlock) : 'удар: ' + names(lostAtk))
             : (atkSide ? lostAtk : lostBlock).length ? ' · вместо: ' + names(atkSide ? lostAtk : lostBlock) : '';
         let what;
-        if (atkSide) {
+        if (atkSide && s.dnd) {
+            // D&D: the roll against his armor class, the damage dice
+            const i = Math.max(0, next.atk.indexOf(z)), b = Brawl.blow(nst, i, s.hero.items), w = Brawl.weapon(b.w, s.hero.items), ac = Brawl.statsOf(s.enemyId).ac;
+            const dice = w.dice + (w.mod > 0 ? '+' + w.mod : ''), pct = Brawl.zonePct(s, z);
+            what = (nst.span ? 'Удар по ' + next.atk.length + ' соседним: ' + names(next.atk) + ', ' : 'Бить ' + BRAWL_ZONE_TO[z] + ': ')
+                + 'd20+' + w.hit + ' против КД ' + ac + ' (закроет: ' + (ac + Brawl.params().guardAc) + '), урон ' + dice + (pct < 100 ? ', зона берёт ' + pct + '%' : '');
+        } else if (!atkSide && s.dnd) {
+            const g = nst.guard != null ? nst.guard : 100, ac = Brawl.heroAc(s);
+            what = 'Закрыть ' + BRAWL_ZONE_COVER[z] + ': там ваш КД ' + (ac + Math.round(Brawl.params().guardAc * g / 100)) + ' вместо ' + ac;
+        } else if (atkSide) {
             const pct = Brawl.zonePct(s, z), dmg = Brawl.strikeDmg(s, z, nst, Math.max(0, next.atk.indexOf(z)));
             what = nst.span ? 'Удар по ' + next.atk.length + ' соседним: ' + names(next.atk) + ', −' + dmg + ' в каждую, которую он не закроет'
                 : 'Бить ' + BRAWL_ZONE_TO[z] + ': −' + dmg + (pct < 100 ? ' — брюхо вязкое, ' + pct + '% удара' : '') + ', если он эту зону не закроет';
@@ -883,7 +948,14 @@ class BrawlScene {
         this.text('bEnemyAtk', 'Бьёт: ' + e.attack);
         this.text('bEnemyDef', 'Защита: ' + e.defense);
         this.bar('bHeroHp', hp / h.hpMax);
-        this.text('bHeroHpText', 'HP ' + hp + ' / ' + h.hpMax);
+        this.text('bHeroHpText', (s.dnd ? 'Хиты ' : 'HP ') + hp + ' / ' + h.hpMax);
+        if (s.dnd) this.text('bEnemyHpText', 'Хиты ' + foeHp + ' / ' + f.hpMax);
+        // D&D (PT 2026-11-20): the armor classes, the conditions in force
+        const st = s.dnd ? Brawl.statsOf(s.enemyId) : null, conds = (c) => Object.keys(c || {}).map(k => BRAWL_COND_NAMES[k] || k);
+        this.text('bEnemyAc', st ? 'КД ' + st.ac + ', атака +' + st.atk : '');
+        this.text('bHeroAc', s.dnd ? 'КД ' + Brawl.heroAc(s) : '');
+        const hc = conds(h.cond);
+        this.text('bHeroTitle', 'Ключник' + (hc.length ? ': ' + hc.join(', ') : ''));
         // PT 2026-11-20 Стойкость: drains as the stopped blows land, the rest of it after the exchange
         const hp2 = Math.max(0, q && q.heroPost != null ? q.heroPost : h.posture), fp2 = Math.max(0, q && q.foePost != null ? q.foePost : f.posture);
         this.bar('bHeroPost', h.postureMax ? hp2 / h.postureMax : 1);
@@ -898,10 +970,12 @@ class BrawlScene {
         const use = BRAWL_ITEM_DB[o.use], g = st.guard != null ? st.guard : 100;
         const idle = this.mode !== 'window' || this.inv ? '' : this.finishing() ? (BRAWL_ENEMIES[this.s.enemyId].boss ? 'Хозяин яруса на коленях: добивание снимет ' + Brawl.params().finishBossPct + '% его HP' : 'Враг на коленях и открыт: один удар решит дело')
             : this.s.hero.broken ? 'Вас шатает: этот размен пройдёт сам' : this.skipping() ? 'Пропуск хода — размен пройдёт сам'
-            : use ? use.name + ': +' + use.heal + ' HP, своего удара нет; ' + (st.b ? 'закрыть можно ' + st.b + (g < 100 ? ', блок ' + g + '%' : '') : 'без блока')
+            : use && Brawl.isBonus(this.s, use.id) ? use.name + ': ' + this.healText(use) + '; бить и закрываться как в стойке'
+            : use ? use.name + ': ' + this.healText(use) + ', своего удара нет; ' + (st.b ? 'закрыть можно ' + st.b + (g < 100 ? ', блок ' + g + '%' : '') : 'без блока')
             : !o.atk.length && !o.block.length ? 'Нажмите зоны: слева — что закрыть, справа — куда бить; снова нажать — снять. Сочетания — в снаряжении (I)'
             : st.label + ': ' + this.stanceNote(st, true);
-        this.text('bHover', this.mode === 'window' && this.hover && !this.inv ? this.describe(this.hover) : idle);
+        // two lines at most: the line between the belt and the log (PT 2026-11-20: the D&D words are longer)
+        this.text('bHover', this.wrap(this.mode === 'window' && this.hover && !this.inv ? this.describe(this.hover) : idle, 66, '').slice(0, 2).join('\n'));
     }
 
     refresh() {
@@ -915,7 +989,8 @@ class BrawlScene {
             this.text('bRound', 'РАЗМЕН ' + s.round + ' · ЧТО ВИДНО');
             this.text('bTell', v.broken ? 'На коленях, без защиты' : BRAWL_ENEMIES[s.enemyId].poses[v.pose] || '');
             this.text('bTell2', live ? v.tell : '');
-            this.text('bEnemyState', v.broken ? 'Стойкость сломлена: добейте!' : v.act === 'back' ? 'Пятится к выходу: ' + (f.flee === 1 ? 'уйдёт после этого размена' : 'уйдёт через ' + f.flee + ' размена') + ' — по ногам!'
+            const fc = Object.keys(f.cond || {}).map(k => BRAWL_COND_NAMES[k] || k);
+            this.text('bEnemyState', v.broken ? 'Стойкость сломлена: добейте!' : fc.length ? 'Враг ' + fc.join(', ') : v.act === 'back' ? 'Пятится к выходу: ' + (f.flee === 1 ? 'уйдёт после этого размена' : 'уйдёт через ' + f.flee + ' размена') + ' — по ногам!'
                 : f.caught ? 'Подрезан — уже не уйдёт' : v.act === 'windup' ? 'Замах ' + (v.half === 'high' ? 'вверх' : 'вниз') : v.act === 'swing' ? 'Размах!' : '');
             // PT 2026-11-20: whose blow comes first this exchange (the roll itself is never shown)
             this.text('bInit', live && !v.broken ? this.initLine(v.init) : '');
@@ -924,13 +999,13 @@ class BrawlScene {
         // exchange plays they show what was really done (a timeout covers the body without a blow).
         const last = s.history[s.history.length - 1], played = this.mode !== 'window' && last;
         const skip = live && this.skipping(), reel = skip && s.hero.broken, fin = live && this.finishing(), finUI = fin || this.finPlaying;
-        const useIt = live && !skip ? BRAWL_ITEM_DB[this.order.use] : null;
+        const useIt = live && !skip ? BRAWL_ITEM_DB[this.order.use] : null, bonus = !!useIt && Brawl.isBonus(s, useIt.id);
         const o = played ? { stance: last.hero.stance, atk: last.hero.atk, block: last.hero.block } : skip ? { stance: this.order.stance, atk: [], block: [] }
-            : useIt ? { stance: this.order.stance, atk: [], block: this.order.block } : this.order;
+            : useIt && !bonus ? { stance: this.order.stance, atk: [], block: this.order.block } : this.order;
         const kit = Brawl.kit(s), st = played ? Brawl.stance(s, o.stance) : this.stanceNow();
         this.text('bKitName', s.hero.items.every(x => x === 'fist') ? kit.name : s.hero.items.map(x => (x === 'fist' ? 'пусто' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x)).join(' + '));
         const capA = this.caps('atk'), capB = this.caps('block');
-        this.text('bAHead', reel ? 'БИТЬ: вас шатает' : skip ? 'БИТЬ — пропуск хода' : useIt ? 'БИТЬ — нет, лечитесь' : 'БИТЬ — ' + (capA || 'нечем'));
+        this.text('bAHead', reel ? 'БИТЬ: вас шатает' : skip ? 'БИТЬ — пропуск хода' : useIt && !bonus ? 'БИТЬ — нет, лечитесь' : 'БИТЬ — ' + (capA || 'нечем'));
         this.text('bDHead', reel ? 'ЗАКРЫТЬ: вас шатает' : skip ? 'ЗАКРЫТЬ — пропуск хода' : 'ЗАКРЫТЬ — ' + (capB || 'нечем'));
         for (const z of BRAWL_ZONES) {
             const Z = BRAWL_ZONE_ID[z], reach = Brawl.reaches(s, z);
@@ -943,14 +1018,15 @@ class BrawlScene {
         const names = (zones) => zones.map(z => BRAWL_ZONE_NAMES[z].toLowerCase()).join(', ');
         // Slots the stance still has free: «свободно: блок», «свободно: 1 удар».
         const freeA = st.a - o.atk.length, freeB = st.b - o.block.length, free = [];
-        if (!useIt && freeA > 0) free.push(freeA + (freeA === 1 ? ' удар' : ' удара'));
+        if ((!useIt || bonus) && freeA > 0) free.push(freeA + (freeA === 1 ? ' удар' : ' удара'));
         if (freeB > 0) free.push(freeB === 1 ? 'блок' : freeB + ' блока');
-        this.text('bOrder', reel ? 'Стойкость на нуле: этот размен вы не бьёте и не закрываетесь'
+        this.text('bOrder', this.wrap(reel ? 'Стойкость на нуле: этот размен вы не бьёте и не закрываетесь'
             : skip ? 'Пропуск хода после «Всем весом»: не бьёте и не закрываетесь — размен пройдёт сам'
-            : useIt ? useIt.name + ': +' + useIt.heal + ' HP · ' + (o.block.length ? 'закрываете: ' + names(o.block) : 'без блока') + (free.length ? ' · свободно: ' + free.join(' и ') : '')
+            : useIt && bonus ? useIt.name + ': ' + this.healText(useIt) + ' · ' + (o.atk.length ? 'бьёте: ' + names(o.atk) : 'не бьёте') + ' · ' + (o.block.length ? 'закрываете: ' + names(o.block) : 'без блока') + (free.length ? ' · свободно: ' + free.join(' и ') : '')
+            : useIt ? useIt.name + ': ' + this.healText(useIt) + ' · ' + (o.block.length ? 'закрываете: ' + names(o.block) : 'без блока') + (free.length ? ' · свободно: ' + free.join(' и ') : '')
             : !live ? ''
             : !o.atk.length && !o.block.length ? 'Ничего не отмечено — нажмите зоны'
-            : '«' + st.label + '» · ' + (o.atk.length ? 'бьёте: ' + names(o.atk) : 'не бьёте') + ' · ' + (o.block.length ? 'закрываете: ' + names(o.block) : 'без блока') + (free.length ? ' · свободно: ' + free.join(' и ') : ''));
+            : '«' + st.label + '» · ' + (o.atk.length ? 'бьёте: ' + names(o.atk) : 'не бьёте') + ' · ' + (o.block.length ? 'закрываете: ' + names(o.block) : 'без блока') + (free.length ? ' · свободно: ' + free.join(' и ') : ''), 58, '').slice(0, 2).join('\n'));
         // PT 2026-11-20: a broken enemy — no zones and no belt, only «Добить»
         this.show('bChoose', this.mode !== 'result' && !finUI);
         this.show('bFinish', fin);
@@ -961,7 +1037,7 @@ class BrawlScene {
             this.show('bBelt' + k, this.mode !== 'result' && !finUI);
             this.show('bBelt' + k + 'Sel', !!it && live && this.order.use === id && this.useSlot === k);
             const short = it && it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it ? it.name : '';
-            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n+' + it.heal : 'пусто'));
+            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n' + (s.dnd && it.healDice ? it.healDice : '+' + it.heal) : 'пусто'));
         }
         this.show('bCommit', live);
         this.show('bRetreat', live && this.embedded && !skip);
@@ -1061,7 +1137,12 @@ class BrawlScene {
                 Tab: () => this.togglePanel(),
                 KeyP: () => this.dumpTuning(),
                 KeyO: () => this.toggleOverlay(),
-                KeyB: () => { if (this.devBreak()) this.seal('Гим: Стойкость врага на нуле.'); }
+                KeyB: () => { if (this.devBreak()) this.seal('Гим: Стойкость врага на нуле.'); },
+                KeyN: () => {
+                    Brawl.tuning = Object.assign({}, Brawl.params(), { dnd: Brawl.params().dnd ? 0 : 1 });
+                    this.restart();
+                    this.seal('Правила боя: ' + (Brawl.params().dnd ? 'D&D 5 (кубики, КД, спасброски)' : 'Зоны (без кубиков)') + '. N снова переключит.');
+                }
             };
             /** @type {Record<string, () => void>} */
             const play = { Space: () => this.commit(true), Enter: () => this.commit(true), NumpadEnter: () => this.commit(true) };

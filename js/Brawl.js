@@ -24,6 +24,16 @@
 // INITIATIVE: before each choice a die for each side, rolled in secret on its own dice (+ a knife,
 // − a two-handed weapon, + or − the enemy's own); the higher strikes first: if his blows kill, the
 // other never strikes; if one of them landed, the other's blows come weakened; a tie — at once.
+// PT 2026-11-20 THE D&D 5 RULES (SRD 5.1, BRAWL_DND; s.dnd is fixed at the start of a fight): the zones
+// stay — what to strike, what to cover — but a blow is a roll: d20 + bonus against the armor class
+// (a covered zone adds BRAWL_GUARD_AC, an axe cuts part of that); a natural 20 always hits and crits
+// (the damage dice twice), a natural 1 always misses; the damage — the weapon's die + Сила (Ловкость
+// for a finesse weapon), the stance's multiplier, the zone's armor; advantage (two d20, the higher)
+// and disadvantage (the lower). Saving throws: a heavy blow — Сила or prone, the Rotter's spit —
+// Телосложение or poisoned, a crushing crit or a blow with all one's weight knock the enemy down.
+// The draught is a bonus action (the blows stay), the bandage an action. Reactions, one an exchange:
+// a parry (+BRAWL_PARRY_AC against a hit, a weapon in hand) and an attack at a Shade backing away.
+// Initiative: d20 + Ловкость each side; the first who lands a blow puts the other at a disadvantage.
 // Phases: 'choose' — waiting for the hero; 'won' | 'lost' | 'fled' | 'retreated' — over.
 // Numbers — Brawl.params() (Constants.js BRAWL_*, or Brawl.tuning from the gym's panel); tables —
 // BrawlData.js.
@@ -102,7 +112,20 @@ const Brawl = {
             initDie: typeof BRAWL_INIT_DIE !== U ? BRAWL_INIT_DIE : 6,
             initKnife: typeof BRAWL_INIT_KNIFE !== U ? BRAWL_INIT_KNIFE : 1,
             initHeavy: typeof BRAWL_INIT_HEAVY !== U ? BRAWL_INIT_HEAVY : -1,
-            initCutPct: typeof BRAWL_INIT_CUT_PCT !== U ? BRAWL_INIT_CUT_PCT : 50
+            initCutPct: typeof BRAWL_INIT_CUT_PCT !== U ? BRAWL_INIT_CUT_PCT : 50,
+            // PT 2026-11-20 the D&D 5 rules
+            dnd: typeof BRAWL_DND !== U ? BRAWL_DND : 0,
+            dndHeroHp: typeof BRAWL_DND_HERO_HP !== U ? BRAWL_DND_HERO_HP : 30,
+            str: typeof BRAWL_HERO_STR !== U ? BRAWL_HERO_STR : 16,
+            dex: typeof BRAWL_HERO_DEX !== U ? BRAWL_HERO_DEX : 14,
+            con: typeof BRAWL_HERO_CON !== U ? BRAWL_HERO_CON : 14,
+            prof: typeof BRAWL_PROF !== U ? BRAWL_PROF : 2,
+            heroAc: typeof BRAWL_HERO_AC !== U ? BRAWL_HERO_AC : 13,
+            shieldAc: typeof BRAWL_SHIELD_AC !== U ? BRAWL_SHIELD_AC : 2,
+            guardAc: typeof BRAWL_GUARD_AC !== U ? BRAWL_GUARD_AC : 5,
+            parryAc: typeof BRAWL_PARRY_AC !== U ? BRAWL_PARRY_AC : 2,
+            dmgScale: typeof BRAWL_DND_DMG_SCALE !== U ? BRAWL_DND_DMG_SCALE : 0.27,
+            initOnce: typeof BRAWL_INIT_ONCE !== U ? BRAWL_INIT_ONCE : 0
         };
     },
 
@@ -113,11 +136,16 @@ const Brawl = {
     start(enemyId, opts) {
         const o = opts || {}, p = this.params(), e = BRAWL_ENEMIES[enemyId];
         if (!e) throw new Error('Brawl: unknown enemy ' + enemyId);
-        const c = o.hero || null;
+        const c = o.hero || null, dnd = o.dnd != null ? !!o.dnd : !!p.dnd, heroMax = dnd ? p.dndHeroHp : p.heroHp;
+        const stats = dnd ? this.statsOf(enemyId) : null;
         const s = {
-            enemyId, phase: 'choose', round: 1, rng: (o.seed >>> 0) || 1,
+            enemyId, phase: 'choose', round: 1, rng: (o.seed >>> 0) || 1, dnd,
+            /** @type {number[] | null} tests: the dice that fall next (d20s and damage dice, in order) */
+            rolls: o.rolls ? o.rolls.slice() : null,
             hero: {
-                hp: c ? Math.min(c.hp, p.heroHp) : p.heroHp, hpMax: p.heroHp, timeouts: 0,
+                hp: c ? Math.min(c.hp, heroMax) : heroMax, hpMax: heroMax, timeouts: 0,
+                /** @type {Record<string, number>} D&D conditions: prone, poisoned, restrained → exchanges left */
+                cond: {},
                 kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['swords+fists'] ? 'swords+fists' : Object.keys(BRAWL_KITS)[0],
                 /** @type {string[]} the items in the hands: they strike with their own numbers */
                 items: [],
@@ -128,7 +156,9 @@ const Brawl = {
                 belt: c && c.belt ? Object.assign({}, c.belt) : Object.fromEntries(BRAWL_BELT.map(id => [id, BRAWL_ITEM_DB[id].count == null ? 1 : BRAWL_ITEM_DB[id].count]))
             },
             foe: {
-                hp: p[e.hp], hpMax: p[e.hp], lastBlock: '', windup: '', flee: 0, fleeing: false, caught: false,
+                hp: stats ? stats.hp : p[e.hp], hpMax: stats ? stats.hp : p[e.hp], lastBlock: '', windup: '', flee: 0, fleeing: false, caught: false,
+                /** @type {Record<string, number>} */
+                cond: {},
                 /** @type {any} the order fixed for this exchange: hidden from the hero except its tell */
                 plan: null
             },
@@ -151,7 +181,9 @@ const Brawl = {
     // nobody broken, the initiative's own dice.
     ensure(s) {
         const p = this.params(), h = s.hero, f = s.foe;
-        if (h.postureMax == null) { h.postureMax = p.heroPosture; h.posture = p.heroPosture; h.broken = false; }
+        if (h.postureMax == null) { h.postureMax = Math.max(1, Math.round(p.heroPosture * this.scale(s))); h.posture = h.postureMax; h.broken = false; }
+        if (!h.cond) h.cond = {};
+        if (!f.cond) f.cond = {};
         if (f.postureMax == null) {
             const own = BRAWL_ENEMIES[s.enemyId] && BRAWL_ENEMIES[s.enemyId].posture;
             f.postureMax = Math.max(1, Math.round(f.hpMax * (own || p.foePosturePct) / 100));
@@ -160,6 +192,129 @@ const Brawl = {
         }
         if (s.irng == null) s.irng = ((s.rng ^ 0x9E3779B9) >>> 0) || 7;
         if (s.init === undefined) s.init = null;
+    },
+
+    // The hit points of this fight against the «Зоны» ones (D&D: 30 / 100): Стойкость and its return scale with it.
+    scale(s) {
+        const p = this.params();
+        return s.dnd ? p.dndHeroHp / p.heroHp : 1;
+    },
+
+    regen(s) {
+        return Math.max(1, Math.round(this.params().postureRegen * this.scale(s)));
+    },
+
+    // --- The dice (PT 2026-11-20, D&D 5) ------------------------------------------------------
+
+    // An enemy's stat block: BRAWL_DND_STATS, or one made from his «Зоны» numbers.
+    statsOf(enemyId) {
+        const p = this.params(), e = BRAWL_ENEMIES[enemyId];
+        const own = typeof BRAWL_DND_STATS !== 'undefined' ? BRAWL_DND_STATS[enemyId] : null;
+        return own || { ac: 12, hp: Math.max(4, Math.round(p[e.hp] * 0.4)), atk: 4, dex: 0, save: 1 };
+    },
+
+    mod(score) {
+        return Math.floor((score - 10) / 2);
+    },
+
+    // One die of n sides: the test's queue first (s.rolls), else the fight's seeded dice.
+    die(s, n) {
+        if (s.rolls && s.rolls.length) return s.rolls.shift();
+        return 1 + Math.min(n - 1, Math.floor(this.rand(s) * n));
+    },
+
+    // d20 with advantage (adv > 0: two, the higher) or disadvantage (adv < 0: the lower).
+    d20(s, adv) {
+        const a = this.die(s, 20);
+        if (!adv) return { nat: a, nats: [a] };
+        const b = this.die(s, 20);
+        return { nat: adv > 0 ? Math.max(a, b) : Math.min(a, b), nats: [a, b] };
+    },
+
+    // '2d6+3' → { n: 2, d: 6, m: 3 }; '1' → { n: 0, d: 0, m: 1 }.
+    parseDice(expr) {
+        const x = /^\s*(?:(\d*)d(\d+))?\s*([+-]\s*\d+)?\s*$/.exec(String(expr || '0').replace(/\s+/g, ''));
+        if (!x) return { n: 0, d: 0, m: Number(expr) || 0 };
+        if (!x[2]) return { n: 0, d: 0, m: Number(String(expr).replace(/\s+/g, '')) || 0 };
+        return { n: x[1] === '' ? 1 : Number(x[1]), d: Number(x[2]), m: x[3] ? Number(x[3].replace(/\s+/g, '')) : 0 };
+    },
+
+    avgDice(expr) {
+        const x = this.parseDice(expr);
+        return x.n * (x.d + 1) / 2 + x.m;
+    },
+
+    // The dice rolled; crit — the dice twice (not the modifier).
+    rollDice(s, expr, crit) {
+        const x = this.parseDice(expr);
+        let t = x.m;
+        for (let k = 0; k < x.n * (crit ? 2 : 1); k++) t += this.die(s, x.d);
+        return t;
+    },
+
+    // Dice with this average: d6 or d8, as many as the number needs, and a modifier.
+    diceFor(avg) {
+        if (avg <= 1.5) return '1';
+        const n = Math.max(1, Math.round(avg / 5.5)), d = avg / n <= 5 ? (avg / n <= 3.2 ? 4 : 6) : 8, m = Math.round(avg - n * (d + 1) / 2);
+        return n + 'd' + d + (m > 0 ? '+' + m : m < 0 ? String(m) : '');
+    },
+
+    // An enemy blow of the «Зоны» number n as D&D dice.
+    foeDice(n) {
+        return this.diceFor(n * this.params().dmgScale);
+    },
+
+    // A number of the plans' texts (the Collector names his collection) in this fight's terms.
+    dmgText(s, n) {
+        return s && s.dnd ? this.foeDice(n) : String(n);
+    },
+
+    // The hero's weapon under the D&D rules: its die (versatile — the bigger one when the other hand
+    // is free), the modifier (Сила; finesse — the better of Сила and Ловкость), the bonus to hit.
+    weapon(w, items) {
+        const p = this.params(), it = BRAWL_ITEMS[w] || BRAWL_ITEM_DB[w] || {}, props = String(it.props || '').split(/[\s,]+/);
+        const str = this.mod(p.str), dex = this.mod(p.dex), finesse = props.includes('фехтовальное');
+        const ab = finesse ? Math.max(str, dex) : str;
+        const free = (items || []).filter(x => x !== w && x !== 'fist').length === 0 && this.handsOf(w) === 1;
+        const dice = it.vers && free ? it.vers : it.dice || '1';
+        return { dice, mod: ab, hit: p.prof + ab, dtype: it.dtype || '', heavy: props.includes('тяжёлое'), light: props.includes('лёгкое'), reach: props.includes('досягаемость') };
+    },
+
+    // Which hand strikes the i-th blow of a stance (0 — right, 1 — left): as blowItem picks the item.
+    // D&D: a blow of the other hand (two weapons) adds no positive ability modifier to its damage.
+    blowHand(st, i, items) {
+        const list = items || [], ref = st.blows[Math.min(i, st.blows.length - 1)].w;
+        if (BRAWL_ITEMS[ref]) return list[0] === ref ? 0 : Math.max(0, list.indexOf(ref));
+        const idx = [];
+        list.forEach((x, k) => { if (BRAWL_ITEMS[x] && BRAWL_ITEMS[x].group === ref) idx.push(k); });
+        if (!idx.length) return 0;
+        let n = 0;
+        for (let k = 0; k < i; k++) if (st.blows[Math.min(k, st.blows.length - 1)].w === ref) n++;
+        return idx[n % idx.length];
+    },
+
+    // The hero's armor class: the jerkin and Ловкость, a shield in a hand.
+    heroAc(s) {
+        const p = this.params();
+        return p.heroAc + (s.hero.items.some(x => this.groupOf(x) === 'shields') ? p.shieldAc : 0);
+    },
+
+    groupOf(id) {
+        return BRAWL_ITEMS[id] ? BRAWL_ITEMS[id].group : BRAWL_GROUPS[id] ? id : '';
+    },
+
+    // Advantage of a blow: + the target down, held or knocked off balance (or open in a wind-up), −
+    // the striker down, held or poisoned, or struck first this exchange; both — they cancel.
+    advantage(target, striker, extra) {
+        let up = !!(target.cond.prone || target.cond.restrained || target.broken), down = !!(striker.cond.prone || striker.cond.restrained || striker.cond.poisoned);
+        for (const x of extra || []) { if (x > 0) up = true; if (x < 0) down = true; }
+        return up === down ? 0 : up ? 1 : -1;
+    },
+
+    // A saving throw: d20 + bonus against the difficulty.
+    save(s, bonus, dc) {
+        const r = this.die(s, 20);
+        return { nat: r, total: r + bonus, dc, ok: r + bonus >= dc };
     },
 
     // The initiative's own dice: the enemy's habit keeps its rolls whatever the dice of initiative do.
@@ -190,7 +345,14 @@ const Brawl = {
         if (s.foe.broken) s.init = { who: 'hero', hero: 0, foe: 0 };
         else if (s.hero.broken) s.init = { who: 'foe', hero: 0, foe: 0 };
         else if (fix) s.init = { who: fix, hero: 0, foe: 0 };
-        else {
+        else if (s.dnd && p.initOnce && s.initRoll) s.init = Object.assign({}, s.initRoll);
+        else if (s.dnd) {
+            // d20 + Ловкость (+ the hands, as before), each side; the higher strikes first
+            const d20 = () => 1 + Math.floor(this.irand(s) * 20);
+            const hero = d20() + this.mod(p.dex) + this.initBonus(s), foe = d20() + this.statsOf(s.enemyId).dex;
+            s.init = { who: hero > foe ? 'hero' : foe > hero ? 'foe' : 'both', hero, foe };
+            s.initRoll = Object.assign({}, s.init);
+        } else {
             const die = () => 1 + Math.floor(this.irand(s) * p.initDie);
             const hero = die() + this.initBonus(s), foe = die() + (e.init || 0);
             s.init = { who: hero > foe ? 'hero' : foe > hero ? 'foe' : 'both', hero, foe };
@@ -379,6 +541,10 @@ const Brawl = {
     // What the stance's i-th blow does to this zone if it is not blocked (no crit, no bonus).
     strikeDmg(s, zone, st, i) {
         const x = this.blow(st || this.stance(s, ''), i || 0, s.hero.items);
+        if (s.dnd) {
+            const w = this.weapon(x.w, s.hero.items), it = BRAWL_ITEMS[x.w] || {}, mul = it.dmg ? x.dmg / it.dmg : 1;
+            return Math.round((this.avgDice(w.dice) + w.mod) * mul * this.zonePct(s, zone) / 100);
+        }
         return Math.round(x.dmg * this.zonePct(s, zone) / 100);
     },
 
@@ -386,21 +552,24 @@ const Brawl = {
     // and damage; a sweep — into adjacent zones), a knife's crit, the bonus, its guard, its rest and
     // the turn it costs; long — also how much a blow cuts through his guard.
     stanceNote(st, long, items) {
-        const parts = [];
+        const parts = [], dnd = !!this.params().dnd, p = this.params();
         if (st.a) {
             const bl = [];
             for (let i = 0; i < st.a; i++) bl.push(this.blow(st, i, items || []));
-            const name = (x) => ((BRAWL_ITEMS[x.w] || {}).short || x.w) + ' ' + Math.round(x.dmg);
+            // D&D (PT 2026-11-20): the die and the modifier instead of the «Зоны» number
+            const roll = (x) => { const w = this.weapon(x.w, items || []); return w.dice + (w.mod > 0 ? '+' + w.mod : w.mod < 0 ? String(w.mod) : ''); };
+            const name = (x) => ((BRAWL_ITEMS[x.w] || {}).short || x.w) + ' ' + (dnd ? roll(x) : Math.round(x.dmg));
             const blows = bl.every(x => name(x) === name(bl[0])) ? (st.a > 1 ? st.a + '×' : '') + name(bl[0]) : bl.map(name).join(' + ');
             parts.push(st.span ? blows + ' в соседние' : blows);
             const crit = Math.max(...bl.map(x => x.crit)), cleave = Math.max(...bl.map(x => x.cleave));
             if (crit > 0) parts.push((crit >= 100 ? 'всегда крит' : 'крит ' + crit + '%') + (st.critAll && st.a > 1 ? ', если все прошли' : ''));
             if (st.all) parts.push('все прошли ×' + String(st.all).replace('.', ','));
-            if (long && cleave) parts.push('в его блок — ' + cleave + '% удара');
+            if (long && cleave) parts.push(dnd ? 'его блок слабее на ' + Math.round(p.guardAc * cleave / 100) + ' КД' : 'в его блок — ' + cleave + '% удара');
         }
         if (st.b) {
             const g = st.guard != null ? st.guard : 100;
-            parts.push(g < 100 ? (st.b > 1 ? 'блоки ' : 'блок ') + g + '%' : st.a ? (st.b > 1 ? '2 блока' : 'блок') : 'блоки полные');
+            if (dnd) parts.push((st.b > 1 ? st.b + ' блока' : 'блок') + ' +' + Math.round(p.guardAc * g / 100) + ' КД');
+            else parts.push(g < 100 ? (st.b > 1 ? 'блоки ' : 'блок ') + g + '%' : st.a ? (st.b > 1 ? '2 блока' : 'блок') : 'блоки полные');
         }
         if (st.rest) parts.push(st.rest === 1 ? 'через ход' : 'раз в ' + (st.rest + 1) + ' хода');
         if (st.skip) parts.push('потом пропуск хода');
@@ -418,14 +587,21 @@ const Brawl = {
     normalize(s, order) {
         const use = order.use && !this.whyNoUse(s, order.use) ? order.use : '';
         const list = (v) => [...new Set((Array.isArray(v) ? v : [v]).filter(z => BRAWL_ZONES.includes(z)))];
-        const st = order.stance ? this.readyStance(s, order.stance) : this.fit(s, use ? [] : list(order.atk), list(order.block)) || this.readyStance(s, '');
+        const action = use && !this.isBonus(s, use);         // a bandage takes the action; a draught is a bonus action (D&D)
+        const st = order.stance ? this.readyStance(s, order.stance) : this.fit(s, action ? [] : list(order.atk), list(order.block)) || this.readyStance(s, '');
         let atk = list(order.atk).slice(0, st.a);
         if (st.span && st.a) {
             const idx = atk.map(z => BRAWL_ZONES.indexOf(z)).sort((x, y) => x - y);
             const adjacent = idx.length === st.a && idx.every((x, i) => i === 0 || x === idx[i - 1] + 1);
             atk = adjacent ? idx.map(x => BRAWL_ZONES[x]) : this.spanFrom(atk[0] || 'arms', st.a);
         }
-        return { st, atk: use ? [] : atk, block: list(order.block).slice(0, st.b), use };
+        return { st, atk: action ? [] : atk, block: list(order.block).slice(0, st.b), use };
+    },
+
+    // Is the belt's item a bonus action in this fight (D&D: the draught — the blows stay)?
+    isBonus(s, id) {
+        const it = BRAWL_ITEM_DB[id];
+        return !!(s && s.dnd && it && it.bonus);
     },
 
     // Can this enemy's weapon reach the zone at all (a short shnyr never reaches the head)?
@@ -655,7 +831,7 @@ const Brawl = {
         const zone = this.pick(s, BRAWL_ZONES), other = this.pick(s, BRAWL_ZONES.filter(z => z !== zone)), dmg = p.collectorBlow + unpaid * p.collectorInterest;
         const named = BRAWL_ZONES.filter(z => z === zone || z === other);
         return { act: 'collect', strikes: [{ zone, dmg }, { zone: led.least, dmg: p.collectorFine }], block: led.most, named, pose: 'neutral', open: true,
-            tell: 'Взыскание ' + named.map(z => BRAWL_ZONE_TO[z]).join(' или ') + ': ' + dmg + (unpaid ? ' (просрочено ×' + unpaid + ')' : '') + ' · пеня — где вы реже закрывались' };
+            tell: 'Взыскание ' + named.map(z => BRAWL_ZONE_TO[z]).join(' или ') + ': ' + this.dmgText(s, dmg) + (unpaid ? ' (просрочено ×' + unpaid + ')' : '') + ' · пеня — где вы реже закрывались' };
     },
 
     // Судья Ратмир — what the Vault taught, in turn: the Shnyr's two knives, the Rotter's wind-ups,
@@ -694,7 +870,8 @@ const Brawl = {
         let healed = 0;
         const use = o ? o.use : '';
         if (use) {
-            healed = Math.min(BRAWL_ITEM_DB[use].heal, h.hpMax - h.hp);
+            const it = BRAWL_ITEM_DB[use];
+            healed = Math.min(s.dnd && it.healDice ? Math.max(1, this.rollDice(s, it.healDice)) : it.heal, h.hpMax - h.hp);
             h.hp += healed;
             h.belt[use]--;
             ev.push({ type: 'heal', item: use, hp: healed });
@@ -704,9 +881,16 @@ const Brawl = {
         // share through; a sure crit cuts through crit-strong), elsewhere — the blow times the
         // zone's %, a knife may crit (critAll: only when no blow was blocked); all of them landed —
         // the stance's bonus.
-        const allIn = atk.length > 0 && atk.every(z => z !== foeGuard);
         const cost = (x) => Math.round(Math.max(0, x) * p.postureCostPct / 100);
-        const blows = atk.map((zone, i) => {
+        /** @type {any[]} */
+        let blows, foeBlows;
+        let heroStopped = false, foeStopped = false, all = false;
+        if (s.dnd) {
+            ({ blows, foeBlows, heroStopped, foeStopped } = this.exchangeDnd(s, { st, atk, foeGuard, heroGuard, guardQ, first, reeling, pl }, ev));
+            all = blows.some(x => x.bonus);
+        } else {
+        const allIn = atk.length > 0 && atk.every(z => z !== foeGuard);
+        blows = atk.map((zone, i) => {
             const b = this.blow(st, i, h.items), blocked = foeGuard === zone, sure = b.crit >= 100, pct = this.zonePct(s, zone);
             let raw = b.dmg * pct / 100, crit = false;
             if (blocked) raw *= (sure ? b.critMul : 1) * b.cleave / 100;
@@ -715,7 +899,7 @@ const Brawl = {
             const stop = blocked ? b.dmg * (1 - Math.min(1, (sure ? b.critMul : 1) * b.cleave / 100)) : b.dmg * (100 - Math.min(100, pct)) / 100;
             return { zone, w: b.w, blocked, raw, crit, cleave: blocked && b.cleave > 0, bonus: false, dmg: 0, stop, cost: 0, cut: false };
         });
-        const all = !!(st && st.all && blows.length >= 2 && blows.every(x => !x.blocked));
+        all = !!(st && st.all && blows.length >= 2 && blows.every(x => !x.blocked));
         for (const x of blows) {
             if (all) { x.raw *= st.all; x.bonus = true; }
             x.dmg = Math.round(x.raw);
@@ -723,14 +907,13 @@ const Brawl = {
         // His blows: into a covered zone — stopped, or partly when the hero's guard is weak (fists,
         // an axe, a haft); the stopped share costs him Стойкость. Into a broken hero — harder.
         const into = reeling ? p.brokenHitPct / 100 : 1;
-        const foeBlows = pl.strikes.map(k => {
+        foeBlows = pl.strikes.map(k => {
             const covered = heroGuard.includes(k.zone), base = k.dmg * into;
             return { zone: k.zone, blocked: covered, dmg: covered ? Math.round(base * (1 - guardQ)) : Math.round(base), heavy: !!k.heavy, stop: covered ? base * guardQ : 0, cost: 0, cut: false };
         });
         // The initiative: the first striker's blows land first. His blows kill — the other never
         // strikes; one of them landed — the other's blows come weakened (initCutPct); a tie — at once.
         const cutK = p.initCutPct / 100, sum = (list) => list.reduce((a, x) => a + x.dmg, 0);
-        let heroStopped = false, foeStopped = false;
         if (first === 'hero' && blows.length) {
             if (f.hp - sum(blows) <= 0) foeStopped = true;
             else if (blows.some(x => !x.blocked)) for (const x of foeBlows) { x.dmg = Math.round(x.dmg * cutK); x.stop *= cutK; x.cut = true; }
@@ -740,14 +923,16 @@ const Brawl = {
         }
         if (heroStopped) blows.length = 0;
         if (foeStopped) foeBlows.length = 0;
+        }
         let toFoe = 0, heroCost = 0;
         for (const x of blows) {
             x.cost = cost(x.stop);
             toFoe += x.dmg;
             heroCost += x.cost;
-            ev.push({ type: 'heroStrike', zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cost: x.cost, cut: x.cut });
+            ev.push({ type: 'heroStrike', zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cost: x.cost, cut: x.cut,
+                miss: !!x.miss, roll: x.roll || null, opp: !!x.opp });
         }
-        const heroLanded = blows.some(x => !x.blocked);
+        const heroLanded = blows.some(x => !x.blocked && !x.miss);
         let toHero = 0, foeCost = 0;
         /** @type {string[]} */
         const foeLanded = [];
@@ -755,8 +940,9 @@ const Brawl = {
             x.cost = cost(x.stop);
             toHero += x.dmg;
             foeCost += x.cost;
-            if (!x.blocked) foeLanded.push(x.zone);
-            ev.push({ type: 'foeStrike', zone: x.zone, blocked: x.blocked, dmg: x.dmg, heavy: x.heavy, cost: x.cost, cut: x.cut });
+            if (!x.blocked && !x.miss) foeLanded.push(x.zone);
+            ev.push({ type: 'foeStrike', zone: x.zone, blocked: x.blocked, dmg: x.dmg, heavy: x.heavy, cost: x.cost, cut: x.cut,
+                miss: !!x.miss, roll: x.roll || null, parried: !!x.parried });
         }
         if (heroStopped || foeStopped) ev.push({ type: 'stopped', who: heroStopped ? 'hero' : 'foe' });
 
@@ -764,32 +950,42 @@ const Brawl = {
         h.hp -= toHero;
         h.posture -= heroCost;
         f.posture -= foeCost;
-        if (!heroCost && !reeling) h.posture = Math.min(h.postureMax, h.posture + p.postureRegen);
-        if (!foeCost) f.posture = Math.min(f.postureMax, f.posture + p.postureRegen);
+        if (!heroCost && !reeling) h.posture = Math.min(h.postureMax, h.posture + this.regen(s));
+        if (!foeCost) f.posture = Math.min(f.postureMax, f.posture + this.regen(s));
         if (this.god && h.hp < 1) h.hp = 1;
         f.hp -= toFoe;
         s.taken += toHero;
         s.dealt += toFoe;
         // the Communicant's embrace: both his blows in — the hero is held through the next exchange
-        if (pl.act === 'hug' && pl.strikes.length && foeLanded.length === pl.strikes.length) { h.skip = Math.max(h.skip, 1); ev.push({ type: 'held' }); }
+        // (D&D: restrained instead — the next exchange his blows have advantage, the hero's disadvantage)
+        if (pl.act === 'hug' && pl.strikes.length && foeLanded.length === pl.strikes.length) {
+            if (s.dnd) ev.push({ type: 'gain', who: 'hero', cond: 'restrained', n: 1 }); else h.skip = Math.max(h.skip, 1);
+            ev.push({ type: 'held' });
+        }
         // the Collector's book: a blow taken is a payment missed — the interest grows; covered — paid
-        if (pl.act === 'collect') f.unpaid = pl.strikes[0] && foeLanded.includes(pl.strikes[0].zone) ? (f.unpaid || 0) + 1 : 0;
-        const caught = pl.act === 'back' && blows.some(x => x.zone === 'legs' && !x.blocked);
+        // (D&D: paid by covering the named zone — whatever the dice did to the cover)
+        if (pl.act === 'collect') f.unpaid = pl.strikes[0] && (s.dnd ? !heroGuard.includes(pl.strikes[0].zone) : foeLanded.includes(pl.strikes[0].zone)) ? (f.unpaid || 0) + 1 : 0;
+        const caught = pl.act === 'back' && blows.some(x => x.zone === 'legs' && !x.blocked && !x.miss);
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({
             round: s.round, timeout, init: first,
             hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, reeling, use, healed, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 cost: heroCost, stopped: heroStopped,
-                blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cut: x.cut })) },
+                blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cut: x.cut, miss: !!x.miss, roll: x.roll || null, opp: !!x.opp })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, cost: foeCost, stopped: foeStopped,
-                blows: foeBlows.map(x => ({ zone: x.zone, blocked: x.blocked, dmg: x.dmg, cut: x.cut })) }
+                blows: foeBlows.map(x => ({ zone: x.zone, blocked: x.blocked, dmg: x.dmg, cut: x.cut, miss: !!x.miss, roll: x.roll || null, parried: !!x.parried, crit: !!x.crit })) },
+            dnd: !!s.dnd,
+            /** conditions gained this exchange (D&D): who, which, the save that failed */
+            gains: ev.filter(x => x.type === 'gain').map(x => ({ who: x.who, cond: x.cond, save: x.save || null }))
         });
+        // D&D conditions: the old ones run out after the exchange they were in, the new ones begin
+        if (s.dnd) this.tickConditions(s, ev);
 
         // A stance's rest and the exchange the hero sits out after it.
         for (const id of Object.keys(h.cool)) if (--h.cool[id] <= 0) delete h.cool[id];
         // a stance's price (its rest, the skipped turn after «Всем весом») is paid only for its blows:
         // an exchange spent on the belt strikes nothing and costs nothing (M20 playtest find)
-        const struck = !use && atk.length > 0;
+        const struck = (!use || this.isBonus(s, use)) && atk.length > 0;
         if (st && st.rest && struck) h.cool[st.id] = st.rest;
         if (st && st.skip && struck) h.skip = st.skip;
 
@@ -834,6 +1030,103 @@ const Brawl = {
         return ev;
     },
 
+    // --- One exchange by the D&D 5 rules (PT 2026-11-20) -------------------------------------------
+    // o: { st, atk, foeGuard, heroGuard, guardQ, first, reeling, pl }. The side with the initiative rolls
+    // first: if its blows kill, the other never strikes; if one of them hit, the other strikes at a
+    // disadvantage; a tie — at once. Returns { blows, foeBlows, heroStopped, foeStopped } in the shape
+    // resolve() deals out (dmg, stop, blocked, miss, crit, roll); conditions gained go into ev ('gain').
+    exchangeDnd(s, o, ev) {
+        const h = s.hero, f = s.foe, sum = (list) => list.reduce((a, x) => a + x.dmg, 0), hit = (list) => list.some(x => !x.miss && !x.blocked);
+        const r = { reaction: true };      // the hero's reaction this exchange (an attack at the fleeing Shade, or a parry)
+        let blows, foeBlows, heroStopped = false, foeStopped = false;
+        if (o.first === 'foe') {
+            foeBlows = this.foeBlowsDnd(s, o, false, r, ev);
+            if (foeBlows.length && h.hp - sum(foeBlows) <= 0 && !this.god) { heroStopped = true; blows = []; }
+            else blows = this.heroBlowsDnd(s, o, hit(foeBlows), r, ev);
+        } else {
+            blows = this.heroBlowsDnd(s, o, false, r, ev);
+            if (o.first === 'hero' && blows.length && f.hp - sum(blows) <= 0) { foeStopped = true; foeBlows = []; }
+            else foeBlows = this.foeBlowsDnd(s, o, o.first === 'hero' && hit(blows), r, ev);
+        }
+        return { blows, foeBlows, heroStopped, foeStopped };
+    },
+
+    // The hero's blows: each one d20 + bonus against his armor class (+ the guard where he covered, an
+    // axe cutting part of it). shaken — he was struck first: a disadvantage.
+    heroBlowsDnd(s, o, shaken, r, ev) {
+        const p = this.params(), h = s.hero, f = s.foe, st = o.st, pl = o.pl, stats = this.statsOf(s.enemyId);
+        const open = pl && (pl.act === 'windup' || pl.act === 'broken');      // a wind-up leaves him open
+        const list = (o.atk || []).map((zone, i) => ({ zone, b: this.blow(st, i, h.items), opp: false, off: h.items.length > 1 && this.blowHand(st, i, h.items) === 1 }));
+        // a reaction: the Shade backing away takes an attack from behind (the hero's first weapon)
+        if (pl && pl.act === 'back' && r.reaction && !h.broken && st) { list.push({ zone: 'body', b: this.blow(st, 0, h.items), opp: true, off: false }); r.reaction = false; }
+        const res = list.map(({ zone, b, opp, off }) => {
+            const wpn = Object.assign({}, this.weapon(b.w, h.items)), it = BRAWL_ITEMS[b.w] || {};
+            if (off) wpn.mod = Math.min(0, wpn.mod);
+            const covered = o.foeGuard === zone, guard = covered ? Math.round(p.guardAc * (1 - (b.cleave || 0) / 100)) : 0;
+            const adv = this.advantage(f, h, [open ? 1 : 0, shaken ? -1 : 0]);
+            const d = this.d20(s, adv), total = d.nat + wpn.hit, auto = d.nat === 20, fumble = d.nat === 1;
+            const baseHit = auto || (!fumble && total >= stats.ac), landed = auto || (!fumble && total >= stats.ac + guard);
+            const crit = landed && (auto || b.crit >= 100 || (b.crit > 0 && this.rand(s) * 100 < b.crit));
+            return { zone, w: b.w, wpn, mul: it.dmg ? b.dmg / it.dmg : 1, opp, landed, blocked: covered && baseHit && !landed, crit, natCrit: auto,
+                roll: { nat: d.nat, nats: d.nats, total, ac: stats.ac + guard, guard, adv } };
+        });
+        // a knife's crit only when no blow went into his guard (a natural 20 always crits)
+        if (st && st.critAll && res.some(x => !x.landed)) for (const x of res) if (!x.natCrit) x.crit = false;
+        const all = !!(st && st.all && res.length >= 2 && res.every(x => x.landed));
+        return res.map(x => {
+            const pct = this.zonePct(s, x.zone);
+            let raw = 0;
+            if (x.landed || x.blocked) raw = Math.max(1, this.rollDice(s, x.wpn.dice, x.crit) + x.wpn.mod) * x.mul * (all ? st.all : 1);
+            const dmg = x.landed ? Math.round(raw * pct / 100) : 0;
+            const stop = x.blocked ? raw : x.landed ? raw * (100 - Math.min(100, pct)) / 100 : 0;
+            // a crushing crit, or a blow with all one's weight, may knock him down: his save of Сила
+            if (x.landed && f.hp - dmg > 0 && ((x.crit && x.wpn.dtype === 'дробящий') || (st && st.skip && x.wpn.heavy))) {
+                const sv = this.save(s, stats.save, 8 + p.prof + this.mod(p.str));
+                if (!sv.ok) ev.push({ type: 'gain', who: 'foe', cond: 'prone', n: 1, save: sv });
+            }
+            return { zone: x.zone, w: x.w, blocked: x.blocked, miss: !x.landed && !x.blocked, dmg, crit: x.crit, cleave: false, bonus: all && x.landed, stop, cost: 0, cut: shaken, opp: x.opp, roll: x.roll };
+        });
+    },
+
+    // His blows: each one d20 + his bonus against the hero's armor class (+ the guard where he covered:
+    // a weak guard less). shaken — the hero struck first: a disadvantage. The hero knocked off balance —
+    // an advantage. A hit he would not have made against two more: the hero parries (his reaction, a
+    // weapon in hand). A heavy blow that hits — the hero's save of Сила or prone; the Rotter's spit —
+    // Телосложение or poisoned for two exchanges.
+    foeBlowsDnd(s, o, shaken, r, ev) {
+        const p = this.params(), h = s.hero, f = s.foe, pl = o.pl, stats = this.statsOf(s.enemyId), ac = this.heroAc(s);
+        const armed = h.items.some(x => { const g = this.groupOf(x); return g && g !== 'fists' && g !== 'shields'; });
+        return pl.strikes.map(k => {
+            const covered = o.heroGuard.includes(k.zone), guard = covered ? Math.round(p.guardAc * o.guardQ) : 0;
+            const adv = this.advantage(h, f, [shaken ? -1 : 0]);
+            const d = this.d20(s, adv), total = d.nat + stats.atk, auto = d.nat === 20, fumble = d.nat === 1;
+            const baseHit = auto || (!fumble && total >= ac);
+            let landed = auto || (!fumble && total >= ac + guard), blocked = covered && baseHit && !landed, parried = false;
+            if (landed && !auto && r.reaction && armed && !o.reeling && total < ac + guard + p.parryAc) { landed = false; blocked = true; parried = true; r.reaction = false; }
+            const crit = landed && auto, dice = this.foeDice(k.dmg);
+            const raw = landed || blocked ? Math.max(1, this.rollDice(s, dice, crit)) : 0;
+            if (landed && k.heavy) {
+                const sv = this.save(s, p.prof + this.mod(p.str), 8 + stats.atk);
+                if (!sv.ok) ev.push({ type: 'gain', who: 'hero', cond: 'prone', n: 1, save: sv });
+            }
+            if (landed && pl.act === 'spit') {
+                const sv = this.save(s, p.prof + this.mod(p.con), 8 + stats.atk);
+                if (!sv.ok) ev.push({ type: 'gain', who: 'hero', cond: 'poisoned', n: 2, save: sv });
+            }
+            return { zone: k.zone, blocked, miss: !landed && !blocked, parried, dmg: landed ? raw : 0, heavy: !!k.heavy, stop: blocked ? raw : 0, cost: 0, cut: shaken, crit,
+                dice, roll: { nat: d.nat, nats: d.nats, total, ac: ac + guard, guard, adv } };
+        });
+    },
+
+    // After an exchange: what was in force runs out, what was gained begins (lasting the next exchanges).
+    tickConditions(s, ev) {
+        for (const who of [s.hero, s.foe]) for (const k of Object.keys(who.cond)) if (--who.cond[k] <= 0) delete who.cond[k];
+        for (const x of ev) if (x.type === 'gain') {
+            const who = x.who === 'hero' ? s.hero : s.foe;
+            who.cond[x.cond] = Math.max(who.cond[x.cond] || 0, x.n);
+        }
+    },
+
     // The enemy's Стойкость broke (PT 2026-11-20): this exchange the hero finishes him off, whatever
     // was ordered. An ordinary enemy dies; a master of a tier loses finishBossPct of his HP and gets
     // up with his Стойкость back to postureAfterPct.
@@ -844,7 +1137,7 @@ const Brawl = {
         s.dealt += dmg;
         f.broken = false;
         f.posture = Math.max(1, Math.round(f.postureMax * p.postureAfterPct / 100));
-        h.posture = Math.min(h.postureMax, h.posture + p.postureRegen);
+        h.posture = Math.min(h.postureMax, h.posture + this.regen(s));
         h.timeouts = 0;
         ev.push({ type: 'finisher', dmg, boss: !!e.boss, dead: f.hp <= 0 });
         s.history.push({ round: s.round, timeout: false, init: 'hero', finisher: true,

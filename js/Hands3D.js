@@ -198,6 +198,61 @@ class Hands3D {
             this.part(M.CreateBox('axe-head', { width: 2.4, height: big ? 20 : 12, depth: hw }, S), 'iron', n, 0, hy, -hw / 2 + 1);
             this.part(M.CreateBox('axe-edge', { width: 1.2, height: big ? 26 : 15, depth: 2.4 }, S), 'steel', n, 0, hy, -hw);
             if (big) h.second = -16;
+        } else if (group === 'maces' || group === 'mauls') {
+            // PT 2026-11-20 the D&D weapons: a club, a mace, a morningstar, hammers, a war pick, a flail; two-handed — a maul, a greatclub
+            const id = h.item, big = group === 'mauls', club = id === 'club' || id === 'greatclub';
+            const haft = big ? 100 : id === 'flail' ? 40 : club ? 54 : 58, below = big ? 36 : 12, top = haft - below;
+            this.part(M.CreateCylinder('haft', { height: haft, diameterTop: club ? (big ? 10 : 7) : big ? 4.2 : 3.4, diameterBottom: club ? 3.6 : big ? 4 : 3.2, tessellation: 10 }, S), 'wood', n, 0, haft / 2 - below);
+            if (id === 'mace' || id === 'morningstar') {
+                this.part(M.CreateSphere('mace-head', { diameter: 9, segments: 10 }, S), 'iron', n, 0, top + 2);
+                const k = id === 'morningstar' ? 8 : 6;
+                for (let i = 0; i < k; i++) {
+                    const a = i * Math.PI * 2 / k;
+                    this.part(M.CreateCylinder(id === 'morningstar' ? 'spike' : 'flange', { height: id === 'morningstar' ? 7 : 9, diameterTop: 0.2, diameterBottom: id === 'morningstar' ? 2 : 1.4, tessellation: 4 }, S), 'steel', n,
+                        Math.cos(a) * 4.5, top + 2, Math.sin(a) * 4.5, 0, -a, Math.PI / 2);
+                }
+            } else if (id === 'light_hammer' || id === 'warhammer' || id === 'maul') {
+                const w = id === 'maul' ? 14 : id === 'warhammer' ? 7 : 5, d = id === 'maul' ? 26 : id === 'warhammer' ? 15 : 10;
+                this.part(M.CreateBox('hammer-head', { width: w, height: w, depth: d }, S), 'iron', n, 0, top);
+            } else if (id === 'war_pick') {
+                this.part(M.CreateBox('pick-socket', { width: 4.5, height: 6, depth: 6 }, S), 'iron', n, 0, top);
+                this.part(M.CreateCylinder('pick-beak', { height: 18, diameterTop: 0.4, diameterBottom: 3.4, tessellation: 4 }, S), 'steel', n, 0, top, -10, Math.PI / 2);
+            } else if (id === 'flail') {
+                for (let i = 0; i < 4; i++) this.part(M.CreateTorus('flail-link', { diameter: 3.4, thickness: 0.9, tessellation: 10 }, S), 'iron', n, 0, top + 2 + i * 2.6, -i * 0.8, i % 2 ? Math.PI / 2 : 0);
+                this.part(M.CreateSphere('flail-ball', { diameter: 8, segments: 8 }, S), 'iron', n, 0, top + 15, -4);
+            }
+            if (big) h.second = -16;
+        } else if (group === 'spears' || group === 'polearms') {
+            // a spear, a javelin, a trident, a quarterstaff; on long hafts — a glaive, a halberd, a pike, a lance
+            const id = h.item, pole = group === 'polearms', staff = id === 'quarterstaff';
+            const haft = pole ? 150 : id === 'javelin' ? 80 : 118, below = pole ? 52 : staff ? 56 : 34, top = haft - below;
+            this.part(M.CreateCylinder('haft', { height: haft, diameter: staff ? 4 : 3.2, tessellation: 10 }, S), 'wood', n, 0, haft / 2 - below);
+            if (staff) {
+                for (const y of [top, -below]) this.part(M.CreateCylinder('staff-cap', { height: 6, diameter: 4.6, tessellation: 10 }, S), 'iron', n, 0, y);
+            } else if (id === 'trident') {
+                this.part(M.CreateBox('trident-bar', { width: 1.6, height: 2, depth: 13 }, S), 'iron', n, 0, top + 1);
+                for (const z of [-5.5, 0, 5.5]) blade(z ? 12 : 15, 1.8, top + 2).position.z = z;
+            } else if (id === 'glaive') {
+                blade(34, 6.5, top);
+            } else if (id === 'halberd') {
+                this.part(M.CreateBox('halberd-axe', { width: 2.2, height: 16, depth: 14 }, S), 'steel', n, 0, top - 2, -7);
+                this.part(M.CreateBox('halberd-hook', { width: 2, height: 4, depth: 7 }, S), 'iron', n, 0, top - 2, 4);
+                blade(20, 3.4, top + 6);
+            } else {
+                this.part(M.CreateCylinder('socket', { height: 6, diameterTop: 3, diameterBottom: 3.8, tessellation: 8 }, S), 'iron', n, 0, top + 1);
+                blade(id === 'pike' ? 24 : id === 'lance' ? 30 : 17, id === 'lance' ? 5 : 4, top + 3);
+            }
+            if (pole || staff) h.second = pole ? -26 : -22;
+        } else if (group === 'whips') {
+            // a whip: the grip, then the lash hanging forward in a few links
+            this.part(M.CreateCylinder('grip', { height: 16, diameter: 3.2, tessellation: 8 }, S), 'leather', n, 0, 0);
+            let y = 8, z = 0;
+            for (let i = 0; i < 6; i++) {
+                const a = 0.25 + i * 0.22;
+                this.part(M.CreateCylinder('lash', { height: 12, diameterTop: 1.4 - i * 0.18, diameterBottom: 1.6 - i * 0.18, tessellation: 6 }, S), 'leather', n, 0, y + Math.cos(a) * 6, z - Math.sin(a) * 6, -a);
+                y += Math.cos(a) * 12;
+                z -= Math.sin(a) * 12;
+            }
         } else if (group === 'shields') {
             const face = this.node('shield-face', n, 0, 4, -5);
             this.part(M.CreateCylinder('shield', { height: 2.6, diameter: 32, tessellation: 28 }, S), 'shield', face, 0, 0, 0, Math.PI / 2);
