@@ -14,6 +14,10 @@
 //   stance   — { id, label, a, b, span, blows: [{ w, mul, crit, pierce }], guard, all, critAll,
 //              rest, skip } (STANCE_FIELDS below); w — one of the kit's refs: the item in that hand
 //              strikes with its own numbers
+//   container — { id, name, look, w, h, spawn, coinsMin, coinsMax, minChance, maxChance, items:
+//              [{ id, chance }] } (PT 2026-11-20, CONTAINER_FIELDS below): a kind of loot container
+//              — its grid, the chance it stands at its spot this Moon, the silver (minChance % to
+//              find at least coinsMin, falling to maxChance % for coinsMax), each item's chance
 
 /** Item fields the editor knows: key → label, kind, range, hint. A category picks which it shows. */
 export const FIELDS = {
@@ -49,6 +53,21 @@ export const BLOW_FIELDS = {
     pierce: { label: 'Сквозь блок, %', kind: 'number', min: 0, max: 100, step: 5, def: null, hint: 'пусто — как у предмета' }
 };
 
+/** Container fields (PT 2026-11-20): key → label, kind, range, default, hint. */
+export const CONTAINER_FIELDS = {
+    look: { label: 'Вид', kind: 'look', def: 'crate', hint: 'как выглядит в подземелье' },
+    w: { label: 'Ширина, ячеек', kind: 'number', min: 1, max: 8, step: 1, def: 4, hint: 'вместимость: ширина сетки' },
+    h: { label: 'Высота, ячеек', kind: 'number', min: 1, max: 8, step: 1, def: 3, hint: 'вместимость: высота сетки' },
+    spawn: { label: 'Шанс появиться, %', kind: 'number', min: 0, max: 100, step: 1, def: 100, hint: 'стоит ли он на своём месте в подземелье, в каждую Луну заново' },
+    coinsMin: { label: 'Серебро от', kind: 'number', min: 0, max: 9999, step: 1, def: 0, hint: 'столько или больше выпадает с шансом минимума' },
+    coinsMax: { label: 'Серебро до', kind: 'number', min: 0, max: 9999, step: 1, def: 0, hint: 'столько выпадает с шансом максимума, между ними шанс падает плавно' },
+    minChance: { label: 'Шанс минимума, %', kind: 'number', min: 0, max: 100, step: 1, def: 90, hint: 'шанс найти хотя бы минимум, иначе серебра нет' },
+    maxChance: { label: 'Шанс максимума, %', kind: 'number', min: 0, max: 100, step: 0.5, def: 2, hint: 'шанс найти максимум (больше не бывает)' }
+};
+
+/** The looks a container may have (Arch3D draws them). */
+export const CONTAINER_LOOKS = { chest: 'сундук', crate: 'ящик', sack: 'мешок', barrel: 'бочка' };
+
 export const ITEMS_HEADER = `// ItemsData.js — the item database: categories, weapon groups, items (weapons, shields, valuables,
 // ingredients, materials…) and the hand kits with their stances for the «Зоны» exchange (M19,
 // BrawlData.js): a kit names two groups (any sword with any shield) or a very item.
@@ -69,6 +88,7 @@ const bad = (where, error) => ({ ok: false, code: 'bad_items', error, where });
 /** Checks the database; { ok: true } or the first problem. */
 export function validateItems(db) {
     if (!db || !Array.isArray(db.categories) || !Array.isArray(db.groups) || !Array.isArray(db.items) || !Array.isArray(db.kits)) return bad('', 'нет списков categories / groups / items / kits');
+    if (db.containers != null && !Array.isArray(db.containers)) return bad('', 'containers — список');
     const cats = new Set(), groups = new Map(), items = new Map(), kits = new Set(), pairs = new Map();
     for (const c of db.categories) {
         const w = 'категория ' + (c && c.id);
@@ -155,6 +175,26 @@ export function validateItems(db) {
         }
         kits.add(k.id);
     }
+    const conts = new Set();
+    for (const c of db.containers || []) {
+        const w = 'контейнер ' + (c && c.id);
+        if (!c || !ID.test(c.id || '')) return bad(w, 'идентификатор — латиница, цифры, _ (с буквы)');
+        if (conts.has(c.id)) return bad(w, 'идентификатор повторяется');
+        if (!text(c.name, 60) || !c.name.trim()) return bad(w, 'нет названия');
+        if (!CONTAINER_LOOKS[c.look]) return bad(w, 'вид: ' + Object.keys(CONTAINER_LOOKS).join(', '));
+        for (const [k, f] of Object.entries(CONTAINER_FIELDS)) {
+            if (f.kind !== 'number') continue;
+            if (!num(c[k]) || c[k] < f.min || c[k] > f.max) return bad(w, f.label + ': число от ' + f.min + ' до ' + f.max);
+        }
+        if (c.coinsMax < c.coinsMin) return bad(w, 'максимум серебра меньше минимума');
+        if (c.maxChance > c.minChance) return bad(w, 'шанс максимума больше шанса минимума');
+        if (!Array.isArray(c.items)) return bad(w, 'нет списка предметов');
+        for (const x of c.items) {
+            if (!x || !items.has(x.id)) return bad(w, 'нет такого предмета: ' + (x && x.id));
+            if (!num(x.chance) || x.chance < 0 || x.chance > 100) return bad(w, 'шанс предмета ' + x.id + ': от 0 до 100');
+        }
+        conts.add(c.id);
+    }
     return { ok: true };
 }
 
@@ -199,6 +239,12 @@ export function formatItems(db) {
             out.push(ind + ind + ind + line(s, ['id', 'label', 'a', 'b', 'span', 'blows', ...Object.keys(STANCE_FIELDS)], Object.assign({ blows: undefined }, stanceDefaults)) + (j < k.stances.length - 1 ? ',' : ''));
         });
         out.push(ind + ind + ']}' + (i < db.kits.length - 1 ? ',' : ''));
+    });
+    if (!db.containers) { out.push(ind + ']', '};', ''); return out.join('\n'); }
+    out.push(ind + '],', ind + 'containers: [');
+    db.containers.forEach((c, i) => {
+        const rec = Object.assign({}, c, { items: (c.items || []).map(x => ({ id: x.id, chance: x.chance })) });
+        out.push(ind + ind + line(rec, ['id', 'name', ...Object.keys(CONTAINER_FIELDS), 'items']) + (i < db.containers.length - 1 ? ',' : ''));
     });
     out.push(ind + ']', '};', '');
     return out.join('\n');

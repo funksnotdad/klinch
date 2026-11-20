@@ -229,3 +229,18 @@ test('гибель стирает забег, но не профиль: клад
   assert.deepEqual([JSON.stringify(p.maps), Object.keys(p.defeated).length, Object.keys(p.duels).length, Object.keys(p.containers).length], ['{}', 0, 0, 0], 'забег этой Луны стёрт');
   assert.equal(p.moon, 2);
 });
+
+// PT 2026-11-20: the silver of a container falls off smoothly: at least the minimum with minChance %,
+// the maximum with maxChance %, nothing above minChance.
+test('серебро контейнера: минимум с шансом 90%, максимум с шансом 2%, между плавно', () => {
+  const Sortie = load();
+  const t = { coinsMin: 10, coinsMax: 100, minChance: 90, maxChance: 2 };
+  assert.equal(Sortie.coinRoll(t, 0.95), 0, 'выше шанса минимума: серебра нет');
+  assert.equal(Sortie.coinRoll(t, 0.8999), 10, 'на границе: минимум');
+  assert.equal(Sortie.coinRoll(t, 0.02), 100, 'шанс максимума');
+  assert.equal(Sortie.coinRoll(t, 0.001), 100, 'реже максимума: не больше максимума');
+  let ge50 = 0, any = 0;
+  for (let k = 0; k < 10000; k++) { const c = Sortie.coinRoll(t, (k + 0.5) / 10000); if (c > 0) any++; if (c >= 50) ge50++; }
+  assert.ok(Math.abs(any / 10000 - 0.9) < 0.01, 'хоть что-то в 90%: ' + any);
+  assert.ok(ge50 / 10000 > 0.02 && ge50 / 10000 < 0.9, 'середина реже минимума и чаще максимума: ' + ge50);
+});

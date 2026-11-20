@@ -119,5 +119,12 @@ const ITEM_DB = {
             {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"swords2h"}]},
             {"id":"sweep","label":"Размах по трём","a":3,"b":1,"span":1,"blows":[{"w":"swords2h","mul":0.34}],"rest":1}
         ]}
+    ],
+    containers: [
+        {"id":"crate","name":"Ящик","look":"crate","w":4,"h":3,"spawn":40,"coinsMin":1,"coinsMax":12,"minChance":90,"maxChance":2,"items":[{"id":"bandage","chance":12},{"id":"draught","chance":4},{"id":"knife","chance":2}]},
+        {"id":"barrel","name":"Бочка","look":"barrel","w":3,"h":3,"spawn":25,"coinsMin":1,"coinsMax":8,"minChance":60,"maxChance":2,"items":[{"id":"bandage","chance":8}]},
+        {"id":"sack","name":"Мешок","look":"sack","w":4,"h":3,"spawn":100,"coinsMin":2,"coinsMax":15,"minChance":90,"maxChance":2,"items":[{"id":"bandage","chance":15},{"id":"draught","chance":5}]},
+        {"id":"chest","name":"Сундук","look":"chest","w":6,"h":4,"spawn":100,"coinsMin":5,"coinsMax":35,"minChance":90,"maxChance":2,"items":[{"id":"bandage","chance":25},{"id":"draught","chance":12},{"id":"knife","chance":4},{"id":"shield","chance":3},{"id":"axe","chance":3}]},
+        {"id":"rich_chest","name":"Окованный сундук","look":"chest","w":6,"h":4,"spawn":30,"coinsMin":25,"coinsMax":120,"minChance":90,"maxChance":2,"items":[{"id":"draught","chance":45},{"id":"bandage","chance":40},{"id":"iron_sword","chance":15},{"id":"shield","chance":12},{"id":"axe","chance":12},{"id":"old_sword2h","chance":8},{"id":"axe2h","chance":6}]}
     ]
 };

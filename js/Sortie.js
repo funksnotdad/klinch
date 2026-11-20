@@ -258,6 +258,7 @@ const Sortie = {
         if (profile.containers[source]) return profile.containers[source];
         const src = SORTIE_SOURCES[source];
         if (!src) return null;
+        if (src.type) return this.typedBox(profile, source, src);
         const box = { name: src.name, look: src.look, w: src.w, h: src.h, items: [] };
         const g = Inventory.boxGrid(box);
         if (!(src.item === 'contract' && profile.contract !== 'open')) {
@@ -270,6 +271,41 @@ const Sortie = {
         }
         profile.containers[source] = box;
         return box;
+    },
+
+    // PT 2026-11-20: a container of a kind (ITEM_DB.containers, the items editor): its grid, its
+    // silver by the falling chance (coinRoll), each item by its own chance; the Moon's dice.
+    typedBox(profile, source, src) {
+        const t = this.containerType(src.type);
+        if (!t) return null;
+        const box = { name: src.name || t.name, look: t.look, w: t.w, h: t.h, items: [] }, g = Inventory.boxGrid(box);
+        const coins = this.coinRoll(t, this.roll(profile, source, 1));
+        if (coins > 0) Inventory.addIn(profile, g, 'silver_pouch', { source, coins });
+        (t.items || []).forEach((x, k) => { if (this.roll(profile, source, 3 + k) * 100 < x.chance) Inventory.addIn(profile, g, x.id, { source }); });
+        profile.containers[source] = box;
+        return box;
+    },
+
+    // A kind of container by id (ITEM_DB.containers); null — none.
+    containerType(id) {
+        const list = typeof ITEM_DB !== 'undefined' && ITEM_DB.containers ? ITEM_DB.containers : [];
+        return list.find(c => c.id === id) || null;
+    },
+
+    // The silver of a container from one roll u (0..1): at least coinsMin with minChance %, the
+    // chance falls smoothly (by a power) to maxChance % for coinsMax; above minChance — nothing.
+    coinRoll(t, u) {
+        const lo = t.minChance / 100, hi = t.maxChance / 100;
+        if (u >= lo || t.coinsMax <= 0) return 0;
+        if (t.coinsMax <= t.coinsMin || hi <= 0 || hi >= lo) return t.coinsMin;
+        const x = t.coinsMin + (t.coinsMax - t.coinsMin) * Math.log(Math.max(u, 1e-9) / lo) / Math.log(hi / lo);
+        return Math.round(Math.max(t.coinsMin, Math.min(t.coinsMax, x)));
+    },
+
+    // Does a container of a kind stand at its spot this Moon (its spawn chance, the Moon's dice)?
+    present(profile, source) {
+        const src = SORTIE_SOURCES[source], t = src && src.type ? this.containerType(src.type) : null;
+        return !t || this.roll(profile, source, 9) * 100 < t.spawn;
     },
 
     // A container's dice (#56): seeded by the Moon and the source — the same Moon, the same chest, the

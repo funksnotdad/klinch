@@ -6,7 +6,7 @@
 // every edit, so the stance previews and the fights use what is on the screen, saved or not.
 // A kit names weapon groups (any sword with any shield) or a very item (its own kit, which wins
 // over the group's): a new sword joins every sword kit at once and strikes with its own numbers.
-import { FIELDS, STANCE_FIELDS, BLOW_FIELDS, validateItems } from './items-format.mjs';
+import { FIELDS, STANCE_FIELDS, BLOW_FIELDS, CONTAINER_FIELDS, CONTAINER_LOOKS, validateItems } from './items-format.mjs';
 import { simKit, ENEMIES } from '/tools/brawl-sim.mjs';
 import { Wiki } from '/_utils/wiki/wiki.js';
 
@@ -567,6 +567,58 @@ function renderCats(main) {
     main.append(box, h('div', { style: 'height:12px' }), groups);
 }
 
+// --- Containers (PT 2026-11-20) --------------------------------------------------------
+// The kinds of loot containers: the grid, the chance to stand at their spot in a Moon, the silver
+// (at least the minimum with one chance, the maximum with another, smoothly between) and the items
+// that may lie inside, each with its own chance. Sortie.typedBox in the game rolls them.
+
+// The same curve as Sortie.coinRoll: the chance to find at least x silver.
+function coinChance(c, x) {
+    if (x <= c.coinsMin) return c.minChance;
+    if (x > c.coinsMax || c.coinsMax <= c.coinsMin) return 0;
+    const lo = c.minChance / 100, hi = c.maxChance / 100;
+    return Math.round(100 * lo * Math.pow(hi / lo, (x - c.coinsMin) / (c.coinsMax - c.coinsMin)) * 10) / 10;
+}
+
+function coinLine(c) {
+    if (!c.coinsMax) return 'серебра нет';
+    const steps = [c.coinsMin, Math.round(c.coinsMin + (c.coinsMax - c.coinsMin) / 4), Math.round((c.coinsMin + c.coinsMax) / 2), Math.round(c.coinsMin + 3 * (c.coinsMax - c.coinsMin) / 4), c.coinsMax];
+    return 'шанс найти хотя бы: ' + [...new Set(steps)].map(x => x + ' сер. ' + coinChance(c, x) + '%').join(', ');
+}
+
+function renderConts(main) {
+    if (!db.containers) db.containers = [];
+    const box = h('div', { class: 'box' }, h('h3', {}, 'Контейнеры'),
+        h('div', { class: 'note' }, 'Виды контейнеров в подземелье: ящики, бочки, мешки, сундуки. Вместимость - сетка в ячейках. Шанс появиться - стоит ли контейнер на своём месте в эту Луну (места раскиданы генератором уровня). Серебро: от минимума до максимума, минимум выпадает с первым шансом, максимум со вторым, между ними шанс падает плавно. Предметы бросаются каждый по своему шансу.'));
+    for (const c of db.containers) {
+        const curve = h('div', { class: 'note' }, coinLine(c));
+        previews.push({ el: curve, fn: () => coinLine(c) });
+        const rows = h('div', {});
+        const drawRows = () => {
+            rows.textContent = '';
+            c.items.forEach((x, k) => rows.append(h('div', { class: 'toolbar' },
+                selectField(x, 'id', db.items.filter(it => it.id !== 'fist').map(it => [it.id, it.name]), null),
+                h('span', { class: 'note' }, 'шанс, %'), numField(x, 'chance', { min: 0, max: 100, step: 1, def: 10 }),
+                h('button', { class: 'small danger', onclick: () => { c.items.splice(k, 1); touch(); drawRows(); } }, 'Убрать'))));
+            rows.append(h('button', { class: 'small', onclick: () => { c.items.push({ id: 'bandage', chance: 10 }); touch(); drawRows(); } }, '+ Предмет'));
+        };
+        drawRows();
+        box.append(h('div', { class: 'stance' },
+            field('Идентификатор', idField(c.id, ID, (x) => db.containers.some(o => o.id === x), (old, nu) => { c.id = nu; })),
+            field('Название', textField(c, 'name', 60)),
+            field(CONTAINER_FIELDS.look.label, selectField(c, 'look', Object.entries(CONTAINER_LOOKS), null), CONTAINER_FIELDS.look.hint),
+            ...Object.entries(CONTAINER_FIELDS).filter(([, f]) => f.kind === 'number').map(([k, f]) => field(f.label, numField(c, k, f), f.hint)),
+            curve,
+            field('Что может лежать внутри', rows),
+            h('div', { class: 'toolbar' }, h('button', { class: 'small danger', onclick: () => { db.containers.splice(db.containers.indexOf(c), 1); touch(); render(); } }, 'Удалить контейнер'))));
+    }
+    box.append(h('button', { onclick: () => {
+        db.containers.push({ id: newId('container', (x) => db.containers.some(o => o.id === x)), name: 'Новый контейнер', look: 'crate', w: 4, h: 3, spawn: 50, coinsMin: 1, coinsMax: 10, minChance: 90, maxChance: 2, items: [] });
+        touch(); render();
+    } }, '+ Контейнер'));
+    main.append(box);
+}
+
 // --- Balance ----------------------------------------------------------------------------
 
 async function runBalance() {
@@ -627,6 +679,7 @@ function render() {
     if (ui.tab === 'quests') { Wiki.renderQuests(main); return; }
     if (ui.tab === 'kits') renderKits(main);
     else if (ui.tab === 'cats') renderCats(main);
+    else if (ui.tab === 'conts') renderConts(main);
     else if (ui.tab === 'balance') renderBalance(main);
     else renderItems(main);
     touch();
