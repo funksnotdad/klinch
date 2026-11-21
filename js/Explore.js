@@ -111,7 +111,14 @@ const Explore = {
         // PT 2026-11-20 waypoints: a walker with `via` patrols through those cells — the shortest floor
         // between them, there and back; a master of a tier keeps near his hall (tether)
         for (const p of world.patrols) {
-            if (p.via) { p.route = this.viaRoute(world, p.via); p.start = Math.floor(p.route.length / 2); }
+            if (p.via && p.loop) {
+                // 2026-11-21 a loop (Тибо round the ring): through the waypoints and back to the first,
+                // then on round again; the last cell meets the first
+                const r = this.viaRoute(world, p.via.concat([p.via[0]]));
+                if (r.length > 2 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop();
+                p.route = r;
+                p.start = 0;
+            } else if (p.via) { p.route = this.viaRoute(world, p.via); p.start = Math.floor(p.route.length / 2); }
             if (p.guard && world.rooms[p.room] && world.rooms[p.room].boss) p.tether = this.aiParams().tether;
         }
         return world;
@@ -256,7 +263,7 @@ const Explore = {
         for (const pt of world.patrols) {
             const k = pt.start || 0, [i, j] = pt.route[k];
             if (pt.route.length < 2) { s.patrols[pt.id] = { k: 0, dir: 1, i, j, facing: pt.face || 0, mode: 'idle', lost: 0 }; continue; }
-            const dir = k >= pt.route.length - 1 ? -1 : 1, [ni, nj] = pt.route[k + dir];
+            const dir = !pt.loop && k >= pt.route.length - 1 ? -1 : 1, [ni, nj] = pt.route[(k + dir) % pt.route.length];
             s.patrols[pt.id] = { k, dir, i, j, facing: this.dirTo(i, j, ni, nj), mode: 'idle', lost: 0 };
         }
         this.arrive(world, s);
@@ -708,7 +715,7 @@ const Explore = {
                 ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr' });
             }
             if (this.facesHero(world, s, ps)) continue;
-            if (pt.kind === 'rotter' && s.tick % 2) continue;   // the Gnilets is slow
+            if ((pt.kind === 'rotter' || pt.kind === 'tibo') && s.tick % 2) continue;   // the Gnilets (and Тибо) is slow
             if (ps.flee) { if (d <= P.flee) this.fleeStep(world, s, pt, ps, d, ev); continue; }
             if (d <= notice || (hunt && toHero)) {
                 if (ps.mode !== 'chase') ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr', heard: d > P.sight, hunt });
@@ -741,7 +748,10 @@ const Explore = {
             }
             if (pt.route.length < 2) continue;          // a guard at its post
             let next = ps.k + ps.dir;
-            if (next < 0 || next >= pt.route.length) { ps.dir = -ps.dir; next = ps.k + ps.dir; }
+            if (next < 0 || next >= pt.route.length) {
+                if (pt.loop) next = (next + pt.route.length) % pt.route.length;     // round the loop
+                else { ps.dir = -ps.dir; next = ps.k + ps.dir; }
+            }
             const [ni, nj] = pt.route[next];
             if (!this.passable(world, s, ps.i, ps.j, ni, nj, pt)) {
                 ps.dir = -ps.dir;

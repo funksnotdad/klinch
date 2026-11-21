@@ -53,6 +53,8 @@ export function dressLevel(level, o) {
   for (const l of level.loot || []) used.add(key(l.i, l.j));
   for (const d of level.dummies || []) used.add(key(d.i, d.j));
   for (const g of level.gates || []) { used.add(key(g.i, g.j)); used.add(key(g.ni, g.nj)); }
+  // 2026-11-21 the ring (tier 1, Тибо's round): never a pit, a bridge or a grate on it
+  const ring = new Set((level.ring || []).map(([i, j]) => key(i, j)));
   const props = [], spots = [], gates = [];
   let spotN = 0;
   const round = (x) => Math.round(x * 100) / 100;
@@ -131,10 +133,10 @@ export function dressLevel(level, o) {
     return true;
   };
   let bn = 0;
-  const cand = shuffle(cells.filter(([i, j]) => straight(i, j) && !used.has(key(i, j))));
+  const cand = shuffle(cells.filter(([i, j]) => straight(i, j) && !used.has(key(i, j)) && !ring.has(key(i, j))));
   for (const [ci, cj] of cand) {
     if (bn >= (o.bridges || 2)) break;
-    const along = nbs(ci, cj).find(([dx, dy]) => straight(ci + dx, cj + dy) && !used.has(key(ci + dx, cj + dy)));
+    const along = nbs(ci, cj).find(([dx, dy]) => straight(ci + dx, cj + dy) && !used.has(key(ci + dx, cj + dy)) && !ring.has(key(ci + dx, cj + dy)));
     if (!along) continue;
     if (gates.some(g => Math.abs(g.i - ci) + Math.abs(g.j - cj) < 8)) continue;
     const [dx, dy] = along, side = DIRS.find(([ex, ey]) => !floor(ci + ex, cj + ey));

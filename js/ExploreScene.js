@@ -184,7 +184,7 @@ class ExploreScene {
         const w = this.world, sh = w.shift;
         for (const e of ev) {
             if (e.type === 'patrolMove') this.walk(e);
-            if (e.type === 'chase' && !e.hunt) this.seal((e.kind === 'rotter' ? 'Гнилец' : 'Шнырь') + (e.heard ? ' услышал вас и идёт на звук.' : ' заметил вас — идёт следом.'));
+            if (e.type === 'chase' && !e.hunt) this.seal((typeof BRAWL_ENEMIES !== 'undefined' && BRAWL_ENEMIES[e.kind] ? BRAWL_ENEMIES[e.kind].short : 'Шнырь') + (e.heard ? ' услышал вас и идёт на звук.' : ' заметил вас — идёт следом.'));
             if (e.type === 'hunt') { Sfx.play('hunt'); this.seal('Хранилище проснулось: все, кто жив на ярусе, идут к вам.'); }
             // the Shade opens a door as she goes (PT 2026-11-20)
             if (e.type === 'walkerDoor') { this.arches.open(e.arch); Sfx.play('doorSmall', { volume: 0.6 }); }

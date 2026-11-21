@@ -31,7 +31,7 @@ import { dressLevel, checkDressed } from './level-kit.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'js', 'LevelsTier1.js');
-const W = 80, H = 50, CELL = 800;
+const W = 44, H = 31, CELL = 800;
 
 /** Corridor widths → map characters (Dungeon3D builds each its own way). */
 const CH = { main: ':', col: ',', crawl: ';' };
@@ -48,179 +48,182 @@ const LOW = new Set(['home', 'tavern', 'forge', 'merchant', 'herbs', 'watch', 'y
 // code: A the entrance, B the fork, D Привал, E the tavern's stash, F the contract, G the Shnyr's
 // lair (the Shade with your bag), H the stairs.
 const ROOMS = [
-  // east: the Пролом, the ravines by the fissure, the cliff-edge houses
-  { id: 'A', name: 'Ступени Пролома', short: 'Пролом', kind: 'exit', to: 'descent', i: 65, j: 27, w: 2, h: 2, own: 'entry' },
-  { id: 'R1', name: 'Первый провал', short: 'Провал', kind: 'fork', i: 66, j: 19, w: 2, h: 3, own: 'ravine', sky: true },
-  { id: 'R2', name: 'Овраг у разлома', short: 'Овраг', kind: 'fork', i: 66, j: 34, w: 3, h: 2, own: 'ravine', sky: true },
-  { id: 'H2', name: 'Водосброс в глубину', short: 'Водосброс', kind: 'stairs', i: 68, j: 39, w: 1, h: 1, own: 'well' },
-  { id: 'G', name: 'Логово Шныря', short: 'Логово', kind: 'fight', extra: 'stash', chain: true, i: 62, j: 11, w: 2, h: 2, own: 'lair',
-    guard: { kind: 'shnyr', pose: 'weight_right' }, loot: { source: 'cache_g', look: 'sack' } },
-  { id: 'N6', name: 'Погреб над обрывом', short: 'Погреб', kind: 'stash', i: 66, j: 12, w: 1, h: 1, own: 'home', loot: { source: 'chest_c', look: 'chest' } },
-  { id: 'W', name: 'Погреб караулки', short: 'Караулка', kind: 'stash', i: 54, j: 18, w: 1, h: 1, own: 'watch', loot: { source: 'chest_a', look: 'chest' } },
-  { id: 'BK', name: 'Погреб пекарни', short: 'Пекарня', kind: 'fight', extra: 'stash', echo: 'bakery', i: 56, j: 24, w: 1, h: 1, own: 'bakery',
-    guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_d', look: 'chest' } },
-  { id: 'TN', name: 'Погреб скорняка', short: 'Скорняк', kind: 'stash', i: 59, j: 31, w: 1, h: 1, own: 'home', loot: { source: 'chest_b', look: 'chest' } },
-  { id: 'K1', name: 'Погреб у обрыва', short: 'Погреб', kind: 'fight', i: 61, j: 39, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
-  { id: 'K2', name: 'Пустой погреб', short: 'Погреб', kind: 'empty', i: 64, j: 41, w: 1, h: 1, own: 'home' },
-  { id: 'K3', name: 'Погреб с ларями', short: 'Погреб', kind: 'stash', i: 60, j: 42, w: 1, h: 1, own: 'home', loot: { source: 'chest_g', look: 'chest' } },
-  // the descent road: the main collector with a well halfway, a niche off it
-  { id: 'KW', name: 'Колодец под улицей', short: 'Колодец', kind: 'fork', i: 56, j: 28, w: 1, h: 1, own: 'well' },
-  { id: 'SN5', name: 'Ниша с бочкой', short: 'Ниша', kind: 'empty', i: 51, j: 27, w: 1, h: 1, own: 'niche', tap: [51, 28] },
-  // the market and the trading house: the store with the iron (the first contract)
-  { id: 'F', name: 'Склад торгового дома', short: 'Склад', kind: 'fight', extra: 'contract', i: 52, j: 35, w: 2, h: 2, own: 'merchant',
-    guard: { kind: 'shnyr', pose: 'overhead' }, loot: { source: 'contract_f', look: 'crate' } },
-  { id: 'SN6', name: 'Сухая ниша', short: 'Ниша', kind: 'empty', i: 58, j: 36, w: 1, h: 1, own: 'niche', tap: [58, 35] },
-  { id: 'VD', name: 'Погреб дома Веды', short: 'Веда', kind: 'stash', i: 45, j: 43, w: 1, h: 2, own: 'herbs', loot: { source: 'chest_f', look: 'chest' } },
-  { id: 'SN3', name: 'Каморка обходчика', short: 'Каморка', kind: 'stash', i: 50, j: 19, w: 1, h: 1, own: 'niche', tap: [50, 20], secret: true,
-    loot: { source: 'chest_r', look: 'chest' } },
-  // the collection chambers
-  { id: 'D', name: 'Камера с кострищем', short: 'Кострище', kind: 'rest', i: 45, j: 28, w: 2, h: 2, own: 'chamber' },
-  { id: 'B', name: 'Камера под площадью', short: 'Площадь', kind: 'fork', i: 34, j: 29, w: 3, h: 3, own: 'chamber' },
-  { id: 'C3', name: 'Камера у склона', short: 'Камера', kind: 'fight', i: 20, j: 19, w: 2, h: 2, own: 'chamber', guard: { kind: 'shnyr', pose: 'overhead' } },
-  { id: 'C4', name: 'Западная камера', short: 'Камера', kind: 'fight', i: 17, j: 37, w: 2, h: 2, own: 'chamber', guard: { kind: 'shnyr', pose: 'weight_right' } },
-  // the square's houses and the tavern street with its sump
-  { id: 'E', name: 'Погреб «Старины Имп»', short: 'Таверна', kind: 'stash', i: 38, j: 24, w: 2, h: 2, own: 'tavern', loot: { source: 'cache_e', look: 'chest' } },
-  { id: 'N2', name: 'Отстойник', short: 'Отстойник', kind: 'empty', i: 39, j: 17, w: 1, h: 1, own: 'well' },
-  { id: 'HL', name: 'Погреб ратуши', short: 'Ратуша', kind: 'fight', extra: 'stash', i: 39, j: 9, w: 2, h: 2, own: 'hall',
-    guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_e', look: 'chest' } },
-  { id: 'C', name: 'Кузнечный погреб', short: 'Кузня', kind: 'fight', extra: 'stash', i: 24, j: 34, w: 2, h: 1, own: 'forge',
-    guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_j', look: 'chest' } },
-  // the gate road: a grated chamber halfway, a smugglers' cache behind the masonry
-  { id: 'N3', name: 'Решётчатая камера', short: 'Решётка', kind: 'empty', i: 26, j: 37, w: 1, h: 1, own: 'well' },
-  { id: 'SN1', name: 'Тайник контрабандиста', short: 'Тайник', kind: 'stash', i: 22, j: 36, w: 1, h: 1, own: 'niche', tap: [22, 37], secret: true,
-    loot: { source: 'chest_p', look: 'chest' } },
-  { id: 'GT', name: 'Погреб воротной башни', short: 'Ворота', kind: 'stash', i: 6, j: 40, w: 2, h: 1, own: 'watch', loot: { source: 'chest_k', look: 'chest' } },
-  // the north: the convoy yard's cellar and Marten's crawl up into the yard
-  { id: 'YD', name: 'Погреб постоялого двора', short: 'Двор', kind: 'fight', extra: 'stash', i: 31, j: 4, w: 2, h: 1, own: 'yard',
-    guard: { kind: 'shnyr', pose: 'overhead' }, loot: { source: 'chest_o', look: 'chest' } },
-  { id: 'ML', name: 'Лаз Мартена', short: 'Лаз', kind: 'exit', to: 'cemetery', i: 35, j: 4, w: 1, h: 1, own: 'yard', out: 'Вылезти лазом на Обозный двор · расчёт' },
-  { id: 'SN2', name: 'Замурованная ниша', short: 'Ниша', kind: 'stash', i: 35, j: 7, w: 1, h: 1, own: 'niche', tap: [35, 8], secret: true,
+  // the core: the chamber under the square inside the ring, its four spokes; caches in the ring's inner wall
+  { id: 'B', name: 'Камера под площадью', short: 'Площадь', kind: 'fork', i: 25, j: 15, w: 3, h: 3, own: 'chamber' },
+  { id: 'SN2', name: 'Замурованная ниша', short: 'Ниша', kind: 'stash', i: 23, j: 13, w: 1, h: 1, own: 'niche', tap: [23, 12], secret: true,
     loot: { source: 'chest_q', look: 'chest' } },
-  // the crypt road with a well, the gravediggers: their cellars under the crypt (a way up only) and
-  // their stair down
-  { id: 'N4', name: 'Колодец у дороги к склепу', short: 'Колодец', kind: 'empty', i: 29, j: 24, w: 1, h: 1, own: 'well' },
-  { id: 'Z', name: 'Погреба Земляных', short: 'Склеп', kind: 'exit', to: 'crypt', echo: 'grave', i: 12, j: 15, w: 2, h: 2, own: 'grave', out: 'Подняться в склеп · расчёт' },
-  { id: 'H', name: 'Лестница Земляных', short: 'Лестница', kind: 'stairs', i: 21, j: 8, w: 2, h: 2, own: 'grave' },
-  { id: 'SN4', name: 'Ниша с костями', short: 'Ниша', kind: 'empty', i: 22, j: 14, w: 1, h: 1, own: 'niche', tap: [21, 14] },
-  { id: 'N5', name: 'Осыпь', short: 'Осыпь', kind: 'empty', i: 14, j: 24, w: 1, h: 1, own: 'well' },
-  // the empty quarters of the plan: house cellars in clusters
-  { id: 'T1', name: 'Погреб с полками', short: 'Погреб', kind: 'stash', i: 35, j: 16, w: 2, h: 1, own: 'home', loot: { source: 'chest_h', look: 'chest' } },
-  { id: 'T2', name: 'Погреб с бочками', short: 'Погреб', kind: 'fight', i: 36, j: 19, w: 1, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
-  { id: 'U1', name: 'Погреб писаря', short: 'Погреб', kind: 'fight', i: 44, j: 13, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
-  { id: 'U2', name: 'Погреб с санками', short: 'Погреб', kind: 'stash', i: 48, j: 14, w: 1, h: 1, own: 'home', loot: { source: 'chest_i', look: 'chest' } },
-  { id: 'U3', name: 'Погреб с соленьями', short: 'Погреб', kind: 'empty', i: 46, j: 16, w: 1, h: 1, own: 'home' },
-  { id: 'Y1', name: 'Погреб лавочника', short: 'Погреб', kind: 'fight', i: 31, j: 40, w: 2, h: 1, own: 'merchant', guard: { kind: 'rotter', pose: 'hunch' } },
-  { id: 'Y2', name: 'Погреб с картошкой', short: 'Погреб', kind: 'empty', i: 35, j: 40, w: 1, h: 1, own: 'home' },
-  { id: 'Y3', name: 'Погреб с бельём', short: 'Погреб', kind: 'stash', i: 32, j: 43, w: 1, h: 1, own: 'home', loot: { source: 'chest_n', look: 'chest' } },
-  { id: 'V1', name: 'Погреб у ворот', short: 'Погреб', kind: 'empty', i: 13, j: 41, w: 2, h: 1, own: 'home' },
-  { id: 'V2', name: 'Погреб бондаря', short: 'Погреб', kind: 'fight', i: 17, j: 42, w: 1, h: 1, own: 'tavern', guard: { kind: 'rotter', pose: 'hunch' } },
-  { id: 'V3', name: 'Погреб с ларём', short: 'Погреб', kind: 'stash', i: 14, j: 44, w: 1, h: 1, own: 'home', loot: { source: 'chest_l', look: 'chest' } },
-  { id: 'X1', name: 'Погреб у стены', short: 'Погреб', kind: 'stash', i: 8, j: 27, w: 1, h: 1, own: 'home', loot: { source: 'chest_m', look: 'chest' } },
-  { id: 'X2', name: 'Погреб с корзинами', short: 'Погреб', kind: 'fight', i: 11, j: 28, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
-  { id: 'X3', name: 'Погреб с кадушками', short: 'Погреб', kind: 'empty', i: 9, j: 31, w: 1, h: 1, own: 'home' }
+  { id: 'SN3', name: 'Каморка обходчика', short: 'Каморка', kind: 'stash', i: 29, j: 13, w: 1, h: 1, own: 'niche', tap: [29, 12], secret: true,
+    loot: { source: 'chest_r', look: 'chest' } },
+  { id: 'SN4', name: 'Ниша с костями', short: 'Ниша', kind: 'empty', i: 23, j: 19, w: 1, h: 1, own: 'niche', tap: [23, 20] },
+  { id: 'SN1', name: 'Тайник контрабандиста', short: 'Тайник', kind: 'stash', i: 29, j: 19, w: 1, h: 1, own: 'niche', tap: [29, 20], secret: true,
+    loot: { source: 'chest_p', look: 'chest' } },
+  // east: the Пролом, the ravines by the fissure, the bakery and the cliff-edge houses
+  { id: 'A', name: 'Ступени Пролома', short: 'Пролом', kind: 'exit', to: 'descent', i: 37, j: 15, w: 2, h: 2, own: 'entry' },
+  { id: 'KW', name: 'Колодец под улицей', short: 'Колодец', kind: 'fork', i: 34, j: 16, w: 1, h: 1, own: 'well' },
+  { id: 'BK', name: 'Погреб пекарни', short: 'Пекарня', kind: 'fight', extra: 'stash', echo: 'bakery', i: 34, j: 13, w: 1, h: 1, own: 'bakery',
+    guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_d', look: 'chest' } },
+  { id: 'W', name: 'Погреб караулки', short: 'Караулка', kind: 'stash', i: 34, j: 10, w: 1, h: 1, own: 'watch', loot: { source: 'chest_a', look: 'chest' } },
+  { id: 'TN', name: 'Погреб скорняка', short: 'Скорняк', kind: 'stash', i: 34, j: 19, w: 1, h: 1, own: 'home', loot: { source: 'chest_b', look: 'chest' } },
+  { id: 'R1', name: 'Первый провал', short: 'Провал', kind: 'fork', i: 37, j: 10, w: 2, h: 3, own: 'ravine', sky: true },
+  { id: 'R2', name: 'Овраг у разлома', short: 'Овраг', kind: 'fork', i: 37, j: 19, w: 3, h: 2, own: 'ravine', sky: true },
+  { id: 'H2', name: 'Водосброс в глубину', short: 'Водосброс', kind: 'stairs', i: 41, j: 22, w: 1, h: 1, own: 'well' },
+  { id: 'G', name: 'Логово Шныря', short: 'Логово', kind: 'fight', extra: 'stash', chain: true, i: 38, j: 6, w: 2, h: 2, own: 'lair',
+    guard: { kind: 'shnyr', pose: 'weight_right' }, loot: { source: 'cache_g', look: 'sack' } },
+  { id: 'N6', name: 'Погреб над обрывом', short: 'Погреб', kind: 'stash', i: 41, j: 9, w: 1, h: 1, own: 'home', loot: { source: 'chest_c', look: 'chest' } },
+  { id: 'K1', name: 'Погреб у обрыва', short: 'Погреб', kind: 'fight', i: 34, j: 23, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
+  { id: 'K2', name: 'Пустой погреб', short: 'Погреб', kind: 'empty', i: 38, j: 23, w: 1, h: 1, own: 'home' },
+  { id: 'K3', name: 'Погреб с ларями', short: 'Погреб', kind: 'stash', i: 35, j: 26, w: 1, h: 1, own: 'home', loot: { source: 'chest_g', look: 'chest' } },
+  // south: the campfire chamber, the trading house's store (the first contract), Veda's house
+  { id: 'D', name: 'Камера с кострищем', short: 'Кострище', kind: 'rest', i: 25, j: 23, w: 2, h: 2, own: 'chamber' },
+  { id: 'F', name: 'Склад торгового дома', short: 'Склад', kind: 'fight', extra: 'contract', i: 29, j: 23, w: 2, h: 2, own: 'merchant',
+    guard: { kind: 'shnyr', pose: 'overhead' }, loot: { source: 'contract_f', look: 'crate' } },
+  { id: 'SN6', name: 'Сухая ниша', short: 'Ниша', kind: 'empty', i: 28, j: 22, w: 1, h: 1, own: 'niche', tap: [28, 23] },
+  { id: 'VD', name: 'Погреб дома Веды', short: 'Веда', kind: 'stash', i: 26, j: 27, w: 1, h: 2, own: 'herbs', loot: { source: 'chest_f', look: 'chest' } },
+  { id: 'Y1', name: 'Погреб лавочника', short: 'Погреб', kind: 'fight', i: 21, j: 24, w: 2, h: 1, own: 'merchant', guard: { kind: 'rotter', pose: 'hunch' } },
+  { id: 'Y2', name: 'Погреб с картошкой', short: 'Погреб', kind: 'empty', i: 19, j: 26, w: 1, h: 1, own: 'home' },
+  { id: 'Y3', name: 'Погреб с бельём', short: 'Погреб', kind: 'stash', i: 22, j: 27, w: 1, h: 1, own: 'home', loot: { source: 'chest_n', look: 'chest' } },
+  // west: the chambers, the forge's cellar, the gate road; the gravediggers: their cellars under the
+  // crypt (a way up only) and their stair down
+  { id: 'C4', name: 'Западная камера', short: 'Камера', kind: 'fight', i: 17, j: 15, w: 2, h: 2, own: 'chamber', guard: { kind: 'shnyr', pose: 'weight_right' } },
+  { id: 'C', name: 'Кузнечный погреб', short: 'Кузня', kind: 'fight', extra: 'stash', i: 17, j: 19, w: 2, h: 1, own: 'forge',
+    guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_j', look: 'chest' } },
+  { id: 'N3', name: 'Решётчатая камера', short: 'Решётка', kind: 'empty', i: 17, j: 22, w: 1, h: 1, own: 'well' },
+  { id: 'GT', name: 'Погреб воротной башни', short: 'Ворота', kind: 'stash', i: 16, j: 24, w: 2, h: 1, own: 'watch', loot: { source: 'chest_k', look: 'chest' } },
+  { id: 'V1', name: 'Погреб у ворот', short: 'Погреб', kind: 'empty', i: 12, j: 24, w: 2, h: 1, own: 'home' },
+  { id: 'V2', name: 'Погреб бондаря', short: 'Погреб', kind: 'fight', i: 16, j: 27, w: 1, h: 1, own: 'tavern', guard: { kind: 'rotter', pose: 'hunch' } },
+  { id: 'V3', name: 'Погреб с ларём', short: 'Погреб', kind: 'stash', i: 13, j: 27, w: 1, h: 1, own: 'home', loot: { source: 'chest_l', look: 'chest' } },
+  { id: 'C3', name: 'Камера у склона', short: 'Камера', kind: 'fight', i: 17, j: 11, w: 2, h: 2, own: 'chamber', guard: { kind: 'shnyr', pose: 'overhead' } },
+  { id: 'SN5', name: 'Ниша с бочкой', short: 'Ниша', kind: 'empty', i: 16, j: 9, w: 1, h: 1, own: 'niche', tap: [17, 9] },
+  { id: 'H', name: 'Лестница Земляных', short: 'Лестница', kind: 'stairs', i: 17, j: 6, w: 2, h: 2, own: 'grave' },
+  { id: 'Z', name: 'Погреба Земляных', short: 'Склеп', kind: 'exit', to: 'crypt', echo: 'grave', i: 12, j: 11, w: 2, h: 2, own: 'grave', out: 'Подняться в склеп · расчёт' },
+  { id: 'N5', name: 'Осыпь', short: 'Осыпь', kind: 'empty', i: 13, j: 15, w: 1, h: 1, own: 'well' },
+  { id: 'X1', name: 'Погреб у стены', short: 'Погреб', kind: 'stash', i: 10, j: 17, w: 1, h: 1, own: 'home', loot: { source: 'chest_m', look: 'chest' } },
+  { id: 'X2', name: 'Погреб с корзинами', short: 'Погреб', kind: 'fight', i: 13, j: 17, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
+  { id: 'X3', name: 'Погреб с кадушками', short: 'Погреб', kind: 'empty', i: 11, j: 20, w: 1, h: 1, own: 'home' },
+  // north: the tavern, the town hall, the convoy yard and Marten's crawl up into it
+  { id: 'E', name: 'Погреб «Старины Имп»', short: 'Таверна', kind: 'stash', i: 22, j: 8, w: 2, h: 2, own: 'tavern', loot: { source: 'cache_e', look: 'chest' } },
+  { id: 'N2', name: 'Отстойник', short: 'Отстойник', kind: 'empty', i: 26, j: 9, w: 1, h: 1, own: 'well' },
+  { id: 'HL', name: 'Погреб ратуши', short: 'Ратуша', kind: 'fight', extra: 'stash', i: 26, j: 4, w: 2, h: 2, own: 'hall',
+    guard: { kind: 'rotter', pose: 'hunch' }, loot: { source: 'chest_e', look: 'chest' } },
+  { id: 'YD', name: 'Погреб постоялого двора', short: 'Двор', kind: 'fight', extra: 'stash', i: 20, j: 4, w: 2, h: 1, own: 'yard',
+    guard: { kind: 'shnyr', pose: 'overhead' }, loot: { source: 'chest_o', look: 'chest' } },
+  { id: 'ML', name: 'Лаз Мартена', short: 'Лаз', kind: 'exit', to: 'cemetery', i: 19, j: 3, w: 1, h: 1, own: 'yard', out: 'Вылезти лазом на Обозный двор · расчёт' },
+  { id: 'T1', name: 'Погреб с полками', short: 'Погреб', kind: 'stash', i: 22, j: 5, w: 2, h: 1, own: 'home', loot: { source: 'chest_h', look: 'chest' } },
+  { id: 'T2', name: 'Погреб с бочками', short: 'Погреб', kind: 'fight', i: 24, j: 7, w: 1, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
+  { id: 'U1', name: 'Погреб писаря', short: 'Погреб', kind: 'fight', i: 29, j: 5, w: 2, h: 1, own: 'home', guard: { kind: 'rotter', pose: 'hunch' } },
+  { id: 'U2', name: 'Погреб с санками', short: 'Погреб', kind: 'stash', i: 32, j: 6, w: 1, h: 1, own: 'home', loot: { source: 'chest_i', look: 'chest' } },
+  { id: 'U3', name: 'Погреб с соленьями', short: 'Погреб', kind: 'empty', i: 30, j: 8, w: 1, h: 1, own: 'home' }
 ];
 
 // Fixed corridors (both variants): waypoints of straight runs; w — main | col | crawl (default col).
 // A run's end cell sits next to the room (or the corridor) it joins; door — a cellar door on the
-// room's arch at that end.
+// room's arch at that end. A run of ONE cell joins the two places on its sides (door — at the room).
+// The ring (loop) closes on itself and has no doors, seams, bridges or grates on it.
 const TUNNELS = [
-  // the main collector under the descent road and the gate road — the spine of the district
-  { id: 'A-KW', w: 'main', pts: [[64, 28], [57, 28]] },
-  { id: 'KW-D', w: 'main', pts: [[55, 28], [47, 28]] },
-  { id: 'D-B', w: 'main', pts: [[44, 29], [37, 29]] },
-  { id: 'B-N3', w: 'main', pts: [[34, 32], [34, 37], [27, 37]] },
-  { id: 'N3-C4', w: 'main', pts: [[25, 37], [19, 37]] },
-  // collectors under the streets
-  { id: 'A-R1', pts: [[66, 26], [66, 22]] },
-  { id: 'A-R2', pts: [[66, 29], [66, 33]] },
-  { id: 'D-W', pts: [[46, 27], [46, 20], [54, 20], [54, 19]], door: 'to' },     // up the watch street
-  { id: 'W-R1', pts: [[55, 18], [65, 18], [65, 19]] },
-  { id: 'D-F', pts: [[45, 30], [45, 35], [51, 35]], door: 'to' },     // the market street
-  { id: 'F-R2', pts: [[54, 35], [65, 35]] },
-  { id: 'D-VD', pts: [[45, 36], [45, 42]], door: 'to' },              // Veda's lane
-  { id: 'B-E', pts: [[35, 28], [35, 25], [37, 25]] },
-  { id: 'E-N2', pts: [[39, 23], [39, 18]], door: 'from' },            // the tavern street up to the town hall
-  { id: 'N2-HL', pts: [[39, 16], [39, 11]], door: 'to' },
-  { id: 'B-C', pts: [[33, 31], [28, 31], [28, 34], [26, 34]] },       // the forge street
-  { id: 'C4-GT', pts: [[16, 38], [8, 38], [8, 40]], door: 'to' },
-  { id: 'B-N4', pts: [[33, 29], [29, 29], [29, 25]] },                // the crypt road
-  { id: 'N4-C3', pts: [[29, 23], [29, 20], [22, 20]] },
-  { id: 'C3-H', pts: [[21, 18], [21, 10]] },
-  { id: 'H-HL', pts: [[23, 8], [38, 8], [38, 9]] },                   // the north collector under the empty streets
-  { id: 'Q1', pts: [[10, 37], [10, 31]] },                            // the west drain to the houses by the wall
-  // crawls: breaks dug between cellars, drains up to a cellar door, the gravediggers' collapsed way
-  { id: 'R1-N6', w: 'crawl', pts: [[67, 18], [67, 14], [66, 14], [66, 13]] },
-  { id: 'R2-H2', w: 'crawl', pts: [[68, 36], [68, 38]] },
-  { id: 'C-C4', w: 'crawl', pts: [[23, 34], [18, 34], [18, 36]] },
-  { id: 'C3-Z', w: 'crawl', pts: [[19, 19], [14, 19], [14, 16]] },
-  { id: 'H-YD', w: 'crawl', pts: [[31, 7], [31, 5]], door: 'to' },
-  { id: 'YD-ML', w: 'crawl', pts: [[33, 4], [34, 4]] },
-  { id: 'BK', w: 'crawl', pts: [[56, 27], [56, 25]], door: 'to' },
-  { id: 'TN', w: 'crawl', pts: [[59, 29], [59, 30]], door: 'to' },
-  { id: 'Q1s', w: 'crawl', pts: [[14, 20], [14, 23]] },
-  { id: 'Q1n', w: 'crawl', pts: [[14, 25], [14, 28], [13, 28]] }
+  // the ring under the market square: Тибо walks it round and round
+  { id: 'RING', w: 'main', loop: true, pts: [[21, 12], [31, 12], [31, 20], [21, 20], [21, 13]] },
+  // the core's spokes
+  { id: 'B-n', pts: [[26, 14], [26, 13]] },
+  { id: 'B-s', pts: [[26, 18], [26, 19]] },
+  { id: 'B-w', pts: [[24, 16], [22, 16]] },
+  { id: 'B-e', pts: [[28, 16], [30, 16]] },
+  // the descent road: the Пролом, a well under the street, the ring
+  { id: 'A-KW', w: 'main', pts: [[36, 16], [35, 16]] },
+  { id: 'KW-ring', w: 'main', pts: [[33, 16], [32, 16]] },
+  { id: 'A-R1', pts: [[37, 14], [37, 13]] },
+  { id: 'A-R2', pts: [[38, 17], [38, 18]] },
+  { id: 'W-R1', pts: [[35, 10], [36, 10]] },
+  { id: 'KW-BK', w: 'crawl', pts: [[34, 15], [34, 14]], door: 'to' },
+  { id: 'BK-W', w: 'crawl', pts: [[34, 12], [34, 11]], door: 'to' },
+  { id: 'KW-TN', w: 'crawl', pts: [[34, 17], [34, 18]], door: 'to' },
+  { id: 'R1-N6', w: 'crawl', pts: [[39, 11], [41, 11], [41, 10]] },
+  { id: 'R2-H2', w: 'crawl', pts: [[40, 20], [41, 20], [41, 21]] },
+  // south
+  { id: 'D-ring', w: 'main', pts: [[26, 21], [26, 22]] },
+  { id: 'D-F', pts: [[27, 23], [28, 23]], door: 'to' },
+  { id: 'F-ring', pts: [[30, 22], [30, 21]] },
+  { id: 'D-VD', pts: [[26, 25], [26, 26]], door: 'to' },
+  // west
+  { id: 'C4-ring', w: 'main', pts: [[20, 16], [19, 16]] },
+  { id: 'C-ring', pts: [[20, 19], [19, 19]] },
+  { id: 'C-C4', w: 'crawl', pts: [[17, 18], [17, 17]] },
+  { id: 'C-N3', pts: [[17, 20], [17, 21]] },
+  { id: 'N3-GT', pts: [[17, 23]], door: 'to' },
+  { id: 'C3-ring', pts: [[20, 12], [19, 12]] },
+  { id: 'C3-H', pts: [[17, 10], [17, 8]] },
+  { id: 'C3-Z', w: 'crawl', pts: [[16, 12], [14, 12]] },
+  { id: 'Z-N5', w: 'crawl', pts: [[13, 13], [13, 14]] },
+  { id: 'H-YD', w: 'crawl', pts: [[19, 6], [20, 6], [20, 5]], door: 'to' },
+  { id: 'YD-ML', w: 'crawl', pts: [[19, 4]] },
+  // north
+  { id: 'E-ring', pts: [[22, 10], [22, 11]], door: 'from' },
+  { id: 'N2-ring', pts: [[26, 10], [26, 11]] },
+  { id: 'N2-HL', pts: [[26, 8], [26, 6]], door: 'to' }
 ];
 
 // Quarters: their breaks (crawls) are re-dug by the Vdokh. hub — the network outside the quarter.
 const QUARTERS = [
   { id: 'Q6', nodes: ['G', 'N6'], edges: [
     { a: 'hub', b: 'N6', fixed: 'R1-N6' },
-    { a: 'G', b: 'N6', pts: [[64, 12], [65, 12]] },
-    { a: 'hub', b: 'G', pts: [[61, 12], [58, 12], [58, 17]] }] },
+    { a: 'G', b: 'N6', pts: [[40, 7], [41, 7], [41, 8]] },
+    { a: 'hub', b: 'G', pts: [[38, 9], [38, 8]] }] },
   { id: 'Q5', nodes: ['K1', 'K2', 'K3'], edges: [
-    { a: 'hub', b: 'K1', pts: [[62, 36], [62, 38]] },
-    { a: 'hub', b: 'K2', pts: [[66, 36], [66, 41], [65, 41]] },
-    { a: 'K1', b: 'K2', pts: [[63, 39], [64, 39], [64, 40]] },
-    { a: 'K1', b: 'K3', pts: [[61, 40], [61, 41], [60, 41]] },
-    { a: 'K2', b: 'K3', pts: [[64, 42], [64, 43], [60, 43]] }] },
+    { a: 'hub', b: 'K1', pts: [[34, 20], [34, 22]] },
+    { a: 'hub', b: 'K2', pts: [[38, 21], [38, 22]] },
+    { a: 'K1', b: 'K2', pts: [[36, 23], [37, 23]] },
+    { a: 'K1', b: 'K3', pts: [[35, 24], [35, 25]] },
+    { a: 'K2', b: 'K3', pts: [[38, 24], [38, 26], [36, 26]] }] },
   { id: 'Q7', nodes: ['T1', 'T2'], edges: [
-    { a: 'hub', b: 'T1', pts: [[37, 16], [37, 15], [38, 15]] },
-    { a: 'hub', b: 'T2', pts: [[37, 19], [38, 19]] },
-    { a: 'T1', b: 'T2', pts: [[36, 17], [36, 18]] }] },
+    { a: 'hub', b: 'T1', pts: [[22, 7], [22, 6]] },
+    { a: 'hub', b: 'T2', pts: [[25, 7]] },
+    { a: 'T1', b: 'T2', pts: [[24, 5], [24, 6]] }] },
   { id: 'Q4', nodes: ['U1', 'U2', 'U3'], edges: [
-    { a: 'hub', b: 'U3', pts: [[46, 19], [46, 17]] },
-    { a: 'hub', b: 'U1', pts: [[41, 10], [44, 10], [44, 12]] },
-    { a: 'U1', b: 'U2', pts: [[46, 13], [48, 13]] },
-    { a: 'U1', b: 'U3', pts: [[45, 14], [45, 15], [46, 15]] },
-    { a: 'U2', b: 'U3', pts: [[48, 15], [48, 16], [47, 16]] }] },
+    { a: 'hub', b: 'U1', pts: [[28, 5]] },
+    { a: 'hub', b: 'U3', pts: [[30, 9], [30, 11]] },
+    { a: 'U1', b: 'U2', pts: [[31, 5], [32, 5]] },
+    { a: 'U1', b: 'U3', pts: [[30, 6], [30, 7]] },
+    { a: 'U2', b: 'U3', pts: [[32, 7], [32, 8], [31, 8]] }] },
   { id: 'Q3', nodes: ['Y1', 'Y2', 'Y3'], edges: [
-    { a: 'hub', b: 'Y1', pts: [[31, 38], [31, 39]] },
-    { a: 'hub', b: 'Y2', pts: [[34, 38], [34, 39], [35, 39]] },
-    { a: 'Y1', b: 'Y2', pts: [[33, 40], [34, 40]] },
-    { a: 'Y1', b: 'Y3', pts: [[32, 41], [32, 42]] },
-    { a: 'Y2', b: 'Y3', pts: [[35, 41], [35, 43], [33, 43]] }] },
+    { a: 'hub', b: 'Y1', pts: [[22, 21], [22, 23]] },
+    { a: 'hub', b: 'Y3', pts: [[25, 27], [23, 27]] },
+    { a: 'Y1', b: 'Y2', pts: [[20, 24], [19, 24], [19, 25]] },
+    { a: 'Y1', b: 'Y3', pts: [[22, 25], [22, 26]] },
+    { a: 'Y2', b: 'Y3', pts: [[19, 27], [21, 27]] }] },
   { id: 'Q2', nodes: ['V1', 'V2', 'V3'], edges: [
-    { a: 'hub', b: 'V1', pts: [[13, 39], [13, 40]] },
-    { a: 'hub', b: 'V2', pts: [[17, 39], [17, 41]] },
-    { a: 'V1', b: 'V2', pts: [[15, 41], [15, 42], [16, 42]] },
-    { a: 'V1', b: 'V3', pts: [[13, 42], [13, 44]] },
-    { a: 'V2', b: 'V3', pts: [[17, 43], [17, 44], [15, 44]] }] },
+    { a: 'hub', b: 'V1', pts: [[15, 24], [14, 24]] },
+    { a: 'hub', b: 'V2', pts: [[16, 25], [16, 26]] },
+    { a: 'V1', b: 'V3', pts: [[13, 25], [13, 26]] },
+    { a: 'V2', b: 'V3', pts: [[15, 27], [14, 27]] }] },
   { id: 'Q1', nodes: ['X1', 'X2', 'X3'], edges: [
-    { a: 'hub', b: 'X3', fixed: 'Q1' },
-    { a: 'hub', b: 'X2', fixed: 'Q1n' },
-    { a: 'X1', b: 'X2', pts: [[9, 27], [10, 27], [10, 28]] },
-    { a: 'X1', b: 'X3', pts: [[8, 28], [8, 30], [9, 30]] }] }
+    { a: 'hub', b: 'X2', pts: [[16, 16], [15, 16], [15, 17]] },
+    { a: 'hub', b: 'X1', pts: [[12, 15], [10, 15], [10, 16]] },
+    { a: 'X1', b: 'X2', pts: [[11, 17], [12, 17]] },
+    { a: 'X1', b: 'X3', pts: [[10, 18], [10, 20]] },
+    { a: 'X2', b: 'X3', pts: [[13, 18], [13, 20], [12, 20]] }] }
 ];
 
 // The Шевеление pair of each variant: seams on room arches that both lie on loops (the room cell, the
-// corridor cell). open — at the start.
+// corridor cell), never on the ring. open — at the start.
 const SEAMS = {
-  A: [{ id: 'S1', room: 'C', at: [23, 34], open: true, rooms: ['C', 'C4'] }, { id: 'S2', room: 'HL', at: [38, 9], open: false, rooms: ['HL', 'H'] }],
-  B: [{ id: 'S1', room: 'W', at: [55, 18], open: true, rooms: ['W', 'R1'] }, { id: 'S2', room: 'F', at: [54, 35], open: false, rooms: ['F', 'R2'] }]
+  A: [{ id: 'S1', room: 'C', at: [17, 18], open: true, rooms: ['C', 'C4'] }, { id: 'S2', room: 'F', at: [30, 22], open: false, rooms: ['F', 'D'] }],
+  B: [{ id: 'S1', room: 'W', at: [34, 11], open: true, rooms: ['W', 'BK'] }, { id: 'S2', room: 'C4', at: [19, 16], open: false, rooms: ['C4', 'C'] }]
 };
 
-// Walkers in the collectors (M17): a run of a tunnel's cells, back and forth.
+// Walkers (M17): through their waypoints and back; Тибо, the tier's master, round the ring (loop).
 const PATROLS = [
-  { id: 'P1', kind: 'shnyr', pose: 'weight_right', tunnel: 'KW-D', from: 1, to: 7 },
-  { id: 'P2', kind: 'shnyr', pose: 'overhead', tunnel: 'E-N2', from: 0, to: 5 },
-  { id: 'P3', kind: 'shnyr', pose: 'weight_right', tunnel: 'B-N3', from: 5, to: 12 },
-  { id: 'P4', kind: 'shnyr', pose: 'overhead', tunnel: 'C3-H', from: 1, to: 8 },
-  { id: 'P5', kind: 'rotter', pose: 'hunch', tunnel: 'H-HL', from: 1, to: 14 },
-  { id: 'P6', kind: 'shnyr', pose: 'weight_right', tunnel: 'D-W', from: 8, to: 14 }
+  { id: 'P1', kind: 'shnyr', pose: 'weight_right', via: [[32, 16], [34, 16], [34, 18]] },
+  { id: 'P2', kind: 'shnyr', pose: 'overhead', via: [[26, 11], [26, 9], [26, 7]] },
+  { id: 'P3', kind: 'shnyr', pose: 'weight_right', via: [[19, 16], [17, 17], [17, 21]] },
+  { id: 'P4', kind: 'shnyr', pose: 'overhead', via: [[17, 10], [17, 12], [15, 12]] },
+  { id: 'P5', kind: 'rotter', pose: 'hunch', via: [[26, 21], [26, 23], [28, 23]] },
+  { id: 'P6', kind: 'shnyr', pose: 'weight_right', via: [[37, 13], [38, 11], [40, 11]] },
+  { id: 'TB', kind: 'tibo', pose: 'hunch', loop: true, via: [[21, 12], [31, 12], [31, 20], [21, 20]] }
 ];
 
-// Lanterns left on nails in the collectors (art bible: the collectors are darker, rare lights).
-const LANTERNS = [[60, 28], [45, 33], [39, 14], [29, 27], [21, 15], [13, 38], [27, 8], [60, 18], [30, 37]];
+// Lanterns left on nails in the collectors (art bible: the collectors are darker, rare lights); the
+// ring has its own every few cells.
+const LANTERNS = [[24, 12], [28, 12], [31, 14], [31, 18], [28, 20], [24, 20], [21, 14], [21, 18],
+  [35, 16], [17, 9], [34, 17], [15, 12], [40, 20], [17, 21], [26, 7]];
 
 // --- Building ----------------------------------------------------------------------------------
 
@@ -282,7 +285,7 @@ function build(variant, breaks) {
   }
   // every corridor of this variant: fixed tunnels, then the quarters' chosen breaks (crawls)
   const runs = [];
-  for (const t of TUNNELS) runs.push({ id: t.id, cells: cellsOf(t.pts), door: t.door || '', ch: CH[t.w || 'col'] });
+  for (const t of TUNNELS) runs.push({ id: t.id, cells: cellsOf(t.pts), door: t.door || '', ch: CH[t.w || 'col'], loop: !!t.loop });
   for (const q of QUARTERS) {
     q.edges.forEach((e, k) => {
       if (!e.fixed && breaks[q.id].includes(k)) runs.push({ id: q.id + ':' + e.a + '-' + e.b, cells: cellsOf(e.pts), door: '', ch: CH.crawl, quarter: q.id });
@@ -306,6 +309,22 @@ function build(variant, breaks) {
   const doorsAt = [], secretAt = [];
   for (const t of runs) {
     for (let k = 0; k < t.cells.length - 1; k++) allow(key(...t.cells[k]), key(...t.cells[k + 1]));
+    // the ring closes on itself: its ends meet, and what joins it joins at its cells
+    if (t.loop) { allow(key(...t.cells[0]), key(...t.cells[t.cells.length - 1])); continue; }
+    // a run of one cell joins the two places on its sides (2026-11-21: the shortest way between them)
+    if (t.cells.length === 1) {
+      const [i, j] = t.cells[0], near = [];
+      for (const [dx, dy] of DIRS) {
+        const kk = key(i + dx, j + dy);
+        if (roomAt[kk] || (tunAt[kk] !== undefined && runs[tunAt[kk]] !== t)) near.push([i + dx, j + dy]);
+      }
+      if (near.length !== 2) { fail(t, t.id + ' (' + key(i, j) + '): ход в одну клетку касается ' + near.length + ' мест, нужно два'); continue; }
+      for (const c of near) {
+        allow(key(i, j), key(...c));
+        if (t.door && roomAt[key(...c)]) doorsAt.push(key(...c) + '>' + key(i, j));
+      }
+      continue;
+    }
     const ends = [[t.cells[0], 'from'], [t.cells[t.cells.length - 1], 'to']];
     for (const [[i, j], side] of ends) {
       const rooms = [], joins = [];
@@ -452,27 +471,24 @@ function levelOf(variant, b) {
     const half = b.grid[j][i] === CH.main ? 280 : 180;      // on the wall of its tunnel
     lights.push({ i, j, dx: side[0] * half, dy: side[1] * half, h: 250, scale: 0.55 });
   }
-  // PT 2026-11-20 waypoints: a walker patrols a chain — the nearest room, its own collector, two more
-  // rooms; never the entrance, the exits, the stairs (Explore.viaRoute lays the cells between)
-  const walkable = ROOMS.filter(r => !['exit', 'stairs'].includes(r.kind) && !r.secret && !r.tap && r.id !== 'G');
-  const center = (r) => [r.i + Math.floor((r.w - 1) / 2), r.j + Math.floor((r.h - 1) / 2)];
+  // waypoints (2026-11-21): each walker's own; Тибо's is a loop round the ring
   const patrols = PATROLS.map(p => {
-    const t = b.runs.find(x => x.id === p.tunnel);
-    if (!t) throw new Error('нет хода ' + p.tunnel + ' для ' + p.id);
-    const anchor = t.cells[Math.floor((p.from + p.to) / 2)];
-    const near = walkable.map(r => ({ c: center(r), d: Math.hypot(center(r)[0] - anchor[0], center(r)[1] - anchor[1]) })).sort((x, y) => x.d - y.d).slice(0, 3);
-    return { id: p.id, kind: p.kind, pose: p.pose, via: [anchor, near[0].c, near[1].c, near[2].c], route: [anchor] };
+    for (const [i, j] of p.via) if (!TUNNEL_CHARS.has(b.grid[j][i]) && !b.roomAt[key(i, j)]) throw new Error(p.id + ': точка ' + key(i, j) + ' не на полу');
+    const rec = { id: p.id, kind: p.kind, pose: p.pose, via: p.via, route: [p.via[0]] };
+    if (p.loop) rec.loop = true;
+    return rec;
   });
   const gates = SEAMS[variant].map(s => {
     const r = ROOMS.find(x => x.id === s.room), a = archesOf(b, r).find(x => x.ci === s.at[0] && x.cj === s.at[1]);
     if (!a) throw new Error('шов ' + s.id + ' не на арке комнаты ' + s.room);
     return { id: s.id, i: a.i, j: a.j, ni: a.ci, nj: a.cj, open: s.open, rooms: s.rooms };
   });
-  const a = ROOMS[0];
+  const a = ROOMS.find(r => r.id === 'A');
   return {
     name: 'tier1-' + variant.toLowerCase(), cell: CELL, ceiling: 600, fogDensity: 0.00035, torchRange: 1800, fillIntensity: 0.24,
     map, start: { i: a.i + 1, j: a.j + 1, facing: 3 }, rooms, doorsAt: b.doorsAt, secretAt: b.secretAt, gates,
-    shift: { warnAt: 3, countdown: 3, pair: gates.map(g => g.id) }, dummies, patrols, loot, lights, sky
+    shift: { warnAt: 3, countdown: 3, pair: gates.map(g => g.id) }, dummies, patrols, loot, lights, sky,
+    ring: b.runs.find(t => t.loop).cells
   };
 }
 
@@ -492,7 +508,7 @@ function checkLevel(level) {
   }
   // no straight stretch of corridor longer than LONG cells with nothing at its sides (a room, a
   // niche, a branch): the playtest's «too long» (2026-11-19)
-  const LONG = 8;
+  const LONG = 4;
   for (const [dx, dy] of [[1, 0], [0, 1]]) {
     const lines = dx ? H : W, len = dx ? W : H;
     for (let l = 0; l < lines; l++) {
@@ -516,7 +532,13 @@ const fixed = build('A', Object.fromEntries(QUARTERS.map(q => [q.id, []])));
 if (fixed.problems.length) { console.error('план: ' + fixed.problems.join('\n')); process.exit(1); }
 let seedA = 11, seedB = 23;
 for (let tries = 0; ; tries++) {
-  if (tries > 400) { console.error('не нашлось вариантов без лишних проёмов'); process.exit(1); }
+  if (tries > 400) {
+    // say why: what the last attempt broke (a break that opens a wall, a quarter the same in both)
+    const bA = pickBreaks(seedA), bB = pickBreaks(seedB), A = build('A', bA), B = build('B', bB);
+    console.error(['не нашлось вариантов без лишних проёмов', ...A.problems.concat(B.problems).slice(0, 12),
+      'одинаковые кварталы: ' + QUARTERS.filter(q => bA[q.id].join() === bB[q.id].join()).map(q => q.id).join(', ')].join(String.fromCharCode(10)));
+    process.exit(1);
+  }
   const bA = pickBreaks(seedA), bB = pickBreaks(seedB);
   const same = QUARTERS.filter(q => bA[q.id].join() === bB[q.id].join());
   const A = build('A', bA), B = build('B', bB);

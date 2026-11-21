@@ -47,6 +47,16 @@ const BRAWL_ENEMIES = {
         defense: 'брюхо вязкое — в корпус вполсилы; на замахе не закрывается',
         first: 'Гнилец медленный: руки заносит заранее. Брюхо вязкое — меч в нём вязнет.'
     },
+    // Пекарь Тибо (2026-11-21, Lore tibo.md): the master of tier 1, a Rotter grown huge; he walks the
+    // ring under the square. Slow, his wind-up long, his palms heavy; the belly takes a blade.
+    tibo: {
+        name: 'Пекарь Тибо', short: 'Тибо', kind: 'rotter', look: 'tibo', ai: 'rotter', hp: 'tiboHp', init: -1, posture: 90, armor: { body: 'rotterBodyPct' }, boss: true,
+        reach: ['head', 'arms', 'body', 'legs'],
+        pose: 'neutral', poses: { neutral: 'Месит пустоту, покачивается', hunch: 'Склонился, будто над ларём', overhead: 'Ладони занесены над головой', crouch: 'Присел, ладони у пола' },
+        attack: 'плевок тестом; или замах, потом тяжёлый удар ладонями (верх или низ, по позе)',
+        defense: 'брюхо вязкое, в корпус вполсилы; на замахе не закрывается',
+        first: 'Тибо медленный, но ладони у него тяжелее любого молота. Замах видно заранее: тогда и бейте.'
+    },
     // Тень: reads you — covers where you struck, strikes where you seldom cover; runs with the bag.
     shade: {
         name: 'Тень', short: 'Тень', kind: 'shnyr', look: 'shade', ai: 'shade', hp: 'shadeHp', armor: {},
@@ -73,6 +83,7 @@ const BRAWL_DND_STATS = {
     // The Shade in a sortie is the hero himself (his stats, the weapon he died with): Brawl.mirror.
     shnyr: { ac: 13, hp: 24, atk: 4, dex: 2, save: 0, dmg: 3.7 },
     rotter: { ac: 10, hp: 64, atk: 3, dex: -2, save: 1, dmg: 5 },
+    tibo: { ac: 10, hp: 60, atk: 4, dex: -2, save: 3, dmg: 3.8 },
     shade: { ac: 13, hp: 30, atk: 5, dex: 2, save: 5, dmg: 1 },
     warden: { ac: 15, hp: 34, atk: 4, dex: 0, save: 3, dmg: 1.5 },
     chained: { ac: 11, hp: 40, atk: 5, dex: -1, save: 4, dmg: 3.5 },

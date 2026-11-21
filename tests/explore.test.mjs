@@ -472,7 +472,8 @@ test('ярус 1: A и B — те же погреба и враги, други�
   assert.equal(JSON.stringify(A.dummies), JSON.stringify(B.dummies), 'стражи те же');
   assert.equal(JSON.stringify(A.loot), JSON.stringify(B.loot), 'тайники те же');
   assert.notEqual(A.map.join(''), B.map.join(''), 'проломы другие');
-  assert.ok(A.map.length >= 50 && A.map[0].length >= 80, 'район под всем городом');
+  // 2026-11-21: a compact district round the ring under the square: short ways between rooms
+  assert.ok(A.map.length <= 34 && A.map[0].length <= 48, 'район компактный');
   for (const level of [A, B]) {
     const world = Explore.build(level);
     for (const l of level.loot) {
@@ -487,7 +488,7 @@ test('ярус 1: A и B — те же погреба и враги, други�
     const st = Explore.start(world, level);
     assert.equal(st.room, 'A', 'вылазка начинается на ступенях Пролома');
     const h = world.rooms.H, path = Explore.pathTo(world, Object.assign(st, { open: Object.fromEntries(world.arches.map(a => [a.id, true])) }), st.i, st.j, h.i, h.j, 400);
-    assert.ok(path && path.length >= 50, level.name + ': до лестницы вниз — через весь город (' + (path && path.length) + ' клеток)');
+    assert.ok(path && path.length >= 20 && path.length <= 40, level.name + ': до лестницы вниз через кольцо, но не бесконечно (' + (path && path.length) + ' клеток)');
     // the nearest way up is named: from by the crypt — the gravediggers' cellars
     const z = world.rooms.Z;
     Object.assign(st, { i: z.i + 2, j: z.j + 3, facing: 0 });
@@ -623,4 +624,35 @@ test('Тень открывает двери: проходит закрытую,
   const ps = { i: a.ci, j: a.cj, facing: 0 }, ev = [];
   Explore.moveWalker(ps, [a.i, a.j], 'G', ev, world, st, { doors: true });
   assert.ok(st.open[a.id] && ev.some(e => e.type === 'walkerDoor' && e.arch === a.id));
+});
+
+// 2026-11-21 the ring under the square (tools/make-tier1.mjs): a loop of the main collector round the
+// central chamber, no door, seam, bridge or grate on it; Тибо, the tier's master, walks it round and
+// round and, left alone, never leaves it.
+test('ярус 1: кольцо без дверей и решёток; Тибо ходит по нему кругом и с него не сходит', () => {
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js']);
+  const Explore = s.get('Explore');
+  for (const level of [s.get('LEVEL_TIER1_A'), s.get('LEVEL_TIER1_B')]) {
+    const world = Explore.build(level), ring = new Set(level.ring.map(c => c.join(',')));
+    assert.ok(ring.size >= 24, level.name + ': кольцо ' + ring.size + ' клеток');
+    // each ring cell has two ring neighbours: a closed loop
+    for (const c of level.ring) assert.equal(Explore.DIRS.filter(([dx, dy]) => ring.has((c[0] + dx) + ',' + (c[1] + dy))).length, 2, level.name + ': петля в ' + c);
+    for (const g of world.gates) assert.ok(!ring.has(g.i + ',' + g.j) && !ring.has(g.ni + ',' + g.nj), level.name + ': ' + g.id + ' не на кольце');
+    for (const a of world.arches) if (a.door) assert.ok(!ring.has(a.ci + ',' + a.cj) || !ring.has(a.i + ',' + a.j), level.name + ': дверь на кольце');
+    const tb = world.patrols.find(p => p.id === 'TB');
+    assert.ok(tb && tb.kind === 'tibo' && tb.loop, level.name + ': Тибо на кольце');
+    assert.equal(tb.route.length, ring.size, level.name + ': его круг и есть кольцо');
+    for (const c of tb.route) assert.ok(ring.has(c.join(',')), level.name + ': Тибо ходит по кольцу');
+    // the hero far away (in the Пролом): two full rounds, and he is still on the ring, never turning back
+    const st = Explore.start(world, level);
+    for (const p of world.patrols) if (p.id !== 'TB') st.defeated[p.id] = true;
+    const seen = new Set();
+    for (let k = 0; k < tb.route.length * 4 + 4; k++) {
+      Explore.patrolTurn(world, st, []);
+      const ps = st.patrols.TB;
+      assert.ok(ring.has(ps.i + ',' + ps.j), level.name + ': сошёл с кольца в ' + ps.i + ',' + ps.j);
+      seen.add(ps.i + ',' + ps.j);
+    }
+    assert.equal(seen.size, ring.size, level.name + ': обошёл всё кольцо');
+  }
 });

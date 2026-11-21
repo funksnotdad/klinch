@@ -65,7 +65,9 @@ const STANDIN_LOOKS = {
     collector: { scale: 1.15, skin: 0x8a8070, cloth: 0x1e1b1a, ears: false, weapon: 'stylus', props: ['mask', 'robe', 'book'] },
     janek: { scale: 0.78, skin: 0x8a7460, cloth: 0x5a4a38, ears: false, weapon: 'none', props: [] },
     senna: { scale: 0.92, skin: 0x9a8a78, cloth: 0x6a6a64, ears: false, weapon: 'none', props: ['robe'] },
-    judge: { scale: 1.2, skin: 0x7a6e60, cloth: 0x141212, ears: false, weapon: 'blade', props: ['robe', 'cap'] }
+    judge: { scale: 1.2, skin: 0x7a6e60, cloth: 0x141212, ears: false, weapon: 'blade', props: ['robe', 'cap'] },
+    // пекарь Тибо (Артбук 07b, 15): huge, a swollen belly under a floury apron, bare broad palms
+    tibo: { scale: 1.5, skin: 0x9c7e6a, cloth: 0x6a3f26, head: [1.15, 1.0, 1.12], ears: false, weapon: 'none', props: ['belly', 'apron'] }
 };
 
 class StandIn3D {
@@ -223,6 +225,12 @@ class StandIn3D {
                 const b = part(M.CreateSphere('bandage', { diameter: 28, segments: 10 }, s), pale, T, 7, 66, 0);
                 b.scaling.set(1, 1.05, 1.05);
                 part(M.CreateBox('lips', { width: 3, height: 3, depth: 8 }, s), mat('standin-lips', 0x6a2a24, 0.1), T, 20, 58, 0);
+            }
+            if (prop === 'belly') part(M.CreateSphere('belly', { diameter: 40, segments: 12 }, s), this.cloth, T, 9, 22, 0).scaling.set(1, 1.05, 1.1);
+            if (prop === 'apron') {
+                const a = part(M.CreateBox('apron', { width: 3, height: 58, depth: 34 }, s), pale, T, 25, 16, 0);
+                a.rotation.z = -0.12;
+                part(M.CreateBox('apron-bib', { width: 3, height: 22, depth: 22 }, s), pale, T, 17, 46, 0);
             }
             if (prop === 'robe') part(M.CreateCylinder('robe', { height: 46, diameterTop: 30, diameterBottom: 46, tessellation: 14 }, s), this.cloth, this.hips, 0, -18, 0);
             if (prop === 'hood') part(M.CreateCylinder('hood', { height: 34, diameterTop: 2, diameterBottom: 30, tessellation: 12 }, s), this.cloth, T, 6, 76, 0);

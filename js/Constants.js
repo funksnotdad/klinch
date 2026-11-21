@@ -307,6 +307,7 @@ const BRAWL_SHNYR_HP = 40;             // shnyr raider
 const BRAWL_SHNYR_KNIFE = 7;           // each of his two knives (two different zones; short — never the head)
 const BRAWL_SHNYR_HOP_PCT = 90;        // %: his guard leaves the zone he covered last exchange
 const BRAWL_ROTTER_HP = 72;             // Гнилец
+const BRAWL_TIBO_HP = 130;              // пекарь Тибо, хозяин яруса 1 (2026-11-21)
 const BRAWL_ROTTER_BODY_PCT = 50;       // %: the slimy belly — a blow to the body does this share of its damage
 const BRAWL_ROTTER_SPIT = 6;            // «Плевок» into a random zone
 const BRAWL_ROTTER_SWING = 22;          // «Размах» after «Замах»: one of the two zones of the half the pose tells

@@ -98,6 +98,7 @@ const SOUND_VOICES = {
 const SOUND_ENEMY = {
     shnyr: { voice: 'e1', rate: 1.15, weapon: 'dagger' },
     rotter: { voice: 'e3', rate: 0.88, weapon: 'punch' },
+    tibo: { voice: 'e3', rate: 0.7, weapon: 'punch' },
     shade: { voice: 'hero', rate: 0.82, weapon: 'sword' },
     warden: { voice: 'man', rate: 1, weapon: 'stick' },
     chained: { voice: 'e2', rate: 1, weapon: 'chain' },
@@ -131,6 +132,7 @@ const SOUND_MUSIC = {
     fight3: 'assets/sounds/mus_fight3.mp3',
     fight4: 'assets/sounds/mus_fight4.mp3',
     fight5: 'assets/sounds/mus_fight5.mp3',
+    tibo: 'assets/sounds/mus_boss1.mp3',
     gatekeeper: 'assets/sounds/mus_boss2.mp3',
     renye: 'assets/sounds/mus_boss3.mp3',
     collector: 'assets/sounds/mus_boss4.mp3',

@@ -57,6 +57,7 @@ const Brawl = {
             shnyrKnife: typeof BRAWL_SHNYR_KNIFE !== U ? BRAWL_SHNYR_KNIFE : 7,
             shnyrHopPct: typeof BRAWL_SHNYR_HOP_PCT !== U ? BRAWL_SHNYR_HOP_PCT : 90,
             rotterHp: typeof BRAWL_ROTTER_HP !== U ? BRAWL_ROTTER_HP : 72,
+            tiboHp: typeof BRAWL_TIBO_HP !== U ? BRAWL_TIBO_HP : 130,
             rotterBodyPct: typeof BRAWL_ROTTER_BODY_PCT !== U ? BRAWL_ROTTER_BODY_PCT : 50,
             rotterSpit: typeof BRAWL_ROTTER_SPIT !== U ? BRAWL_ROTTER_SPIT : 6,
             rotterSwing: typeof BRAWL_ROTTER_SWING !== U ? BRAWL_ROTTER_SWING : 22,

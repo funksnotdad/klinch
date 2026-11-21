@@ -829,6 +829,11 @@
    "kind": "voice",
    "role": "шёпот Причастника",
    "max": 6
+  },
+  "assets/sounds/mus_boss1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/03.2 Legendary Heroes (Tension).mp3",
+   "kind": "music",
+   "role": "Тибо, хозяин яруса I"
   }
  }
 }
