@@ -145,3 +145,33 @@ test('поиск по тегу: все объекты группы в поряд
   assert.deepEqual(find('enemy'), []);
   assert.deepEqual(find(''), [], 'пустой тег не собирает объекты без тега');
 });
+
+
+// PT 2026-11-21 the game's sounds come from the bought library through tools/audio-picks.json: a name the
+// game plays that has no file is silence nobody notices.
+test('каждый звук, который называет игра (SoundData.js), лежит в assets/sounds; у каждого места музыка и окружение есть', async () => {
+  const fs = await import('node:fs'), path = await import('node:path');
+  const { ROOT } = await import('./browser-scripts.mjs');
+  const src = fs.readFileSync(path.join(ROOT, 'js/SoundData.js'), 'utf8');
+  const paths = [...new Set([...src.matchAll(/'(assets\/sounds\/[^']+)'/g)].map(m => m[1]))];
+  assert.ok(paths.length > 100, 'звуков ' + paths.length);
+  const missing = paths.filter(p => !fs.existsSync(path.join(ROOT, p)));
+  assert.deepEqual(missing, [], 'нет файлов');
+  const d = loadScripts(['js/Constants.js', 'js/Sound3D.js', 'js/SoundData.js']);
+  const scenes = d.get('SOUND_SCENES'), music = d.get('SOUND_MUSIC'), amb = d.get('SOUND_AMB');
+  for (const [k, [m, a]] of Object.entries(scenes)) {
+    assert.ok(music[m], k + ': музыка ' + m);
+    assert.ok(!a || amb[a], k + ': окружение ' + a);
+  }
+  for (const [id, e] of Object.entries(d.get('SOUND_ENEMY'))) assert.ok(d.get('SOUND_VOICES')[e.voice] && d.get('SOUND_FX')[e.weapon === 'meat' ? 'punch' : e.weapon], id);
+});
+
+test('петля без щелчка: тишина кодировщика в начале и в конце отрезается, тихая музыка остаётся целой', () => {
+  const S = loadScripts(['js/Constants.js', 'js/Sound3D.js']).get('Sound3D');
+  const buf = (data) => ({ length: data.length, sampleRate: 1000, numberOfChannels: 1, getChannelData: () => data });
+  const a = new Float32Array(2000).fill(0.2);
+  a.fill(0, 0, 50); a.fill(0, 1950);
+  assert.deepEqual(Array.from(S.loopBounds(buf(a))), [0.05, 1.95]);
+  const quiet = new Float32Array(2000);          // silence through and through: the whole buffer
+  assert.deepEqual(Array.from(S.loopBounds(buf(quiet))), [0, 2]);
+});

@@ -51,6 +51,7 @@ class HeroWindow {
         if (!this.game.canOpenWindow() || this.game.inMenu) return;
         this.isOpen = true;
         this.tab = tab || this.tab;
+        this.sound(true);
         this.game.onWindow(true);
         this.show('hwDim', true);
         this.seal('');
@@ -108,6 +109,7 @@ class HeroWindow {
         this.cancelHeld();
         this.hideTip();
         this.isOpen = false;
+        this.sound(false);
         const src = this.box ? this.box.source : '';
         this.box = null;
         Sortie.afterGear(this.profile);
@@ -117,8 +119,14 @@ class HeroWindow {
 
     toggle(tab) {
         if (this.isOpen && this.tab === tab) this.close();
-        else if (this.isOpen) { this.tab = tab; this.cancelHeld(); this.render(); }
+        else if (this.isOpen) { this.tab = tab; this.sound(true, 0.6); this.cancelHeld(); this.render(); }
         else this.open(tab);
+    }
+
+    // PT 2026-11-21 the window's sound: the bag, the journal's scroll, the diary's book.
+    sound(open, volume) {
+        const t = this.tab;
+        Sfx.play(t === 'diary' ? (open ? 'bookOpen' : 'bookClose') : t === 'quests' ? (open ? 'scrollOpen' : 'scrollClose') : open ? 'bagOpen' : 'bagClose', { volume });
     }
 
     bind() {
@@ -127,10 +135,10 @@ class HeroWindow {
         on('hwTabHero', () => this.toggle('hero'));
         on('hwTabQuests', () => this.toggle('quests'));
         on('hwTabDiary', () => this.toggle('diary'));
-        on('hwDiaryFoes', () => { this.diary.part = 'foes'; this.render(); });
-        on('hwDiaryThoughts', () => { this.diary.part = 'thoughts'; this.render(); });
-        on('hwDPrev', () => { this.diary.page = Math.max(0, this.diary.page - 1); this.render(); });
-        on('hwDNext', () => { this.diary.page++; this.render(); });
+        on('hwDiaryFoes', () => { this.diary.part = 'foes'; Sfx.play('page'); this.render(); });
+        on('hwDiaryThoughts', () => { this.diary.part = 'thoughts'; Sfx.play('page'); this.render(); });
+        on('hwDPrev', () => { this.diary.page = Math.max(0, this.diary.page - 1); Sfx.play('page'); this.render(); });
+        on('hwDNext', () => { this.diary.page++; Sfx.play('page'); this.render(); });
         for (let k = 0; k < 14; k++) on('hwD' + k, () => this.pickDiary(k));
         for (const id of ['hubDiaryBtn', 'sDiaryBtn']) on(id, () => this.toggle('diary'));
         on('hwQTrack', () => { this.tracked = this.quest; this.render(); });
@@ -280,6 +288,7 @@ class HeroWindow {
     takeAll() {
         if (!this.box) return;
         const r = Inventory.takeAll(this.profile, Inventory.boxGrid(this.box.data));
+        if (r.moved) Sfx.play('item');
         this.seal(r.left ? 'Взято ' + r.moved + ', не влезло ' + r.left + ' — освободите мешок.' : r.moved ? 'Всё забрано.' : 'Здесь пусто.');
         this.changed();
     }
@@ -415,6 +424,7 @@ class HeroWindow {
         const r = this.diaryRows()[k];
         if (!r) return;
         if (this.diary.part === 'foes') this.diary.foe = r.id; else this.diary.thought = r.id;
+        Sfx.play('page', { volume: 0.6 });
         this.render();
     }
 
@@ -507,7 +517,8 @@ class HeroWindow {
             const sortie = this.game.scene instanceof SortieScene ? this.game.sortie : null;
             const r = use ? Sortie.useItem(this.profile, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid })
                 : ref.from === 'box' ? this.quickMove(ref, false) : Inventory.quick(this.profile, ref.from === 'bag' ? { bag: ref.uid } : ref.from === 'hand' ? { hand: ref.hand } : { belt: ref.k });
-            if (use && r.ok) this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.');
+            if (use && r.ok) { this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.'); Sfx.play(id === 'bandage' ? 'bandage' : 'potion'); }
+            else if (r.ok) Sfx.play('item');
             else if (!r.ok) this.seal('Нельзя: ' + r.reason + '.');
             this.hideTip();
             this.changed();
@@ -605,6 +616,7 @@ class HeroWindow {
                 const r = t.auto ? Inventory.transfer(p, tmp, G('bag'), inst.uid) : t.to === 'bag' ? Inventory.transfer(p, tmp, G('bag'), inst.uid, { x: t.x, y: t.y, rot: h.rot })
                     : t.to === 'hand' ? Inventory.equip(p, inst.uid, t.hand, tmp) : t.to === 'belt' ? Inventory.toBelt(p, inst.uid, t.k, tmp) : { ok: false, reason: 'сюда не положить' };
                 if (r.ok && !dry) {
+                    Sfx.play('buy');
                     Sortie.pay(real, good.price);
                     if (good.back >= 0) real.buyback[shopId].splice(good.back, 1);
                     this.seal('Куплено: ' + Inventory.name(good.id) + ' за ' + good.price + '.');
@@ -620,6 +632,7 @@ class HeroWindow {
                 else if (h.from === 'hand') { if (Inventory.hands(h.id) === 2) real.hands = { r: 'fist', l: 'fist' }; else real.hands[h.hand] = 'fist'; }
                 else real.belt[h.k] = '';
                 Sortie.sold(real, shopId, h.id);
+                Sfx.play('sell');
                 this.seal('Продано: ' + Inventory.name(h.id) + ' за ' + price + ' — кошелём в мешок.');
                 return { ok: true, reason: '' };
             }
@@ -660,8 +673,15 @@ class HeroWindow {
             if (dragged) this.cancelHeld();
             return;
         }
+        // the sound of where it went: into a hand by what it is, onto the belt, into a grid
+        if (!(this.box && this.box.shop)) Sfx.play(t.to === 'hand' ? HeroWindow.equipSound(this.held.id) : t.to === 'belt' ? 'item' : 'itemDrop');
         this.held = null;
         this.changed();
+    }
+
+    static equipSound(id) {
+        const w = Sfx.weapon(id);
+        return w === 'thud' ? 'equipShield' : w === 'stick' || id === 'shovel' ? 'equipWood' : 'equipMetal';
     }
 
     cancelHeld() {

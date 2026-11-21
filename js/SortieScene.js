@@ -397,7 +397,7 @@ class SortieScene extends ExploreScene {
         this.text('prolSub', 'шаг ' + n + ' из ' + r.steps + (r.hit ? '' : ' · до выхода'));
         if ((r.tick -= dt) <= 0) {
             r.tick = 0.09;
-            try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.16, rate: 1.3 + Math.random() * 0.3 }); } catch (e) { /* no audio */ }
+            Sfx.step({ volume: 0.35, rate: 1.3 + Math.random() * 0.2 });
         }
         if (r.t >= r.dur) this.escapeEnd();
     }
@@ -527,6 +527,7 @@ class SortieScene extends ExploreScene {
         this.profile.read[key] = true;
         const T = LEVEL_TIERS[n];
         this.locked = true;
+        Sfx.play('tier');
         this.game.card(card, 'Ярус ' + Klinch.roman(n) + ' · ' + T.name, '«' + T.short + '» — ' + (TIER_EATEN[n] || ''),
             typeof TIER_CARD_SEC !== 'undefined' ? TIER_CARD_SEC : 4.5, () => this.endCard());
         return true;
@@ -583,9 +584,9 @@ class SortieScene extends ExploreScene {
     // What a line of the Vault's story does (Talk's onDeed): returns what it gave, in words.
     deed(d) {
         const p = this.profile, [kind, arg] = d.split(':');
-        if (kind === 'echo') { p.echo += Number(arg) || 1; if (this.talkKnot === 'echo_witnesses') this.saidWitnesses = true; return 'Эхо записано: ' + p.echo; }
-        if (kind === 'silence') { p.silence += Number(arg) || 1; return 'Silence: ' + p.silence; }
-        if (kind === 'key') { p.keys[arg] = true; return { word: 'Ключ Слова', gold: 'Ключ Золота', iron: 'Ключ Железа' }[arg] + ' — у вас'; }
+        if (kind === 'echo') { p.echo += Number(arg) || 1; Sfx.play('echo'); if (this.talkKnot === 'echo_witnesses') this.saidWitnesses = true; return 'Эхо записано: ' + p.echo; }
+        if (kind === 'silence') { p.silence += Number(arg) || 1; Sfx.play('silence'); return 'Silence: ' + p.silence; }
+        if (kind === 'key') { p.keys[arg] = true; Sfx.play('key'); return { word: 'Ключ Слова', gold: 'Ключ Золота', iron: 'Ключ Железа' }[arg] + ' — у вас'; }
         if (kind === 'flag') { p.story[arg] = true; return ''; }
         if (kind === 'follow') {
             const s = this.s;
@@ -660,6 +661,7 @@ class SortieScene extends ExploreScene {
         const so = this.sortie, shade = room === this.lair && this.tier === 1 && !!this.profile.shade;
         // PT 2026-11-20 the diary: met once, Орса can be asked about it; the hero's first thought of it
         Diary.meet(this.profile, shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr');
+        Sfx.fight(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', this.tier);
         this.locked = true;
         this.setHover('');
         this.show('exploreHud', false);
@@ -684,6 +686,7 @@ class SortieScene extends ExploreScene {
         this.encounter = '';
         this.locked = false;
         if (kind === 'lost') { this.locked = true; this.game.onDeath(room, bs, this.deathRec); return; }
+        Sfx.scene(this.tier);              // the fight's music gives way to the tier's
         if (kind === 'won') {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
@@ -767,7 +770,7 @@ class SortieScene extends ExploreScene {
         if (!this.game.heroWin.openBox(l.source)) return;
         if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
             this.arches.openLoot(l.source);
-            if (l.look === 'chest' || l.look === 'box' || l.look === 'barrel') try { Sound3D.play('assets/sounds/door.wav', { volume: l.look === 'chest' ? 0.5 : 0.3 }); } catch (e) { /* no audio */ }
+            Sfx.play(l.look === 'chest' ? 'chest' : l.look === 'barrel' ? 'barrel' : l.look === 'box' || l.look === 'crate' ? 'crate' : 'sack');
         }
     }
 
@@ -807,7 +810,7 @@ class SortieScene extends ExploreScene {
     }
 
     jingle(volume) {
-        try { Sound3D.play('assets/sounds/coins.wav', { volume }); } catch (e) { /* no audio */ }
+        Sfx.play('coins', { volume });
     }
 
     refresh() {
@@ -827,6 +830,8 @@ class SortieScene extends ExploreScene {
         // M21: the tracked quest's current step in the corner
         const tl = this.game.heroWin ? this.game.heroWin.trackLine() : null;
         if (this.game.heroWin) this.game.heroWin.badge();
+        // the music follows the danger: someone after the hero, or the whole tier (Чутьё 6)
+        if (!this.encounter && this.s) Sfx.danger(this.s.pressure >= 6 ? 2 : Object.keys(this.s.patrols).some(id => this.s.patrols[id].mode === 'chase' && !this.s.defeated[id]) ? 1 : 0);
         this.show('sQuest', !!tl);
         if (tl) {
             this.text('sQuestT', tl.title);
@@ -844,7 +849,7 @@ class SortieScene extends ExploreScene {
         if (!id) { this.seal('Слот ' + (k + 1) + ' пуст — пояс собирают в снаряжении (I).'); return; }
         const r = Sortie.useItem(this.profile, this.sortie, { belt: k });
         this.seal(r.ok ? Inventory.name(id) + ': +' + r.healed + ' HP.' : 'Не сейчас: ' + r.reason + '.');
-        if (r.ok) try { Sound3D.play('assets/sounds/step.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+        if (r.ok) Sfx.play(id === 'bandage' ? 'bandage' : 'potion');
         this.refresh();
     }
 

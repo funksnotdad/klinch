@@ -5,6 +5,7 @@
 //     Sound3D.play(src, { x, y, volume: 0.8 });           // at a map point
 //     Sound3D.play(src, { at: car, loop: true });         // follows car.x, car.y
 //     Sound3D.music(src);                                 // the one looped background track
+//     Sound3D.ambience(src);                              // the looped bed of the place under it
 //     const wind = Sound3D.play(src, { loop: true });
 //     wind.setVolume(0.3);  wind.stop();
 //
@@ -24,7 +25,10 @@
 // AUDIO_FALLOFF_MAX, or the sound's own pair — an object of the location carries one, and the
 // editor draws both spheres around the selected object). Panned left/right by where it is on
 // the screen. No obstacles and no echo.
-// Channels 'sfx' (default) and 'music' have volumes of their own: AUDIO_*_VOLUME in Constants.js.
+// Channels 'sfx' (default), 'music' and 'ambience' have volumes of their own: AUDIO_*_VOLUME in
+// Constants.js. music() and ambience() are BEDS: one looped track each, a new one crossfades over the
+// old (opts.fade s), a long track's decoded copy is let go when four newer beds came after it.
+// A looped sound skips the silence an MP3 encoder pads at its start and end: the seam does not gap.
 // An object of the location sounds by itself — the sound field of its Objects.js record
 // (Location3D.updateSound).
 
@@ -32,7 +36,9 @@
  * @typedef {Object} SoundOptions
  * @property {number} [volume] 0..1, 1 by default
  * @property {boolean} [loop]
- * @property {string} [channel] 'sfx' (default) | 'music'
+ * @property {string} [channel] 'sfx' (default) | 'music' | 'ambience'
+ * @property {number} [fade] music() and ambience(): seconds of the crossfade (1.5 by default; 0 — a cut)
+ * @property {number} [fadeIn] seconds the sound takes to rise from silence
  * @property {number} [x] map px — a sound at a fixed point (with y)
  * @property {number} [y]
  * @property {{ x: number, y: number, h?: number }} [at] an object with live x, y (and h) fields — the sound follows it
@@ -44,7 +50,8 @@
 
 /** @satisfies {Record<string, any>} */
 const Sound3D = {
-    CHANNELS: ['sfx', 'music'],
+    CHANNELS: ['sfx', 'music', 'ambience'],
+    BED_KEEP: 4,             // decoded beds kept for a quick return (a fight and back), the rest let go
     FADE: 0.03,              // s: time constant of volume changes and of the fade on stop() — no clicks
 
     /** @type {AudioContext | null} */
@@ -60,8 +67,12 @@ const Sound3D = {
     /** @type {{ x: number, y: number, h: number, azimuth: number } | null} */
     listener: null,          // where sounds are heard from; null — no camera yet: no fading
     muted: false,
-    /** @type {SoundHandle | null} */
-    _music: null,
+    /** @type {Record<string, SoundHandle | null>} the beds: music, ambience */
+    _beds: {},
+    /** @type {string[]} the beds' files, newest last: their decoded copies are kept BED_KEEP deep */
+    _bedFiles: [],
+    /** @type {WeakMap<AudioBuffer, number[]>} a looped buffer's sound without the encoder's silence */
+    _bounds: new WeakMap(),
     _warned: false,
 
     cfg() {
@@ -69,6 +80,7 @@ const Sound3D = {
         return {
             master: typeof AUDIO_MASTER_VOLUME !== U ? AUDIO_MASTER_VOLUME : 0.8,
             music: typeof AUDIO_MUSIC_VOLUME !== U ? AUDIO_MUSIC_VOLUME : 0.6,
+            ambience: typeof AUDIO_AMBIENCE_VOLUME !== U ? AUDIO_AMBIENCE_VOLUME : 0.7,
             sfx: typeof AUDIO_SFX_VOLUME !== U ? AUDIO_SFX_VOLUME : 1,
             min: typeof AUDIO_FALLOFF_MIN !== U ? AUDIO_FALLOFF_MIN : 150,
             max: typeof AUDIO_FALLOFF_MAX !== U ? AUDIO_FALLOFF_MAX : 1024,
@@ -116,6 +128,7 @@ const Sound3D = {
         const c = this.cfg(), unit = (v) => Math.max(0, Math.min(1, Number(v) || 0));
         this.master.gain.value = this.muted ? 0 : unit(c.master);
         this.buses.music.gain.value = unit(c.music);
+        this.buses.ambience.gain.value = unit(c.ambience);
         this.buses.sfx.gain.value = unit(c.sfx);
     },
 
@@ -152,15 +165,55 @@ const Sound3D = {
         return handle;
     },
 
-    // The background track: looped, on the 'music' channel, replaces the previous one.
-    // music(null) — silence. The same track again keeps playing.
+    // The background track: looped, on the 'music' channel, crossfades over the previous one.
+    // music(null) — silence (fading out). The same track again keeps playing.
     /** @param {string | null} src @param {SoundOptions} [opts] @returns {SoundHandle | null} */
     music(src, opts) {
-        const cur = this._music;
-        if (cur && cur.playing && cur.src === src) return cur;
-        if (cur) cur.stop();
-        this._music = src ? this.play(src, Object.assign({ loop: true }, opts, { channel: 'music' })) : null;
-        return this._music;
+        return this.bed('music', src, opts);
+    },
+
+    // The place's looped bed under the music (a cave, a tavern, the wind), the 'ambience' channel.
+    /** @param {string | null} src @param {SoundOptions} [opts] @returns {SoundHandle | null} */
+    ambience(src, opts) {
+        return this.bed('ambience', src, opts);
+    },
+
+    /** @param {string} slot @param {string | null} src @param {SoundOptions} [opts] @returns {SoundHandle | null} */
+    bed(slot, src, opts) {
+        const cur = this._beds[slot] || null, o = opts || {};
+        if (cur && cur.playing && cur.src === src) {
+            if (o.volume != null) cur.setVolume(o.volume);
+            return cur;
+        }
+        const fade = o.fade == null ? 1.5 : Math.max(0, Number(o.fade) || 0);
+        if (cur) cur.stop(fade);
+        const h = this._beds[slot] = src ? this.play(src, Object.assign({}, o, { loop: true, channel: slot, fadeIn: fade })) : null;
+        if (src) {
+            this._bedFiles = this._bedFiles.filter(x => x !== src).concat(src);
+            // a decoded minute of stereo is ~20 MB: the oldest beds no one plays are let go
+            while (this._bedFiles.length > this.BED_KEEP) {
+                const old = this._bedFiles.shift();
+                if (![...this.playing].some(x => x.src === old)) this.buffers.delete(old);
+            }
+        }
+        return h;
+    },
+
+    // Where a looped buffer's sound starts and ends (s): the near-silence an MP3 encoder pads at
+    // both ends cut off, so the loop has no gap at its seam. Looks at most 0.25 s in from each end.
+    /** @param {AudioBuffer} b @returns {number[]} */
+    loopBounds(b) {
+        let r = this._bounds.get(b);
+        if (r) return r;
+        const n = b.length, lim = Math.min(Math.floor(b.sampleRate * 0.25), Math.floor(n / 4)), chans = [];
+        for (let c = 0; c < b.numberOfChannels; c++) chans.push(b.getChannelData(c));
+        const loud = (i) => chans.some(d => Math.abs(d[i]) > 0.0008);
+        let a = 0, e = n - 1;
+        while (a < lim && !loud(a)) a++;
+        while (e > n - 1 - lim && !loud(e)) e--;
+        r = a >= lim && e <= n - 1 - lim ? [0, n / b.sampleRate] : [a / b.sampleRate, (e + 1) / b.sampleRate];
+        this._bounds.set(b, r);
+        return r;
     },
 
     stopAll() {
@@ -214,7 +267,8 @@ class SoundHandle {
     /** @param {string} src @param {SoundOptions} opts */
     constructor(src, opts) {
         this.src = src;
-        this.channel = opts.channel === 'music' ? 'music' : 'sfx';
+        this.channel = opts.channel === 'music' || opts.channel === 'ambience' ? opts.channel : 'sfx';
+        this.fadeIn = Number(opts.fadeIn) > 0 ? Number(opts.fadeIn) : 0;
         this.loop = !!opts.loop;
         this.volume = opts.volume == null ? 1 : Math.max(0, Math.min(1, Number(opts.volume) || 0));
         /** @type {{ x: number, y: number, h?: number } | null} */
@@ -253,8 +307,19 @@ class SoundHandle {
         }
         out.connect(Sound3D.buses[this.channel]);
         this._place(Sound3D.cfg(), true);
+        if (this.fadeIn) {
+            const g = this.gain.gain, t = ctx.currentTime;
+            g.cancelScheduledValues(t);
+            g.setValueAtTime(0, t);
+            g.linearRampToValueAtTime(this._level, t + this.fadeIn);
+        }
         source.onended = () => this.stop();
-        source.start();
+        let from = 0;
+        if (this.loop) {
+            const [a, e] = Sound3D.loopBounds(buffer);
+            if (e - a > 0.5) { source.loopStart = a; source.loopEnd = e; from = a; }
+        }
+        source.start(0, from);
     }
 
     // Where the sound stands, in world px: the node's own position when it has one (a location
@@ -295,15 +360,21 @@ class SoundHandle {
         return this;
     }
 
-    // A short fade instead of a cut: a wave stopped mid-swing clicks.
-    stop() {
+    // A short fade instead of a cut: a wave stopped mid-swing clicks. fade (s) — a long one (a bed
+    // giving way to the next).
+    stop(fade) {
         if (!this.playing) return;
         this.playing = false;
         Sound3D.playing.delete(this);
         const source = this.source, ctx = Sound3D.ctx;
         if (!source || !ctx) return;
         source.onended = null;
-        this.gain.gain.setTargetAtTime(0, ctx.currentTime, Sound3D.FADE);
-        try { source.stop(ctx.currentTime + Sound3D.FADE * 5); } catch (e) { /* ended by itself */ }
+        const g = this.gain.gain, t = ctx.currentTime, f = Number(fade) > 0 ? Number(fade) : 0;
+        if (f) {
+            g.cancelScheduledValues(t);
+            g.setValueAtTime(g.value, t);
+            g.linearRampToValueAtTime(0, t + f);
+        } else g.setTargetAtTime(0, t, Sound3D.FADE);
+        try { source.stop(t + (f || Sound3D.FADE * 5) + 0.05); } catch (e) { /* ended by itself */ }
     }
 }

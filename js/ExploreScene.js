@@ -127,7 +127,7 @@ class ExploreScene {
         this.arches.open(ev[0].arch);
         this.stats.doors++;
         const secret = this.world.arches.some(a => a.id === ev[0].arch && a.secret);
-        try { Sound3D.play(secret ? 'assets/sounds/rumble.wav' : 'assets/sounds/door.wav', { volume: secret ? 0.5 : 1 }); } catch (e) { /* no audio */ }
+        Sfx.play(secret ? 'doorStone' : 'door');
         this.seal(secret ? 'Кладка подалась внутрь: за ней кто-то устроил тайник.' : 'Дверь открыта.');
         this.handle(ev);
         this.refresh();
@@ -144,7 +144,7 @@ class ExploreScene {
         const p = this.dungeon.cellCenter(e.i, e.j), r = wk.fig.root;
         Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0, fast: !!e.run });
         const d = Math.max(Math.abs(e.i - this.s.i), Math.abs(e.j - this.s.j));
-        if (d <= 3 && !e.blocked) try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.12 + 0.25 * (3 - d) / 3 }); } catch (err) { /* no audio */ }
+        if (d <= 3 && !e.blocked) Sfx.play('walker', { volume: 0.25 + 0.6 * (3 - d) / 3 });
     }
 
     // A world action other than a step may bring a patrol to the hero: its fight starts.
@@ -159,7 +159,7 @@ class ExploreScene {
         const ev = Explore.closeDoor(this.world, this.s, archId);
         if (!ev.length) return;
         this.arches.close(archId);
-        try { Sound3D.play('assets/sounds/door.wav', { volume: 0.8 }); } catch (e) { /* no audio */ }
+        Sfx.play('doorClose');
         this.seal('Дверь закрыта.');
         this.handle(ev);
         this.refresh();
@@ -185,9 +185,10 @@ class ExploreScene {
         for (const e of ev) {
             if (e.type === 'patrolMove') this.walk(e);
             if (e.type === 'chase' && !e.hunt) this.seal((e.kind === 'rotter' ? 'Гнилец' : 'Шнырь') + (e.heard ? ' услышал вас и идёт на звук.' : ' заметил вас — идёт следом.'));
-            if (e.type === 'hunt') { this.rumble(0.8); this.seal('Хранилище проснулось: все, кто жив на ярусе, идут к вам.'); }
+            if (e.type === 'hunt') { Sfx.play('hunt'); this.seal('Хранилище проснулось: все, кто жив на ярусе, идут к вам.'); }
             // the Shade opens a door as she goes (PT 2026-11-20)
-            if (e.type === 'walkerDoor') { this.arches.open(e.arch); try { Sound3D.play('assets/sounds/door.wav', { volume: 0.4 }); } catch (err) { /* no audio */ } }
+            if (e.type === 'walkerDoor') { this.arches.open(e.arch); Sfx.play('doorSmall', { volume: 0.6 }); }
+            if (e.type === 'pressure' && e.pressure === 3) Sfx.play('sense');
             if (e.type === 'pressure') this.seal(e.by === 'fight' ? 'Новый бой — Чутьё ' + e.pressure + '.' : e.by === 'rest' ? 'Привал — Чутьё ' + e.pressure + '.' : 'Чутьё ' + e.pressure + '.');
             if (e.type === 'shiftWarn') {
                 this.queue = [];
@@ -202,7 +203,7 @@ class ExploreScene {
                 for (const id of e.closed) this.arches.setSeam(id, false);
                 for (const id of e.opened) this.arches.setSeam(id, true);
                 this.arches.setDust(0);
-                this.rumble(1);
+                Sfx.play('shift');
                 this.hero.shake(7, 0.35);
                 this.stats.shifts++;
                 this.shiftShownT = 4;
@@ -217,7 +218,7 @@ class ExploreScene {
     }
 
     rumble(volume) {
-        try { Sound3D.play('assets/sounds/rumble.wav', { volume }); } catch (e) { /* no audio */ }
+        Sfx.play('rumble', { volume });
     }
 
     afterStep(ev) {
@@ -300,6 +301,7 @@ class ExploreScene {
         if (this.map.isOpen) { this.closeMap(); return; }
         this.queue = [];
         this.stats.maps++;
+        Sfx.play('mapOpen');
         this.map.open(this.s);
         this.route = null;
         this.map.setRoute(null);
@@ -323,7 +325,7 @@ class ExploreScene {
         if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
         const g = Explore.lever(this.world, id), ev = Explore.pull(this.world, this.s, id);
         this.arches.setLever(id, true);
-        try { Sound3D.play('assets/sounds/chain.wav', { volume: 0.7 }); } catch (e) { /* no audio */ }
+        Sfx.play(g.kind === 'bridge' ? 'lever' : 'grate');
         this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
         this.handle(ev);
         this.refresh();
@@ -342,6 +344,7 @@ class ExploreScene {
 
     closeMap() {
         this.escapeCancel();
+        if (this.map.isOpen) Sfx.play('mapClose');
         this.map.close();
         this.refresh();
     }
@@ -359,7 +362,7 @@ class ExploreScene {
     // The gym only opens it; the sortie opens its grid (SortieScene).
     takeLoot(l) {
         this.arches.openLoot(l.source);
-        try { Sound3D.play('assets/sounds/door.wav', { volume: 0.5 }); } catch (e) { /* no audio */ }
+        Sfx.play('chest');
         this.seal('Гим: открыто.');
         this.refresh();
     }

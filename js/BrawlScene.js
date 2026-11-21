@@ -342,7 +342,7 @@ class BrawlScene {
         o.atk = next.atk;
         o.block = next.block;
         o.stance = this.stanceNow().id;
-        this.view.sound('step');
+        this.view.sound('select');
         this.refresh();
     }
 
@@ -360,7 +360,7 @@ class BrawlScene {
         this.useSlot = again ? -1 : k;
         if (this.order.use && !Brawl.isBonus(this.s, this.order.use)) this.order.atk = [];   // healing instead of the blows (a bonus action keeps them)
         this.order.stance = this.stanceNow().id;
-        this.view.sound('step');
+        this.view.sound('select');
         this.refresh();
     }
 
@@ -417,13 +417,16 @@ class BrawlScene {
         this.entries.push(this.entry(s.history[s.history.length - 1], null, false));
         this.refreshLog();
         if (v.figure) v.figure.setPose('broken', 0.2);
-        v.sound('step');
         v.windup('', '', 0.55 * k);
+        this.later(0.45 * k, () => Sfx.voice('hero', 'attack'));
         this.later(0.6 * k, () => { v.strike('head'); v.lunge = 90; });
         this.later(0.75 * k, () => {
             v.blow('head', true);
             v.blow('body', true);
-            v.impact(1, 18, 'strike');
+            v.impact(1, 18, '');
+            const w = Sfx.weapon(s.hero.items[0] || 'fist', s.hero.items);
+            Sfx.play(w);
+            Sfx.play(Sfx.landing(w));
             if (!this.ffwd) this.stopT = Math.max(this.stopT, 0.28);
             if (v.figure) v.figure.hit();
             if (this.disp) { this.disp.foeHp -= x.dmg; this.disp.foePost = s.foe.posture; }
@@ -431,7 +434,8 @@ class BrawlScene {
             this.refreshNumbers();
         });
         if (x.dead) {
-            this.later(0.9 * k, () => { if (v.figure) v.figure.setPose('dead', 0.8); v.impact(0.4, 6, 'hit'); });
+            this.later(0.9 * k, () => { if (v.figure) v.figure.setPose('dead', 0.8); v.impact(0.4, 6, ''); Sfx.voice(s.enemyId, 'death'); });
+            this.later(1.6 * k, () => Sfx.play('win'));
             this.later(1.0 * k, () => this.seal(BRAWL_SEAL_LINES.finish));
             this.later(2.2 * k + 0.2, () => this.finishFight());
         } else {
@@ -473,14 +477,14 @@ class BrawlScene {
         const heal = ev.find(x => x.type === 'heal');
         if (heal) {
             this.later(0.12 * k, () => {
-                v.sound('potion');
+                Sfx.play(heal.item === 'bandage' ? 'bandage' : 'potion');
+                Sfx.play('heal');
                 if (this.disp) this.disp.heroHp += heal.hp;
                 this.flash('bHeroHeal', '+' + heal.hp);
                 this.refreshNumbers();
             });
         }
         else if (s.hero.skip > 0) this.seal('Ударили всем весом: следующий размен пропускаете — он пройдёт сам.');
-        v.sound('step');
         // The wind-up: nothing lands yet — both sides draw back (his first blow sets his pose).
         v.windup(plan.strikes.length ? plan.strikes[0].zone : '', plan.act, W);
         // PT 2026-11-20: who strikes first is the initiative's — his blows first (or at once), or yours.
@@ -493,14 +497,15 @@ class BrawlScene {
         foeEv.forEach((x, i) => {
             this.later(foeAt(i), () => {
                 taken += x.dmg;
-                if (x.miss) { v.sound('step'); this.flash('bHeroHit', taken ? '−' + taken : 'мимо'); this.refreshNumbers(); return; }   // D&D: the blow missed
+                if (x.miss) { Sfx.play('miss'); this.flash('bHeroHit', taken ? '−' + taken : 'мимо'); this.refreshNumbers(); return; }   // D&D: the blow missed
+                this.foeContact(x);
                 if (x.blocked) v.guarded(x.zone);
                 else v.missedGuard(x.zone);
                 this.hitStop(!x.blocked && !!x.heavy);
                 if (this.disp) this.disp.foePost -= x.cost || 0;
-                if (x.blocked && !x.dmg) v.impact(0.08, 3, 'clash');
+                if (x.blocked && !x.dmg) v.impact(0.08, 3, '');
                 else {
-                    v.impact(x.blocked ? 0.25 : x.heavy ? 0.7 : 0.55, x.blocked ? 4 : x.heavy ? 12 : 8, x.blocked ? 'clash' : 'hit');
+                    v.impact(x.blocked ? 0.25 : x.heavy ? 0.7 : 0.55, x.blocked ? 4 : x.heavy ? 12 : 8, '');
                     if (this.disp) this.disp.heroHp -= x.dmg;
                     this.hurtT = x.blocked ? 0.16 : 0.28;
                     this.show('bHurt', true);
@@ -518,7 +523,7 @@ class BrawlScene {
                 if (x.miss) {                               // D&D: the blow missed — he sways from it
                     v.blow(x.zone, false);
                     if (v.figure) v.figure.jolt();
-                    v.sound('step');
+                    Sfx.play('miss');
                     if (!dealt) this.flash('bFoeHit', 'мимо');
                     return;
                 }
@@ -530,11 +535,12 @@ class BrawlScene {
                     v.parried(x.zone);
                     if (v.figure) { if (x.dmg) v.figure.hit(); else v.figure.jolt(); }
                     v.showGuard(x.zone, 0.9 * k + 0.3);
-                    v.impact(x.dmg ? 0.25 : 0.1, 3, 'clash');
+                    v.impact(x.dmg ? 0.25 : 0.1, 3, '');
                 } else {
                     if (v.figure) v.figure.hit();
-                    v.impact(x.crit ? 0.5 : 0.3, x.crit ? 6 : 3, 'strike');
+                    v.impact(x.crit ? 0.5 : 0.3, x.crit ? 6 : 3, '');
                 }
+                this.heroContact(x);
                 if (this.disp) { this.disp.foeHp -= x.dmg; this.disp.heroPost -= x.cost || 0; }
                 this.flash('bFoeHit', dealt ? '−' + dealt + (crit ? ' крит!' : '') + (x.bonus ? bonus : '') : 'в блок');
                 this.refreshNumbers();
@@ -548,20 +554,44 @@ class BrawlScene {
                 // D&D conditions gained (PT 2026-11-20)
                 if (x.type === 'gain') this.seal(x.who === 'foe' ? BRAWL_SEAL_LINES.proneFoe : x.cond === 'poisoned' ? BRAWL_SEAL_LINES.poisoned : x.cond === 'restrained' ? BRAWL_SEAL_LINES.restrained : BRAWL_SEAL_LINES.proneHero);
                 if (x.type === 'gain' && x.who === 'foe' && x.cond === 'prone' && v.figure) v.figure.setPose('broken', 0.3);
+                if (x.type === 'gain') Sfx.play(x.cond === 'poisoned' ? 'poison' : x.cond === 'prone' ? 'thud' : 'chain');
                 // Стойкость at zero (PT 2026-11-20): he drops to his knees, or your eye reels
-                if (x.type === 'broken' && x.who === 'foe') { if (v.figure) v.figure.setPose('broken', 0.35); v.impact(0.3, 5, 'clash'); this.seal(BRAWL_SEAL_LINES.brokenFoe); }
-                if (x.type === 'broken' && x.who === 'hero') { v.impact(0.5, 12, 'hit'); this.seal(BRAWL_SEAL_LINES.brokenHero); }
+                if (x.type === 'broken' && x.who === 'foe') { if (v.figure) v.figure.setPose('broken', 0.35); v.impact(0.3, 5, 'thud'); Sfx.voice(s.enemyId, 'hurt'); this.seal(BRAWL_SEAL_LINES.brokenFoe); }
+                if (x.type === 'broken' && x.who === 'hero') { v.impact(0.5, 12, 'thud'); Sfx.voice('hero', 'hurt'); this.seal(BRAWL_SEAL_LINES.brokenHero); }
             }
             this.disp = null;
             this.refreshNumbers();
         });
         const end = ev.find(x => x.type === 'end');
         if (end) {
-            if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('dead', 0.5); });
-            if (end.phase === 'lost') this.later(lastHit + 0.35 * k, () => v.impact(1, 14, 'hit'));
+            if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('dead', 0.5); Sfx.voice(s.enemyId, 'death'); });
+            if (end.phase === 'won') this.later(lastHit + 1.0 * k, () => Sfx.play('win'));
+            if (end.phase === 'lost') this.later(lastHit + 0.35 * k, () => { v.impact(1, 14, ''); Sfx.voice('hero', 'death'); Sfx.play('death'); });
             if (end.phase === 'fled') this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); });
             this.later(lastHit + 1.2 * k + 0.2, () => this.finishFight());
         } else this.later(Math.max(W + p.revealSec, lastHit + 0.7 * k), () => (this.leaving ? this.endEmbedded('retreated') : this.openWindow()));
+    }
+
+    // PT 2026-11-21 a blow's sound: his weapon on your guard or on you (a cry when it hurts), yours on
+    // his guard or on him; the Drowned and Ренье splash.
+    foeContact(x) {
+        const s = this.s, w = Sfx.foeWeapon(s), e = SOUND_ENEMY[s.enemyId];
+        Sfx.play(w === 'meat' ? 'punch' : w);
+        if (e && e.extra) Sfx.play(e.extra, { volume: 0.7 });
+        if (x.heavy) Sfx.voice(s.enemyId, 'attack', { volume: 0.7 });
+        if (x.blocked) Sfx.play(Sfx.guard(s.hero.items), { volume: x.dmg ? 0.7 : 1 });
+        if (x.blocked && !x.dmg) return;
+        Sfx.play(Sfx.landing(w), { volume: x.blocked ? 0.5 : 1 });
+        if (!x.blocked && x.dmg >= 3 && Math.random() < 0.7) Sfx.voice('hero', 'hurt', { volume: 0.7 });
+    }
+
+    heroContact(x) {
+        const s = this.s, w = Sfx.weapon(x.w, s.hero.items);
+        Sfx.play(w);
+        if (x.blocked) Sfx.play(Sfx.foeGuard(s), { volume: x.dmg ? 0.6 : 1 });
+        if (x.blocked && !x.dmg) return;
+        Sfx.play(Sfx.landing(w), { volume: x.blocked ? 0.5 : 1 });
+        if (!x.blocked && (x.crit || Math.random() < 0.45)) Sfx.voice(s.enemyId, 'hurt', { volume: 0.75 });
     }
 
     // The log's lines for one exchange: each of your blows (−N, a crit, into his guard, cut through)
@@ -746,7 +776,7 @@ class BrawlScene {
             inv[h] = id;
             inv.hand = other;
         }
-        this.view.sound('step');
+        Sfx.play(Sfx.weapon(id) === 'stick' || id === 'shovel' ? 'equipWood' : Sfx.weapon(id) === 'thud' ? 'equipShield' : id === 'fist' ? 'item' : 'equipMetal');
         this.refreshInv();
     }
 

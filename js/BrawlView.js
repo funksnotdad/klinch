@@ -288,6 +288,9 @@ class BrawlView {
     }
 
     sound(name) {
+        // PT 2026-11-21: an effect of the sound bank by its name (SoundData.js); the old names below.
+        if (!name) return;
+        if (typeof SOUND_FX !== 'undefined' && SOUND_FX[name]) { Sfx.play(name); return; }
         // Paths stay literals: the builder's asset scanner finds them only that way.
         const src = name === 'clash' ? 'assets/sounds/clash_sword.mp3'
             : name === 'hit' ? 'assets/sounds/hit_sword.mp3'

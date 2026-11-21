@@ -24,7 +24,18 @@ Sound3D.play('assets/sounds/coin.wav', { x, y });              // at a map point
 Sound3D.play('assets/sounds/engine.wav', { at: car, loop: true });   // follows car.x, car.y
 Sound3D.play('assets/sounds/hum.wav', { x, y, falloffMin: 40, falloffMax: 300 });  // its own radii
 Sound3D.music('assets/sounds/theme.mp3');                      // the one looped background track
+Sound3D.ambience('assets/sounds/cave.mp3');                    // the place's looped bed under it
 ```
+
+`music()` and `ambience()` are BEDS: one looped track each, on the `music` and `ambience` channels.
+A new one crossfades over the old (`fade`, s, 1.5 by default); the same file again keeps playing
+(a `volume` passed then is applied). A looped buffer skips the near-silence an MP3 encoder pads
+at its ends (`Sound3D.loopBounds`), so the seam does not gap. Decoded beds are kept `BED_KEEP`
+deep (a fight and back is instant); older ones are let go: a decoded minute of stereo is ~20 MB.
+
+A game with many sounds names them in a data file of its own and plays them by name through a
+small helper (variants, pitch jitter, the beds per place): Klinch has `js/SoundData.js` (`Sfx`),
+fed from a bought library by `tools/audio.mjs` (index, re-encode, loudness by kind).
 
 The path is always a quoted LITERAL `'assets/sounds/…'`: the builder's asset scanner archives
 only files referenced that way, and it reads comments too (skill `build`). A path built from
@@ -83,7 +94,7 @@ about 800 px at zoom 1 — so the radii are measured from there, not from the mi
 
 ## Constants (`Constants.js`, the editor's Sound tab)
 
-`AUDIO_MASTER_VOLUME`, `AUDIO_MUSIC_VOLUME`, `AUDIO_SFX_VOLUME` — 0..1 per channel;
+`AUDIO_MASTER_VOLUME`, `AUDIO_MUSIC_VOLUME`, `AUDIO_AMBIENCE_VOLUME`, `AUDIO_SFX_VOLUME` — 0..1 per channel;
 `AUDIO_FALLOFF_MIN`, `AUDIO_FALLOFF_MAX` — px, the radii EVERY sound of the world uses unless it
 carries its own pair; `AUDIO_PAN` — stereo width (0 — mono).
 They live on the editor's **Sound** tab — schema groups `audio-mixer` and `audio-space` carry
@@ -148,7 +159,7 @@ the filter runs one loop ahead of the part that is kept.
 
 ## Checklist
 
-1. A sound of an object — the `sound` field in `Objects.js` (the editor's Objects tab);
+1. A sound of an object: the `sound` field in `Objects.js` (the editor's Objects tab);
    a sound of an event — `Sound3D.play` in game code, with a LITERAL path.
 2. A looped sound has an owner who calls `stop()`.
 3. New numbers — in `Constants.js` + a row in `_utils/editor/schema.js` (skill `editor`).

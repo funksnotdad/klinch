@@ -38,7 +38,7 @@ class TownScene {
         this.show('hubHud', true);
         this.show('tmDim', false);
         this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
-        game.ambience('town');            // #82
+        game.ambience('town:' + this.place);
         this.bindUI();
         this.bindPointer();
         this.seal('');                  // the last place's word stays there
@@ -351,7 +351,7 @@ class TownScene {
         if (d === 'zhdanGift') {
             const g = Sortie.zhdanGift(p);
             if (!g) return '';
-            try { Sound3D.play('assets/sounds/coins.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+            Sfx.play('equipWood');
             this.refresh();
             return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' — в мешке. Снаряжение (I): ПКМ по лопате — в руки, по бинту — на пояс';
         }
@@ -359,7 +359,7 @@ class TownScene {
             const q = QUESTS.find(x => x.id === d.slice(5));
             if (!q || p.took[q.id]) return '';
             p.took[q.id] = true;
-            try { Sound3D.play('assets/sounds/step.wav', { volume: 0.4 }); } catch (e) { /* no audio */ }
+            Sfx.play('write');
             this.game.save('town');
             return 'задание «' + q.title + '» — в журнале (J)';
         }
@@ -373,10 +373,11 @@ class TownScene {
         if (d.startsWith('learn:')) {
             const k = d.slice(6);
             if (!Diary.learn(p, k)) return '';
+            Sfx.play('write');
             this.game.save('town');
             return 'записано в дневник: ' + DIARY_FOES[k].name + ' (N)';
         }
-        if (d.startsWith('think:')) { const t = Diary.think(p, d.slice(6)); return t ? 'мысль в дневнике: ' + t + ' (N)' : ''; }
+        if (d.startsWith('think:')) { const t = Diary.think(p, d.slice(6)); if (t) Sfx.play('write', { volume: 0.6 }); return t ? 'мысль в дневнике: ' + t + ' (N)' : ''; }
         if (d.startsWith('shop:')) { const id = d.slice(5); this.after = () => this.game.heroWin.openShop(id); return ''; }
         // M24 the prologue: a stage reached; the road (after the talk); the night and the morning
         if (d.startsWith('stage:')) { p.prologue = d.slice(6); this.refresh(); return ''; }
@@ -393,7 +394,8 @@ class TownScene {
             if (!Sortie.buildForge(p)) { this.seal('Горн ждёт: ' + Sortie.canBuildForge(p).reason + '.'); return ''; }
             this.applyForge();
             this.hero.shake(4, 0.3);
-            try { Sound3D.play('assets/sounds/strike_sword.mp3', { volume: 0.7 }); } catch (e) { /* no audio */ }
+            Sfx.play('forge');
+            Sfx.play('fire');
             this.seal(HUB_LINES.sealForge);
             this.refresh();
             // #82 (C02) «Первый огонь»: the forge burns — painted, once the talk is over
@@ -449,7 +451,7 @@ class TownScene {
         else if (k === 'descend') this.game.descend(1);
         else if (k === 'road') this.game.prologueRoad();
         else if (k.startsWith('door:')) {
-            try { Sound3D.play('assets/sounds/door.wav', { volume: 0.6 }); } catch (e) { /* no audio */ }
+            Sfx.play('doorSmall');
             this.game.toTown(k.slice(5));
         }
     }
@@ -500,6 +502,7 @@ class TownScene {
 
     openMap() {
         this.mapOpen = true;
+        Sfx.play('mapOpen');
         this.hoverAt('');
         this.show('tmDim', true);
         const img = UI.get('tmImg');
@@ -530,6 +533,7 @@ class TownScene {
     closeMap() {
         if (this.walk) return;
         this.mapOpen = false;
+        Sfx.play('mapClose');
         this.clearMade();
         this.show('tmDim', false);
     }
@@ -544,7 +548,7 @@ class TownScene {
         for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
         this.walk = { id, pts, len, d: 0 };
         this.text('tmHint', 'Идём: ' + b.name + '…');
-        try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: 0.4 }); } catch (e) { /* no audio */ }
+        Sfx.step({ volume: 0.7 });
     }
 
     stepWalk(dt) {
@@ -632,6 +636,11 @@ class TownScene {
     }
 
     update(dt) {
+        // PT 2026-11-21: a crow now and then over the cemetery
+        if (this.place === 'cemetery' && (this.crowT = (this.crowT == null ? 4 : this.crowT) - dt) <= 0) {
+            this.crowT = 9 + Math.random() * 14;
+            Sfx.play('crow', { volume: 0.5 + Math.random() * 0.5 });
+        }
         if (this.dim) {
             const f = this.dim;
             f.t = Math.min(1, f.t + dt / f.dur);

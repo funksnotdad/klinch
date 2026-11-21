@@ -230,7 +230,7 @@ class Talk {
         if (!this.last) { this.showPage(this.page + 1); return; }
         if (!this.answers.length) { this.end(); return; }   // a last line with no answers: «дальше» ends it
         if (!this.answers[k]) return;
-        try { Sound3D.play('assets/sounds/step.wav', { volume: 0.25 }); } catch (e) { /* no audio */ }
+        Sfx.play('select');
         Talk.story.ChooseChoiceIndex(k);
         this.step();
     }

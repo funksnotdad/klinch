@@ -1,0 +1,834 @@
+{
+ "note": "game file <- library file (../Assets/AUDIO); node tools/audio.mjs import",
+ "files": {
+  "assets/sounds/mus_menu.mp3": {
+   "src": "Horror Audio Bundle/MP3/Music/Mysterious Tome (menu - quest).mp3",
+   "kind": "music",
+   "role": "меню"
+  },
+  "assets/sounds/mus_town.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/04.2 Back Home (Quiet).mp3",
+   "kind": "music",
+   "role": "Кромка"
+  },
+  "assets/sounds/mus_tavern.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/04.3 Back Home (Diegetic).mp3",
+   "kind": "music",
+   "role": "таверна: та же тема, играют в зале"
+  },
+  "assets/sounds/mus_road.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/05.1 Along the Journey (Quiet).mp3",
+   "kind": "music",
+   "role": "Западные ворота и дорога"
+  },
+  "assets/sounds/mus_cellar.mp3": {
+   "src": "Horror Audio Bundle/MP3/Instrumental Environment/IE - Suspense (light).mp3",
+   "kind": "music",
+   "role": "погреба пролога"
+  },
+  "assets/sounds/mus_t1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/07.1 Caves of Madness (Dungeon).mp3",
+   "kind": "music",
+   "role": "ярус I"
+  },
+  "assets/sounds/mus_t2.mp3": {
+   "src": "Horror Audio Bundle/MP3/Instrumental Environment/IE - Suspense (normal).mp3",
+   "kind": "music",
+   "role": "ярус II, Ограда"
+  },
+  "assets/sounds/mus_t3.mp3": {
+   "src": "Horror Audio Bundle/MP3/Instrumental Environment/IE - Suspense (dark).mp3",
+   "kind": "music",
+   "role": "ярус III, Топи"
+  },
+  "assets/sounds/mus_t4.mp3": {
+   "src": "Horror Audio Bundle/MP3/Music/Old Style Horror (mystery - terror).mp3",
+   "kind": "music",
+   "role": "ярус IV, Конторы"
+  },
+  "assets/sounds/mus_t5.mp3": {
+   "src": "Horror Audio Bundle/MP3/Instrumental Environment/IE - Sectarian Litany.mp3",
+   "kind": "music",
+   "role": "ярус V, Зал Приговора"
+  },
+  "assets/sounds/mus_tension.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/07.3 Caves of Madness (Suspense).mp3",
+   "kind": "music",
+   "role": "Чутьё 3 и выше: враги слышат"
+  },
+  "assets/sounds/mus_hunt.mp3": {
+   "src": "Horror Audio Bundle/MP3/Instrumental Environment/IE - Heartbeat Alarm.mp3",
+   "kind": "music",
+   "role": "Чутьё 6: охота"
+  },
+  "assets/sounds/mus_fight1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/07.2 Caves of Madness (Action).mp3",
+   "kind": "music",
+   "role": "бой на ярусе I"
+  },
+  "assets/sounds/mus_fight2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/02.1 The Black Knight (Battle).mp3",
+   "kind": "music",
+   "role": "бой на ярусе II"
+  },
+  "assets/sounds/mus_fight3.mp3": {
+   "src": "Horror Audio Bundle/MP3/Music/Brutal Persecution (action).mp3",
+   "kind": "music",
+   "role": "бой на ярусе III"
+  },
+  "assets/sounds/mus_fight4.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/03.1 Legendary Heroes (Battle).mp3",
+   "kind": "music",
+   "role": "бой на ярусе IV"
+  },
+  "assets/sounds/mus_fight5.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/06.3 Ascension (Action).mp3",
+   "kind": "music",
+   "role": "бой на ярусе V"
+  },
+  "assets/sounds/mus_boss2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/02.3 The Black Knight (Boss-War).mp3",
+   "kind": "music",
+   "role": "Привратник"
+  },
+  "assets/sounds/mus_boss3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/03.3 Legendary Heroes (Boss-War).mp3",
+   "kind": "music",
+   "role": "Ренье Бонне"
+  },
+  "assets/sounds/mus_boss4.mp3": {
+   "src": "Horror Audio Bundle/MP3/Music/Escape from Insane (action - credits).mp3",
+   "kind": "music",
+   "role": "Коллектор"
+  },
+  "assets/sounds/mus_boss5.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/06.2 Ascension (Epic Drama).mp3",
+   "kind": "music",
+   "role": "Судья Ратмир"
+  },
+  "assets/sounds/mus_shade.mp3": {
+   "src": "Horror Audio Bundle/MP3/Music/It Appears then You Run (epic horror).mp3",
+   "kind": "music",
+   "role": "бой с Тенью"
+  },
+  "assets/sounds/mus_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/Music/Dark Wave (dark event - menu).mp3",
+   "kind": "music",
+   "role": "гибель и возврат"
+  },
+  "assets/sounds/mus_ending.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/MUSIC LOOPS (Mp3 320)/01.3 Warrior Souls (Credits).mp3",
+   "kind": "music",
+   "role": "финал"
+  },
+  "assets/sounds/env_town.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/TownAmbNight.mp3",
+   "kind": "ambience",
+   "role": "Кромка: улица, спуск"
+  },
+  "assets/sounds/env_cemetery.mp3": {
+   "src": "Horror Audio Bundle/MP3/Ambience/Night Ambient.mp3",
+   "kind": "ambience",
+   "role": "кладбище"
+  },
+  "assets/sounds/env_crypt.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/CaveAmb.mp3",
+   "kind": "ambience",
+   "role": "склеп, погреба"
+  },
+  "assets/sounds/env_forge.mp3": {
+   "src": "Building and Crafting Audio Bundle/MP3/Ambience/Medieval Working Amb.mp3",
+   "kind": "ambience",
+   "role": "кузня Радима"
+  },
+  "assets/sounds/env_tavern.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/TavernAmb.mp3",
+   "kind": "ambience",
+   "role": "таверна"
+  },
+  "assets/sounds/env_watch.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/CastleAmb.mp3",
+   "kind": "ambience",
+   "role": "караулка Орсы"
+  },
+  "assets/sounds/env_road.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/WildernessAmbNight.mp3",
+   "kind": "ambience",
+   "role": "ворота и дорога"
+  },
+  "assets/sounds/env_t1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/CaveAmbPrison.mp3",
+   "kind": "ambience",
+   "role": "ярус I"
+  },
+  "assets/sounds/env_t2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/CastleAmbAbandoned.mp3",
+   "kind": "ambience",
+   "role": "ярус II"
+  },
+  "assets/sounds/env_t3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/CaveAmbHuge.mp3",
+   "kind": "ambience",
+   "role": "ярус III"
+  },
+  "assets/sounds/env_t4.mp3": {
+   "src": "Horror Audio Bundle/MP3/Ambience/Abandoned Building.mp3",
+   "kind": "ambience",
+   "role": "ярус IV"
+  },
+  "assets/sounds/env_t5.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/AMBIENCE LOOPS (Mp3 320)/Ambience/CastleAmbRoyal.mp3",
+   "kind": "ambience",
+   "role": "ярус V"
+  },
+  "assets/sounds/fx_step_stone1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Steps/StepStone1.mp3",
+   "kind": "sfx",
+   "role": "шаг по камню"
+  },
+  "assets/sounds/fx_step_stone2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Steps/StepStone2.mp3",
+   "kind": "sfx",
+   "role": "шаг по камню"
+  },
+  "assets/sounds/fx_step_wet1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Steps/StepWet1.mp3",
+   "kind": "sfx",
+   "role": "шаг по воде, Топи"
+  },
+  "assets/sounds/fx_step_wet2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Steps/StepWet2.mp3",
+   "kind": "sfx",
+   "role": "шаг по воде, Топи"
+  },
+  "assets/sounds/fx_walker1.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Steps/Step (enemy) 1.mp3",
+   "kind": "sfx",
+   "role": "шаги ходока",
+   "max": 1.2
+  },
+  "assets/sounds/fx_walker2.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Steps/Step (enemy) 2.mp3",
+   "kind": "sfx",
+   "role": "шаги ходока",
+   "max": 1.2
+  },
+  "assets/sounds/fx_walker3.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Steps/Step (enemy) 3.mp3",
+   "kind": "sfx",
+   "role": "шаги ходока",
+   "max": 1.2
+  },
+  "assets/sounds/fx_walker4.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Steps/Step (enemy) 4.mp3",
+   "kind": "sfx",
+   "role": "шаги ходока",
+   "max": 1.2
+  },
+  "assets/sounds/fx_door_open.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/DoorMediumOpen.mp3",
+   "kind": "sfx",
+   "role": "дверь открыта"
+  },
+  "assets/sounds/fx_door_close.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/DoorMediumClose.mp3",
+   "kind": "sfx",
+   "role": "дверь закрыта"
+  },
+  "assets/sounds/fx_door_small.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/DoorSmallOpen.mp3",
+   "kind": "sfx",
+   "role": "дверь в Кромке, ходок открыл дверь"
+  },
+  "assets/sounds/fx_door_stone.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/DoorStoneBig.mp3",
+   "kind": "sfx",
+   "role": "тайник в кладке",
+   "max": 4
+  },
+  "assets/sounds/fx_lever.mp3": {
+   "src": "Building and Crafting Audio Bundle/MP3/Update/Crane 1.mp3",
+   "kind": "sfx",
+   "role": "рычаг: цепь пошла"
+  },
+  "assets/sounds/fx_grate.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Sliding Metal Door.mp3",
+   "kind": "sfx",
+   "role": "решётка поднялась",
+   "max": 3.5
+  },
+  "assets/sounds/fx_rumble.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Earthquake/Earthquake 1.mp3",
+   "kind": "sfx",
+   "role": "камень стонет, предупреждение"
+  },
+  "assets/sounds/fx_shift.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Earthquake/Earthquake Wall (summon).mp3",
+   "kind": "sfx",
+   "role": "Шевеление"
+  },
+  "assets/sounds/fx_sense.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Fear/Fear 1.mp3",
+   "kind": "sfx",
+   "role": "Чутьё 3: враги слышат"
+  },
+  "assets/sounds/fx_hunt.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Events/Event 3.mp3",
+   "kind": "sfx",
+   "role": "Чутьё 6: охота"
+  },
+  "assets/sounds/fx_chest1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/ChestOpen1.mp3",
+   "kind": "sfx",
+   "role": "сундук"
+  },
+  "assets/sounds/fx_chest2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/ChestOpen2.mp3",
+   "kind": "sfx",
+   "role": "сундук"
+  },
+  "assets/sounds/fx_chest3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/ChestOpen3.mp3",
+   "kind": "sfx",
+   "role": "сундук"
+  },
+  "assets/sounds/fx_crate.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/ChestRubbish.mp3",
+   "kind": "sfx",
+   "role": "ящик"
+  },
+  "assets/sounds/fx_barrel.mp3": {
+   "src": "Building and Crafting Audio Bundle/MP3/Update/Barrel Open.mp3",
+   "kind": "sfx",
+   "role": "бочка"
+  },
+  "assets/sounds/fx_sack.mp3": {
+   "src": "inventorysfxbundle/Assets/Bags/BagOpen2.mp3",
+   "kind": "sfx",
+   "role": "мешок, тело"
+  },
+  "assets/sounds/fx_coins1.mp3": {
+   "src": "inventorysfxbundle/Assets/Coins/CoinBag1.mp3",
+   "kind": "sfx",
+   "role": "кошель, звон мешка"
+  },
+  "assets/sounds/fx_coins2.mp3": {
+   "src": "inventorysfxbundle/Assets/Coins/CoinBag2.mp3",
+   "kind": "sfx",
+   "role": "кошель, звон мешка"
+  },
+  "assets/sounds/fx_coins3.mp3": {
+   "src": "inventorysfxbundle/Assets/Coins/CoinBag3.mp3",
+   "kind": "sfx",
+   "role": "кошель, звон мешка"
+  },
+  "assets/sounds/fx_coins_pour.mp3": {
+   "src": "inventorysfxbundle/Assets/Coins/CoinPouring1.mp3",
+   "kind": "sfx",
+   "role": "расчёт, долг"
+  },
+  "assets/sounds/fx_buy.mp3": {
+   "src": "inventorysfxbundle/Assets/Coins/CoinBag4.mp3",
+   "kind": "sfx",
+   "role": "покупка"
+  },
+  "assets/sounds/fx_sell.mp3": {
+   "src": "inventorysfxbundle/Assets/Coins/Coins1.mp3",
+   "kind": "sfx",
+   "role": "продажа"
+  },
+  "assets/sounds/ui_bag_open.mp3": {
+   "src": "inventorysfxbundle/Assets/Bags/BagOpen2.mp3",
+   "kind": "ui",
+   "role": "окно героя открыто"
+  },
+  "assets/sounds/ui_bag_close.mp3": {
+   "src": "inventorysfxbundle/Assets/Bags/BagClose2.mp3",
+   "kind": "ui",
+   "role": "окно героя закрыто"
+  },
+  "assets/sounds/ui_book_open.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/BookOpen1.mp3",
+   "kind": "ui",
+   "role": "дневник открыт"
+  },
+  "assets/sounds/ui_book_close.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/BookClose1.mp3",
+   "kind": "ui",
+   "role": "дневник закрыт"
+  },
+  "assets/sounds/ui_page1.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/TurnPage1.mp3",
+   "kind": "ui",
+   "role": "страница дневника",
+   "max": 1.2
+  },
+  "assets/sounds/ui_page2.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/TurnPage2.mp3",
+   "kind": "ui",
+   "role": "страница дневника",
+   "max": 1.2
+  },
+  "assets/sounds/ui_page3.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/TurnPage3.mp3",
+   "kind": "ui",
+   "role": "страница дневника",
+   "max": 1.2
+  },
+  "assets/sounds/ui_scroll_open.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/ScrollOpen1.mp3",
+   "kind": "ui",
+   "role": "журнал открыт"
+  },
+  "assets/sounds/ui_scroll_close.mp3": {
+   "src": "inventorysfxbundle/Assets/Books & Scrolls/ScrollClose1.mp3",
+   "kind": "ui",
+   "role": "журнал закрыт"
+  },
+  "assets/sounds/ui_map_open.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Inventory/MapOpen.mp3",
+   "kind": "ui",
+   "role": "карта открыта"
+  },
+  "assets/sounds/ui_map_close.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Inventory/MapClose.mp3",
+   "kind": "ui",
+   "role": "карта закрыта"
+  },
+  "assets/sounds/ui_write.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/Write01_Short1.mp3",
+   "kind": "ui",
+   "role": "запись в дневник, задание в журнал"
+  },
+  "assets/sounds/ui_click.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/Button01.mp3",
+   "kind": "ui",
+   "role": "кнопка"
+  },
+  "assets/sounds/ui_select.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Misc/Button05.mp3",
+   "kind": "ui",
+   "role": "ответ в разговоре, зона в бою"
+  },
+  "assets/sounds/ui_start.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Buttons/Button 1.mp3",
+   "kind": "ui",
+   "role": "Новая игра, Продолжить"
+  },
+  "assets/sounds/fx_equip_metal.mp3": {
+   "src": "inventorysfxbundle/Assets/Weapons/Metal Weapon/MetalWeaponEquip1.mp3",
+   "kind": "sfx",
+   "role": "в руку: железо"
+  },
+  "assets/sounds/fx_equip_wood.mp3": {
+   "src": "inventorysfxbundle/Assets/Weapons/Wooden Weapon/WoodenWeaponEquip1.mp3",
+   "kind": "sfx",
+   "role": "в руку: дерево, лопата"
+  },
+  "assets/sounds/fx_equip_shield.mp3": {
+   "src": "inventorysfxbundle/Assets/Clothing/Armor/ArmorEquip1.mp3",
+   "kind": "sfx",
+   "role": "в руку: щит",
+   "max": 1
+  },
+  "assets/sounds/fx_item.mp3": {
+   "src": "inventorysfxbundle/Assets/Clothing/Leather/LeatherPickUp1.mp3",
+   "kind": "sfx",
+   "role": "вещь в мешок",
+   "max": 0.8
+  },
+  "assets/sounds/fx_item_drop.mp3": {
+   "src": "inventorysfxbundle/Assets/Clothing/Leather/LeatherDrop1.mp3",
+   "kind": "sfx",
+   "role": "вещь положена",
+   "max": 0.8
+  },
+  "assets/sounds/fx_potion.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Inventory/PotionUse2.mp3",
+   "kind": "sfx",
+   "role": "настой"
+  },
+  "assets/sounds/fx_bandage.mp3": {
+   "src": "inventorysfxbundle/Assets/Clothing/Clothes/ClothesEquip2.mp3",
+   "kind": "sfx",
+   "role": "бинт"
+  },
+  "assets/sounds/fx_heal.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Heal/Heal 1.mp3",
+   "kind": "sfx",
+   "role": "лечение в бою",
+   "max": 1.6
+  },
+  "assets/sounds/fx_forge.mp3": {
+   "src": "Building and Crafting Audio Bundle/MP3/FX/Medieval/Forge Weapon 1.mp3",
+   "kind": "sfx",
+   "role": "горн и меч Радима"
+  },
+  "assets/sounds/fx_fire.mp3": {
+   "src": "Building and Crafting Audio Bundle/MP3/Update/Fire Burning 2 (big).mp3",
+   "kind": "sfx",
+   "role": "горн разгорелся"
+  },
+  "assets/sounds/fx_echo.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Revive/Revive 2.mp3",
+   "kind": "sfx",
+   "role": "Эхо: память черепа"
+  },
+  "assets/sounds/fx_key.mp3": {
+   "src": "inventorysfxbundle/Assets/Jewels & Runes/Rune1.mp3",
+   "kind": "sfx",
+   "role": "Ключ Двери"
+  },
+  "assets/sounds/fx_silence.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Sleep-Silence/Sleep-Silence 1.mp3",
+   "kind": "sfx",
+   "role": "Silence"
+  },
+  "assets/sounds/fx_seal.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Revive/Revive 1.mp3",
+   "kind": "sfx",
+   "role": "Печать вернула на плиту"
+  },
+  "assets/sounds/fx_tier.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Stingers/Stinger_13.mp3",
+   "kind": "sfx",
+   "role": "новый ярус"
+  },
+  "assets/sounds/fx_win.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Stingers/Stinger_9.mp3",
+   "kind": "sfx",
+   "role": "победа в бою"
+  },
+  "assets/sounds/fx_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Events/Event 5.mp3",
+   "kind": "sfx",
+   "role": "гибель"
+  },
+  "assets/sounds/fx_crow.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Animals/Crow.mp3",
+   "kind": "sfx",
+   "role": "ворона на кладбище"
+  },
+  "assets/sounds/fx_sword1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Sword1.mp3",
+   "kind": "sfx",
+   "role": "удар мечом"
+  },
+  "assets/sounds/fx_sword2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Sword2.mp3",
+   "kind": "sfx",
+   "role": "удар мечом"
+  },
+  "assets/sounds/fx_sword3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Sword3.mp3",
+   "kind": "sfx",
+   "role": "удар мечом"
+  },
+  "assets/sounds/fx_axe1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Axe1.mp3",
+   "kind": "sfx",
+   "role": "удар топором"
+  },
+  "assets/sounds/fx_axe2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Axe2.mp3",
+   "kind": "sfx",
+   "role": "удар топором"
+  },
+  "assets/sounds/fx_axe3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Axe3.mp3",
+   "kind": "sfx",
+   "role": "удар топором"
+  },
+  "assets/sounds/fx_dagger1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Dagger1.mp3",
+   "kind": "sfx",
+   "role": "удар ножом, колющий"
+  },
+  "assets/sounds/fx_dagger2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Dagger2.mp3",
+   "kind": "sfx",
+   "role": "удар ножом, колющий"
+  },
+  "assets/sounds/fx_dagger3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Dagger3.mp3",
+   "kind": "sfx",
+   "role": "удар ножом, колющий"
+  },
+  "assets/sounds/fx_hammer1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Hammer1.mp3",
+   "kind": "sfx",
+   "role": "булава, молот",
+   "max": 1
+  },
+  "assets/sounds/fx_hammer2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Hammer2.mp3",
+   "kind": "sfx",
+   "role": "булава, молот",
+   "max": 1
+  },
+  "assets/sounds/fx_hammer3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Hammer3.mp3",
+   "kind": "sfx",
+   "role": "булава, молот",
+   "max": 1
+  },
+  "assets/sounds/fx_stick1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Stick1.mp3",
+   "kind": "sfx",
+   "role": "дубина, посох, кнут"
+  },
+  "assets/sounds/fx_stick2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Stick2.mp3",
+   "kind": "sfx",
+   "role": "дубина, посох, кнут"
+  },
+  "assets/sounds/fx_punch1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Impact1.mp3",
+   "kind": "sfx",
+   "role": "кулак"
+  },
+  "assets/sounds/fx_punch2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Impact2.mp3",
+   "kind": "sfx",
+   "role": "кулак"
+  },
+  "assets/sounds/fx_punch3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Impact3.mp3",
+   "kind": "sfx",
+   "role": "кулак"
+  },
+  "assets/sounds/fx_punch4.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/Impact4.mp3",
+   "kind": "sfx",
+   "role": "кулак"
+  },
+  "assets/sounds/fx_flesh1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/CutFlesh1.mp3",
+   "kind": "sfx",
+   "role": "клинок попал",
+   "max": 0.9
+  },
+  "assets/sounds/fx_flesh2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/CutFlesh2.mp3",
+   "kind": "sfx",
+   "role": "клинок попал",
+   "max": 0.9
+  },
+  "assets/sounds/fx_flesh3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/CutFlesh3.mp3",
+   "kind": "sfx",
+   "role": "клинок попал",
+   "max": 0.9
+  },
+  "assets/sounds/fx_flesh4.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/CutFlesh4.mp3",
+   "kind": "sfx",
+   "role": "клинок попал",
+   "max": 0.9
+  },
+  "assets/sounds/fx_meat1.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Impact (meat) 1.mp3",
+   "kind": "sfx",
+   "role": "тупой удар попал"
+  },
+  "assets/sounds/fx_meat2.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Impact (meat) 2.mp3",
+   "kind": "sfx",
+   "role": "тупой удар попал"
+  },
+  "assets/sounds/fx_clang1.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Impact (metal) 1.mp3",
+   "kind": "sfx",
+   "role": "в блок оружием, лопата плашмя"
+  },
+  "assets/sounds/fx_clang2.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Impact (metal) 2.mp3",
+   "kind": "sfx",
+   "role": "в блок оружием, лопата плашмя"
+  },
+  "assets/sounds/fx_thud1.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Impact (wood) 1.mp3",
+   "kind": "sfx",
+   "role": "в щит"
+  },
+  "assets/sounds/fx_thud2.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Impact (wood) 2.mp3",
+   "kind": "sfx",
+   "role": "в щит"
+  },
+  "assets/sounds/fx_chain1.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Iron Bar (attack) 1.mp3",
+   "kind": "sfx",
+   "role": "цепь"
+  },
+  "assets/sounds/fx_chain2.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Misc/Iron Bar (attack) 2.mp3",
+   "kind": "sfx",
+   "role": "цепь"
+  },
+  "assets/sounds/fx_miss1.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Wind/Wind 7 (fast).mp3",
+   "kind": "sfx",
+   "role": "промах"
+  },
+  "assets/sounds/fx_miss2.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Wind/Wind 8 (fast).mp3",
+   "kind": "sfx",
+   "role": "промах"
+  },
+  "assets/sounds/fx_draw.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Weapons/SwordUnseathe1.mp3",
+   "kind": "sfx",
+   "role": "начало боя"
+  },
+  "assets/sounds/fx_poison.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Venom/Venom 1.mp3",
+   "kind": "sfx",
+   "role": "отравлен",
+   "max": 1.5
+  },
+  "assets/sounds/fx_splash.mp3": {
+   "src": "magicspellssfxbundle/Stereo/Water/Water 2.mp3",
+   "kind": "sfx",
+   "role": "вода: Утопленник, Ренье"
+  },
+  "assets/sounds/vo_hero_hurt1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleA_Wound1.mp3",
+   "kind": "voice",
+   "role": "герой ранен; Тень его голосом"
+  },
+  "assets/sounds/vo_hero_hurt2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleA_Wound2.mp3",
+   "kind": "voice",
+   "role": "герой ранен; Тень его голосом"
+  },
+  "assets/sounds/vo_hero_hurt3.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleA_Wound3.mp3",
+   "kind": "voice",
+   "role": "герой ранен; Тень его голосом"
+  },
+  "assets/sounds/vo_hero_hurt4.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleA_Wound4.mp3",
+   "kind": "voice",
+   "role": "герой ранен; Тень его голосом"
+  },
+  "assets/sounds/vo_hero_death.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleA_Death1.mp3",
+   "kind": "voice",
+   "role": "герой гибнет"
+  },
+  "assets/sounds/vo_hero_heavy.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleA_AttackHeavy1.mp3",
+   "kind": "voice",
+   "role": "тяжёлый удар, добивание"
+  },
+  "assets/sounds/vo_man_hurt1.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleB_Wound1.mp3",
+   "kind": "voice",
+   "role": "люди: Надзиратель, Палач, Коллектор, Судья"
+  },
+  "assets/sounds/vo_man_hurt2.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleB_Wound2.mp3",
+   "kind": "voice",
+   "role": "люди: Надзиратель, Палач, Коллектор, Судья"
+  },
+  "assets/sounds/vo_man_death.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleB_Death1.mp3",
+   "kind": "voice",
+   "role": "люди: гибель"
+  },
+  "assets/sounds/vo_man_attack.mp3": {
+   "src": "Medieval Fantasy 2 Audio Bundle/MP3/SFX (Mp3 320)/Voices/Male/MaleB_AttackHeavy1.mp3",
+   "kind": "voice",
+   "role": "люди: тяжёлый удар"
+  },
+  "assets/sounds/vo_e1_hurt.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 1 (damaged).mp3",
+   "kind": "voice",
+   "role": "твари: ранен"
+  },
+  "assets/sounds/vo_e1_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 1 (death).mp3",
+   "kind": "voice",
+   "role": "твари: гибель"
+  },
+  "assets/sounds/vo_e1_attack.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 1 (strong attack).mp3",
+   "kind": "voice",
+   "role": "твари: тяжёлый удар",
+   "max": 1.2
+  },
+  "assets/sounds/vo_e2_hurt.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 2 (damaged).mp3",
+   "kind": "voice",
+   "role": "твари: ранен"
+  },
+  "assets/sounds/vo_e2_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 2 (death).mp3",
+   "kind": "voice",
+   "role": "твари: гибель"
+  },
+  "assets/sounds/vo_e2_attack.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 2 (strong attack).mp3",
+   "kind": "voice",
+   "role": "твари: тяжёлый удар",
+   "max": 1.2
+  },
+  "assets/sounds/vo_e3_hurt.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 3 (damaged).mp3",
+   "kind": "voice",
+   "role": "твари: ранен"
+  },
+  "assets/sounds/vo_e3_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 3 (death).mp3",
+   "kind": "voice",
+   "role": "твари: гибель"
+  },
+  "assets/sounds/vo_e3_attack.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Enemy 3 (strong attack).mp3",
+   "kind": "voice",
+   "role": "твари: тяжёлый удар",
+   "max": 1.2
+  },
+  "assets/sounds/vo_ghost1_hurt.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Ghost 1 (damaged).mp3",
+   "kind": "voice",
+   "role": "Безликий, Причастник: ранен",
+   "max": 1.5
+  },
+  "assets/sounds/vo_ghost1_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Ghost 1 (death).mp3",
+   "kind": "voice",
+   "role": "Безликий, Причастник: гибель"
+  },
+  "assets/sounds/vo_ghost1_attack.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Ghost 1 (strong attack).mp3",
+   "kind": "voice",
+   "role": "Безликий, Причастник: удар",
+   "max": 1.6
+  },
+  "assets/sounds/vo_ghost2_hurt.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Ghost 2 (damaged).mp3",
+   "kind": "voice",
+   "role": "Безликий, Причастник: ранен",
+   "max": 1.5
+  },
+  "assets/sounds/vo_ghost2_death.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Ghost 2 (death).mp3",
+   "kind": "voice",
+   "role": "Безликий, Причастник: гибель"
+  },
+  "assets/sounds/vo_ghost2_attack.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Ghost 2 (strong attack).mp3",
+   "kind": "voice",
+   "role": "Безликий, Причастник: удар",
+   "max": 1.6
+  },
+  "assets/sounds/vo_whisper.mp3": {
+   "src": "Horror Audio Bundle/MP3/FX/Voices/Madness Voices 1.mp3",
+   "kind": "voice",
+   "role": "шёпот Причастника",
+   "max": 6
+  }
+ }
+}

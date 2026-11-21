@@ -356,6 +356,10 @@ const KIT_SCHEMA = [
               label: { en: 'Effects', ru: 'Эффекты' },
               hint: { en: "The 'sfx' channel: Sound3D.play(…) and the sounds of location objects",
                       ru: 'Канал sfx: Sound3D.play(…) и звуки объектов локации' } },
+            { name: 'AUDIO_AMBIENCE_VOLUME', min: 0, max: 1, step: 0.05,
+              label: { en: 'Ambience', ru: 'Окружение' },
+              hint: { en: "The 'ambience' channel: Sound3D.ambience(…), the place's looped bed under the music",
+                      ru: 'Канал ambience: Sound3D.ambience(…), петля места под музыкой' } },
         ],
     },
     {

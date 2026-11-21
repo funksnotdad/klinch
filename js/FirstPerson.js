@@ -221,7 +221,7 @@ class FirstPerson {
     footfall(last) {
         const left = this.feet % 2 === 0;
         // Paths stay literals: the builder's asset scanner finds them only that way.
-        try { Sound3D.play('assets/sounds/step_stone.mp3', { volume: (last ? 0.5 : 0.36) + (left ? 0 : 0.04), rate: 0.92 + ((this.stats.steps * 7 + this.feet * 3) % 9) * 0.02 }); } catch (e) { /* no audio */ }
+        Sfx.step({ volume: (last ? 0.9 : 0.65) + (left ? 0 : 0.06) });
     }
 
     apply() {

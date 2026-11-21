@@ -21,7 +21,7 @@ class PrologueScene {
         this.scene = app.dungeon.scene;
         this.game = game;
         this.kind = kind;
-        game.ambience(kind === 'cellar' ? 1 : 'town');    // #82: the cellars sound like the sewers, the road like Кромка
+        game.ambience(kind === 'cellar' ? 'cellar' : 'road');
         this.dead = false;
         this.locked = false;
         /** @type {{ t: number, fn: () => void }[]} */
@@ -133,7 +133,9 @@ class PrologueScene {
         this.later(0.5, () => this.thing.attack('thrust'));
         this.later(0.62, () => {
             this.hero.shake(14, 0.4);
-            try { Sound3D.play('assets/sounds/hit_sword.mp3', { volume: 0.9 }); } catch (e) { /* no audio */ }
+            Sfx.play('dagger');
+            Sfx.play('flesh');
+            Sfx.voice('hero', 'hurt');
             this.scene.imageProcessingConfiguration.exposure = 2.2;
             this.fadeTo(0, 0.9);
         });

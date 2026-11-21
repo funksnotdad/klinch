@@ -12,16 +12,6 @@
 /** The save's key in Store (M08). */
 const KLINCH_SAVE_KEY = 'klinch.save.v1';
 
-/** #82 the ambience of each place (tools/make-sounds.mjs, the 'music' channel, looped). */
-const KLINCH_AMBIENCE = {
-    town: 'assets/sounds/amb_town.wav',
-    1: 'assets/sounds/amb_t1.wav',
-    2: 'assets/sounds/amb_t2.wav',
-    3: 'assets/sounds/amb_t3.wav',
-    4: 'assets/sounds/amb_t4.wav',
-    5: 'assets/sounds/amb_t5.wav'
-};
-
 /** Small helpers of the game's texts. */
 const Klinch = {
     roman(n) {
@@ -115,6 +105,7 @@ class KlinchGame {
     showMenu() {
         const read = KlinchGame.readSave(), d = read.rec;
         this.inMenu = true;
+        Sfx.scene('menu');
         this.newConfirm = false;
         this.show('hubHud', false);
         this.show('menuDim', true);
@@ -214,6 +205,7 @@ class KlinchGame {
             return;
         }
         Save.clear(Store, KLINCH_SAVE_KEY);
+        Sfx.play('start');
         this.profile = Sortie.newProfile();
         Talk.load().then(() => Talk.restore(''));                   // the talks start afresh
         this.greeted = false;
@@ -406,6 +398,8 @@ class KlinchGame {
         GameLog.event('гибель', { room, enemy: bs && bs.enemyId, tier: this.sortie && this.sortie.tier });
         const { d, carried } = applied || this.applyDeath();
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
+        Sfx.scene('death');
+        Sfx.play('seal');
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
         this.card('assets/art/13-awakening.jpg', 'Возврат № ' + (this.profile.deaths + 1), 'Печать вернула носителя на плиту. Расходы приложены.', 4, () => this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
@@ -477,6 +471,7 @@ class KlinchGame {
             'Печать на запястье погасла: учитывать больше некого.'
         ];
         p.log.push(kind === 'break' ? 'Финал: Печать разорвана, дверь закрыта.' : 'Финал: Хранилище открыто.');
+        Sfx.scene('ending');
         this.save('town');
         this.report(kind === 'break' ? 'Разорвать Печать' : 'Открыть Хранилище', lines,
             kind === 'break' ? 'Возврат не оформлен. Носитель снят с учёта.' : 'Расходы приложены.', () => { this.toHub(' '); this.showMenu(); });
@@ -493,7 +488,8 @@ class KlinchGame {
 
     bindUI() {
         const m = (id, fn) => { const b = UI.get(id); if (b) b.onClick(fn); };
-        m('menuContinue', () => this.menuContinue());
+        m('menuContinue', () => { Sfx.play('start'); this.menuContinue(); });
+        Sfx.init();
         m('menuNew', () => this.menuNew());
         window.addEventListener('keydown', (ev) => {
             if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave()) this.menuContinue(); else this.menuNew(); }
@@ -515,9 +511,10 @@ class KlinchGame {
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
 
-    // #82 the place's ambience: one looped track, the same one goes on across scenes of one place.
+    // The place's music and ambience (SoundData.js SOUND_SCENES): a town place 'town:<id>', a tier by
+    // its number, 'cellar', 'road'; the same ones go on across scenes of one place.
     ambience(key) {
-        try { Sound3D.music(KLINCH_AMBIENCE[key] || null); } catch (e) { /* no audio */ }
+        Sfx.scene(key);
     }
 
     // «Where the player is» for the log (GameLog.where): the scene and what is open over it.
@@ -543,13 +540,10 @@ class KlinchGame {
             this.whereT = typeof GAME_LOG_WHERE_SEC !== 'undefined' ? GAME_LOG_WHERE_SEC : 1;
             try { GameLog.where(this.whereLine()); } catch (e) { /* the log never breaks the game */ }
         }
-        // a talk or a report: the ambience steps back (audio-design: ducking under speech)
-        const m = typeof Sound3D !== 'undefined' ? Sound3D._music : null;
-        if (m && m.setVolume) {
-            const want = this.afterReport || (UI.get('talkDim') && UI.get('talkDim').visible) ? 0.4 : 1;
-            this.duck = (this.duck == null ? 1 : this.duck) + (want - (this.duck == null ? 1 : this.duck)) * Math.min(1, dt * 3);
-            m.setVolume(this.duck);
-        }
+        // a talk or a report: the music and ambience step back (audio-design: ducking under speech)
+        const want = this.afterReport || (UI.get('talkDim') && UI.get('talkDim').visible) ? 0.45 : 1;
+        this.duck = (this.duck == null ? 1 : this.duck) + (want - (this.duck == null ? 1 : this.duck)) * Math.min(1, dt * 3);
+        Sfx.duck(Math.round(this.duck * 50) / 50);
         if (this.cardOn && (this.cardT -= Math.min(dt, 0.1)) <= 0) this.endCard();     // not the long first frame after a build
         if (this.hero) this.hero.update(dt);
         if (this.scene) this.scene.update(dt);

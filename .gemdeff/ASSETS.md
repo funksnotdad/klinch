@@ -58,7 +58,10 @@
 | asset / pack | source (URL) | license | author | path | attribution |
 |---|---|---|---|---|---|
 | artbook sheets ×24 (#82) | ../Артбук/Lore-2026-11-15 (manifest.json) | own art direction, AI-generated (mark «AI» for Steam) | the user | assets/art/*.jpg (tools/make-art.mjs) | — |
-| ambiences ×6 (#82) | tools/make-sounds.mjs | generated, no licence | — | assets/sounds/amb_*.wav | — |
+| ambiences ×6 (#82) | tools/make-sounds.mjs | generated, no licence | — | assets/sounds/amb_*.wav (с 21.11 в игре не звучат) | — |
+| Medieval Fantasy 2, Horror, Building and Crafting Audio Bundle (21.11) | taoandsound.com, куплено автором, ../Assets/AUDIO | Tao & Sound EULA, https://taoandsound.com/ASEULA.htm: бессрочная лицензия покупателя | Tao & Sound | assets/sounds/mus_*, env_*, fx_*, vo_*, ui_* (tools/audio-picks.json) | по EULA; в титрах укажем |
+| Inventory SFX, Magic Spells SFX (21.11) | Game Dev Market, куплено автором, ../Assets/AUDIO | GDM licence (Read Me.pdf в паке) | GDM | assets/sounds/fx_*, ui_* (tools/audio-picks.json) | по лицензии GDM |
+| Buttons SFX Library (21.11) | куплено автором, ../Assets/AUDIO | EULA.txt в паке | см. EULA | в игре пока не используется | — |
 | Sword Clash | https://freesound.org/people/loudernoises/sounds/334169 (через Openverse) | CC0 | loudernoises | assets/sounds/clash_sword.mp3 | не требуется (укажем в титрах) |
 | Sword Impact | https://freesound.org/people/TheBuilder15/sounds/434896 | CC0 | TheBuilder15 | assets/sounds/hit_sword.mp3 | не требуется (укажем в титрах) |
 | Hit Impact Sword 3 | https://freesound.org/people/CogFireStudios/sounds/547042 | CC0 | CogFireStudios | assets/sounds/strike_sword.mp3 | не требуется (укажем в титрах) |
