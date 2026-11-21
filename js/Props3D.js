@@ -14,6 +14,49 @@
 
 /** @satisfies {Record<string, any>} */
 const Props3D = {
+    // A painted texture (a canvas the size of a tile) for a material: worn wood, brick, stone, sacking,
+    // earth — the references' surfaces in their simplest form, until the real materials.
+    paint(scene, name, hex, kind, seed) {
+        const t = new BABYLON.DynamicTexture('prop-tex-' + name, { width: 256, height: 256 }, scene, true);
+        const ctx = /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (t.getContext()));
+        let a = seed >>> 0;
+        const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+        const c = World3D.hexColor3(hex), rgb = (k, al) => 'rgba(' + Math.round(Math.min(255, c.r * 255 * k)) + ',' + Math.round(Math.min(255, c.g * 255 * k)) + ',' + Math.round(Math.min(255, c.b * 255 * k)) + ',' + (al == null ? 1 : al) + ')';
+        ctx.fillStyle = rgb(1);
+        ctx.fillRect(0, 0, 256, 256);
+        if (kind === 'wood') {
+            for (let q = 0; q < 70; q++) { ctx.fillStyle = rgb(0.65 + r() * 0.6, 0.35); ctx.fillRect(0, r() * 256, 256, 1 + r() * 3); }
+            for (let q = 0; q < 6; q++) { ctx.fillStyle = rgb(0.5, 0.5); ctx.beginPath(); ctx.ellipse(r() * 256, r() * 256, 4 + r() * 6, 2 + r() * 3, 0, 0, 7); ctx.fill(); }
+            ctx.fillStyle = rgb(0.45, 0.8);
+            for (let y = 0; y < 256; y += 64) ctx.fillRect(0, y, 256, 2);
+        } else if (kind === 'brick') {
+            for (let row = 0; row < 8; row++) for (let col = -1; col < 4; col++) {
+                const x = col * 64 + (row % 2) * 32, y = row * 32;
+                ctx.fillStyle = rgb(0.8 + r() * 0.45);
+                ctx.fillRect(x + 2, y + 2, 60, 28);
+            }
+        } else if (kind === 'stone') {
+            for (let q = 0; q < 9; q++) { ctx.fillStyle = rgb(0.8 + r() * 0.4); ctx.fillRect((q % 3) * 85 + 3, Math.floor(q / 3) * 85 + 3, 80, 80); }
+        } else if (kind === 'cloth') {
+            for (let q = 0; q < 256; q += 4) { ctx.fillStyle = rgb(0.85, 0.5); ctx.fillRect(q, 0, 1, 256); ctx.fillRect(0, q, 256, 1); }
+            for (let q = 0; q < 40; q++) { ctx.fillStyle = rgb(0.7 + r() * 0.5, 0.25); ctx.fillRect(r() * 256, r() * 256, 10 + r() * 30, 8 + r() * 20); }
+        } else {
+            for (let q = 0; q < 160; q++) { ctx.fillStyle = rgb(0.6 + r() * 0.7, 0.4); ctx.beginPath(); ctx.arc(r() * 256, r() * 256, 2 + r() * 10, 0, 7); ctx.fill(); }
+        }
+        t.update(true);
+        t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+        return t;
+    },
+
+    // A material's flat colour becomes its painted texture (the colour is baked into it).
+    textured(scene, m, kind, seed) {
+        if (!m || m.diffuseTexture) return m;
+        const c = m.diffuseColor, hex = (Math.round(c.r * 255) << 16) | (Math.round(c.g * 255) << 8) | Math.round(c.b * 255);
+        m.diffuseTexture = this.paint(scene, m.name, hex, kind, seed);
+        m.diffuseColor = new BABYLON.Color3(1, 1, 1);
+        return m;
+    },
+
     // The materials the kit needs beyond Arch3D's own (wood, dark wood, iron, canvas, ember).
     mats(scene, base) {
         const mat = (name, hex, spec, glow, alpha) => {
@@ -31,18 +74,27 @@ const Props3D = {
         };
         const water = mat('water', 0x2c3024, 0.9);
         water.specularPower = 48;
+        const mud = mat('mud', 0x3a2c20, 0.45);
+        mud.specularPower = 30;
         const puddle = mat('puddle', 0x34322b, 0.85);
         puddle.specularPower = 70;
-        return Object.assign({}, base, {
+        // the props' own wood (painted): the base wood is cloned for every container, a painted texture
+        // does not survive the clone
+        const out = Object.assign({}, base, { wood: mat('wood', 0x4a3426, 0.08), darkWood: mat('dark-wood', 0x2a1e17, 0.05) }, {
             clay: mat('clay', 0x7b4b32, 0.06), bone: mat('bone', 0xb9ae95, 0.1), wax: mat('wax', 0xd6c38e, 0.05, 0x2a2010),
             paper: mat('paper', 0xcdbf9f, 0.02), cloth: mat('cloth', 0x5b2a2a, 0.04), straw: mat('straw', 0x8a7445, 0.03), green: mat('ledger', 0x3d4a36, 0.04),
             brick: mat('brick', 0x7a4b3a, 0.08), stone: mat('stone', 0x55564f, 0.12), earth: mat('earth', 0x7a6248, 0.03), root: mat('root', 0x2e2219, 0.04),
             moss: mat('moss', 0x3b4a2a, 0.04), leaf: mat('leaf', 0x8a4f22, 0.03), rope: mat('rope', 0x7a6644, 0.03), tin: mat('tin', 0x7d7b74, 0.5),
             rag: mat('rag', 0x9a8e74, 0.03), flour: mat('flour', 0xd9d2c0, 0.02), bread: mat('bread', 0x8c5a2e, 0.06), herb: mat('herb', 0x4c5a32, 0.03),
             coal: mat('coal', 0x161412, 0.2), chalk: mat('chalk', 0xd8d4c8, 0.02, 0x202020),
-            water, puddle, glass: mat('glass', 0xe0a35a, 0.3, 0xd9883a), sky: mat('skyhole', 0x8fa6b8, 0, 0x8fa6b8),
+            water, puddle, mud, glass: mat('glass', 0xe0a35a, 0.3, 0xd9883a), sky: mat('skyhole', 0x8fa6b8, 0, 0x8fa6b8),
             shaft: mat('shaft', 0xb8c8d6, 0, 0x8aa0b4, 0.16), spill: mat('spill', 0x5a6f78, 0, 0x2a3a44, 0.45)
         });
+        const T = (m, kind, seed) => this.textured(scene, m, kind, seed);
+        out.dark = out.darkWood;
+        T(out.wood, 'wood', 3); T(out.darkWood, 'wood', 5); T(out.brick, 'brick', 7); T(out.stone, 'stone', 11);
+        out.canvas = mat('canvas', 0x6b5a42, 0.05); T(out.canvas, 'cloth', 13); T(out.earth, 'earth', 17); T(out.straw, 'wood', 19); T(out.clay, 'earth', 23); T(out.rag, 'cloth', 29);
+        return out;
     },
 
     // The builders: k — { box, cyl, ball, torus, mt } from Arch3D.addLevelProps (they add to the prop's root).
@@ -139,12 +191,23 @@ const Props3D = {
                     void am;
                 }
             },
+            // a timber bay round the furniture at a wall (reference 2): posts, a low arch, beams to the wall
+            bay: (p) => {
+                const h = p.h || 360, spring = Math.min(h * 0.42, 190), top = Math.min(h - 24, spring + 170), w = 250, n = 7;
+                for (const sx of [-1, 1]) { box(26, spring, 26, sx * w, spring / 2, -70, mt.darkWood); box(30, 7, 30, sx * w, spring - 24, -70, mt.iron); box(22, 22, 150, sx * w, spring - 11, 5, mt.darkWood); }
+                for (let q = 0; q < n; q++) {
+                    const a0 = P * q / n, a1 = P * (q + 1) / n;
+                    const x0 = Math.cos(a0) * w, y0 = spring + Math.sin(a0) * (top - spring), x1 = Math.cos(a1) * w, y1 = spring + Math.sin(a1) * (top - spring);
+                    box(Math.hypot(x1 - x0, y1 - y0) + 6, 24, 24, (x0 + x1) / 2, (y0 + y1) / 2, -70, mt.darkWood, 0, 0, Math.atan2(y1 - y0, x1 - x0));
+                }
+                if (top < h - 40) box(24, h - top, 24, 0, (h + top) / 2, -70, mt.darkWood);
+            },
             // a candle on a wall bracket (a room's own light stands on it)
             sconce: (p) => { const h = p.h || 150; box(40, 6, 34, 0, h - 12, 54, mt.darkWood); box(8, 30, 8, 0, h - 30, 68, mt.darkWood, 0.6, 0, 0); cyl(22, 26, 5, 0, h - 7, 54, mt.iron); },
             // green strands hanging from where the daylight gets in
             vines: (p) => { const r = rnd(p), h = p.h || 500; for (let q = 0; q < 9; q++) { const len = 40 + r() * 180, x = (r() - 0.5) * 220, z = (r() - 0.5) * 80; cyl(2, 2.5, len, x, h - len / 2, z, mt.herb); for (let k2 = 0; k2 < 3; k2++) ball(14 + r() * 10, x + (r() - 0.5) * 10, h - len * (0.3 + k2 * 0.3), z, r() < 0.5 ? mt.herb : mt.moss, 0.7); } },
             // trodden mud on the stone (reference 2)
-            mud: (p) => { const r = rnd(p); for (let q = 0; q < 4; q++) cyl(120 + r() * 120, 120 + r() * 120, 1, (r() - 0.5) * 220, 0.5 + q * 0.1, (r() - 0.5) * 220, mt.earth).scaling.z = 0.5 + r() * 0.4; },
+            mud: (p) => { const r = rnd(p); for (let q = 0; q < 4; q++) cyl(70 + r() * 90, 70 + r() * 90, 1, (r() - 0.5) * 200, 0.5 + q * 0.1, (r() - 0.5) * 200, mt.mud).scaling.z = 0.5 + r() * 0.4; },
             // a hole in the vault over the room's middle: the bright sky in it, broken boards round it,
             // roots hanging, a shaft of cold light to the floor and the earth and leaves it let in
             skyhole: (p) => {
@@ -170,27 +233,31 @@ const Props3D = {
                 for (let y = 40; y < h - 30; y += 46) { box(46, 5, 5, 0, y, 62, mt.iron); for (const sx of [-1, 1]) box(5, 5, 20, sx * 21, y, 72, mt.iron); }
             },
             // the water channel along the wall (l long): stone curbs, brown water
+            // the channel sunk in the floor (the floor is cut there, level.floorCuts): stone walls down to
+            // the water 40 cm below, a stone bottom, kerb stones at the edge, streaks on the water
             channel: (p) => {
-                const l = p.l || 800, cw = 150, r = rnd(p);
-                box(l, 8, cw, 0, 4, 0, mt.water);
-                for (const sz of [-1, 1]) { box(l, 46, 26, 0, 23, sz * (cw / 2 + 13), mt.stone); box(l, 6, 34, 0, 49, sz * (cw / 2 + 13), mt.stone); }
-                for (let q = 0; q < 6; q++) box(40 + r() * 60, 1, 4, (r() - 0.5) * (l - 80), 8.6, (r() - 0.5) * 100, mt.flour);
+                const l = p.l || 800, cw = 202, r = rnd(p), d = 80;
+                box(l, 6, cw, 0, -d, 0, mt.stone);
+                box(l, 6, cw - 8, 0, -40, 0, mt.water);
+                for (const sz of [-1, 1]) { box(l, d, 12, 0, -d / 2, sz * (cw / 2 - 6), mt.stone); box(l, 5, 26, 0, 2.5, sz * (cw / 2 - 2), mt.stone); }
+                for (let q = 0; q < 7; q++) box(40 + r() * 70, 1, 4, (r() - 0.5) * (l - 80), -36.5, (r() - 0.5) * 140, mt.flour);
             },
             // where the channel comes out of the wall: a brick culvert arch, the dark, the water spilling down
             culvert: (p) => {
                 box(130, 110, 6, 0, 55, 78, mt.coal);
                 for (const sx of [-1, 1]) box(30, 120, 30, sx * 80, 60, 68, mt.brick);
                 for (let q = 0; q < 5; q++) { const a = P * q / 4; box(34, 22, 30, -Math.cos(a) * 66, 122 + Math.sin(a) * 30, 68, mt.brick, 0, 0, a - P / 2); }
-                box(90, 60, 60, 0, 30, 40, mt.spill, 0.35, 0, 0);
+                box(80, 120, 40, 0, 0, 56, mt.spill, 0.12, 0, 0);
             },
             // a plank footbridge across the channel (along z), rope railings on posts
+            // a plank footbridge over the sunk channel (along z), on two sleepers, rope railings on posts
             footbridge: () => {
-                for (let q = 0; q < 5; q++) box(34, 7, 280, -72 + q * 36, 60, 0, q % 2 ? mt.wood : mt.darkWood);
-                for (const sz of [-1, 1]) { box(190, 12, 16, 0, 52, sz * 120, mt.darkWood); box(180, 6, 90, 0, 30, sz * 180, mt.wood, sz * 0.62, 0, 0); }
+                for (let q = 0; q < 5; q++) box(34, 7, 300, -72 + q * 36, 4, 0, q % 2 ? mt.wood : mt.darkWood);
+                for (const sx of [-1, 1]) box(16, 16, 320, sx * 80, -8, 0, mt.darkWood);
                 for (const sx of [-1, 1]) {
-                    for (const sz of [-1, 1]) cyl(12, 14, 110, sx * 100, 55, sz * 125, mt.darkWood);
-                    cyl(4, 4, 260, sx * 100, 98, 0, mt.rope, P / 2, 0);
-                    cyl(4, 4, 260, sx * 100, 72, 0, mt.rope, P / 2 + 0.03, 0);
+                    for (const sz of [-1, 1]) cyl(12, 14, 170, sx * 100, 25, sz * 125, mt.darkWood);
+                    cyl(4, 4, 270, sx * 100, 98, 0, mt.rope, P / 2, 0);
+                    cyl(4, 4, 270, sx * 100, 70, 0, mt.rope, P / 2 + 0.03, 0);
                 }
             },
             // --- the cellar's furniture ----------------------------------------------------------------

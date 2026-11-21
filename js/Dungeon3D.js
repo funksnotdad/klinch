@@ -136,8 +136,9 @@ class Dungeon3D {
         }
         const ceilMat = this.stoneMaterial('dungeon-ceiling', 'blocks', c.ceilingColor, 512, 512, this.w * k, this.h * k, 37);
 
-        const floor = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
-        floor.position.set(W / 2, 0, H / 2);
+        const floor = this.level.floorCuts && this.level.floorCuts.length ? this.cutFloor(W, H, this.level.floorCuts)
+            : BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
+        if (!this.level.floorCuts || !this.level.floorCuts.length) floor.position.set(W / 2, 0, H / 2);
         floor.material = floorMat;
         let ceil;
         if (!this.sky.size && !Object.keys(this.vaultAt).length) {
@@ -203,6 +204,30 @@ class Dungeon3D {
             gm.specularPower = 40;
         }
         if (skyLid) World3D.addObject(this.view, skyLid, 'prop', { castShadow: false, ink: false, outline: false });
+    }
+
+    // 2026-11-21 the floor with holes where a channel runs below it (level.floorCuts, map px rects
+    // [x0, y0, x1, y1]): the map split at every cut's edges into rectangles, those inside a cut left out;
+    // the UVs run over the whole map, as one ground's would (the floor's texture stays continuous).
+    /** @param {number} W @param {number} H @param {number[][]} cuts */
+    cutFloor(W, H, cuts) {
+        const xs = [...new Set([0, W, ...cuts.flatMap(c => [c[0], c[2]])])].sort((a, b) => a - b);
+        const ys = [...new Set([0, H, ...cuts.flatMap(c => [c[1], c[3]])])].sort((a, b) => a - b);
+        const inCut = (x, y) => cuts.some(c => x > c[0] && x < c[2] && y > c[1] && y < c[3]);
+        const parts = [];
+        for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < ys.length - 1; b++) {
+            const x0 = xs[a], x1 = xs[a + 1], y0 = ys[b], y1 = ys[b + 1];
+            if (x1 - x0 < 1 || y1 - y0 < 1 || inCut((x0 + x1) / 2, (y0 + y1) / 2)) continue;
+            const g = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: x1 - x0, height: y1 - y0, updatable: true }, this.scene);
+            g.position.set((x0 + x1) / 2, 0, (y0 + y1) / 2);
+            const pos = g.getVerticesData(BABYLON.VertexBuffer.PositionKind), uv = [];
+            for (let v = 0; v < pos.length; v += 3) uv.push((pos[v] + g.position.x) / W, (pos[v + 2] + g.position.z) / H);
+            g.setVerticesData(BABYLON.VertexBuffer.UVKind, uv);
+            parts.push(g);
+        }
+        const floor = BABYLON.Mesh.MergeMeshes(parts, true, true);
+        floor.name = 'dungeon-floor';
+        return floor;
     }
 
     // --- Sky over the ravines (#81) ----------------------------------------------------------

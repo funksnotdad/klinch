@@ -104,6 +104,8 @@ interface LevelDef {
     /** 2026-11-21: the walls' texture scale (a share of the 4 m tile) and px of a floor tile; the candles' strength */
     wallTile?: number;
     floorTile?: number;
+    /** 2026-11-21: map px rects [x0, y0, x1, y1] where the floor is cut (a channel sunk in it) */
+    floorCuts?: number[][];
     torchIntensity?: number;
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };

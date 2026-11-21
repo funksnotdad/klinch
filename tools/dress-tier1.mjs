@@ -49,6 +49,31 @@ const GROUPS = {
   lair: ['nest', 'bones', 'crate_broken'], chamber: ['barrels', 'crates', 'sack_pile', 'rubble', 'table_set'], ravine: ['rubble', 'rubble'],
   well: ['bucket', 'bricks', 'sack_pile'], niche: [], entry: ['rubble', 'crates']
 };
+/** Rooms laid out by hand after a reference frame of the author's: [type, i, j, dx, dy, wall, params]. C3 «Камера у
+ *  склона» is reference 2: shelves of crockery and barrels on racks in timber bays at the left, the wall broken
+ *  into the earth with daylight above, the sunk channel with a plank bridge to the doorway; on the floor a
+ *  basket, a stool, a tipped bucket, an old shoe, straw, a puddle, sacks, an open crate. (Its channel, bridge,
+ *  culvert, collapse and hole in the vault are placed by the rules above, the same as in any chamber.) */
+const AUTHORED = {
+  C3: [
+    // the walls: shelves of crockery and barrels on racks in timber bays (east and south), the vat in the west
+    ['shelf_full', 18, 11, 0.4, 0.05, 1], ['bay', 18, 11, 0.4, 0, 1],
+    ['rack', 18, 12, 0.05, 0.4, 2, { n: 2 }], ['bay', 18, 12, 0, 0.4, 2],
+    ['shelf_full', 17, 12, 0.05, 0.4, 2], ['bay', 17, 12, 0, 0.4, 2],
+    ['vat', 17, 12, -0.4, 0.05, 3], ['cabinet', 18, 11, 0.4, -0.3, 1],
+    // the floor, the near half crowded as in the reference's foreground
+    ['barrels', 17, 12, -0.27, -0.2, 0], ['basket', 17, 12, -0.22, 0.22, 0], ['stool', 17, 12, -0.05, 0.3, 1],
+    ['bucket_spill', 17, 12, 0.12, -0.05, 1], ['shoe', 17, 12, -0.08, 0.12, 2], ['straw', 17, 12, 0.05, 0.05, 0],
+    ['sack_pile', 18, 12, 0.27, 0.22, 0], ['crate_open', 18, 12, 0.3, -0.18, 1], ['crates', 18, 11, 0.27, 0.25, 0],
+    ['sacks', 18, 11, 0.12, 0.3, 1, { n: 2 }], ['table_set', 18, 12, -0.2, -0.3, 0],
+    ['puddle', 18, 12, -0.05, 0.1, 0, { w: 220 }], ['straw', 18, 12, 0.1, 0.25, 0], ['mud', 17, 12, 0.1, 0.1, 0], ['mud', 18, 12, 0, -0.05, 0],
+    ['leaves', 17, 11, 0.05, 0.28, 0], ['bricks', 17, 11, -0.2, 0.25, 0], ['pots', 17, 12, -0.3, 0.05, 3],
+    // a lantern on a chain over the shelves, as in the reference
+    ['lantern_hang', 18, 12, 0.2, 0.15, 0]
+  ]
+};
+/** Wall furniture framed by a timber bay. */
+const BAYED = ['shelf_full', 'rack', 'vat', 'bench', 'cabinet', 'spears', 'coffin', 'shackles', 'herbs', 'loaves'];
 /** Small things set beside a big one along the wall. */
 const BESIDE = ['pots', 'sacks', 'basket', 'barrel_small', 'jugs', 'bucket', 'crate_open'];
 const CLUTTER = ['puddle', 'straw', 'bricks', 'pots', 'puddle', 'stool', 'basket', 'bucket_spill', 'leaves', 'straw'];
@@ -67,6 +92,7 @@ export function dressTier1(level, x) {
   const put = (t, i, j, dx, dy, d, extra) => props.push(Object.assign({ t, i, j, dx: round(dx), dy: round(dy), r: d }, extra || {}));
   const sky = new Set((level.sky || []).map(([i, j]) => key(i, j)));
   let shoes = 0;
+  const bays = {};                        // timber bays a cell has
   // a room's wall sides on rock, without its doors
   const slotsFor = (room) => {
     const out = [];
@@ -179,13 +205,21 @@ export function dressTier1(level, x) {
           if (edge) s.cells.push([i, j]);
         }
       }
-      const best = sides.filter(s => s.arches.length && s.arches.length < s.cells.length).sort((a, b) => b.arches.length - a.arches.length)[0]
-        || sides.filter(s => s.arches.length).sort((a, b) => a.arches.length - b.arches.length)[0];
+      // a side whose corners hold no chest (the channel is sunk in the floor along it)
+      const clear = (sd) => sd.cells.every(([i, j]) => [[1, 1], [-1, 1], [1, -1], [-1, -1]].every(([sx, sy]) =>
+        !quarterTaken(i, j, sx, sy) || !((DIRS[sd.d][0] && sx === DIRS[sd.d][0]) || (DIRS[sd.d][1] && sy === DIRS[sd.d][1]))));
+      const ok = sides.filter(clear);
+      const best = ok.filter(s => s.arches.length && s.arches.length < s.cells.length).sort((a, b) => b.arches.length - a.arches.length)[0]
+        || ok.filter(s => s.arches.length).sort((a, b) => a.arches.length - b.arches.length)[0];
       if (best) {
         const d = best.d, [dx, dy] = DIRS[d];
         for (const [i, j] of best.cells) {
           take(i, j, d);
           used.add(key(i, j) + ':' + d);
+          // the floor is cut where the channel runs; nothing else stands on that side of the cell
+          const cx = (i + 0.5) * CELL + dx * 0.36 * CELL, cy = (j + 0.5) * CELL + dy * 0.36 * CELL;
+          (level.floorCuts = level.floorCuts || []).push(dx ? [cx - 101, cy - CELL / 2, cx + 101, cy + CELL / 2] : [cx - CELL / 2, cy - 101, cx + CELL / 2, cy + 101]);
+          for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if ((dx && sx === dx) || (dy && sy === dy)) taken.add(key(i, j) + ':' + sx + ',' + sy);
           put('channel', i, j, dx * 0.36, dy * 0.36, d, { l: CELL });
           if (best.arches.some(a => a[0] === i && a[1] === j)) put('footbridge', i, j, dx * 0.36, dy * 0.36, d);
         }
@@ -194,11 +228,20 @@ export function dressTier1(level, x) {
       }
     }
 
+    // a room laid out by hand after a reference frame: its walls and floor are its own list
+    const authored = AUTHORED[room.id];
+    if (authored) for (const a of authored) {
+      put(a[0], a[1], a[2], a[3], a[4], a[5], Object.assign({ h: vault, v: v() }, a[6] || {}));
+      // its own lights: a lantern hangs, a table's candle burns
+      if (a[0] === 'lantern_hang') lights.push({ i: a[1], j: a[2], dx: round(a[3] * CELL), dy: round(a[4] * CELL), h: vault - 150, scale: 0.9 });
+      if (a[0] === 'table_set') lights.push({ i: a[1], j: a[2], dx: round(a[3] * CELL), dy: round(a[4] * CELL), h: 90, scale: 0.5 });
+    }
+
     // --- the walls by the room's trade ---------------------------------------------------------------
     const theme = THEMES[own] || THEMES.home;
     let lootable = 0, k = 0;
     const cliff = ['N6', 'K1', 'R1', 'R2'].includes(room.id);
-    for (const [i, j, d] of shuffle(slots.slice())) {
+    for (const [i, j, d] of authored ? [] : shuffle(slots.slice())) {
       if (used.has(key(i, j) + ':' + d)) continue;
       used.add(key(i, j) + ':' + d);
       take(i, j, d);
@@ -220,6 +263,11 @@ export function dressTier1(level, x) {
       const px = dx * 0.4 + (dy ? jit : 0), py = dy * 0.4 + (dx ? jit : 0);
       if (LOOTABLE[t] && !lootable && room.kind !== 'exit') { spot(LOOTABLE[t], i, j, dx * 0.36, dy * 0.36, (d + 2) % 4); lootable++; continue; }
       put(t, i, j, px, py, d, { h: open ? 900 : vault, n: t === 'rack' && (vault > 400 || r() < 0.4) ? 2 : 1, v: v() });
+      // a timber bay frames the big ones, two at most a cell (reference 2's left side)
+      if (BAYED.includes(t) && !open && own !== 'well' && (bays[key(i, j)] || 0) < 2 && r() < 0.85) {
+        bays[key(i, j)] = (bays[key(i, j)] || 0) + 1;
+        put('bay', i, j, dx * 0.4, dy * 0.4, d, { h: vault });
+      }
       // a smaller thing beside it, along the wall
       if (!['collapse', 'rungs', 'channel', 'alcove', 'oven'].includes(t) && r() < 0.75) {
         const side = r() < 0.5 ? -1 : 1, [ax, ay] = local(d, side * 250, 0);
@@ -247,7 +295,7 @@ export function dressTier1(level, x) {
     // --- the floor ----------------------------------------------------------------------------------
     const groups = GROUPS[own] || GROUPS.home;
     let g = Math.floor(r() * groups.length);
-    for (let j = room.j; j < room.j + room.h; j++) for (let i = room.i; i < room.i + room.w; i++) {
+    for (let j = room.j; j < (authored ? room.j : room.j + room.h); j++) for (let i = room.i; i < room.i + room.w; i++) {
       // a quarter is taken by the room's container or a rich chest in its corner, or the guard
       const corners = shuffle([[1, 1], [-1, 1], [1, -1], [-1, -1]]).filter(([sx, sy]) => !quarterTaken(i, j, sx, sy));
       const nGroups = !groups.length || kind === 'exit' || room.id === 'B' && i === i0 && j === j0 ? 0 : room.w * room.h === 1 ? 3 : 2;
@@ -256,7 +304,7 @@ export function dressTier1(level, x) {
         put(t, i, j, sx * 0.27, sy * 0.27, Math.floor(r() * 4), { v: v() });
         if (t === 'table_set') lights.push({ i, j, dx: round(sx * 0.27 * CELL), dy: round(sy * 0.27 * CELL), h: 90, scale: 0.5 });
       }
-      const n = open ? 3 : 1 + (r() < 0.6 ? 1 : 0);
+      const n = open ? 3 : chamber ? 2 + (r() < 0.5 ? 1 : 0) : 1 + (r() < 0.6 ? 1 : 0);
       for (let q = 0; q < n && corners.length; q++) {
         const [sx, sy] = corners.shift();
         let t = open ? ['rubble', 'leaves', 'bricks'][q % 3] : CLUTTER[Math.floor(r() * CLUTTER.length)];
