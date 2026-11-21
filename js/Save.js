@@ -6,7 +6,7 @@
 // is refused, not half-read. Pure: the store is passed in ({ get, set, remove } — Store in the game).
 
 /** The version written now; a record without one is version 1. */
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
 
 /** @satisfies {Record<string, any>} */
 const Save = {
@@ -50,6 +50,19 @@ const Save = {
             if (p.shade) p.shade = Object.assign({}, p.shade, { tier: 1 }, p.shade.hands ? {} : { hands: Object.assign({ r: 'fist', l: 'fist' }, p.hands) });
             const r = Object.assign({}, d, { profile: p }), so = r.run && r.run.sortie;
             if (so && (so.hpMax || 100) > 30) r.run = Object.assign({}, r.run, { sortie: Object.assign({}, so, { hp: Math.max(1, Math.round((so.hp || 0) * 30 / (so.hpMax || 100))), hpMax: 30 }) });
+            return r;
+        },
+        // 6 → 7 (2026-11-21, tier 1 compact round the ring): the Moon's memory of tier 1 (its ink map,
+        // where bodies lie, fights left) does not fit the new layout; a sortie written mid-way on tier 1
+        // ends (back in Кромка with what was taken down). The deep tiers' (ids from 2) stay.
+        6: (d) => {
+            const p = Object.assign({}, d.profile), deep = (k) => /^[2-5]/.test(k);
+            p.maps = Object.assign({}, p.maps || {});
+            delete p.maps[1];
+            p.fallen = Object.fromEntries(Object.entries(p.fallen || {}).filter(([k]) => deep(k)));
+            p.duels = Object.fromEntries(Object.entries(p.duels || {}).filter(([k]) => deep(k)));
+            const r = Object.assign({}, d, { profile: p });
+            if (r.run && r.run.sortie && (r.run.sortie.tier || 1) === 1) delete r.run;
             return r;
         }
     },

@@ -313,9 +313,10 @@ class Arch3D {
             m.maxSimultaneousLights = 6;
             return (this.propMats[key] = m);
         };
-        const mt = { wood: this.mats.wood, dark: this.mats.darkWood, iron: this.mats.iron, canvas: this.mats.canvas, ember: this.mats.ember,
-            clay: mat('clay', 0x7b4b32, 0.06), bone: mat('bone', 0xb9ae95, 0.1), wax: mat('wax', 0xd6c38e, 0.05, 0x2a2010),
-            paper: mat('paper', 0xcdbf9f, 0.02), cloth: mat('cloth', 0x5b2a2a, 0.04), straw: mat('straw', 0x8a7445, 0.03), green: mat('ledger', 0x3d4a36, 0.04) };
+        // the materials of the tier 1 kit too (Props3D.js, 2026-11-21): one set per level
+        const mt = this.propKitMats = this.propKitMats || Props3D.mats(s, { wood: this.mats.wood, dark: this.mats.darkWood, darkWood: this.mats.darkWood,
+            iron: this.mats.iron, canvas: this.mats.canvas, ember: this.mats.ember });
+        void mat;
         /** @type {Map<BABYLON.Material, BABYLON.Mesh[]>} */
         const byMat = new Map();
         const roots = [];
@@ -332,6 +333,7 @@ class Arch3D {
         const box = (w, h, d, x, y, z, m, rx, ry, rz) => add(M.CreateBox('prop', { width: w, height: h, depth: d }, s), m, x, y, z, rx, ry, rz);
         const cyl = (top, bot, h, x, y, z, m, rx, rz) => add(M.CreateCylinder('prop', { height: h, diameterTop: top, diameterBottom: bot, tessellation: 12 }, s), m, x, y, z, rx, 0, rz);
         const ball = (d, x, y, z, m, sy) => { const b = add(M.CreateSphere('prop', { diameter: d, segments: 6 }, s), m, x, y, z); b.scaling.y = sy || 1; return b; };
+        const torus = (d, t, x, y, z, m, rx, rz) => add(M.CreateTorus('prop', { diameter: d, thickness: t, tessellation: 12 }, s), m, x, y, z, rx, 0, rz);
         const hoops = (d, ys) => { for (const y of ys) cyl(d + 3, d + 3, 5, 0, y, 0, mt.iron); };
         const T = {
             barrel: () => { cyl(54, 58, 88, 0, 44, 0, mt.wood); hoops(58, [14, 74]); },
@@ -374,6 +376,7 @@ class Arch3D {
             block: () => { cyl(72, 76, 62, 0, 31, 10, mt.dark); box(70, 8, 6, 0, 62, 10, mt.iron); box(26, 4, 30, 50, 2, -20, mt.wood, 0, 0.4, 0); },
             urn: () => { cyl(30, 44, 60, 0, 30, 20, mt.clay); cyl(24, 30, 14, 0, 67, 20, mt.clay); }
         };
+        Object.assign(T, Props3D.kit({ box, cyl, ball, torus, mt }));
         for (const p of list) {
             const build = T[p.t];
             if (!build) continue;
@@ -382,7 +385,7 @@ class Arch3D {
             root.position.set(c.x + (p.dx || 0) * cell, 0, c.y + (p.dy || 0) * cell);
             root.rotation.y = Math.atan2(wx, wy);          // local +Z toward the wall
             roots.push(root);
-            build();
+            build(p);
             root.computeWorldMatrix(true);
         }
         for (const [m, meshes] of byMat) {

@@ -76,7 +76,7 @@ interface LevelDef {
         kind?: string; lever?: { i: number; j: number; dir: number; hidden: boolean } }[];
     /** PT 2026-11-20 greybox props against the walls (tools/level-kit.mjs): t is an Arch3D.addLevelProps
      *  type, dx/dy in cells from the cell centre, r the wall it stands at (a DIRS index). */
-    props?: { t: string; i: number; j: number; dx: number; dy: number; r: number }[];
+    props?: { t: string; i: number; j: number; dx: number; dy: number; r: number; h?: number; l?: number; w?: number; n?: number; v?: number }[];
     /** PT 2026-11-20 spots of loot containers: type is an ITEM_DB.containers id, look how Arch3D draws
      *  it; whether it stands there this Moon: Sortie.present (sure: always, behind a grate). */
     spots?: { source: string; type: string; look: string; i: number; j: number; dx: number; dy: number; facing: number; sure?: boolean }[];

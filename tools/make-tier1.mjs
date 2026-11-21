@@ -486,6 +486,8 @@ function levelOf(variant, b) {
   const a = ROOMS.find(r => r.id === 'A');
   return {
     name: 'tier1-' + variant.toLowerCase(), cell: CELL, ceiling: 600, fogDensity: 0.00035, torchRange: 1800, fillIntensity: 0.24,
+    // 2026-11-21 the cellars in sooty brick, wet stone flags underfoot (references; Lore palette)
+    wallPattern: 'bricks', wallColor: 0x74503c, floorPattern: 'flags', floorColor: 0x4c4339, ceilingColor: 0x3a3029,
     map, start: { i: a.i + 1, j: a.j + 1, facing: 3 }, rooms, doorsAt: b.doorsAt, secretAt: b.secretAt, gates,
     shift: { warnAt: 3, countdown: 3, pair: gates.map(g => g.id) }, dummies, patrols, loot, lights, sky,
     ring: b.runs.find(t => t.loop).cells
@@ -558,8 +560,8 @@ const errors = checkLevel(variants.A).concat(checkLevel(variants.B));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 // PT 2026-11-20: dead ends, grates with hidden buttons, bridges over pits with levers, props and the
 // spots of loot containers (tools/level-kit.mjs); every cell still leads to the entrance
-dressLevel(variants.A, { seed: seedA * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5 });
-dressLevel(variants.B, { seed: seedB * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5 });
+dressLevel(variants.A, { seed: seedA * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5, dense: true });
+dressLevel(variants.B, { seed: seedB * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5, dense: true });
 const dressed = checkDressed(variants.A).concat(checkDressed(variants.B));
 if (dressed.length) { console.error(dressed.join('\n')); process.exit(1); }
 

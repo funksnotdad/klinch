@@ -15,6 +15,8 @@
 //  once the levers that can be reached are pulled; every lever can be reached with all of them shut.
 // ============================================================================
 
+import { dressTier1 } from './dress-tier1.mjs';
+
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const key = (i, j) => i + ',' + j;
 
@@ -160,7 +162,9 @@ export function dressLevel(level, o) {
   for (const d of (level.doorsAt || []).concat(level.secretAt || [])) {
     const [ri, rj] = d.split('>')[0].split(',').map(Number), [ci, cj] = d.split('>')[1].split(',').map(Number);
     const dir = DIRS.findIndex(([dx, dy]) => ri + dx === ci && rj + dy === cj);
-    for (let k = 0; k < 4; k++) if (k !== (dir + 2) % 4) take(ri, rj, k);
+    // dense (tier 1): only the door's own wall; the side walls' things stand back from it (dress-tier1)
+    if (o.dense) { take(ri, rj, dir); (level.doorDirs = level.doorDirs || {})[key(ri, rj)] = dir; }
+    else for (let k = 0; k < 4; k++) if (k !== (dir + 2) % 4) take(ri, rj, k);
   }
   const roomsFor = level.rooms.filter(x => !['exit', 'up', 'stairs', 'door'].includes(x.kind) && !x.secret);
   // rich chests in room corners, until the level has its share of them (with the dead ends')
@@ -178,8 +182,10 @@ export function dressLevel(level, o) {
       }
     }
   }
+  // 2026-11-21 tier 1: the dense dressing from the user's reference frames (tools/dress-tier1.mjs)
+  if (tier === 1 && o.dense) dressTier1(level, { r, grid, roomAt, floor, free, take, spot, spots, props, shuffle });
   const set = PROPS[tier] || PROPS[1];
-  for (const x of roomsFor) {
+  for (const x of tier === 1 && o.dense ? [] : roomsFor) {
     const area = x.w * x.h;
     let n = area <= 1 ? 1 + (r() < 0.35 ? 1 : 0) : area <= 4 ? 2 + Math.floor(r() * 2) : 3 + Math.floor(r() * 3);
     if (x.kind === 'rest' || x.boss) n = Math.min(n, 2);
@@ -200,6 +206,7 @@ export function dressLevel(level, o) {
     }
   }
 
+  delete level.doorDirs;
   level.map = grid.map(row => row.join(''));
   level.gates = (level.gates || []).concat(gates);
   level.props = props;
