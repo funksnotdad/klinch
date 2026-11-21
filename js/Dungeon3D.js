@@ -9,6 +9,9 @@
 // Cell (i, j) center in map px: ((i + 0.5)·cell, (j + 0.5)·cell) -> Babylon (x, h, y).
 
 class Dungeon3D {
+    /** the walls' texture scale of the level being built (2026-11-21: tier 1's small brick) */
+    static tileK = 1;
+
     /** @param {LevelDef} level */
     constructor(level) {
         const c = Dungeon3D.cfg();
@@ -22,7 +25,9 @@ class Dungeon3D {
         if (level.fillIntensity != null) c.fillIntensity = level.fillIntensity;
         if (level.fogColor != null) c.fogColor = level.fogColor;     // a yard under the night sky (#69)
         // #82 the deep tiers: each its own stone, air and light (bone, black water, shelves, faces)
-        for (const k of ['ceilingColor', 'mortarColor', 'fillColor', 'torchColor', 'brickColor', 'gutterColor', 'wallPattern', 'floorPattern', 'brickPattern', 'floorSpecular']) {
+        // 2026-11-21 tier 1: the stone's own scale (wallTile — a share of the 4 m tile; floorTile — px a
+        // tile of the floor) and the candles' strength, so a cellar has small brick and warm pools of light
+        for (const k of ['ceilingColor', 'mortarColor', 'fillColor', 'torchColor', 'brickColor', 'gutterColor', 'wallPattern', 'floorPattern', 'brickPattern', 'floorSpecular', 'wallTile', 'floorTile', 'torchIntensity']) {
             if (level[k] != null) c[k] = level[k];
         }
         this.c = c;
@@ -120,7 +125,8 @@ class Dungeon3D {
         for (const r of this.level.rooms || []) if (r.vault) for (let j = r.j; j < r.j + r.h; j++) for (let i = r.i; i < r.i + r.w; i++) this.vaultAt[i + ',' + j] = r.vault;
         // The stone keeps its size whatever the box: walls carry UVs by their size (boxUV), the
         // floor and the vault — one tile per 4 m.
-        const k = c.cell / 400;
+        const k = c.cell / (c.floorTile || 400);
+        Dungeon3D.tileK = c.wallTile || 1;      // the walls' UVs (boxUV) for this level
         const wallMat = this.stoneMaterial('dungeon-wall', c.wallPattern, c.wallColor, 512, 448, 1, 1, 11);
         const floorMat = this.stoneMaterial('dungeon-floor', c.floorPattern, c.floorColor, 512, 512, this.w * k, this.h * k, 23);
         if (c.floorSpecular) {
@@ -330,7 +336,7 @@ class Dungeon3D {
     // Face UVs of a stone box by its size: one texture tile per 4 m × 4.5 m on every face, so a
     // short piece of wall by a doorway has the same blocks as a whole wall (the texture wraps).
     static boxUV(w, h, d) {
-        const V = (u, v) => new BABYLON.Vector4(0, 0, u / 400, v / 450);
+        const t = Dungeon3D.tileK || 1, V = (u, v) => new BABYLON.Vector4(0, 0, u / (400 * t), v / (450 * t));
         return [V(w, h), V(w, h), V(d, h), V(d, h), V(w, d), V(w, d)];
     }
 

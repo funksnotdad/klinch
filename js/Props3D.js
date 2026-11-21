@@ -41,7 +41,7 @@ const Props3D = {
             rag: mat('rag', 0x9a8e74, 0.03), flour: mat('flour', 0xd9d2c0, 0.02), bread: mat('bread', 0x8c5a2e, 0.06), herb: mat('herb', 0x4c5a32, 0.03),
             coal: mat('coal', 0x161412, 0.2), chalk: mat('chalk', 0xd8d4c8, 0.02, 0x202020),
             water, puddle, glass: mat('glass', 0xe0a35a, 0.3, 0xd9883a), sky: mat('skyhole', 0x8fa6b8, 0, 0x8fa6b8),
-            shaft: mat('shaft', 0xb8c8d6, 0, 0x6e8294, 0.09), spill: mat('spill', 0x5a6f78, 0, 0x2a3a44, 0.45)
+            shaft: mat('shaft', 0xb8c8d6, 0, 0x8aa0b4, 0.16), spill: mat('spill', 0x5a6f78, 0, 0x2a3a44, 0.45)
         });
     },
 
@@ -103,15 +103,48 @@ const Props3D = {
             },
             // the wall broken through: jagged brick, earth spilling in, roots, a beam's end, bricks around
             collapse: (p) => {
-                const r = rnd(p), h = p.h || 360;
-                ball(300, 0, 0, 60, mt.earth, 0.32);
-                ball(180, -120, 0, 30, mt.earth, 0.25);
-                for (let q = 0; q < 6; q++) box(70 + r() * 50, 30 + r() * 80, 40, -150 + q * 60, 40 + r() * h * 0.5, 74, mt.brick, 0, 0, (r() - 0.5) * 0.5);
-                for (let q = 0; q < 12; q++) box(22, 12, 11, (r() - 0.5) * 340, 6, -60 + r() * 120, mt.brick, 0, r() * 3, 0);
-                for (let q = 0; q < 5; q++) { const len = 80 + r() * 140; cyl(3, 7, len, -100 + q * 50, h - len / 2, 40 + r() * 30, mt.root, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5); }
-                box(24, 24, 260, 90, h * 0.45, 0, mt.darkWood, 0.45, 0.3, 0);
-                ball(60, 120, 8, -30, mt.moss, 0.3);
+                const r = rnd(p), h = p.h || 360, gap = 300;
+                // the earth showing through the gap: layered (Lore: «земля оврага влажная, слоистая»), each
+                // layer its own tone and depth
+                for (let y = 0, q = 0; y < h; q++) {
+                    const t = 26 + r() * 40;
+                    box(gap - 10, t, 30 + r() * 40, (r() - 0.5) * 16, y + t / 2, 70 - r() * 20, q % 3 === 1 ? mt.root : q % 3 === 2 ? mt.stone : mt.earth);
+                    y += t;
+                }
+                // the wall's ragged edges: brick columns stepping down into the gap from both sides
+                for (const sx of [-1, 1]) for (let c = 0; c < 4; c++) {
+                    const top = h * (0.25 + c * 0.2) + r() * 30, x = sx * (gap / 2 - 30 + c * 26);
+                    box(30, top, 34, x, top / 2, 70, mt.brick);
+                }
+                box(gap + 60, h * 0.18, 34, 0, h - h * 0.09, 70, mt.brick);
+                // the rubble at its foot: a slope of earth and bricks into the room
+                ball(gap + 40, 0, 0, 40, mt.earth, 0.35);
+                for (let q = 0; q < 16; q++) box(22, 12, 11, (r() - 0.5) * 300, 6 + r() * 30, -40 + r() * 110, mt.brick, r(), r() * 3, 0);
+                for (let q = 0; q < 6; q++) box(18 + r() * 16, 14, 16, (r() - 0.5) * 220, 8, -80 + r() * 60, mt.stone, 0, r() * 3, 0);
+                // roots hanging over the gap, a beam's end, moss
+                for (let q = 0; q < 7; q++) { const len = 60 + r() * 160; cyl(3, 8, len, -120 + q * 40, h - 30 - len / 2, 60 + r() * 15, mt.root, (r() - 0.5) * 0.4, (r() - 0.5) * 0.4); }
+                box(26, 26, 230, 70, h * 0.62, 10, mt.darkWood, 0.5, 0.25, 0);
+                ball(70, -80, 10, 10, mt.moss, 0.3);
+                for (let q = 0; q < 5; q++) { const len = 40 + r() * 90; cyl(2, 2, len, -100 + q * 50, h - 40 - len / 2, 66, mt.herb); ball(10, -100 + q * 50, h - 40 - len, 66, mt.herb, 1.4); }
             },
+            // a curved timber arch across the room (reference 1): posts at both walls, the arch to the vault
+            timber_arch: (p) => {
+                const l = p.l || 800, h = p.h || 360, spring = h * 0.42, rise = h - spring - 26, n = 9;
+                for (const sx of [-1, 1]) { box(30, spring, 30, sx * (l / 2 - 16), spring / 2, 0, mt.darkWood); box(36, 8, 36, sx * (l / 2 - 16), spring - 30, 0, mt.iron); }
+                for (let q = 0; q < n; q++) {
+                    const a0 = P * q / n, a1 = P * (q + 1) / n, am = (a0 + a1) / 2;
+                    const x0 = Math.cos(a0) * (l / 2 - 16), y0 = spring + Math.sin(a0) * rise, x1 = Math.cos(a1) * (l / 2 - 16), y1 = spring + Math.sin(a1) * rise;
+                    const len = Math.hypot(x1 - x0, y1 - y0) + 6;
+                    box(len, 28, 28, (x0 + x1) / 2, (y0 + y1) / 2, 0, mt.darkWood, 0, 0, Math.atan2(y1 - y0, x1 - x0));
+                    void am;
+                }
+            },
+            // a candle on a wall bracket (a room's own light stands on it)
+            sconce: (p) => { const h = p.h || 150; box(40, 6, 34, 0, h - 12, 54, mt.darkWood); box(8, 30, 8, 0, h - 30, 68, mt.darkWood, 0.6, 0, 0); cyl(22, 26, 5, 0, h - 7, 54, mt.iron); },
+            // green strands hanging from where the daylight gets in
+            vines: (p) => { const r = rnd(p), h = p.h || 500; for (let q = 0; q < 9; q++) { const len = 40 + r() * 180, x = (r() - 0.5) * 220, z = (r() - 0.5) * 80; cyl(2, 2.5, len, x, h - len / 2, z, mt.herb); for (let k2 = 0; k2 < 3; k2++) ball(14 + r() * 10, x + (r() - 0.5) * 10, h - len * (0.3 + k2 * 0.3), z, r() < 0.5 ? mt.herb : mt.moss, 0.7); } },
+            // trodden mud on the stone (reference 2)
+            mud: (p) => { const r = rnd(p); for (let q = 0; q < 4; q++) cyl(120 + r() * 120, 120 + r() * 120, 1, (r() - 0.5) * 220, 0.5 + q * 0.1, (r() - 0.5) * 220, mt.earth).scaling.z = 0.5 + r() * 0.4; },
             // a hole in the vault over the room's middle: the bright sky in it, broken boards round it,
             // roots hanging, a shaft of cold light to the floor and the earth and leaves it let in
             skyhole: (p) => {
@@ -138,9 +171,10 @@ const Props3D = {
             },
             // the water channel along the wall (l long): stone curbs, brown water
             channel: (p) => {
-                const l = p.l || 800, cw = 150;
+                const l = p.l || 800, cw = 150, r = rnd(p);
                 box(l, 8, cw, 0, 4, 0, mt.water);
-                for (const sz of [-1, 1]) box(l, 22, 26, 0, 11, sz * (cw / 2 + 13), mt.stone);
+                for (const sz of [-1, 1]) { box(l, 46, 26, 0, 23, sz * (cw / 2 + 13), mt.stone); box(l, 6, 34, 0, 49, sz * (cw / 2 + 13), mt.stone); }
+                for (let q = 0; q < 6; q++) box(40 + r() * 60, 1, 4, (r() - 0.5) * (l - 80), 8.6, (r() - 0.5) * 100, mt.flour);
             },
             // where the channel comes out of the wall: a brick culvert arch, the dark, the water spilling down
             culvert: (p) => {
@@ -151,8 +185,8 @@ const Props3D = {
             },
             // a plank footbridge across the channel (along z), rope railings on posts
             footbridge: () => {
-                for (let q = 0; q < 5; q++) box(34, 7, 280, -72 + q * 36, 26, 0, q % 2 ? mt.wood : mt.darkWood);
-                for (const sz of [-1, 1]) box(190, 12, 16, 0, 18, sz * 120, mt.darkWood);
+                for (let q = 0; q < 5; q++) box(34, 7, 280, -72 + q * 36, 60, 0, q % 2 ? mt.wood : mt.darkWood);
+                for (const sz of [-1, 1]) { box(190, 12, 16, 0, 52, sz * 120, mt.darkWood); box(180, 6, 90, 0, 30, sz * 180, mt.wood, sz * 0.62, 0, 0); }
                 for (const sx of [-1, 1]) {
                     for (const sz of [-1, 1]) cyl(12, 14, 110, sx * 100, 55, sz * 125, mt.darkWood);
                     cyl(4, 4, 260, sx * 100, 98, 0, mt.rope, P / 2, 0);
@@ -286,7 +320,7 @@ const Props3D = {
             },
             // --- the floor's clutter -------------------------------------------------------------------
             puddle: (p) => { const w = p.w || 160; cyl(w, w, 1.2, 0, 0.8, 0, mt.puddle).scaling.z = 0.6; },
-            straw: (p) => { const r = rnd(p); box(120, 1, 90, 0, 0.6, 0, mt.straw, 0, r() * 3, 0); for (let q = 0; q < 14; q++) box(2, 1.5, 22 + r() * 20, (r() - 0.5) * 180, 1.2, (r() - 0.5) * 140, mt.straw, 0, r() * 3, 0); },
+            straw: (p) => { const r = rnd(p); for (let q = 0; q < 40; q++) box(2, 1.5, 18 + r() * 26, (r() - 0.5) * 170 * (0.4 + r()), 0.8 + r() * 2, (r() - 0.5) * 130 * (0.4 + r()), mt.straw, (r() - 0.5) * 0.3, r() * 3, 0); },
             bricks: (p) => { const r = rnd(p); for (let q = 0; q < 9; q++) box(22, 12, 11, (r() - 0.5) * 160, 6 + (q > 6 ? 12 : 0), (r() - 0.5) * 120, mt.brick, 0, r() * 3, 0); },
             rubble: (p) => { const r = rnd(p); ball(130, 0, 0, 30, mt.earth, 0.22); for (let q = 0; q < 10; q++) box(18 + r() * 20, 12 + r() * 10, 14 + r() * 16, (r() - 0.5) * 140, 8 + r() * 20, 20 + (r() - 0.5) * 80, q % 3 ? mt.brick : mt.stone, r(), r() * 3, 0); },
             leaves: (p) => { const r = rnd(p); for (let q = 0; q < 16; q++) cyl(10 + r() * 6, 10 + r() * 6, 1.2, (r() - 0.5) * 200, 1 + r(), (r() - 0.5) * 160, mt.leaf); },

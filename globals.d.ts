@@ -101,6 +101,10 @@ interface LevelDef {
     brickPattern?: string;
     /** 0..1: a glossy floor (black water) shines back the candles */
     floorSpecular?: number;
+    /** 2026-11-21: the walls' texture scale (a share of the 4 m tile) and px of a floor tile; the candles' strength */
+    wallTile?: number;
+    floorTile?: number;
+    torchIntensity?: number;
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };
     /** Duel environment objects (M02): kind 'chain' — a lamp hanging on a chain (Chain3D); its top

@@ -99,7 +99,9 @@ export function dressTier1(level, x) {
       if (vault < 400) mid('boards', 0, 0, alongX ? 1 : 0, { w: short - 10, l: long - 10, h: vault });
       for (let k = 0; k < n; k++) {
         const o = -long / 2 + long * (k + 0.5) / n;
-        mid('beam', alongX ? o : 0, alongX ? 0 : o, alongX ? 1 : 0, { l: short - 40, h: vault });
+        // every other one a curved timber arch from wall to wall (reference 1), clear of the walls' middles
+        const arch = (k % 2 === 0) && Math.abs(((o + long / 2) % CELL) - CELL / 2) > 150;
+        mid(arch ? 'timber_arch' : 'beam', alongX ? o : 0, alongX ? 0 : o, alongX ? 1 : 0, { l: short - (arch ? 10 : 40), h: vault });
       }
       if (chamber || big) {
         const ox = Wpx / 2 - 90, oy = Hpx / 2 - 90;
@@ -150,6 +152,7 @@ export function dressTier1(level, x) {
         used.add(key(i, j) + ':' + d);
         put('collapse', i, j, dx * 0.4, dy * 0.4, d, { h: vault, v: v() });
         put('skyhole', i, j, dx * 0.15, dy * 0.15, d, { h: vault, v: v() });
+        put('vines', i, j, dx * 0.25, dy * 0.25, d, { h: vault, v: v() });
         lights.push({ i, j, dx: round(dx * 0.15 * CELL), dy: round(dy * 0.15 * CELL), h: vault - 80, color: 0x9fb2c2, scale: 1 });
       }
     }
@@ -227,6 +230,19 @@ export function dressTier1(level, x) {
     }
     // the trade's extra: the bakery's flour on the floor, the forge's coal, the yard's hay
     if (own === 'herbs') mid('herbs', 0, -Hpx / 2 + 120, 0, { h: vault });
+
+    for (const l of lights) {
+      if (l.color != null || (l.h !== 150 && l.h !== 170) || l.i < room.i || l.i >= room.i + room.w || l.j < room.j || l.j >= room.j + room.h) continue;
+      const d = DIRS.findIndex(([dx, dy]) => (dx && Math.sign(l.dx) === dx && Math.abs(l.dx) > 200) || (dy && Math.sign(l.dy) === dy && Math.abs(l.dy) > 200));
+      if (d < 0) continue;
+      const [wx, wy] = DIRS[d];
+      put('sconce', l.i, l.j, (l.dx - wx * 54) / CELL, (l.dy - wy * 54) / CELL, d, { h: l.h });
+    }
+    if (!open && vault < 400 && own !== 'well') {
+      for (let j = room.j; j < room.j + room.h; j++) for (let i = room.i; i < room.i + room.w; i++) if (r() < 0.7) put('mud', i, j, (r() - 0.5) * 0.3, (r() - 0.5) * 0.3, 0, { v: v() });
+    }
+    if (room.id === 'B') mid('vines', 0, 0, 0, { h: vault, v: v() });
+    if (open) for (const [sx, sy] of [[1, 1], [-1, -1]]) mid('vines', sx * (Wpx / 2 - 120), sy * (Hpx / 2 - 120), 0, { h: 900, v: v() });
 
     // --- the floor ----------------------------------------------------------------------------------
     const groups = GROUPS[own] || GROUPS.home;
