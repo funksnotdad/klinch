@@ -16,7 +16,8 @@
 // income⌋), once per settlement. Death: +40 debt (max 120), a new Moon and the other layout,
 // everything unbound in the bag goes to the Shade (replacing an older bag), bound items (the
 // iron pack) stay, the belt is lost; a live exit keeps the belt and the rest of the bag. The town's
-// STASH «Кладовая» (#62) keeps whatever is left in it — death never reaches it. A bandage or a
+// STASH «Кладовая» (#62) keeps whatever is left in it; only the Seal reaches it at a death, writing the
+// debt off it (2026-11-22; what it cannot cover stays debt, the Moon's cycle counts the deaths). A bandage or a
 // draught may be used outside a fight too (useItem).
 
 /** Containers (Материалы/04; #81 tier 1 — the district's cellars): what lies in each and its grid
@@ -98,6 +99,7 @@ const Sortie = {
         return {
             deathDebt: typeof SORTIE_DEATH_DEBT !== U ? SORTIE_DEATH_DEBT : 40,
             debtMax: typeof SORTIE_DEBT_MAX !== U ? SORTIE_DEBT_MAX : 120,
+            sealCycle: typeof SORTIE_SEAL_CYCLE !== U ? SORTIE_SEAL_CYCLE : 4,
             withhold: typeof SORTIE_WITHHOLD !== U ? SORTIE_WITHHOLD : 0.25,
             contractPay: typeof SORTIE_CONTRACT_PAY !== U ? SORTIE_CONTRACT_PAY : 80,
             zhdanBandages: typeof SORTIE_ZHDAN_BANDAGES !== U ? SORTIE_ZHDAN_BANDAGES : 2,
@@ -117,6 +119,7 @@ const Sortie = {
     newProfile() {
         return {
             debt: 0, deaths: 0,
+            cycle: 0,                          // deaths in a row the debt outlived (2026-11-22; the cycle's end — the game's)
             moon: 1, layout: 'A',
             /** @type {Record<string, Record<string, any>>} the ink map of this Moon, by tier (#82; Explore memory) */
             maps: {},
@@ -249,6 +252,23 @@ const Sortie = {
             }
         }
         return true;
+    },
+
+    // Pay up to n out of the stash's purses only (the Seal at a death, 2026-11-22); returns what was paid.
+    payFromStash(profile, n) {
+        let left = Math.max(0, Math.min(n, this.stashCoins(profile)));
+        const paid = left;
+        for (const list of profile.stash.pages.map(pg => pg.items)) {
+            for (const it of list.slice()) {
+                if (!left) break;
+                if (!(it.coins > 0)) continue;
+                const k = Math.min(left, it.coins);
+                it.coins -= k;
+                left -= k;
+                if (it.coins <= 0) list.splice(list.indexOf(it), 1);
+            }
+        }
+        return paid;
     },
 
     // Silver received: a purse into the bag (it joins a purse there), no room — into the stash.
@@ -388,11 +408,16 @@ const Sortie = {
     // its map hidden, fresh encounters and campfire and closed, refilled chests (#58, #61 — what was
     // left in them is gone); everything unbound in the bag goes to the Shade (a new bag replaces an
     // old one; an empty bag creates no Shade but the old bag is still lost); the iron pack is bound
-    // and stays; the belt is lost; the hands keep what they hold.
+    // and stays; the belt is lost; the hands keep what they hold. 2026-11-22 the Seal: the whole debt is
+    // written off the stash, as much as there is (the bag is the Shade's already); what is left stays
+    // debt. A death the debt outlives is one more of the Moon's cycle; the cycle's last (sealCycle) ends
+    // the game (profile.ending 'debt'). A debt cleared before the death — the cycle starts again.
     die(profile, sortie) {
         const p = this.params();
         const debtBefore = profile.debt;
+        if (debtBefore <= 0) profile.cycle = 0;
         profile.debt = Math.min(p.debtMax, profile.debt + p.deathDebt);
+        const debtAdded = profile.debt - debtBefore, due = profile.debt, stash = this.stashCoins(profile);
         profile.deaths++;
         profile.moon++;
         profile.layout = profile.layout === 'A' ? 'B' : 'A';
@@ -408,9 +433,16 @@ const Sortie = {
         profile.bag = profile.bag.filter(x => x.bound);
         const beltLost = Inventory.beltCount(profile.belt);
         profile.belt = profile.belt.map(() => '');
-        profile.log.push('Гибель: долг ' + debtBefore + ' → ' + profile.debt + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.');
-        return { debtAdded: profile.debt - debtBefore, debt: profile.debt, moon: profile.moon, layout: profile.layout,
-            bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length };
+        const sealPaid = this.payFromStash(profile, due);
+        profile.debt -= sealPaid;
+        profile.cycle = profile.debt > 0 ? (profile.cycle || 0) + 1 : 0;
+        const over = profile.debt > 0 && profile.cycle >= p.sealCycle;
+        if (over) profile.ending = 'debt';
+        profile.log.push('Гибель: долг ' + debtBefore + ' + ' + debtAdded + ', Печать списала из Кладовой ' + sealPaid + ', осталось ' + profile.debt
+            + (profile.debt ? ' (смерть ' + profile.cycle + ' из ' + p.sealCycle + ')' : '') + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.'
+            + (over ? ' Срок вышел: носитель снят с учёта.' : ''));
+        return { debtAdded, due, stash, sealPaid, debt: profile.debt, cycle: profile.cycle, cycleMax: p.sealCycle, over,
+            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length };
     },
 
     // The prologue's death in the cellars (M24): staged, without debt and without a new Moon — the

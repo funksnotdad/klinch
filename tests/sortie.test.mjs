@@ -93,6 +93,35 @@ test('гибель: +40 долга до 120, новая Луна, всё неп�
   assert.equal(p.debt, 120, 'потолок долга 120');
 });
 
+test('Печать при гибели (22.11): долг списывается из Кладовой сколько есть, остаток остаётся долгом; четвёртая смерть подряд с долгом — конец игры; закрытый долг начинает счёт заново', () => {
+  const Sortie = load(), I = Sortie.Inventory;
+  const stash = (p, coins) => I.addIn(p, I.boxGrid(p.stash.pages[0]), 'silver_pouch', { coins, source: 'x' });
+  const p = Sortie.newProfile();
+  stash(p, 25);
+  pouch(Sortie, p, 10);                                  // the bag goes to the Shade, the Seal does not touch it
+  let d = Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual([d.due, d.stash, d.sealPaid, d.debt, d.cycle, d.over, Sortie.stashCoins(p), p.shade.coins], [40, 25, 25, 15, 1, false, 0, 10]);
+  d = Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual([d.due, d.sealPaid, d.debt, d.cycle, d.over], [55, 0, 55, 2, false]);
+  d = Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual([d.debt, d.cycle, d.over, p.ending || ''], [95, 3, false, '']);
+  d = Sortie.die(p, Sortie.begin(p));
+  assert.deepEqual([d.debt, d.cycle, d.over, p.ending], [120, 4, true, 'debt'], 'четвёртая смерть с долгом: конец игры');
+  // paid in full at the death: no debt, no count
+  const q = Sortie.newProfile();
+  stash(q, 100);
+  d = Sortie.die(q, Sortie.begin(q));
+  assert.deepEqual([d.sealPaid, d.debt, d.cycle, d.over, Sortie.stashCoins(q)], [40, 0, 0, false, 60]);
+  // the debt cleared between deaths (the crypt, a live exit): the count starts again
+  const r = Sortie.newProfile();
+  Sortie.die(r, Sortie.begin(r));
+  Sortie.die(r, Sortie.begin(r));
+  assert.equal(r.cycle, 2);
+  r.debt = 0;
+  d = Sortie.die(r, Sortie.begin(r));
+  assert.deepEqual([d.debt, d.cycle], [40, 1]);
+});
+
 test('мешок Тени: побеждена — ваши вещи лежат в её мешке (контейнер), серебро — в доход при следующем живом выходе', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
@@ -216,7 +245,7 @@ test('редкая добыча (#56, #67): обычный сундук — ор
 // roguelike (2026-11-19): what a death wipes is the run — this Moon's map, beaten enemies, fights
 // left by a step back, opened containers, the bag (to the Shade) and the belt; what the player built
 // in the town is the profile and must come through untouched.
-test('гибель стирает забег, но не профиль: кладовая, горн, знакомства, задания, лестница, руки и контракт остаются', () => {
+test('гибель стирает забег, но не профиль: кладовая (без списанного Печатью долга), горн, знакомства, задания, лестница, руки и контракт остаются', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
   pouch(Sortie, p, 30, 'x');
@@ -229,9 +258,10 @@ test('гибель стирает забег, но не профиль: клад
   p.defeated = { C: true };
   p.duels = { F: { round: 3 } };
   p.containers = { chest_a: { items: [] } };
-  const kept = JSON.stringify([p.stash, p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]);
+  const kept = JSON.stringify([p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]);
   Sortie.die(p, Sortie.begin(p));
-  assert.equal(JSON.stringify([p.stash, p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]), kept, 'профиль не тронут');
+  assert.equal(JSON.stringify([p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]), kept, 'профиль не тронут');
+  assert.deepEqual([Sortie.stashCoins(p), p.debt], [10, 0], 'из кладовой Печать взяла только долг за возврат (2026-11-22)');
   assert.deepEqual([JSON.stringify(p.maps), Object.keys(p.defeated).length, Object.keys(p.duels).length, Object.keys(p.containers).length], ['{}', 0, 0, 0], 'забег этой Луны стёрт');
   assert.equal(p.moon, 2);
 });

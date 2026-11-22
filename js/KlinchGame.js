@@ -109,12 +109,14 @@ class KlinchGame {
         this.newConfirm = false;
         this.show('hubHud', false);
         this.show('menuDim', true);
-        const over = !!(d && d.profile && (d.profile.ending === 'break' || d.profile.ending === 'open'));
+        const over = KlinchGame.isOver(d);
         this.show('menuContinue', !!d && !over);
-        if (over) this.text('menuInfo', 'Игра окончена: ' + (d.profile.ending === 'break' ? '«Разорвать Печать» — дверь закрыта, Кромка живёт.' : '«Открыть Хранилище» — Кромку съели к утру.') + '\n«Новая игра» начнёт заново.');
+        if (over && d.profile.ending === 'debt') this.text('menuInfo', 'Игра окончена: Луна прошла, а долг Печати не закрыт. Носитель снят с учёта.\n"Новая игра" начнёт заново.');
+        else if (over) this.text('menuInfo', 'Игра окончена: ' + (d.profile.ending === 'break' ? '«Разорвать Печать» — дверь закрыта, Кромка живёт.' : '«Открыть Хранилище» — Кромку съели к утру.') + '\n«Новая игра» начнёт заново.');
         else if (d) {
             const p = KlinchGame.profileFrom(d.profile);
-            this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt + ' · смертей ' + p.deaths
+            this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt
+                + (p.debt > 0 && p.cycle ? ' (срок: смерть ' + p.cycle + ' из ' + Sortie.params().sealCycle + ')' : '') + ' · смертей ' + p.deaths
                 + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? (d.run ? '\nВылазка не закончена — продолжите с того места, где прервались.' : '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.') : '')
                 + (read.from === 'bak' ? '\nПоследняя запись повреждена — восстановлена предыдущая.' : '')
                 + (this.saveError ? '\nПоследняя запись не удалась — место в браузере могло кончиться.' : ''));
@@ -124,9 +126,15 @@ class KlinchGame {
         this.text('menuNew', 'Новая игра');
     }
 
+    // A save whose game has ended (the Door's two endings, or the debt's, 2026-11-22): only a new game.
+    static isOver(d) {
+        const e = d && d.profile ? d.profile.ending : '';
+        return e === 'break' || e === 'open' || e === 'debt';
+    }
+
     menuContinue() {
         const d = KlinchGame.loadSave();
-        if (!d) return;
+        if (!d || KlinchGame.isOver(d)) return;
         GameLog.event('меню: продолжить', { at: d.at, run: !!d.run, tier: d.run && d.run.sortie ? d.run.sortie.tier || 1 : 0 });
         this.profile = KlinchGame.profileFrom(d.profile);
         this.greeted = true;
@@ -401,14 +409,43 @@ class KlinchGame {
         Sfx.scene('death');
         Sfx.play('seal');
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
-        this.card('assets/art/13-awakening.jpg', 'Возврат № ' + (this.profile.deaths + 1), 'Печать вернула носителя на плиту. Расходы приложены.', 4, () => this.report('Гибель', [
+        const account = () => this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
-            'Долг Печати +' + d.debtAdded + ' → ' + d.debt + ' / ' + Sortie.params().debtMax,
+            'Долг Печати: ' + d.debt + ' / ' + Sortie.params().debtMax + (d.debt ? ', срок: смерть ' + d.cycle + ' из ' + d.cycleMax : ', закрыт'),
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')
                 : 'Мешок пуст — Тени нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
             (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
-        ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath)));
+        ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
+        const next = () => { if (d.over) this.debtEnd(d); else account(); };
+        this.card('assets/art/13-awakening.jpg', 'Возврат № ' + (this.profile.deaths + 1), 'Печать вернула носителя на плиту. Расходы приложены.', 4, () => this.sealWindow(d, next));
+    }
+
+    // 2026-11-22 the Seal's window after a death: the debt is written off the stash, as much as there
+    // is (Sortie.die has done it already, so that leaving the game does not escape it); what is left
+    // has to be cleared before the Moon's cycle ends.
+    sealWindow(d, then) {
+        const left = d.due - d.sealPaid;
+        GameLog.event('печать: списание', { due: d.due, stash: d.stash, paid: d.sealPaid, left, cycle: d.cycle, over: d.over });
+        this.report('Печать', [
+            'Долг Печати: ' + d.due + ' серебра, из них за этот возврат ' + d.debtAdded + '.',
+            'В Кладовой: ' + d.stash + ' серебра.',
+            !left ? 'Печать списывает весь долг: ' + d.sealPaid + '.' : d.sealPaid ? 'Печать списывает сколько есть: ' + d.sealPaid + '. Остаток ' + left + ' остаётся долгом.' : 'Списывать нечего. Долг ' + left + ' остаётся за носителем.',
+            !left ? 'Долг закрыт. Луна начинает счёт заново.' : d.over ? 'Это ' + d.cycle + '-я смерть с долгом из ' + d.cycleMax + ': срок вышел.' : 'Закрыть остаток до конца Луны: смерть ' + d.cycle + ' из ' + d.cycleMax + '.',
+            left && !d.over && d.cycle === d.cycleMax - 1 ? 'Следующая смерть с долгом станет последней.' : ''
+        ], d.over ? 'Взыскание по сроку.' : 'Расходы на возврат взыскиваются из Кладовой.', then, 'Списать');
+    }
+
+    // 2026-11-22 the Moon's cycle ran out with the debt still there: the game is over (profile.ending
+    // 'debt' is saved; the menu says so and offers a new game).
+    debtEnd(d) {
+        GameLog.event('финал: долг', { debt: d.debt, deaths: this.profile.deaths });
+        Sfx.scene('ending');
+        this.report('Взыскание', [
+            'Луна прошла, а долг Печати так и не закрыт: ' + d.debt + ' серебра.',
+            'Конторы закрыли счёт носителя. Возвращать его больше не за что.',
+            'Плита в склепе осталась пустой. Ждан ждал до утра, потом погасил свечу.'
+        ], 'Носитель снят с учёта за долги.', () => { this.toHub(' '); this.showMenu(); }, 'Конец');
     }
 
     // #82 a painted card (the artbook): a picture over the whole screen, a title and a line on a
@@ -477,10 +514,11 @@ class KlinchGame {
             kind === 'break' ? 'Возврат не оформлен. Носитель снят с учёта.' : 'Расходы приложены.', () => { this.toHub(' '); this.showMenu(); });
     }
 
-    report(title, lines, seal, then) {
+    report(title, lines, seal, then, btn) {
         this.text('reportTitle', title);
         for (let k = 0; k < 5; k++) this.text('reportLine' + (k + 1), lines[k] || '');
         this.text('reportSeal', seal ? 'Печать: ' + seal : '');
+        this.text('reportBtn', btn || 'В Кромку');
         this.afterReport = then;
         this.show('reportDim', true);
         this.show('reportPanel', true);
@@ -492,7 +530,7 @@ class KlinchGame {
         Sfx.init();
         m('menuNew', () => this.menuNew());
         window.addEventListener('keydown', (ev) => {
-            if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave()) this.menuContinue(); else this.menuNew(); }
+            if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave() && !KlinchGame.isOver(KlinchGame.loadSave())) this.menuContinue(); else this.menuNew(); }
         });
         // a card ends at a click or a key, and that click or key does nothing else
         const skip = (ev) => { if (this.cardOn && !ev.repeat) { ev.stopPropagation(); ev.preventDefault(); this.endCard(); } };

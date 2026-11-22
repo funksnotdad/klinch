@@ -115,7 +115,7 @@ const QUESTS = [
             { text: 'Найти Ключ Слова (ярус III, Топи)', done: (p) => !!(p.keys && p.keys.word) },
             { text: 'Взять Ключ Золота (ярус IV, Конторы)', done: (p) => !!(p.keys && p.keys.gold) },
             { text: 'Взять Ключ Железа (ярус V, Зал Приговора)', done: (p) => !!(p.keys && p.keys.iron) },
-            { text: 'Подойти к Двери Голода', done: (p) => !!p.ending }
+            { text: 'Подойти к Двери Голода', done: (p) => !!p.ending && p.ending !== 'debt' }
         ],
         reward: 'конец пути — какой, решит Дверь'
     },

@@ -596,7 +596,7 @@ class TownScene {
         if (this.game.heroWin) this.game.heroWin.badge();
         this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
-        this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.deaths ? ' · смертей ' + p.deaths : ''));
+        this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: смерть ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
         const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;
         this.text('hubIron', 'Железо: ' + p.iron + ' · глубина: ярус ' + Klinch.roman(p.depth) + ' · Эхо ' + p.echo + (p.silence ? ' · Silence ' + p.silence : '') + (keys ? ' · Ключей ' + keys + '/3' : ''));
         const a = this.placeAct();

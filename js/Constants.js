@@ -148,6 +148,7 @@ const DUEL_INSPECT_CANCELS_STRIKE = 1;  // 1 — «Присмотреться» 
 const DUEL_DECISION_SEC = 10;           // s: a turn lasts this long, then the clash resolves the chosen response — none chosen: no defence (PT-03; 0 — no timer)
 const SORTIE_DEATH_DEBT = 40;           // silver of debt per death (GDD §9.3)
 const SORTIE_DEBT_MAX = 120;            // the debt cap of P0
+const SORTIE_SEAL_CYCLE = 4;            // the Moon's cycle (2026-11-22): the 4th death in a row with debt left ends the game
 const SORTIE_WITHHOLD = 0.25;           // a live exit withholds min(debt, floor(this × new income))
 const SORTIE_END_ECHO = 20;             // #82 to break the Seal at the Door: the three Keys and this many Echoes…
 const SORTIE_END_SILENCE_MAX = 1;       // …with no more Silence than this (Lore arc-klyuchnik)
