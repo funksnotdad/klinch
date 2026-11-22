@@ -20,6 +20,34 @@ const BRAWL_ZONE_TO = { head: 'в голову', arms: 'по рукам', body: 
 /** «закрыл …»: what a guard covers. @type {Record<string, string>} */
 const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'корпус', legs: 'ноги' };
 
+/** 2026-11-22 the remedies: healPct of the max hit points over healTurns turns (the bandage: half over
+ *  three; the draught: half at once), a turn being an exchange in a fight and a world action outside one.
+ *  parts — the heal of each turn; tick — the next part of each remedy still working (h.regen), now.
+ *  @satisfies {Record<string, any>} */
+const BRAWL_HEAL = {
+    parts(id, hpMax) {
+        const it = BRAWL_ITEM_DB[id];
+        if (!it || !(it.heal > 0)) return [];
+        const total = Math.max(1, Math.round(hpMax * (it.healPct || 50) / 100)), n = Math.max(1, it.healTurns || 1);
+        return Array.from({ length: n }, (_, k) => Math.floor(total * (k + 1) / n) - Math.floor(total * k / n));
+    },
+    tick(h) {
+        let healed = 0;
+        for (const r of h.regen || []) if (r.length) healed += r.shift();
+        h.regen = (h.regen || []).filter(r => r.length);
+        healed = Math.min(healed, h.hpMax - h.hp);
+        h.hp += healed;
+        return healed;
+    },
+    // A belt slot's short line: '+50% за 3' (the bandage), '+50% сразу' (the draught).
+    label(id) {
+        const it = BRAWL_ITEM_DB[id];
+        if (!it || !(it.heal > 0)) return '';
+        const n = it.healTurns || 1;
+        return '+' + (it.healPct || 50) + '% ' + (n > 1 ? 'за ' + n : 'сразу');
+    }
+};
+
 /** Enemies. kind/look — the stand-in (StandIn3D); hp — Brawl.params() key; reach — the zones its
  *  weapon gets to; armor — zone → params key (% of a blow that zone takes); ai — the habit
  *  (Brawl.plan<Ai>); pose — the silhouette between blows; poses — each silhouette in words (the
@@ -31,7 +59,7 @@ const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'кор
 const BRAWL_ENEMIES = {
     // Shnyr raider: short, two knives — two zones an exchange, never the head; a hopping guard.
     shnyr: {
-        name: 'Шнырь', short: 'Шнырь', kind: 'shnyr', look: '', ai: 'shnyr', hp: 'shnyrHp', init: 1, armor: {},
+        name: 'Шнырь', short: 'Шнырь', kind: 'shnyr', look: '', ai: 'shnyr', hp: 'shnyrHp', init: 1, posture: 65, armor: {},
         reach: ['arms', 'body', 'legs'], knife1: { legs: 4, body: 2, arms: 1 },
         pose: 'crouch', poses: { crouch: 'Пригнулся, ножи держит низко' },
         attack: 'два ножа — в две зоны за размен; низкий: до головы не достаёт',
@@ -78,11 +106,14 @@ const BRAWL_STRIKE_ANIMS = { head: 'chop_top', arms: 'chop_right', body: 'thrust
  *  turned into dice (Brawl.diceFor, BRAWL_DND_DMG_SCALE) times dmg (his own factor, 1 if none).
  *  @type {Record<string, { ac: number, hp: number, atk: number, dex: number, save: number, dmg?: number }>} */
 const BRAWL_DND_STATS = {
-    // PT 2026-11-20 balance (tools/balance-dnd.mjs, the kit bots): the Shnyr — bare fists win ~10%,
-    // every kit 18..45%; the Rotter about the same; the deep tiers — the best kit ~40%, masters ~35%.
+    // 2026-11-22 the first tier (tools/balance-dnd.mjs, the kit bots; the user's targets): against the
+    // Shnyr and the Rotter bare fists win 40..45%, a one-handed weapon 45..50%, a weapon and a shield or
+    // two weapons more, the strongest kit (the two-handed sword) about 70% (BRAWL_DND_VS); a fight about
+    // ten exchanges. The deep tiers keep the PT 2026-11-20 numbers: harder, the hero comes there better
+    // equipped (armor to come). The masters of the tiers are tuned apart (not yet).
     // The Shade in a sortie is the hero himself (his stats, the weapon he died with): Brawl.mirror.
-    shnyr: { ac: 13, hp: 24, atk: 4, dex: 2, save: 0, dmg: 3.7 },
-    rotter: { ac: 10, hp: 64, atk: 3, dex: -2, save: 1, dmg: 5 },
+    shnyr: { ac: 13, hp: 32, atk: 4, dex: 2, save: 0, dmg: 1.1 },
+    rotter: { ac: 10, hp: 50, atk: 3, dex: -2, save: 1, dmg: 3 },
     tibo: { ac: 10, hp: 60, atk: 4, dex: -2, save: 3, dmg: 3.8 },
     shade: { ac: 13, hp: 30, atk: 5, dex: 2, save: 5, dmg: 1 },
     warden: { ac: 15, hp: 34, atk: 4, dex: 0, save: 3, dmg: 1.5 },
@@ -96,6 +127,63 @@ const BRAWL_DND_STATS = {
     renye: { ac: 13, hp: 48, atk: 5, dex: -1, save: 4, dmg: 2.5 },
     collector: { ac: 13, hp: 40, atk: 5, dex: 1, save: 3, dmg: 1.5 },
     judge: { ac: 16, hp: 56, atk: 6, dex: 2, save: 5, dmg: 1 }
+};
+
+/** 2026-11-22 how much of the hero's blows (damage and weight on Стойкость) an enemy takes with each
+ *  kit in the hands (Brawl.vsFactor; none — 1): the user's ladder against the first tier. Written by
+ *  tools/balance-dnd.mjs --write.
+ *  @type {Record<string, Record<string, number>>} */
+const BRAWL_DND_VS = {
+    shnyr: {
+        'swords+fists': 0.71,
+        'swords+shields': 0.79,
+        'swords+swords': 0.78,
+        'knives+fists': 0.7,
+        'knives+knives': 0.75,
+        'swords+knives': 0.88,
+        'shields+fists': 0.81,
+        'knives+shields': 0.69,
+        'axes+fists': 0.71,
+        'axes+axes': 0.7,
+        'swords+axes': 0.76,
+        'axes+knives': 0.8,
+        'axes+shields': 0.74,
+        'axes2h': 0.67,
+        'shovel': 0.65,
+        'swords2h': 0.75,
+        'maces+fists': 0.65,
+        'maces+shields': 0.75,
+        'spears+fists': 0.65,
+        'spears+shields': 0.71,
+        'polearms': 0.65,
+        'mauls': 0.75,
+        'whips+fists': 0.71
+    },
+    rotter: {
+        'swords+fists': 0.71,
+        'swords+shields': 0.87,
+        'swords+swords': 0.7,
+        'knives+fists': 0.76,
+        'knives+knives': 0.75,
+        'swords+knives': 0.7,
+        'shields+fists': 0.75,
+        'knives+shields': 0.8,
+        'axes+fists': 0.68,
+        'axes+axes': 0.71,
+        'swords+axes': 0.71,
+        'axes+knives': 0.8,
+        'axes+shields': 0.85,
+        'axes2h': 1.38,
+        'shovel': 0.85,
+        'swords2h': 1.75,
+        'maces+fists': 0.65,
+        'maces+shields': 0.85,
+        'spears+fists': 0.65,
+        'spears+shields': 0.81,
+        'polearms': 1.19,
+        'mauls': 1.28,
+        'whips+fists': 0.71
+    }
 };
 
 // --- The deep tiers (#82): Lore/worldbuilding/systems/bestiariy.md, one readable habit each -------

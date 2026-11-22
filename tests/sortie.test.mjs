@@ -150,18 +150,23 @@ test('Ждан (#56, #58, #61): подарок один раз — лопата 
   assert.deepEqual([Sortie.wallet(p), [...p.belt].join(',')], [15, 'bandage,bandage,draught']);
 });
 
-test('снадобья вне боя (#62): бинт с пояса или из мешка лечит на вылазке, при полных HP — нет; в городе — не нужно', () => {
+test('снадобья вне боя (2026-11-22): настой половину хитов сразу, бинт треть сейчас и по трети за два следующих действия; при полных HP нет; в городе не нужно', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
   const s = Sortie.begin(p);
   p.belt = ['bandage', '', ''];
   const d = Sortie.Inventory.add(p, 'draught');
   assert.equal(Sortie.useItem(p, s, { belt: 0 }).reason, 'HP и так полны');
-  const heal = Sortie.healOf('bandage');           // PT 2026-11-20: by the rules of the fight (D&D — the dice on average)
-  s.hp = s.hpMax - heal - 1;
-  assert.deepEqual({ ...Sortie.useItem(p, s, { belt: 0 }) }, { ok: true, reason: '', healed: heal });
-  assert.deepEqual([s.hp, p.belt[0]], [s.hpMax - 1, '']);
-  assert.equal(Sortie.useItem(p, s, { bag: d.uid }).healed, 1, 'лишнее сверх максимума пропадает');
+  const half = Math.round(s.hpMax / 2);
+  assert.deepEqual([Sortie.healOf('bandage', s.hpMax), Sortie.healOf('draught', s.hpMax)], [half, half]);
+  s.hp = 2;
+  const r = Sortie.useItem(p, s, { belt: 0 });
+  assert.deepEqual([r.ok, r.healed, s.hp, p.belt[0], s.regen.length], [true, Math.floor(half / 3), 2 + Math.floor(half / 3), '', 1]);
+  const before = s.hp;
+  Sortie.tickRegen(s); Sortie.tickRegen(s);
+  assert.deepEqual([s.hp - before, s.regen.length], [half - Math.floor(half / 3), 0], 'остальное за два действия');
+  s.hp = s.hpMax - 3;
+  assert.equal(Sortie.useItem(p, s, { bag: d.uid }).healed, 3, 'лишнее сверх максимума пропадает');
   assert.deepEqual([s.hp, p.bag.length], [s.hpMax, 0]);
   assert.equal(Sortie.useItem(p, null, { belt: 1 }).ok, false);
 });

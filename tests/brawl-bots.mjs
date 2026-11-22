@@ -19,7 +19,7 @@ export const load = (o) => {
     Object.assign(S.chained, { ac: 11, hp: 34, atk: 5, dmg: 1 });
     for (const k of Object.values(get('BRAWL_KITS'))) for (const st of k.stances) for (const b of st.blows) delete b.dmul;
   }
-  return { Brawl: B, ZONES: get('BRAWL_ZONES'), ENEMIES: get('BRAWL_ENEMIES'), KITS: get('BRAWL_KITS'), CYCLE: get('BRAWL_KIT_CYCLE'),
+  return { Brawl: B, get, ZONES: get('BRAWL_ZONES'), ENEMIES: get('BRAWL_ENEMIES'), KITS: get('BRAWL_KITS'), CYCLE: get('BRAWL_KIT_CYCLE'),
     ITEMS: get('BRAWL_ITEMS'), DB: get('ITEM_DB'), index: get('brawlIndex'), BASE: get('BRAWL_GROUP_BASE') };
 };
 

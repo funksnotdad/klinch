@@ -1,147 +1,167 @@
-// tools/balance-dnd.mjs — PT 2026-11-20: the balance of the «Зоны» fight under the D&D 5 rules, by the
-// kit bots (tools/brawl-sim.mjs: they read the enemy as a careful player would). The user's targets:
-// against the Shnyr with bare fists about 10% of fights won, the strongest kit no more than 45%; the
-// Rotter about the same. Steps: 1) the enemy's numbers (hit points, his damage factor) so that fists
-// win ~10%; 2) each kit's D&D damage factor (the blows' «× D&D», dmul) so that it wins 25..45%;
-// 3) the Rotter's numbers with those kits; 4) the deep tiers: each enemy so that the best kit wins
-// ~40%. Writes ItemsData.js (dmul, through the editor's format) and prints BRAWL_DND_STATS to paste.
-//   node tools/balance-dnd.mjs [--write] [--n 150]
+// tools/balance-dnd.mjs — the balance of the «Зоны» fight under the D&D 5 rules against the first
+// tier's ordinary enemies, by the kit bots (tools/brawl-sim.mjs: they read the enemy as a careful player
+// would). The user's targets of 2026-11-22: bare fists win 40..45% against the Shnyr and the Rotter, a
+// one-handed weapon 45..50%, and so on up the gear, the strongest kit about 70%; the Shnyr no longer
+// takes the hero in two or three blows. The deep tiers are not touched (they stay harder: the hero comes
+// there better equipped, armor to come), nor are the kits' own factors (ItemsData dmul), which the deep
+// tiers share; the masters of the tiers are tuned apart.
+// Steps: 1) each enemy's hit points and damage factor so that fists win ~43% in about ten exchanges;
+// 2) for each enemy and kit, how much of the kit's blows he takes (BRAWL_DND_VS) so that the kit wins
+// its share of the ladder; 3) the table: every enemy × every kit.
+//   node tools/balance-dnd.mjs [--write] [--n 200] [--fast] [--skip-enemies] [--enemies shnyr,rotter]
+//   --write   BrawlData.js (the enemies' stat lines and BRAWL_DND_VS), .gemdeff/research/balance-dnd.md
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
-import vm from 'node:vm';
 import { loadScripts } from '../tests/browser-scripts.mjs';
 import { simKit } from './brawl-sim.mjs';
-import { formatItems, validateItems } from '../_utils/items/items-format.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const N = Number(arg('--n', 150)), WRITE = process.argv.includes('--write'), ONLY = arg('--only', '');
+const N = Number(arg('--n', 200)), WRITE = process.argv.includes('--write'), FAST = process.argv.includes('--fast');
 const { get } = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Brawl.js']);
-const B = get('Brawl'), S = get('BRAWL_DND_STATS'), K = get('BRAWL_KITS'), E = get('BRAWL_ENEMIES');
+const B = get('Brawl'), S = get('BRAWL_DND_STATS'), K = get('BRAWL_KITS'), E = get('BRAWL_ENEMIES'), VS = get('BRAWL_DND_VS');
 B.tuning = Object.assign({}, B.params(), { dnd: 1 });
 const kits = Object.keys(K).filter(k => !/набора нет/.test(K[k].trait || ''));
-const base = {};          // each blow's «Зоны» multiplier: the factor scales it
-for (const k of kits) base[k] = K[k].stances.map(st => st.blows.map(b => (b.mul == null ? 1 : b.mul)));
-const setFactor = (k, f) => K[k].stances.forEach((st, i) => st.blows.forEach((b, j) => { b.dmul = Math.round(base[k][i][j] * f * 100) / 100; }));
+const ENEMIES = String(arg('--enemies', 'shnyr,rotter')).split(',');      // the first tier's ordinary enemies
+const FISTS = 'fists+fists';
+
+// The user's ladder: what each kit should win against each of them.
+const TARGET = (k) => {
+    if (k === FISTS) return 0.43;
+    if (k === 'swords2h') return 0.70;                                  // the strongest
+    if (k === 'shields+fists') return 0.46;                             // a shield and a bare fist
+    if (k === 'shovel') return 0.52;                                    // an improvised two-hander
+    if (/\+fists$/.test(k)) return 0.475;                               // a one-handed weapon, the other hand free
+    if (/\+shields$/.test(k)) return 0.56;                              // a weapon and a shield
+    if (k === 'polearms') return 0.66;
+    if (k === 'axes2h' || k === 'mauls') return 0.64;
+    return 0.61;                                                        // two weapons
+};
 const win = (e, k, n) => simKit(B, e, k, n || N).win;
 const pct = (x) => Math.round(x * 100) + '%';
 
-// fists: two punches are two unarmed strikes (1 + Сила each), not one and a half of them
-const FISTS = 'fists+fists';
-K[FISTS].stances.forEach((st, i) => st.blows.forEach((b, j) => { base[FISTS][i][j] = 1; }));
-setFactor(FISTS, 1);
-for (const k of kits) if (k !== FISTS) setFactor(k, 1);
-
-// 1) the enemy's hit points and damage factor: fists win about `target`
-function fitEnemy(e, target, kit) {
-    let best = null;
-    for (const hp of [16, 20, 24, 28, 32, 38, 44, 50, 58]) {
-        for (const dmg of [1, 1.4, 1.8, 2.2, 2.6, 3, 3.5, 4, 4.5]) {
-            Object.assign(S[e], { hp, dmg });
-            const w = win(e, kit, 120);
-            const score = Math.abs(w - target) + Math.abs(hp - 22) * 0.002;
-            if (!best || score < best.score) best = { hp, dmg, w, score };
-        }
+// 1) each enemy: fists ~43%. For each damage factor his hit points by bisection (the win falls as they
+// rise); of those, the one whose fight lasts closest to EXCHANGES
+const EXCHANGES = Number(arg('--ex', 10)), HP_CAP = 120;
+// 0) a stance without blows wins only by breaking his Стойкость on the guard: with a weapon (the parry)
+// that alone beat the Shnyr in 55% of fights. His Стойкость (BRAWL_ENEMIES posture, % of his hit
+// points) rises until such a turtle wins no more than TURTLE: whoever wants to win has to strike.
+const TURTLE = 0.38, TURTLE_KITS = ['swords+fists', 'maces+fists', 'shields+fists', 'swords+shields', 'knives+shields'];
+const turtle = (e) => Math.max(...TURTLE_KITS.map(k => {
+    const r = simKit(B, e, k, FAST ? 60 : 150);
+    return Math.max(0, ...r.all.filter(x => (K[k].stances.find(st => st.id === x.stance) || {}).a === 0).map(x => x.win));
+}));
+const fitPosture = (e) => {
+    let x = null;
+    for (const p of [50, 65, 80, 100, 125, 150, 200, 260].filter(x => x >= (E[e].posture || 50))) {
+        E[e].posture = p;
+        x = { p, w: turtle(e) };
+        if (x.w <= TURTLE) break;
     }
-    Object.assign(S[e], { hp: best.hp, dmg: best.dmg });
-    return best;
-}
-
-// 2) a kit's factor: its best stance wins inside [lo, hi] (aim at the middle)
-function fitKit(e, k, lo, hi) {
-    let a = 0.15, b = 2.5, f = 1;
-    setFactor(k, f);
-    let w = win(e, k);
-    if (w >= lo && w <= hi) return { f, w };
-    for (let it = 0; it < 9; it++) {
-        if (w > hi) b = f; else a = f;
-        f = (a + b) / 2;
-        setFactor(k, f);
-        w = win(e, k);
-        if (w >= lo && w <= hi) break;
-    }
-    return { f: Math.round(f * 100) / 100, w };
-}
-
-const table = (enemies) => {
-    const rows = kits.map(k => [k, ...enemies.map(e => { const r = simKit(B, e, k, N), max = B.start(e, {}).hero.hpMax; return pct(r.win) + ' ' + pct(r.hpLost / max) + ' ' + r.rounds.toFixed(1); })]);
-    rows.sort((x, y) => parseInt(y[1]) - parseInt(x[1]));
-    console.log('kit'.padEnd(16) + enemies.map(e => (e + ': win, HP lost, exchanges').padEnd(30)).join(''));
-    for (const r of rows) console.log(r[0].padEnd(16) + r.slice(1).map(x => x.padEnd(30)).join(''));
+    return x;
 };
-
-console.log('1) Shnyr for fists ~10%');
-const sh = fitEnemy('shnyr', 0.10, FISTS);
-console.log('   shnyr hp ' + sh.hp + ', dmg ×' + sh.dmg + ': fists ' + pct(sh.w));
-console.log('2) every kit against the Shnyr: 25..45%');
-const factors = {};
-for (const k of kits) {
-    if (k === FISTS) { factors[k] = 1; continue; }
-    const r = fitKit('shnyr', k, 0.25, 0.45);
-    factors[k] = r.f;
-    console.log('   ' + k.padEnd(16) + ' × ' + r.f + ' → ' + pct(r.w));
-}
-// 3) the Rotter: fists ~10% and as many kits as can be inside the band, on a few telling kits
-console.log('3) Rotter: fists ~10%, the kits in the band');
-const band = (w, lo, hi) => (w < lo ? lo - w : w > hi ? w - hi : 0);
-const PROBE = ['swords+fists', 'swords+shields', 'axes2h', 'knives+knives', 'mauls', 'polearms', 'shovel'];
-let ro = null;
-for (const hp of [40, 46, 52, 58, 64, 70]) for (const dmg of [2.6, 3, 3.5, 4, 4.5, 5]) {
-    Object.assign(S.rotter, { hp, dmg });
-    const f = win('rotter', FISTS, 100), ws = PROBE.map(k => win('rotter', k, 60));
-    const score = Math.abs(f - 0.12) * 3 + ws.reduce((a, w) => a + band(w, 0.2, 0.55), 0) / PROBE.length;
-    if (!ro || score < ro.score) ro = { hp, dmg, f, score, ws };
-}
-Object.assign(S.rotter, { hp: ro.hp, dmg: ro.dmg });
-console.log('   rotter hp ' + ro.hp + ', dmg ×' + ro.dmg + ': fists ' + pct(ro.f) + '; ' + PROBE.map((k, i) => k + ' ' + pct(ro.ws[i])).join(', '));
-// 3b) each kit's factor once more, against both: the Shnyr 25..45%, the Rotter 20..50%
-console.log('3b) kits against both');
-for (const k of kits) {
-    if (k === FISTS) continue;
-    let best = null;
-    for (const m of [0.7, 0.8, 0.9, 1, 1.12, 1.25, 1.4]) {
-        const f = Math.round(factors[k] * m * 100) / 100;
-        setFactor(k, f);
-        const a = win('shnyr', k, 80), r = win('rotter', k, 80);
-        const score = band(a, 0.25, 0.45) * 1.5 + band(r, 0.2, 0.5);
-        if (!best || score < best.score - 0.005) best = { f, a, r, score };
-    }
-    factors[k] = best.f;
-    setFactor(k, best.f);
-    console.log('   ' + k.padEnd(16) + ' × ' + best.f + ' → shnyr ' + pct(best.a) + ', rotter ' + pct(best.r));
-}
-if (!ONLY) {
-    console.log('4) the deep tiers: the best kit ~40%');
-    for (const e of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
+const posture = {};
+if (!process.argv.includes('--skip-enemies')) {
+    console.log('1) bare fists ~43%, about ' + EXCHANGES + ' exchanges; a turtle no more than ' + pct(TURTLE));
+    for (const e of ENEMIES) {
+        delete VS[e];
+        const p0 = fitPosture(e);
+        console.log('   ' + e.padEnd(12) + ' Стойкость ' + p0.p + '% of hp: the turtle ' + pct(p0.w));
         let best = null;
-        for (const hp of [16, 20, 24, 28, 34, 40, 48, 56]) for (const dmg of [1, 1.5, 2, 2.5, 3, 3.5]) {
-            Object.assign(S[e], { hp, dmg });
-            const top = Math.max(...['swords+shields', 'axes2h', 'knives+knives', 'polearms'].map(k => win(e, k, 50)));
-            const score = Math.abs(top - (E[e].boss ? 0.35 : 0.42));
-            if (!best || score < best.score) best = { hp, dmg, top, score };
+        for (const dmg of FAST ? [0.8, 1.2, 1.8, 2.6] : [0.7, 0.9, 1.1, 1.3, 1.6, 2, 2.5, 3]) {
+            let lo = 6, hi = HP_CAP, x = null;
+            for (let it = 0; it < (FAST ? 5 : 7); it++) {
+                const hp = Math.round((lo + hi) / 2);
+                Object.assign(S[e], { hp, dmg });
+                const r = simKit(B, e, FISTS, FAST ? 60 : N);
+                x = { hp, dmg, w: r.win, ex: r.rounds };
+                if (r.win > TARGET(FISTS)) lo = hp; else hi = hp;
+            }
+            if (Math.abs(x.w - TARGET(FISTS)) > 0.05) continue;         // out of reach under the cap
+            const score = Math.abs(x.ex - EXCHANGES);
+            if (!best || score < best.score) best = Object.assign(x, { score });
         }
+        if (!best) { console.log('   ' + e + ': no fit'); continue; }
         Object.assign(S[e], { hp: best.hp, dmg: best.dmg });
-        console.log('   ' + e.padEnd(12) + ' hp ' + best.hp + ', dmg ×' + best.dmg + ': best kit ~' + pct(best.top));
+        console.log('   ' + e.padEnd(12) + ' hp ' + String(best.hp).padStart(3) + ', dmg ×' + best.dmg + ': fists ' + pct(best.w) + ', ' + best.ex.toFixed(1) + ' exchanges');
+        // his hit points moved: the turtle once more (and the fists again if his Стойкость had to rise)
+        const p1 = fitPosture(e);
+        if (p1.p !== p0.p) {
+            let lo = 6, hi = HP_CAP, w = 0;
+            for (let it = 0; it < 7; it++) {
+                const hp = Math.round((lo + hi) / 2);
+                S[e].hp = hp;
+                w = win(e, FISTS, FAST ? 60 : N);
+                if (w > TARGET(FISTS)) lo = hp; else hi = hp;
+            }
+            console.log('   ' + e.padEnd(12) + ' Стойкость ' + p1.p + '%, hp ' + S[e].hp + ': fists ' + pct(w) + ', the turtle ' + pct(turtle(e)));
+        }
+        posture[e] = E[e].posture;
     }
 }
-console.log('\nFINAL (N=' + N + ')');
-table(['shnyr', 'rotter']);
+
+// 2) each enemy, each kit: the share of its blows he takes (bisection; the win rises with it)
+console.log('2) each kit against each enemy');
+for (const e of ENEMIES) {
+    const vs = VS[e] = {};
+    for (const k of kits) {
+        if (k === FISTS) continue;
+        const t = TARGET(k);
+        let lo = 0.2, hi = 4, f = 1, best = null;
+        for (let it = 0; it < (FAST ? 6 : 9); it++) {
+            vs[k] = Math.round(f * 100) / 100;
+            const w = win(e, k, FAST ? 40 : N);
+            if (!best || Math.abs(w - t) < Math.abs(best.w - t)) best = { f: vs[k], w };
+            if (Math.abs(w - t) < 0.01) break;
+            if (w > t) hi = f; else lo = f;
+            f = (lo + hi) / 2;
+        }
+        vs[k] = best.f;
+    }
+    console.log('   ' + e.padEnd(12) + ' ' + kits.filter(k => k !== FISTS).map(k => k + ' ×' + vs[k]).join(', '));
+}
+
+// 3) the table: every enemy × every kit (the win; the exchanges; how many of his blows kill the hero)
+console.log('\n3) the table (N=' + N + ')');
+const rows = kits.map(k => ({ k, t: TARGET(k), r: ENEMIES.map(e => { const x = simKit(B, e, k, N); return { w: x.win, ex: x.rounds, hp: x.hpLost }; }) }));
+rows.sort((a, b) => a.t - b.t || a.k.localeCompare(b.k));
+const head = '| связка | цель | ' + ENEMIES.map(e => E[e].short).join(' | ') + ' |';
+const line = (x) => '| ' + x.k + ' | ' + pct(x.t) + ' | ' + x.r.map(c => pct(c.w) + ' (' + c.ex.toFixed(1) + ')').join(' | ') + ' |';
+const md = [head, '|' + ' --- |'.repeat(ENEMIES.length + 2), ...rows.map(line)].join('\n');
+console.log(md);
+// his blows: the average die of each, and how many of them the hero's hit points take
+const blows = (e) => {
+    const p = B.params(), s = B.start(e, { dnd: true }), seen = new Map();
+    for (let k = 0; k < 40; k++) {
+        B.plan(s); const pl = s.foe.plan;
+        for (const x of pl.strikes) { const d = B.foeDice(x.dmg, S[e]); seen.set(d, Math.round(p.dndHeroHp / B.avgDice(d))); }
+    }
+    return [...seen].map(([d, n]) => d + ' (' + n + ' таких до смерти)').join(', ');
+};
+const blowText = ENEMIES.map(e => E[e].short + ': ' + blows(e) + '; Стойкость ' + (E[e].posture || B.params().foePosturePct) + '% хитов, оборона без ударов ' + pct(turtle(e))).join('; ');
+console.log('\nудары врагов: ' + blowText);
+const statLine = (x) => 'ac: ' + x.ac + ', hp: ' + x.hp + ', atk: ' + x.atk + ', dex: ' + x.dex + ', save: ' + x.save + ', dmg: ' + x.dmg;
 console.log('\nBRAWL_DND_STATS:');
-for (const [k, v] of Object.entries(S)) console.log('    ' + k + ': ' + JSON.stringify(v).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ') + ',');
+for (const e of ENEMIES) console.log('    ' + e + ': { ' + statLine(S[e]) + ' },');
 
 if (WRITE) {
-    const FILE = path.join(ROOT, 'js/ItemsData.js'), ctx = {};
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(FILE, 'utf8').replace(/^const ITEM_DB =/m, 'globalThis.ITEM_DB ='), ctx);
-    const db = JSON.parse(JSON.stringify(ctx.ITEM_DB));
-    for (const kit of db.kits) {
-        if (!(kit.id in factors)) continue;
-        const k = K[kit.id];
-        kit.stances.forEach((st, i) => st.blows.forEach((b, j) => { b.dmul = k.stances[i].blows[j].dmul; }));
+    const BD = path.join(ROOT, 'js/BrawlData.js');
+    let src = fs.readFileSync(BD, 'utf8');
+    const nl = src.includes('\r\n') ? '\r\n' : '\n';
+    for (const e of ENEMIES) src = src.replace(new RegExp('(\\n    ' + e + ': \\{ )ac: .*\\}(,?)'), (m, a, b) => a + statLine(S[e]) + ' }' + b);
+    // his Стойкость: the line of his BRAWL_ENEMIES entry that names his ai
+    for (const e of Object.keys(posture)) {
+        src = src.replace(new RegExp("(\\n[^\\n]*ai: '" + e + "', [^\\n]*)"), (m, ln) => /posture: \d+/.test(ln) ? ln.replace(/posture: \d+/, 'posture: ' + posture[e]) : ln.replace(/ armor: /, ' posture: ' + posture[e] + ', armor: '));
     }
-    const v = validateItems(db);
-    if (!v.ok) { console.error('ItemsData: ' + v.where + ': ' + v.error); process.exit(1); }
-    fs.writeFileSync(FILE, formatItems(db));
-    console.log('\nItemsData.js: × D&D written for ' + Object.keys(factors).length + ' kits');
+    const body = Object.keys(VS).map(e => '    ' + e + ': {' + nl + Object.keys(VS[e]).map(k => "        '" + k + "': " + VS[e][k]).join(',' + nl) + nl + '    }').join(',' + nl);
+    src = src.replace(/const BRAWL_DND_VS = \{[\s\S]*?\n\};/, 'const BRAWL_DND_VS = {' + nl + body + nl + '};');
+    fs.writeFileSync(BD, src);
+    const doc = path.join(ROOT, '.gemdeff/research/balance-dnd.md');
+    fs.writeFileSync(doc, '# Баланс D&D, первый ярус, ' + new Date().toISOString().slice(0, 10) + '\n\n'
+        + 'tools/balance-dnd.mjs: боты по связкам (лучшая стойка каждой), ' + N + ' боёв на стойку, правила D&D, герой 30 хитов, КД 13, без снадобий. '
+        + 'Цели автора от 22.11: кулаки 40..45% против Шныря и Гнильца, одноручное оружие 45..50%, и так далее по снаряжению, самая сильная связка около 70%. '
+        + 'Глубокие ярусы и боссы не трогали: там сложнее, герой придёт лучше снаряжённым (будет броня). В скобках: разменов в бою.\n\n'
+        + md + '\n\nУдары врагов: ' + blowText + '.\n');
+    console.log('\nwritten: BrawlData.js (' + ENEMIES.length + ' enemies, BRAWL_DND_VS), research/balance-dnd.md');
 }

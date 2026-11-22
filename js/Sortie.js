@@ -191,19 +191,28 @@ const Sortie = {
         if (!it || !(it.heal > 0)) return { ok: false, reason: 'это не применить', healed: 0 };
         if (!sortie) return { ok: false, reason: 'в городе раны лечат даром', healed: 0 };
         if (sortie.hp >= sortie.hpMax) return { ok: false, reason: 'HP и так полны', healed: 0 };
-        const healed = Math.min(this.healOf(id), sortie.hpMax - sortie.hp);
+        // 2026-11-22: the draught half at once; the bandage a third now, the rest over the next actions
+        const parts = BRAWL_HEAL.parts(id, sortie.hpMax);
+        const healed = Math.min(parts.shift() || 0, sortie.hpMax - sortie.hp);
         sortie.hp += healed;
+        if (parts.length) (sortie.regen = sortie.regen || []).push(parts);
         if (ref.belt != null) profile.belt[ref.belt] = '';
         else Inventory.remove(profile, ref.bag);
         return { ok: true, reason: '', healed };
     },
 
-    // How much a remedy heals outside a fight: under the D&D rules — its dice on average (PT 2026-11-20).
-    healOf(id) {
-        const it = BRAWL_ITEM_DB[id];
-        if (!it) return 0;
-        const m = typeof BRAWL_DND !== 'undefined' && BRAWL_DND && it.healDice ? /^(\d+)d(\d+)([+-]\d+)?$/.exec(String(it.healDice).replace(/\s+/g, '')) : null;
-        return m ? Math.round(+m[1] * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0)) : it.heal;
+    // How much a remedy heals in all (2026-11-22: half the hit points, at once or over three turns).
+    healOf(id, hpMax) {
+        return BRAWL_HEAL.parts(id, hpMax || this.params().heroHp).reduce((a, b) => a + b, 0);
+    },
+
+    // A world action of the sortie: the bandages' next parts (returns what they healed).
+    tickRegen(sortie) {
+        if (!sortie || !sortie.regen || !sortie.regen.length) return 0;
+        const h = { hp: sortie.hp, hpMax: sortie.hpMax, regen: sortie.regen };
+        const healed = BRAWL_HEAL.tick(h);
+        Object.assign(sortie, { hp: h.hp, regen: h.regen });
+        return healed;
     },
 
     // A descent: full HP (the town heals for free); the gear goes as it is (the profile's). The

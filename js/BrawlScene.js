@@ -208,7 +208,7 @@ class BrawlScene {
     start(enemyId, carry, mirror) {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
-        const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots) };
+        const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots), regen: carry && carry.regen ? carry.regen : null };
         this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), mirror: mirror || null });
         this.view.setHands(this.hands.r, this.hands.l);
         this.timeline = [];
@@ -276,10 +276,11 @@ class BrawlScene {
     }
 
     // What a belt item heals in this fight: D&D — its dice (a draught a bonus action), else its HP.
+    // 2026-11-22: half the hit points, at once or over three exchanges; the blows stay
     healText(it) {
         if (!it) return '';
-        if (this.s && this.s.dnd && it.healDice) return it.healDice + ' хитов' + (it.bonus ? ', бонусным действием' : '');
-        return '+' + it.heal + ' HP';
+        const n = it.healTurns || 1;
+        return '+' + (it.healPct || 50) + '% хитов' + (n > 1 ? ' за ' + n + ' размена' : ' сразу') + ', удары остаются';
     }
 
     // A roll of the D&D rules in the log: the d20 (both under advantage or disadvantage), + bonus = total
@@ -346,7 +347,7 @@ class BrawlScene {
         this.refresh();
     }
 
-    // The belt slot k: this exchange the bandage (or the draught) instead of the blows; again — off.
+    // The belt slot k: this exchange the bandage (or the draught), the blows stay (2026-11-22); again — off.
     pickUse(k) {
         const id = this.beltSlots[k], it = BRAWL_ITEM_DB[id];
         if (!this.can()) return;
@@ -628,7 +629,7 @@ class BrawlScene {
         const out = (b) => (b.miss ? 'мимо' : b.parried ? 'парировали' : b.blocked ? 'в блок' : '−' + b.dmg + (b.crit ? ' крит' : '')) + (b.opp ? ' (вдогонку)' : '');
         const gained = (who) => (x.gains || []).filter(g => g.who === who).map(g => BRAWL_COND_NAMES[g.cond] + (g.save ? ' (спасбросок ' + g.save.total + ' против ' + g.save.dc + ')' : ''));
         let hero = x.round + '. ' + init + ' Вы: ';
-        const heal = h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' хитов' : '';
+        const heal = [h.regen ? 'перевязка +' + h.regen + ' хитов' : '', h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' хитов' : ''].filter(Boolean).join(', ');
         if (h.reeling) hero += 'шатает, не били';
         else if (h.stopped) hero += 'не успели ударить';
         else if (h.skip) hero += 'пропуск хода, не били';
@@ -637,11 +638,14 @@ class BrawlScene {
         const gf = gained('foe');
         if (gf.length) hero += '; враг ' + gf.join(', ');
         if (x.foe.caught) hero += '; подрезали, не уйдёт';
+        // 2026-11-22: where each side put its guard, as before the D&D rules
+        hero += '. ' + (h.block && h.block.length ? 'Закрыли ' + this.zoneList(h.block, BRAWL_ZONE_COVER) : 'Без блока');
         const blows = f.blows.map(b => BRAWL_ZONE_TO[b.zone] + ' ' + this.rollText(b.roll) + ': ' + out(b));
         if (!blows.length) blows.push(f.stopped ? 'не успел ударить' : plan && plan.act === 'windup' ? 'не бил, замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan && plan.act === 'back' ? 'не бил, пятится к выходу' : 'не бил');
         const gh = gained('hero');
         let foe = '     ' + e.short + ': ' + blows.join('; ');
         if (gh.length) foe += '; вы ' + gh.join(', ');
+        foe += '. ' + (f.block ? 'Закрыл ' + BRAWL_ZONE_COVER[f.block] : 'Не закрывался');
         return [...this.wrap(hero, BRAWL_LOG_WIDTH), ...this.wrap(foe, BRAWL_LOG_WIDTH)];
     }
 
@@ -1069,7 +1073,7 @@ class BrawlScene {
             this.show('bBelt' + k, this.mode !== 'result' && !finUI);
             this.show('bBelt' + k + 'Sel', !!it && live && this.order.use === id && this.useSlot === k);
             const short = it && it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it ? it.name : '';
-            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n' + (s.dnd && it.healDice ? it.healDice : '+' + it.heal) : 'пусто'));
+            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n' + BRAWL_HEAL.label(id) : 'пусто'));
         }
         this.show('bCommit', live);
         this.show('bRetreat', live && this.embedded && !skip);

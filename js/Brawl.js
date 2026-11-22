@@ -148,6 +148,8 @@ const Brawl = {
             rolls: o.rolls ? o.rolls.slice() : null,
             hero: {
                 hp: c ? Math.min(c.hp, heroMax) : heroMax, hpMax: heroMax, timeouts: 0,
+                /** @type {number[][]} a bandage's parts still to come, one an exchange (2026-11-22) */
+                regen: c && c.regen ? c.regen.map(r => r.slice()) : [],
                 /** @type {Record<string, number>} D&D conditions: prone, poisoned, restrained → exchanges left */
                 cond: {},
                 kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['swords+fists'] ? 'swords+fists' : Object.keys(BRAWL_KITS)[0],
@@ -235,6 +237,15 @@ const Brawl = {
         // a, span: the stance's blows, so the Shade strikes as often as the hero did with these hands
         return { r, l, items, w: b.w, a: st.a || 1, span: !!st.span, dice: w.dice + (w.mod > 0 ? '+' + w.mod : w.mod < 0 ? String(w.mod) : ''), mul: b.dmul,
             ac: p.heroAc + (shield ? p.shieldAc : 0), hp: p.dndHeroHp, atk: w.hit, dex: this.mod(p.dex), save: p.prof + this.mod(p.str), dmg: 1 };
+    },
+
+    // How much of the hero's blows (their damage and their weight on his Стойкость) this enemy takes
+    // with the kit in the hero's hands (BRAWL_DND_VS, 2026-11-22: the user's ladder against the first
+    // tier's enemies; the deep tiers have none and stay as hard as they were). 1 — no correction.
+    vsFactor(s) {
+        const own = s && s.dnd && !(s.foe && s.foe.mirror) && typeof BRAWL_DND_VS !== 'undefined' ? BRAWL_DND_VS[s.enemyId] : null;
+        const k = own ? own[s.hero.kit] : null;
+        return k > 0 ? k : 1;
     },
 
     // The stat block the enemy of this fight fights with: the hero's own for the Shade, else his.
@@ -445,15 +456,19 @@ const Brawl = {
         return k.stances.find(x => x.id === id) || k.stances[0];
     },
 
-    // Why the hero cannot use this consumable now ('' — he can): none left, full HP, sitting out.
+    // Why the hero cannot use this consumable now ('' — he can): none left, full HP. 2026-11-22: at any
+    // moment, a skipped exchange too.
     whyNoUse(s, id) {
         const h = s.hero, it = BRAWL_ITEM_DB[id];
         if (!it || !(it.heal > 0)) return 'это не снадобье';
         if (!(h.belt[id] > 0)) return 'на поясе не осталось';
-        if (h.skip > 0) return 'пропуск хода';
         if (h.hp >= h.hpMax) return 'здоровье полное';
         return '';
     },
+
+    // 2026-11-22 the remedies' parts (BrawlData.js BRAWL_HEAL: the sortie heals the same way)
+    healParts(id, hpMax) { return BRAWL_HEAL.parts(id, hpMax); },
+    tickRegen(h) { return BRAWL_HEAL.tick(h); },
 
     // Is the stance ready (its rest is over)?
     ready(s, id) {
@@ -615,10 +630,10 @@ const Brawl = {
     normalize(s, order) {
         const use = order.use && !this.whyNoUse(s, order.use) ? order.use : '';
         const list = (v) => [...new Set((Array.isArray(v) ? v : [v]).filter(z => BRAWL_ZONES.includes(z)))];
-        const action = use && !this.isBonus(s, use);         // a bandage takes the action; a draught is a bonus action (D&D)
+        const action = use && !this.isBonus(s, use);         // 2026-11-22: no remedy takes the blows any more (isBonus)
         const st = order.stance ? this.readyStance(s, order.stance) : this.fit(s, action ? [] : list(order.atk), list(order.block)) || this.readyStance(s, '');
         let atk = list(order.atk).slice(0, st.a);
-        if (st.span && st.a) {
+        if (st.span && st.a && atk.length) {        // nothing marked: no blow (2026-11-22)
             const idx = atk.map(z => BRAWL_ZONES.indexOf(z)).sort((x, y) => x - y);
             const adjacent = idx.length === st.a && idx.every((x, i) => i === 0 || x === idx[i - 1] + 1);
             atk = adjacent ? idx.map(x => BRAWL_ZONES[x]) : this.spanFrom(atk[0] || 'arms', st.a);
@@ -626,10 +641,10 @@ const Brawl = {
         return { st, atk: action ? [] : atk, block: list(order.block).slice(0, st.b), use };
     },
 
-    // Is the belt's item a bonus action in this fight (D&D: the draught — the blows stay)?
+    // Does the belt's item leave the blows (2026-11-22: every remedy, under any rules — no penalty)?
     isBonus(s, id) {
         const it = BRAWL_ITEM_DB[id];
-        return !!(s && s.dnd && it && it.bonus);
+        return !!(it && it.heal > 0);
     },
 
     // Can this enemy's weapon reach the zone at all (a short shnyr never reaches the head)?
@@ -891,7 +906,8 @@ const Brawl = {
         // no guard, whatever was ordered.
         const reeling = !!h.broken, skipped = h.skip > 0 || reeling;
         const timeout = !order && !skipped;
-        const o = skipped ? { st: null, atk: [], block: [], use: '' } : order ? this.normalize(s, order) : null, st = o ? o.st : null;
+        // a remedy may be taken in an exchange sat out too (2026-11-22)
+        const o = skipped ? { st: null, atk: [], block: [], use: order && order.use && !this.whyNoUse(s, order.use) ? order.use : '' } : order ? this.normalize(s, order) : null, st = o ? o.st : null;
         const atk = o ? o.atk : [], heroGuard = o ? o.block : ['body'];
         const guardQ = st && st.guard != null ? st.guard / 100 : 1;
         if (skipped) { if (h.skip > 0) h.skip--; h.timeouts = 0; ev.push({ type: reeling ? 'reeling' : 'skip' }); }
@@ -899,13 +915,16 @@ const Brawl = {
         const foeGuard = pl.block, first = s.init ? s.init.who : 'both';
         ev.push({ type: 'init', who: first });
 
-        // The belt first: the bandage or the draught heals before his blows (the overheal is cut).
-        let healed = 0;
+        // The belt first (2026-11-22): a remedy heals before his blows, the blows stay; the draught its
+        // half at once, the bandage a third of it now and the rest over the next two exchanges.
+        let healed = 0, regen = this.tickRegen(h);
+        if (regen) ev.push({ type: 'heal', item: 'regen', hp: regen });
         const use = o ? o.use : '';
         if (use) {
-            const it = BRAWL_ITEM_DB[use];
-            healed = Math.min(s.dnd && it.healDice ? Math.max(1, this.rollDice(s, it.healDice)) : it.heal, h.hpMax - h.hp);
+            const parts = this.healParts(use, h.hpMax);
+            healed = Math.min(parts.shift() || 0, h.hpMax - h.hp);
             h.hp += healed;
+            if (parts.length) (h.regen = h.regen || []).push(parts);
             h.belt[use]--;
             ev.push({ type: 'heal', item: use, hp: healed });
         }
@@ -1002,7 +1021,7 @@ const Brawl = {
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({
             round: s.round, timeout, init: first,
-            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, reeling, use, healed, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
+            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, reeling, use, healed, regen, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 cost: heroCost, stopped: heroStopped,
                 blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cut: x.cut, miss: !!x.miss, roll: x.roll || null, opp: !!x.opp })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, cost: foeCost, stopped: foeStopped,
@@ -1105,13 +1124,18 @@ const Brawl = {
         });
         // a knife's crit only when no blow went into his guard (a natural 20 always crits)
         if (st && st.critAll && res.some(x => !x.landed)) for (const x of res) if (!x.natCrit) x.crit = false;
-        const all = !!(st && st.all && res.length >= 2 && res.every(x => x.landed));
+        const all = !!(st && st.all && res.length >= 2 && res.every(x => x.landed)), vs = this.vsFactor(s);
         return res.map(x => {
             const pct = this.zonePct(s, x.zone);
             let raw = 0;
-            if (x.landed || x.blocked) raw = Math.max(1, this.rollDice(s, x.wpn.dice, x.crit) + x.wpn.mod) * x.mul * (all ? st.all : 1);
-            const dmg = x.landed ? Math.round(raw * pct / 100) : 0;
-            // Стойкость pays for the blow's own weight, not for the kit's D&D balance factor
+            if (x.landed || x.blocked) raw = Math.max(1, this.rollDice(s, x.wpn.dice, x.crit) + x.wpn.mod) * x.mul * vs * (all ? st.all : 1);
+            // against an enemy with his own share of the kit's blows (BRAWL_DND_VS) the fraction is rolled
+            // (1.4 strikes as 1 or 2, 1.4 on average): blows of one or two hit points rounded the plain
+            // way made the balance jump (2026-11-22); the deep tiers keep the plain rounding
+            const v = raw * pct / 100;
+            const dmg = !x.landed ? 0 : vs !== 1 ? Math.floor(v) + (this.rand(s) < v - Math.floor(v) ? 1 : 0) : Math.round(v);
+            // Стойкость pays for the blow's own weight, not for the kit's D&D balance factor (the enemy's
+            // class factor counts: he takes that kit's blows lighter or heavier altogether)
             const base = x.mul > 0 ? raw / x.mul : raw;
             const stop = x.blocked ? base : x.landed ? base * (100 - Math.min(100, pct)) / 100 : 0;
             // a crushing crit, or a blow with all one's weight, may knock him down: his save of Сила

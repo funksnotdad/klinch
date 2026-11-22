@@ -726,7 +726,7 @@ class HeroWindow {
         const cat = (ITEM_DB.categories.find(c => c.id === it.category) || {}).name || '', s = Inventory.size(id), n = Inventory.hands(id);
         const lines = [cat + ' · ' + s.w + '×' + s.h + (n === 2 ? ' · двуручное' : n ? ' · одноручное' : '')];
         if (n && it.dmg) lines.push('Урон ' + it.dmg + (it.cleave ? ' · сквозь блок ' + it.cleave + '%' : '') + (it.critMul && it.critMul !== 2 ? ' · крит ×' + it.critMul : ''));
-        if (it.heal) lines.push('+' + it.heal + ' HP в бою — вместо удара, с пояса (Q/W/E)');
+        if (it.heal) lines.push('+' + (it.healPct || 50) + '% хитов ' + ((it.healTurns || 1) > 1 ? 'за ' + it.healTurns + ' хода' : 'сразу') + ', без штрафа, в любой момент; в бою с пояса (Q/W/E)');
         if (inst && inst.coins) lines.push('Серебро: ' + inst.coins + ' — в доход при живом выходе');
         if (inst && inst.bound) lines.push('Привязан: смерть его не отнимет');
         if (it.desc) lines.push(Talk.wrap(it.desc, 50));

@@ -667,7 +667,7 @@ class SortieScene extends ExploreScene {
         this.show('exploreHud', false);
         this.show('sortieHud', false);
         this.fight.engage(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
-            { hero: { hp: so.hp, belt: this.profile.belt }, hands: this.profile.hands, resume: this.profile.duels[room] || null,
+            { hero: { hp: so.hp, belt: this.profile.belt, regen: so.regen || null }, hands: this.profile.hands, resume: this.profile.duels[room] || null,
                 // PT 2026-11-20: the Shade fights as the hero did, with the weapons he died with
                 mirror: shade ? (this.profile.shade.hands || this.profile.hands) : null });
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
@@ -680,6 +680,7 @@ class SortieScene extends ExploreScene {
         GameLog.event('бой окончен: ' + kind, { room: this.encounter, enemy: bs && bs.enemyId, round: bs && bs.round, hp: bs && bs.hero && bs.hero.hp });
         const room = this.encounter, so = this.sortie, h = bs.hero, wasBoss = !!(this.world.rooms[room] && this.world.rooms[room].boss);
         so.hp = h.hp;
+        so.regen = h.regen && h.regen.length ? h.regen.map(r => r.slice()) : [];     // a bandage goes on working
         this.profile.belt = this.fight.beltSlots.slice();
         this.show('exploreHud', true);
         this.show('sortieHud', true);
@@ -816,13 +817,16 @@ class SortieScene extends ExploreScene {
     refresh() {
         super.refresh();
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
+        // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
+        if (this.regenAt == null) this.regenAt = this.s.actions || 0;
+        while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }
         this.checkpoint();
         const so = this.sortie, p = this.profile;
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
         const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
         // the belt: three slots — a click or 1/2/3 uses one out of a fight (#62)
-        p.belt.forEach((id, k) => { const it = id ? BRAWL_ITEM_DB[id] : null; this.text('sBelt' + k, (k + 1) + ' · ' + (it ? (it.short || it.name) + ' +' + it.heal : '—')); });
+        p.belt.forEach((id, k) => { const it = id ? BRAWL_ITEM_DB[id] : null; this.text('sBelt' + k, (k + 1) + ' · ' + (it ? (it.short || it.name) + ' ' + BRAWL_HEAL.label(id) : '—')); });
         const coins = Sortie.bagCoins(p), ip = Inventory.params();
         this.text('sBagText', 'Мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + (coins ? ' · ' + coins + ' сер.' : ''));
         this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.shade ? '◉ ваш мешок — у Тени' : '');
