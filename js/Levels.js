@@ -269,6 +269,66 @@ const LEVEL_TOWN = {
         map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
         start: { i: 3, j: 3, facing: 0 },
         lights: [{ i: 4, j: 1, dx: 60, dy: 40, h: 190, scale: 1.1, stand: { i: 4, j: 1, dx: 44, dy: 22, h: 99 } }, { i: 2, j: 2, dy: 40, h: 170, scale: 0.7, bare: true }]
+    },
+    // 2026-11-25 the rest of the author's map
+    square: {
+        name: 'town-square', ceiling: 1600, noCeiling: true, wallHeight: 110, fogColor: 0x1c1b26, wallColor: 0x55504a, floorColor: 0x3d3a3c,
+        fogDensity: 0.00045, fillIntensity: 0.6,
+        map: ['#########', '#.......#', '#.......#', '#.......#', '#.......#', '#########'],
+        start: { i: 4, j: 4, facing: 0 },
+        lights: [{ i: 2, j: 1, dx: 40, dy: 190, h: 200, scale: 1.2, bare: true }, { i: 4, j: 1, dx: 0, dy: 190, h: 260, scale: 1.2, bare: true }, { i: 6, j: 2, dx: 60, dy: 60, h: 130, scale: 1.1, bare: true }, { i: 4, j: 3, dy: -60, h: 240, scale: 0.7, bare: true }]
+    },
+    street: {
+        name: 'town-street', ceiling: 1600, noCeiling: true, wallHeight: 90, fogColor: 0x1a1922, wallColor: 0x55504a, floorColor: 0x3c3936,
+        fogDensity: 0.00045, fillIntensity: 0.6,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 4, facing: 0 },
+        lights: [{ i: 1, j: 2, dx: 120, dy: 100, h: 200, scale: 1, bare: true }, { i: 3, j: 3, dy: -60, h: 240, scale: 0.9, bare: true }, { i: 3, j: 1, dx: -120, dy: 0, h: 260, scale: 0.8, bare: true }]
+    },
+    belfry: {
+        name: 'town-belfry', ceiling: 1600, noCeiling: true, wallHeight: 40, fogColor: 0x20202c, wallColor: 0x4a4640, floorColor: 0x3a3838,
+        fogDensity: 0.00045, fillIntensity: 0.6,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 4, facing: 0 },
+        lights: [{ i: 3, j: 2, dx: 0, dy: 160, h: 200, scale: 0.9, bare: true }, { i: 3, j: 1, dx: 0, dy: 60, h: 330, scale: 1, bare: true }, { i: 2, j: 3, dx: -60, dy: 0, h: 180, scale: 0.6, bare: true }]
+    },
+    yard: {
+        name: 'town-yard', ceiling: 1600, noCeiling: true, wallHeight: 260, fogColor: 0x15171c, wallColor: 0x55504a, floorColor: 0x3a342c,
+        fogDensity: 0.00045, fillIntensity: 0.6,
+        map: ['#########', '#.......#', '#.......#', '#.......#', '#.......#', '#########'],
+        start: { i: 4, j: 4, facing: 0 },
+        lights: [{ i: 2, j: 2, dx: 0, dy: 40, h: 190, scale: 1, bare: true }, { i: 4, j: 2, dx: 60, dy: 120, h: 190, scale: 1, bare: true }, { i: 6, j: 2, dx: 60, dy: 60, h: 200, scale: 0.9, bare: true }]
+    },
+    northgate: {
+        name: 'town-northgate', ceiling: 1600, noCeiling: true, wallHeight: 320, fogColor: 0x15171c, wallColor: 0x55504a, floorColor: 0x38342d,
+        fogDensity: 0.00045, fillIntensity: 0.6,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 2, j: 1, dx: -60, dy: 100, h: 200, scale: 1, bare: true }, { i: 4, j: 1, dx: 60, dy: 120, h: 190, scale: 1, bare: true }, { i: 3, j: 2, dy: 60, h: 200, scale: 0.7, bare: true }]
+    },
+    trade: {
+        name: 'town-trade', ceiling: 460, wallColor: 0x665a4a, floorColor: 0x45392d, fogDensity: 0.0006, fillIntensity: 0.28,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 4, j: 2, dx: 60, dy: -60, h: 170, scale: 1, stand: { i: 4, j: 1, dx: 40, dy: 120, h: 109 } }, { i: 2, j: 1, dx: -60, dy: 0, h: 230, scale: 0.9, bare: true }, { i: 3, j: 2, dy: 60, h: 220, scale: 0.7, bare: true }]
+    },
+    hall: {
+        name: 'town-hall', ceiling: 520, wallColor: 0x5c564c, floorColor: 0x40362c, fogDensity: 0.0006, fillIntensity: 0.28,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 3, j: 1, dx: 110, dy: 40, h: 170, scale: 1, stand: { i: 3, j: 1, dx: 110, dy: 30, h: 89 } }, { i: 1, j: 2, dx: -60, dy: 0, h: 230, scale: 0.8, bare: true }, { i: 4, j: 3, dy: -60, h: 240, scale: 0.7, bare: true }]
+    },
+    veda: {
+        name: 'town-veda', ceiling: 340, wallColor: 0x665a48, floorColor: 0x463a2e, fogDensity: 0.0006, fillIntensity: 0.28,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 4, j: 1, dx: 40, dy: 60, h: 150, scale: 1.1, stand: { i: 4, j: 1, dx: 90, dy: 50, h: 89 } }, { i: 2, j: 1, dx: -40, dy: -20, h: 180, scale: 0.9, bare: true }, { i: 3, j: 2, dy: 60, h: 200, scale: 0.6, bare: true }]
+    },
+    chapel: {
+        name: 'town-chapel', ceiling: 480, wallColor: 0x4e4a42, floorColor: 0x35322c, fogDensity: 0.0006, fillIntensity: 0.28,
+        map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
+        start: { i: 3, j: 3, facing: 0 },
+        lights: [{ i: 2, j: 1, dx: 60, dy: -60, h: 150, scale: 0.9, stand: { i: 2, j: 1, dx: 60, dy: -120, h: 99 } }, { i: 4, j: 1, dx: -60, dy: -60, h: 150, scale: 0.9, stand: { i: 4, j: 1, dx: -60, dy: -120, h: 99 } }, { i: 3, j: 2, dy: 40, h: 220, scale: 0.8, bare: true }]
     }
 };
 

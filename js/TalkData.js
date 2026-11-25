@@ -26,7 +26,17 @@ const TALK_PEOPLE = {
     senna: { name: 'Сенна', role: 'в клетке десятины', mark: 'С' },
     narr: { name: '', role: '', mark: '' },
     // PT 2026-11-20: the guardhouse
-    orsa: { name: 'Орса', role: 'караул и разведка', mark: 'О' }
+    orsa: { name: 'Орса', role: 'караул и разведка', mark: 'О' },
+    // 2026-11-25 the places of the author's map
+    beppo: { name: 'Беппо', role: 'разнорабочий в "Старине Имп"', mark: 'Б' },
+    kaspar: { name: 'Каспар Мирн', role: 'торговый дом', mark: 'К' },
+    tilda: { name: 'Тильда', role: 'счетоводка Каспара', mark: 'Т' },
+    borislav: { name: 'Борислав', role: 'городской голова', mark: 'Б' },
+    veda: { name: 'Веда', role: 'алхимичка', mark: 'В' },
+    ida: { name: 'Ида', role: 'ученица Земляных, немая', mark: 'И' },
+    yoost: { name: 'Йоост', role: 'стражник Обозных ворот', mark: 'Й' },
+    kornelis: { name: 'Корнелис', role: 'стражник Обозных ворот', mark: 'К' },
+    marten: { name: 'Мартен Фосс', role: 'смотритель Обозного двора', mark: 'М' }
 };
 
 // #82 the artbook in the talks (tools/make-art.mjs makes assets/art from ../Артбук): a speaker's
@@ -36,6 +46,15 @@ const TALK_PEOPLE = {
 const TALK_FACES = {
     karma: 'assets/art/18-karma.jpg',
     orsa: 'assets/art/23-orsa.jpg',
+    beppo: 'assets/art/47-beppo.jpg',
+    kaspar: 'assets/art/06b-kaspar.jpg',
+    tilda: 'assets/art/50-tilda.jpg',
+    borislav: 'assets/art/22-borislav.jpg',
+    veda: 'assets/art/06c-veda.jpg',
+    ida: 'assets/art/48-ida.jpg',
+    yoost: 'assets/art/52-yoost.jpg',
+    kornelis: 'assets/art/53-kornelis.jpg',
+    marten: 'assets/art/49-marten-foss.jpg',
     ulrich: 'assets/art/51-ulrikh.jpg',
     mey: 'assets/art/26-mey-echo.jpg',
     renye: 'assets/art/31-renye-drowned.jpg',

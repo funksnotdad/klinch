@@ -23,6 +23,8 @@ const SHEETS = [
   ['18-karma', 'portrait'], ['51-ulrikh', 'portrait'], ['26-mey-echo', 'portrait'], ['31-renye-drowned', 'portrait'],
   ['06a-ratmir', 'portrait'], ['06c-veda', 'portrait'], ['38-executioner', 'portrait'], ['40-witness', 'portrait'],
   ['20-senna', 'portrait'], ['24-son-karma', 'portrait'], ['23-orsa', 'portrait'],
+  ['06b-kaspar', 'portrait'], ['22-borislav', 'portrait'], ['47-beppo', 'portrait'], ['48-ida', 'portrait'],
+  ['49-marten-foss', 'portrait'], ['50-tilda', 'portrait'], ['52-yoost', 'portrait'], ['53-kornelis', 'portrait'],
   ['02-zhdan-echo', 'scene'], ['11-radim-forge', 'scene'], ['11c-radim-forge-quench', 'scene'], ['08-gatekeeper', 'scene'],
   ['09-collector', 'scene'], ['32-hunger-absence', 'scene'], ['04-three-keys', 'scene'], ['01-kromka', 'scene'], ['13-awakening', 'scene'],
   ['05a-stoki-pogreba', 'scene'], ['05b-ossuary', 'scene'], ['05c-topi', 'scene'], ['05d-offices', 'scene'], ['05e-judgment-hall', 'scene']
@@ -38,4 +40,13 @@ for (const [name, kind] of SHEETS) {
   execFileSync(magick, [src, '-resize', size, '-strip', '-interlace', 'Plane', '-quality', '80', dst]);
   bytes += fs.statSync(dst).size;
 }
+// The map of Кромка (TownMap.js): the author's clean picture; the north letter and the captions of what
+// is no place (the roads out, the fissure) are cut from his labelled one, pixel for pixel.
+const CANON = path.join(ROOT, '..', 'Артбук', 'Canon', 'Gaolin-Kromka');
+const labelled = path.join(CANON, 'kromka-map.png'), mapDst = path.join(OUT, 'kromka-map.jpg');
+const patches = [[60, 32, 1468, 14], [150, 34, 512, 8], [186, 36, 30, 904], [124, 36, 1278, 592]];
+execFileSync(magick, [path.join(CANON, 'kromka-layout-reference.png'),
+  ...patches.flatMap(([w, h, x, y]) => ['(', labelled, '-crop', `${w}x${h}+${x}+${y}`, '+repage', ')', '-geometry', `+${x}+${y}`, '-composite']),
+  '-strip', '-interlace', 'Plane', '-quality', '86', mapDst]);
+bytes += fs.statSync(mapDst).size;
 console.log('assets/art: ' + SHEETS.length + ' картин, ' + Math.round(bytes / 1024) + ' КБ');

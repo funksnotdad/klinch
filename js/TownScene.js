@@ -1,10 +1,11 @@
 // TownScene.js — Кромка as places (#69, PT-17): the hero looks into one room at a time (LEVEL_TOWN[id];
 // no walking) — the crypt he wakes in (the stash chest, the door to the cemetery), the cemetery
-// (Ждан), the forge (Радим), the tavern (Карма), the descent at the fissure. A click on a person
+// (Ждан), the forge (Радим), the tavern (Карма), the descent at the fissure and the rest of the
+// author's map; a place may have several people. A click on a person
 // starts the talk (Talk.js; answers may do things: show the goods, light the forge, pay the debt); a
 // click on a door, the chest or the stairs does what it says. «Выйти в Кромку» (M) opens the plan of
-// the town (TownMap): a click on a place sends the hero's mark along the roads and opens that room;
-// shut places stand on the plan. The forge lit: the fire and its light, the cart gone.
+// the town (TownMap): a click on a place sends the hero's mark along the drawn roads (TownRoads) and
+// opens that room; shut places stand on the plan. The forge lit: the fire and its light, the cart gone.
 
 class TownScene {
     /**
@@ -27,8 +28,10 @@ class TownScene {
         this.made = [];
         /** @type {(() => void) | null} what to do when the talk ends (a shop opens after it) */
         this.after = null;
-        /** @type {NpcFigure | null} */
-        this.npc = null;
+        /** @type {NpcFigure[]} the people of the room */
+        this.npcs = [];
+        /** @type {NpcFigure[]} those nobody talks to */
+        this.crowd = [];
         /** @type {Record<string, BABYLON.StandardMaterial[]>} materials of each clickable thing (its glow) */
         this.actMats = {};
         this.hoverKey = '';
@@ -55,13 +58,13 @@ class TownScene {
     // M24 the prologue's stage (Sortie.newProfile; a game from before it — 'done').
     get stage() { return this.profile.prologue || 'done'; }
 
-    // The person of this place now: in the prologue Ждан waits by the slab in the crypt (when the
+    // The people of this place now: in the prologue Ждан waits by the slab in the crypt (when the
     // hero wakes there, and again after the fog of the road), not on the cemetery.
-    get npcId() {
+    get people() {
         const st = this.stage, atSlab = st === 'slab' || st === 'back';
-        if (this.place === 'crypt') return atSlab ? 'zhdan' : '';
-        if (this.place === 'cemetery') return atSlab ? '' : 'zhdan';
-        return this.info.npc || '';
+        if (this.place === 'crypt') return atSlab ? ['zhdan'] : [];
+        if (this.place === 'cemetery') return atSlab ? [] : ['zhdan'];
+        return this.info.npc;
     }
 
     mats() {
@@ -76,7 +79,9 @@ class TownScene {
         this.m = {
             stone: this.dungeon.wallMat, wood: mat('town-wood', 0x4a3426, 0.05), darkWood: mat('town-dwood', 0x2c1f17, 0.05),
             iron: mat('town-iron', 0x2f2c29, 0.4), earth: mat('town-earth', 0x3a3024, 0.02), grave: mat('town-grave', 0x6a655a, 0.08),
-            cloth: mat('town-cloth', 0x8a7a5e, 0.02), pit: mat('town-pit', 0x050505, 0), glow: mat('town-glow', 0xc98a45, 0)
+            cloth: mat('town-cloth', 0x8a7a5e, 0.02), pit: mat('town-pit', 0x050505, 0),
+            plaster: mat('town-plaster', 0x8a7c66, 0.02), roof: mat('town-roof', 0x2e3038, 0.06), awning: mat('town-awning', 0x5c2028, 0.02),
+            bell: mat('town-bell', 0x7a6238, 0.35), herb: mat('town-herb', 0x4e5a34, 0.02), lavender: mat('town-lavender', 0x5c4a72, 0.02), glow: mat('town-glow', 0xc98a45, 0)
         };
         this.m.pit.disableLighting = true;
         this.m.glow.disableLighting = true;
@@ -113,13 +118,12 @@ class TownScene {
     // --- The rooms -------------------------------------------------------------------------------
 
     build() {
-        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent, gate: this.buildGate, watch: this.buildWatch }[this.place];
+        const f = { crypt: this.buildCrypt, cemetery: this.buildCemetery, forge: this.buildForge, tavern: this.buildTavern, descent: this.buildDescent, gate: this.buildGate, watch: this.buildWatch,
+            square: this.buildSquare, street: this.buildStreet, belfry: this.buildBelfry, trade: this.buildTrade, hall: this.buildHall, veda: this.buildVeda,
+            chapel: this.buildChapel, northgate: this.buildNorthgate, yard: this.buildYard }[this.place];
         if (f) f.call(this);
-        const npc = this.npcId;
-        if (npc) {
-            const at = this.npcAt || this.at(3, 1);
-            this.npc = new NpcFigure(this.dungeon.view, npc, at.x, at.y, Math.PI / 2);   // he looks south — at the hero
-        }
+        const spots = [].concat(this.npcAt || this.at(3, 1));
+        this.npcs = this.people.map((id, k) => { const at = spots[k] || spots[0]; return new NpcFigure(this.dungeon.view, id, at.x, at.y, Math.PI / 2); });   // they look south — at the hero
     }
 
     // A chest in the room (the stash in the crypt).
@@ -249,7 +253,7 @@ class TownScene {
         this.put(M.CreateBox('bed-pillow', { width: 36, height: 14, depth: 80 }, s), this.m.cloth, bed.x - 76, 54, bed.y, 'bed');
         this.put(M.CreateBox('bed-blanket', { width: 120, height: 10, depth: 108 }, s), this.m.wood, bed.x + 34, 52, bed.y, 'bed');
         this.put(M.CreateBox('bed-head', { width: 10, height: 90, depth: 116 }, s), this.m.darkWood, bed.x - 108, 45, bed.y, 'bed');
-        this.npcAt = this.at(3, 1, 0, -10);
+        this.npcAt = [this.at(3, 1, 0, -10), this.at(2, 2, 90, -60)];
     }
 
     buildDescent() {
@@ -308,11 +312,307 @@ class TownScene {
         this.npcAt = this.at(2, 1, 40, 60);
     }
 
+    // --- 2026-11-25 the rest of the author's map ----------------------------------------------------
+
+    // A lantern on a post.
+    lantern(x, z) {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        this.put(M.CreateCylinder('post', { height: 170, diameter: 10, tessellation: 8 }, s), this.m.darkWood, x, 85, z);
+        this.put(M.CreateBox('lantern', { width: 20, height: 26, depth: 20 }, s), this.m.glow, x, 178, z);
+    }
+
+    // A table, its board h over the floor.
+    table(x, z, w, d, h) {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        this.put(M.CreateBox('table', { width: w, height: 8, depth: d }, s), this.m.wood, x, h - 4, z);
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.put(M.CreateBox('table-leg', { width: 8, height: h - 8, depth: 8 }, s), this.m.darkWood, x + a * (w / 2 - 10), (h - 8) / 2, z + b * (d / 2 - 10));
+    }
+
+    // A house front: a stone floor, timber and plaster over it, a roof, lit windows; act — its door.
+    house(x, z, w, h, o) {
+        const M = BABYLON.MeshBuilder, s = this.scene, q = o || {}, d = 220;
+        this.put(M.CreateBox('house', { width: w, height: h, depth: d }, s), q.stone ? this.m.stone : this.m.plaster, x, h / 2, z);
+        if (!q.stone) {
+            this.put(M.CreateBox('house-base', { width: w + 10, height: 90, depth: d + 10 }, s), this.m.grave, x, 45, z);
+            for (let k = 0; k <= 4; k++) this.put(M.CreateBox('beam', { width: 16, height: h - 90, depth: 8 }, s), this.m.darkWood, x - w / 2 + 8 + k * (w - 16) / 4, 90 + (h - 90) / 2, z + d / 2 + 4);
+            for (const y of [94, h * 0.62, h - 8]) this.put(M.CreateBox('beam', { width: w, height: 16, depth: 8 }, s), this.m.darkWood, x, y, z + d / 2 + 5);
+        }
+        const roof = this.put(M.CreateCylinder('roof', { height: w + 50, diameter: d * 1.6, tessellation: 3 }, s), this.m.roof, x, h + d * 0.36, z);
+        roof.rotation.z = Math.PI / 2;
+        for (const dx of q.windows || []) this.put(M.CreateBox('window', { width: 44, height: 56, depth: 6 }, s), q.dark ? this.m.pit : this.m.glow, x + dx, h * 0.8, z + d / 2 + 6);
+        if (q.act) this.door(x + (q.doorX || 0), z + d / 2 + 18, q.act, q.doorW || 110, q.doorH || 200);
+        else if (q.open) this.put(M.CreateBox('doorway', { width: 100, height: 190, depth: 8 }, s), this.m.pit, x + (q.doorX || 0), 95, z + d / 2 + 8);
+    }
+
+    // The rift: a dark drop with pale fog over it, rows of stone posts and chains on its edge.
+    rift(x, z, w, d) {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        this.put(M.CreateGround('rift', { width: w, height: d }, s), this.m.pit, x, 3, z);
+        if (!this.m.mist) {
+            this.m.mist = new BABYLON.StandardMaterial('town-mist', s);
+            this.m.mist.disableLighting = true;
+            this.m.mist.emissiveColor = World3D.hexColor3(0x5c5a70);
+            this.m.mist.alpha = 0.28;
+        }
+        for (const k of [0.3, 0.6]) this.put(M.CreateGround('rift-mist', { width: w * 0.96, height: d * k }, s), this.m.mist, x, 6 + k * 20, z);
+    }
+
+    fence(x0, z0, x1, z1) {
+        const M = BABYLON.MeshBuilder, s = this.scene, len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 130));
+        for (let k = 0; k <= n; k++) this.put(M.CreateBox('fence-post', { width: 26, height: 90, depth: 26 }, s), this.m.grave, x0 + (x1 - x0) * k / n, 45, z0 + (z1 - z0) * k / n);
+        const r = this.put(M.CreateBox('fence-rail', { width: len, height: 10, depth: 8 }, s), this.m.iron, (x0 + x1) / 2, 62, (z0 + z1) / 2);
+        r.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+    }
+
+    // A wagon; cage — with bars, its door thrown open.
+    wagon(x, z, cage, act) {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        this.put(M.CreateBox('wagon', { width: 260, height: 24, depth: 130 }, s), this.m.wood, x, 66, z, act);
+        for (const [dx, dz] of [[-90, -70], [90, -70], [-90, 70], [90, 70]]) this.put(M.CreateCylinder('wheel', { height: 10, diameter: 84, tessellation: 16 }, s), this.m.darkWood, x + dx, 42, z + dz).rotation.x = Math.PI / 2;
+        if (!cage) return;
+        this.put(M.CreateBox('cage-top', { width: 250, height: 10, depth: 124 }, s), this.m.iron, x, 218, z);
+        for (const dz of [-58, 58]) for (let k = 0; k <= 8; k++) this.put(M.CreateBox('bar', { width: 6, height: 140, depth: 6 }, s), this.m.iron, x - 122 + k * 30.5, 148, z + dz);
+        for (let k = 1; k < 4; k++) this.put(M.CreateBox('bar', { width: 6, height: 140, depth: 6 }, s), this.m.iron, x - 122, 148, z - 58 + k * 29);
+        const door = this.put(M.CreateBox('cage-door', { width: 6, height: 130, depth: 100 }, s), this.m.iron, x + 168, 148, z + 70);
+        door.rotation.y = 0.9;
+    }
+
+    // The square at the rift: the tavern on the left, the trade house ahead, the forge on the right at
+    // the very edge, the well between them; two dull ones by the stalls.
+    buildSquare() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const t = this.at(2, 1, 0, 0);
+        this.house(t.x, t.y, 520, 360, { windows: [-190, -60, 190], act: 'door:tavern', doorX: 60 });
+        this.put(M.CreateBox('awning', { width: 520, height: 10, depth: 150 }, s), this.m.awning, t.x, 232, t.y + 190).rotation.x = 0.3;
+        const h = this.at(4, 1, 0, -60);
+        this.house(h.x, h.y, 340, 520, { stone: true, windows: [-100, 100], act: 'door:trade', doorW: 150, doorH: 260 });
+        for (const dx of [-130, 130]) this.put(M.CreateBox('banner', { width: 50, height: 170, depth: 4 }, s), this.m.awning, h.x + dx, 290, h.y + 116);
+        // the edge and the rift along the east
+        const r = this.at(7, 2, -250, 100);
+        this.rift(r.x, r.y, 420, 1600);
+        this.fence(r.x - 205, r.y - 560, r.x - 205, r.y + 360);
+        const f = this.at(5, 1, 110, 80);
+        this.house(f.x, f.y, 280, 250, { windows: [-90, 90], act: 'door:forge', doorW: 120 });
+        this.put(M.CreateBox('chimney', { width: 70, height: 320, depth: 70 }, s), this.m.stone, f.x + 110, 280, f.y - 60);
+        // the well
+        const w = this.at(4, 2, 0, 120);
+        this.put(M.CreateCylinder('well', { height: 80, diameter: 170, tessellation: 18 }, s), this.m.grave, w.x, 40, w.y);
+        this.put(M.CreateCylinder('well-water', { height: 4, diameter: 130, tessellation: 18 }, s), this.m.pit, w.x, 81, w.y);
+        for (const dx of [-70, 70]) this.put(M.CreateBox('well-post', { width: 12, height: 150, depth: 12 }, s), this.m.darkWood, w.x + dx, 145, w.y);
+        const wr = this.put(M.CreateCylinder('well-roof', { height: 190, diameter: 110, tessellation: 3 }, s), this.m.roof, w.x, 230, w.y);
+        wr.rotation.z = Math.PI / 2;
+        // a stall
+        const st = this.at(2, 3, -80, -120);
+        this.table(st.x, st.y, 220, 90, 84);
+        for (const dx of [-105, 105]) this.put(M.CreateBox('stall-post', { width: 10, height: 200, depth: 10 }, s), this.m.darkWood, st.x + dx, 100, st.y);
+        this.put(M.CreateBox('stall-roof', { width: 260, height: 8, depth: 150 }, s), this.m.cloth, st.x, 206, st.y).rotation.x = 0.2;
+        const l = this.at(5, 2, -60, 120);
+        this.lantern(l.x, l.y);
+        this.crowd = [[2, 3, 120, -70, 2.4], [5, 2, 100, 40, 1.2]].map(([i, j, dx, dy, a]) => { const p = this.at(i, j, dx, dy); return new NpcFigure(this.dungeon.view, 'dull', p.x, p.y, a); });
+    }
+
+    // The street along the rift: thrown-open houses on the left, the steps up to the bridge ahead, the
+    // steps down to the Пролом on the right, the drop behind the wall.
+    buildStreet() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        for (const [j, wd] of [[1, 300], [3, 260]]) { const p = this.at(1, j, 20, j === 1 ? 40 : -120); this.house(p.x, p.y, wd, 300, { windows: [-80, 80], dark: true, open: true, doorX: 20 }); }
+        const u = this.at(3, 1, 0, 90);
+        for (let k = 0; k < 8; k++) this.put(M.CreateBox('step', { width: 260, height: 26, depth: 52 }, s), this.m.grave, u.x, 13 + k * 26, u.y - k * 46, 'door:belfry');
+        for (const dx of [-150, 150]) this.put(M.CreateBox('stair-wall', { width: 30, height: 280, depth: 420 }, s), this.m.stone, u.x + dx, 100, u.y - 170);
+        const r = this.at(5, 2, 90, 100);
+        this.rift(r.x, r.y, 520, 1700);
+        this.fence(r.x - 250, r.y - 560, r.x - 250, r.y - 60);
+        const d = this.at(4, 3, 60, -130);
+        for (let k = 0; k < 5; k++) this.put(M.CreateBox('step-down', { width: 46, height: 18, depth: 220 }, s), this.m.grave, d.x - 60 + k * 44, 70 - k * 14, d.y, 'door:descent');
+        this.put(M.CreateBox('sign', { width: 120, height: 40, depth: 8 }, s), this.m.wood, d.x, 170, d.y - 120, 'door:descent');
+        this.put(M.CreateBox('sign-post', { width: 12, height: 190, depth: 12 }, s), this.m.darkWood, d.x, 95, d.y - 128);
+        const l = this.at(2, 3, 70, -170);
+        this.lantern(l.x, l.y);
+    }
+
+    // The ledge: the stump of the belfry with its bell, broken arches of the bridge, the rift all round.
+    buildBelfry() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const b = this.at(3, 1, 0, 40);
+        for (const side of [-1, 1]) {
+            const r = this.at(3, 2, side * 620, 0);
+            this.rift(r.x, r.y, 640, 1900);
+            this.fence(r.x - side * 320, r.y - 100, r.x - side * 320, r.y + 560);
+        }
+        for (const dx of [-170, 170]) {
+            this.put(M.CreateBox('pier', { width: 90, height: 620, depth: 120 }, s), this.m.stone, b.x + dx, 310, b.y);
+            this.put(M.CreateCylinder('pinnacle', { height: 150, diameterTop: 0, diameterBottom: 90, tessellation: 4 }, s), this.m.stone, b.x + dx, 690 - (dx > 0 ? 40 : 0), b.y);
+        }
+        // a pointed arch over the bell
+        for (const side of [-1, 1]) {
+            const a = this.put(M.CreateBox('arch', { width: 60, height: 260, depth: 110 }, s), this.m.stone, b.x + side * 76, 560, b.y);
+            a.rotation.z = side * 0.75;
+        }
+        this.put(M.CreateBox('bell-beam', { width: 300, height: 22, depth: 30 }, s), this.m.darkWood, b.x, 520, b.y);
+        this.put(M.CreateCylinder('bell', { height: 120, diameterTop: 60, diameterBottom: 150, tessellation: 18 }, s), this.m.bell, b.x, 430, b.y, 'bell');
+        this.put(M.CreateSphere('bell-crown', { diameter: 62, segments: 10 }, s), this.m.bell, b.x, 488, b.y, 'bell');
+        this.put(M.CreateSphere('bell-tongue', { diameter: 30, segments: 8 }, s), this.m.iron, b.x, 362, b.y, 'bell');
+        // the rubble of the church, the end of the bridge
+        const r = TownMap.rng(17);
+        for (let k = 0; k < 16; k++) {
+            const p = this.at(3, 2, (r() - 0.5) * 520, (r() - 0.4) * 460);
+            if (Math.abs(p.x - b.x) < 110 && p.y > b.y + 60) continue;
+            const q = 24 + r() * 50, m = this.put(M.CreateBox('rubble', { width: q * 1.4, height: q, depth: q }, s), this.m.grave, p.x, q * 0.35, p.y);
+            m.rotation.set(r() * 0.5, r() * 3, r() * 0.5);
+        }
+        const l = this.at(2, 3, 60, -60);
+        this.lantern(l.x, l.y);
+    }
+
+    buildTrade() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        // the long counter, the scales, Тильда's desk with the book; shelves nearly bare
+        const c = this.at(3, 1, 60, 90);
+        this.put(M.CreateBox('counter', { width: 420, height: 100, depth: 70 }, s), this.m.wood, c.x, 50, c.y);
+        this.put(M.CreateBox('book', { width: 60, height: 8, depth: 44 }, s), this.m.cloth, c.x + 20, 104, c.y);
+        this.put(M.CreateCylinder('scale-post', { height: 60, diameter: 6, tessellation: 8 }, s), this.m.bell, c.x - 130, 130, c.y);
+        this.put(M.CreateBox('scale-arm', { width: 80, height: 5, depth: 5 }, s), this.m.bell, c.x - 130, 158, c.y);
+        for (const dx of [-38, 38]) this.put(M.CreateCylinder('scale-pan', { height: 4, diameter: 34, tessellation: 14 }, s), this.m.bell, c.x - 130 + dx, 128, c.y);
+        for (const i of [1, 5]) for (const y of [70, 150, 230]) { const p = this.at(i, 1, 0, -170); this.put(M.CreateBox('shelf', { width: 340, height: 8, depth: 50 }, s), this.m.darkWood, p.x, y, p.y); }
+        const g = TownMap.rng(23);
+        for (let k = 0; k < 14; k++) { const p = this.at(g() < 0.5 ? 1 : 5, 1, (g() - 0.5) * 300, -168), h = 18 + g() * 34, y = [74, 154, 234][Math.floor(g() * 3)]; this.put(M.CreateBox('ware', { width: 18 + g() * 24, height: h, depth: 26 }, s), g() < 0.4 ? this.m.cloth : this.m.iron, p.x, y + h / 2, p.y); }
+        for (const [i, dx, dy, q] of [[1, 0, 60, 90], [1, 90, 120, 64], [5, 40, 40, 96]]) { const p = this.at(i, 2, dx, dy); this.put(M.CreateBox('crate', { width: q, height: q, depth: q }, s), this.m.wood, p.x, q / 2, p.y).rotation.y = q; }
+        for (const dx of [-150, 150]) { const p = this.at(3, 1, dx, -190); this.put(M.CreateBox('banner', { width: 80, height: 220, depth: 4 }, s), this.m.awning, p.x, 300, p.y); }
+        this.npcAt = [this.at(2, 2, 70, -90), this.at(3, 1, 120, 20)];
+    }
+
+    buildHall() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        // the council's table on a dais, empty chairs in rows, the stopped clock over it all
+        const d = this.at(3, 1, 0, -40);
+        this.put(M.CreateBox('dais', { width: 900, height: 20, depth: 280 }, s), this.m.wood, d.x, 10, d.y);
+        this.table(d.x + 20, d.y + 70, 340, 90, 88);
+        this.put(M.CreateCylinder('clock', { height: 16, diameter: 150, tessellation: 24 }, s), this.m.cloth, d.x, 370, d.y - 140).rotation.x = Math.PI / 2;
+        for (const [a, len] of [[0.02, 56], [-1.5, 40]]) { const h = this.put(M.CreateBox('clock-hand', { width: 5, height: len, depth: 3 }, s), this.m.iron, d.x + Math.sin(a) * len / 2, 370 + Math.cos(a) * len / 2, d.y - 130); h.rotation.z = -a; }
+        for (let row = 0; row < 2; row++) for (let k = 0; k < 6; k++) {
+            if (k === 2 || k === 3) continue;
+            const p = this.at(3, 2, -375 + k * 150, 20 + row * 140);
+            this.put(M.CreateBox('chair', { width: 54, height: 8, depth: 54 }, s), this.m.wood, p.x, 46, p.y);
+            this.put(M.CreateBox('chair-back', { width: 54, height: 70, depth: 6 }, s), this.m.darkWood, p.x, 84, p.y + 25);
+            for (const [a, b] of [[-22, -22], [22, -22], [-22, 22], [22, 22]]) this.put(M.CreateBox('chair-leg', { width: 6, height: 44, depth: 6 }, s), this.m.darkWood, p.x + a, 22, p.y + b);
+        }
+        for (const dx of [-380, 380]) this.put(M.CreateBox('banner', { width: 100, height: 260, depth: 4 }, s), this.m.awning, d.x + dx, 310, d.y - 150);
+        this.npcAt = this.at(3, 2, -40, -80);
+    }
+
+    buildVeda() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const t = this.at(4, 1, 20, 60);
+        this.table(t.x, t.y, 260, 100, 88);
+        const hues = [0x7a4a9a, 0x4a8a6a, 0xb07a3a, 0x8a3a44, 0x3a6a94], g = TownMap.rng(31);
+        const glass = hues.map((hex, k) => { const m = new BABYLON.StandardMaterial('town-glass' + k, s); m.diffuseColor = World3D.hexColor3(hex); m.emissiveColor = World3D.hexColor3(hex).scale(0.35); m.specularColor = new BABYLON.Color3(0.5, 0.5, 0.5); m.maxSimultaneousLights = 6; return m; });
+        const flask = (x, y, z, k, q) => { this.put(M.CreateSphere('flask', { diameter: 24 * q, segments: 8 }, s), glass[k % 5], x, y + 12 * q, z); this.put(M.CreateCylinder('flask-neck', { height: 20 * q, diameter: 8 * q, tessellation: 8 }, s), glass[k % 5], x, y + 30 * q, z); };
+        for (let k = 0; k < 5; k++) flask(t.x - 110 + k * 36, 88, t.y - 20 + (k % 2) * 34, k, 0.8 + g() * 0.5);
+        // shelves of jars along the back wall, the window
+        for (const y of [110, 180, 250]) for (const i of [1, 2]) {
+            const p = this.at(i, 1, 60, -172);
+            this.put(M.CreateBox('shelf', { width: 330, height: 8, depth: 44 }, s), this.m.darkWood, p.x, y, p.y);
+            for (let k = 0; k < 6; k++) if (g() < 0.8) flask(p.x - 135 + k * 54, y + 4, p.y, Math.floor(g() * 5), 0.8 + g() * 0.5);
+        }
+        const w = this.at(4, 1, 60, -196);
+        this.put(M.CreateBox('window', { width: 170, height: 130, depth: 6 }, s), this.m.glow, w.x, 190, w.y);
+        for (const dx of [-58, 0, 58]) this.put(M.CreateBox('window-bar', { width: 8, height: 136, depth: 10 }, s), this.m.darkWood, w.x + dx, 190, w.y + 2);
+        // bundles of herbs under the beam
+        const b = this.at(3, 2, 0, -120);
+        this.put(M.CreateBox('herb-beam', { width: 1100, height: 18, depth: 18 }, s), this.m.darkWood, b.x, 300, b.y);
+        for (let k = 0; k < 13; k++) this.put(M.CreateCylinder('herbs', { height: 50 + g() * 30, diameterTop: 8, diameterBottom: 34, tessellation: 8 }, s), k % 3 ? this.m.herb : this.m.lavender, b.x - 500 + k * 83, 262, b.y);
+        const ch = this.at(1, 2, 0, 0);
+        this.put(M.CreateCylinder('still', { height: 110, diameter: 100, tessellation: 16 }, s), this.m.bell, ch.x, 55, ch.y);
+        this.put(M.CreateCylinder('still-cap', { height: 60, diameterTop: 14, diameterBottom: 96, tessellation: 16 }, s), this.m.bell, ch.x, 140, ch.y);
+        this.npcAt = this.at(3, 1, 0, 100);
+    }
+
+    buildChapel() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        // the altar of the gravediggers between two candles, skulls on shelves, names in chalk
+        const a = this.at(3, 1, 0, -120);
+        this.put(M.CreateBox('altar', { width: 420, height: 90, depth: 80 }, s), this.m.grave, a.x, 45, a.y);
+        this.put(M.CreateBox('shovel-haft', { width: 10, height: 230, depth: 10 }, s), this.m.darkWood, a.x, 270, a.y - 60);
+        this.put(M.CreateBox('shovel-blade', { width: 60, height: 76, depth: 6 }, s), this.m.iron, a.x, 400, a.y - 60);
+        const g = TownMap.rng(41);
+        const bone = new BABYLON.StandardMaterial('town-bone', s);
+        bone.diffuseColor = World3D.hexColor3(0xb8ab90);
+        bone.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
+        bone.maxSimultaneousLights = 6;
+        for (const i of [1, 5]) for (const y of [90, 160, 230, 300]) {
+            const p = this.at(i, 1, 0, -170);
+            this.put(M.CreateBox('shelf', { width: 370, height: 8, depth: 50 }, s), this.m.darkWood, p.x, y, p.y);
+            for (let k = 0; k < 8; k++) {
+                if (g() < 0.15) continue;
+                const x = p.x - 160 + k * 46, sk = this.put(M.CreateSphere('skull', { diameter: 28, segments: 8 }, s), bone, x, y + 18, p.y + 4);
+                sk.scaling.set(0.85, 1, 1);
+                for (const dx of [-5, 5]) this.put(M.CreateBox('skull-eye', { width: 6, height: 7, depth: 4 }, s), this.m.pit, x + dx, y + 18, p.y + 17);
+                this.put(M.CreateBox('chalk', { width: 26, height: 4, depth: 2 }, s), this.m.cloth, x, y, p.y + 27);
+            }
+        }
+        // the list of names on a board, benches
+        const l = this.at(5, 2, 180, 0);
+        this.put(M.CreateBox('board', { width: 8, height: 200, depth: 260 }, s), this.m.darkWood, l.x, 180, l.y);
+        for (let k = 0; k < 9; k++) this.put(M.CreateBox('chalk', { width: 4, height: 5, depth: 120 + g() * 90 }, s), this.m.cloth, l.x - 5, 265 - k * 20, l.y);
+        for (const [i, dx] of [[2, -60], [4, 60]]) { const p = this.at(i, 2, dx, 40); this.put(M.CreateBox('bench', { width: 260, height: 44, depth: 50 }, s), this.m.wood, p.x, 22, p.y); }
+        this.npcAt = this.at(3, 1, 30, 90);
+    }
+
+    buildNorthgate() {
+        const M = BABYLON.MeshBuilder, s = this.scene, c = this.dungeon.c.cell;
+        const g = this.at(3, 1, 0, -c / 2 + 40);
+        for (const dx of [-250, 250]) {
+            this.put(M.CreateBox('tower', { width: 180, height: 560, depth: 180 }, s), this.m.stone, g.x + dx, 280, g.y);
+            this.put(M.CreateCylinder('tower-roof', { height: 170, diameterTop: 0, diameterBottom: 270, tessellation: 4 }, s), this.m.roof, g.x + dx, 640, g.y).rotation.y = Math.PI / 4;
+            this.put(M.CreateBox('banner', { width: 70, height: 200, depth: 4 }, s), this.m.awning, g.x + dx, 300, g.y + 94);
+        }
+        this.put(M.CreateBox('gate-lintel', { width: 340, height: 90, depth: 100 }, s), this.m.stone, g.x, 380, g.y);
+        this.put(M.CreateBox('gate-dark', { width: 330, height: 340, depth: 6 }, s), this.m.pit, g.x, 170, g.y - 20);
+        for (let k = 0; k < 7; k++) this.put(M.CreateBox('portcullis', { width: 10, height: 150, depth: 10 }, s), this.m.iron, g.x - 140 + k * 47, 270, g.y + 10);
+        for (const y of [230, 290]) this.put(M.CreateBox('portcullis', { width: 330, height: 10, depth: 8 }, s), this.m.iron, g.x, y, g.y + 10);
+        // carts shoved into the opening
+        this.wagon(g.x - 60, g.y + 90, false);
+        const cart = this.put(M.CreateBox('cart-turned', { width: 240, height: 130, depth: 30 }, s), this.m.wood, g.x + 60, 110, g.y + 130);
+        cart.rotation.z = 0.25;
+        for (const [dx, q] of [[-150, 70], [160, 80], [110, 56]]) this.put(M.CreateBox('crate', { width: q, height: q, depth: q }, s), this.m.wood, g.x + dx, q / 2, g.y + 190).rotation.y = q;
+        // the dice on a barrel between the two
+        const b = this.at(3, 2, 0, -60);
+        this.put(M.CreateCylinder('barrel', { height: 84, diameter: 66, tessellation: 14 }, s), this.m.wood, b.x, 42, b.y);
+        for (const dx of [-8, 10]) this.put(M.CreateBox('die', { width: 8, height: 8, depth: 8 }, s), this.m.cloth, b.x + dx, 88, b.y + dx).rotation.y = dx;
+        const l = this.at(5, 1, -60, 120);
+        this.lantern(l.x, l.y);
+        this.npcAt = [this.at(3, 2, -110, -90), this.at(3, 2, 110, -90)];
+    }
+
+    buildYard() {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        // the last convoy in the middle, empty cages round it, the stable with no horses, the inn boarded up
+        const w = this.at(5, 2, 20, -40);
+        this.wagon(w.x, w.y, true);
+        for (const [i, j, dx, dy] of [[2, 1, 0, 80], [7, 2, 0, 60]]) { const p = this.at(i, j, dx, dy); this.wagon(p.x, p.y, true); }
+        const h = this.at(4, 1, 0, -60);
+        this.house(h.x, h.y, 420, 320, { windows: [-140, 140], dark: true, open: true });
+        for (const k of [-1, 0, 1]) this.put(M.CreateBox('plank', { width: 150, height: 18, depth: 6 }, s), this.m.wood, h.x, 100 + k * 52, h.y + 124).rotation.z = k * 0.12;
+        const st = this.at(7, 1, 0, 0);
+        this.put(M.CreateBox('stable-roof', { width: 420, height: 16, depth: 300 }, s), this.m.roof, st.x, 230, st.y).rotation.x = 0.15;
+        for (const dx of [-190, 0, 190]) this.put(M.CreateBox('stable-post', { width: 16, height: 220, depth: 16 }, s), this.m.darkWood, st.x + dx, 110, st.y + 130);
+        // the fire in a pan, the found things on a blanket
+        const f = this.at(3, 3, -40, -160);
+        this.put(M.CreateCylinder('pan', { height: 40, diameterTop: 90, diameterBottom: 60, tessellation: 14 }, s), this.m.iron, f.x, 20, f.y);
+        this.put(M.CreateCylinder('pan-coals', { height: 8, diameter: 74, tessellation: 14 }, s), this.fireMat, f.x, 40, f.y);
+        this.flames = Flipbook3D.fire(s, { x: f.x, y: 40, z: f.y, height: 110, spread: 1.2 });
+        const b = this.at(2, 2, 60, 100);
+        this.put(M.CreateBox('blanket', { width: 200, height: 3, depth: 130 }, s), this.m.cloth, b.x, 2, b.y);
+        const g = TownMap.rng(53);
+        for (let k = 0; k < 9; k++) this.put(M.CreateBox('find', { width: 10 + g() * 26, height: 8 + g() * 16, depth: 10 + g() * 20 }, s), k % 2 ? this.m.iron : this.m.bell, b.x - 80 + (k % 5) * 40, 10, b.y - 30 + Math.floor(k / 5) * 56);
+        this.npcAt = this.at(4, 2, -90, 90);
+    }
+
     // --- Talks -----------------------------------------------------------------------------------
 
-    // The knot of the talk with whoever stands here, by the prologue's stage (M24).
-    talkId() {
-        const p = this.profile, who = this.npcId, st = this.stage;
+    // The knot of the talk with a person of the room, by the prologue's stage (M24).
+    talkId(who) {
+        const p = this.profile, st = this.stage;
         if (who === 'zhdan') {
             if (st === 'slab') return 'zhdan_slab';
             if (st === 'back') return 'zhdan_back';
@@ -324,12 +624,12 @@ class TownScene {
         return who;
     }
 
-    talkTo() {
-        const who = this.npcId;
+    talkTo(person) {
+        const who = person || this.people[0];
         if (!who) return;
-        const id = this.talkId();
+        const id = this.talkId(who);
         // the talks (Ink, #73) load when the game starts; a click before that waits for them
-        if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story && !this.talk.open) this.talkTo(); }); return; }
+        if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story && !this.talk.open) this.talkTo(who); }); return; }
         this.showChrome(false);
         GameLog.event('разговор: ' + id);
         this.talk.start(id);
@@ -445,31 +745,33 @@ class TownScene {
         canvas.addEventListener('pointerdown', this.onDown);
     }
 
-    // What is clickable under the point: 'npc' or an act ('door:…', 'stash', 'descend'), or ''.
+    // What is clickable under the point: 'npc:…' or an act ('door:…', 'stash', 'descend'), or ''.
     pickAt(px, py) {
         const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && !!(m.metadata && (m.metadata.npc || m.metadata.act)));
         if (!r || !r.hit || !r.pickedMesh) return '';
-        return r.pickedMesh.metadata.npc ? 'npc' : r.pickedMesh.metadata.act;
+        return r.pickedMesh.metadata.npc ? 'npc:' + r.pickedMesh.metadata.npc : r.pickedMesh.metadata.act;
     }
 
     hoverAt(k) {
         if (k === this.hoverKey) return;
         this.hoverKey = k || '';
         if (this.canvas) this.canvas.style.cursor = k ? 'pointer' : '';
-        if (this.npc) this.npc.glow(k === 'npc');
+        for (const n of this.npcs) n.glow(k === 'npc:' + n.id);
         for (const a in this.actMats) for (const m of this.actMats[a]) m.emissiveColor = a === k ? new BABYLON.Color3(0.25, 0.16, 0.07) : new BABYLON.Color3(0, 0, 0);
-        const p = TALK_PEOPLE[this.npcId];
-        this.text('hubHint', k === 'npc' && p ? p.name + ' — поговорить' : k === 'stash' ? 'Сундук — кладовая (K)' : k === 'descend' ? 'Спуститься в Хранилище'
+        const p = k && k.startsWith('npc:') ? TALK_PEOPLE[k.slice(4)] : null;
+        this.text('hubHint', p ? p.name + ' — поговорить' : k === 'stash' ? 'Сундук — кладовая (K)' : k === 'descend' ? 'Спуститься в Хранилище'
             : k === 'road' ? 'Западная дорога — прочь из Кромки'
             : k === 'bed' ? 'Кровать: ночь за ' + Sortie.params().bedPrice + ' серебра'
-            : k && k.startsWith('door:') ? 'Дверь — ' + TOWN_PLACES[k.slice(5)].short.toLowerCase() : this.hintLine());
+            : k === 'bell' ? 'Колокол Поворота'
+            : k && k.startsWith('door:') ? 'Пройти: ' + TOWN_PLACES[k.slice(5)].short : this.hintLine());
     }
 
     // Its name next to the cursor.
     tipOf(k) {
-        const p = TALK_PEOPLE[this.npcId], price = Sortie.params().bedPrice;
-        return !k ? null : k === 'npc' ? (p ? { name: p.name, sub: 'поговорить', color: '#f0c35e' } : null)
+        const p = k && k.startsWith('npc:') ? TALK_PEOPLE[k.slice(4)] : null, price = Sortie.params().bedPrice;
+        return !k ? null : k.startsWith('npc:') ? (p ? { name: p.name, sub: 'поговорить', color: '#f0c35e' } : null)
             : k === 'stash' ? { name: 'Кладовая', sub: 'вещи здесь не пропадают' } : k === 'descend' ? { name: 'Спуск в Хранилище', color: '#c98f7a' }
+            : k === 'bell' ? { name: 'Колокол Поворота', sub: 'висит над разломом' }
             : k === 'road' ? { name: 'Западная дорога' } : k === 'bed' ? { name: 'Кровать', sub: 'ночь за ' + price + ' серебра' }
             : k.startsWith('door:') ? { name: TOWN_PLACES[k.slice(5)].name || TOWN_PLACES[k.slice(5)].short } : null;
     }
@@ -477,22 +779,26 @@ class TownScene {
     act(k) {
         this.hoverAt('');
         this.game.worldTip(null);
-        if (k === 'npc') this.talkTo();
+        if (k.startsWith('npc:')) this.talkTo(k.slice(4));
         else if (k === 'stash') this.game.heroWin.openStash();
         else if (k === 'descend') this.game.descend(1);
         else if (k === 'bed') this.askBed();
         else if (k === 'road') this.game.prologueRoad();
+        else if (k === 'bell') this.text('hubHint', 'До верёвки не дотянуться. Колокол чуть качается сам.');
         else if (k.startsWith('door:')) {
+            const why = this.shutWhy(k.slice(5));
+            if (why) { this.text('hubHint', TOWN_PLACES[k.slice(5)].short + ': ' + why); return; }
             Sfx.play('doorSmall');
             this.game.toTown(k.slice(5));
         }
     }
 
     hintLine() {
-        const p = TALK_PEOPLE[this.npcId];
+        const p = this.people.length;
         const hp = Sortie.hpOf(this.profile), max = Sortie.params().heroHp;
         if (this.place === 'descent' && hp < max / 2) return 'Вы ранены: HP ' + hp + ' / ' + max + '. Снадобье (I) или кровать в таверне';
-        return p ? 'Кликните по человеку — поговорить · «Выйти в Кромку» — план города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
+        if (this.info.hint) return this.info.hint;
+        return p ? 'Щёлкните по человеку, чтобы поговорить. "Выйти в Кромку" открывает карту города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
     }
 
     // --- The plan of the town -------------------------------------------------------------------
@@ -542,25 +848,28 @@ class TownScene {
         this.show('tmDim', true);
         const img = UI.get('tmImg');
         if (img) img.setImage(TownMap.image());
-        this.text('tmSub', 'Луна ' + Klinch.roman(this.profile.moon) + ' · 41 житель · вы — ' + this.info.short.toLowerCase());
+        this.text('tmSub', 'Луна ' + Klinch.roman(this.profile.moon) + ', 41 житель. Вы здесь: ' + this.info.short);
         this.clearMade();
         const nd = UI.def('tmNode');
         for (const id of Object.keys(TOWN_PLACES)) {
             const p = TOWN_PLACES[id], here = id === this.place, why = this.shutWhy(id), shut = !!why;
-            const e = this.addCopy(shut ? 'tmNodeShut' : here ? 'tmNodeHere' : 'tmNode', 'tmN_' + id, { x: p.x - nd.w / 2, y: p.y - 22 - nd.h, text: p.short });
-            if (e) e.onClick(() => { if (shut) this.text('tmHint', p.name + ' — ' + why); else this.travel(id); });
+            const w = Math.round(p.short.length * 7.1 + 16), k = this.mapK();
+            const e = this.addCopy(shut ? 'tmNodeShut' : here ? 'tmNodeHere' : 'tmNode', 'tmN_' + id, { w, x: p.lx * k - w / 2, y: p.ly * k - nd.h / 2, text: p.short });
+            if (e) e.onClick(() => { if (this.walk) return; if (shut) this.text('tmHint', p.name + ': ' + why); else this.travel(id); });
         }
-        const pt = TOWN_PLACES[this.place], hd = UI.def('tmHero');
-        this.addCopy('tmHero', 'tmHeroNow', { x: pt.x - hd.w / 2, y: pt.y - hd.h / 2 });
-        this.text('tmHint', 'Выберите место — герой пойдёт туда. Серые — закрыты.');
+        const pt = TOWN_PLACES[this.place], hd = UI.def('tmHero'), k = this.mapK();
+        this.addCopy('tmHero', 'tmHeroNow', { x: pt.x * k - hd.w / 2, y: pt.y * k - hd.h / 2 });
+        this.text('tmHint', 'Выберите место, герой пойдёт туда по улицам. Серые пока закрыты.');
     }
 
-    // Why a place of the plan is shut now ('' — open): closed places; in the prologue (M24) the
+    // Px of the layout per px of the map picture.
+    mapK() { return UI.def('tmImg').w / TOWN_MAP_SIZE.w; }
+
+    // Why a place of the plan is shut now ('' — open): in the prologue (M24) the
     // descent until the morning after the night, the gate until Ждан has let the hero go.
     shutWhy(id) {
-        const p = TOWN_PLACES[id], st = this.stage;
-        if (p.open === false) return 'закрыто. Позже здесь будет жизнь.';
-        if (id === 'descent' && st !== 'done') return 'не сейчас. Сперва — Кромка, её люди и первая ночь.';
+        const st = this.stage;
+        if (id === 'descent' && st !== 'done') return 'не сейчас. Сперва Кромка, её люди и первая ночь.';
         if (id === 'gate' && (st === 'cellar' || st === 'slab')) return 'не сейчас: Ждан ещё не договорил.';
         return '';
     }
@@ -573,34 +882,34 @@ class TownScene {
         this.show('tmDim', false);
     }
 
-    // The hero's mark walks the roads (through the square, except on the slope), then the room opens.
+    // The hero's mark walks the drawn roads (its way shows as a dotted line), then the room opens.
     travel(id) {
         if (this.walk) return;
         if (id === this.place) { this.closeMap(); return; }
-        const a = TOWN_PLACES[this.place], b = TOWN_PLACES[id];
-        const pts = a.slope && b.slope ? [[a.x, a.y], [b.x, b.y]] : [[a.x, a.y], [TOWN_SQUARE.x, TOWN_SQUARE.y], [b.x, b.y]];
-        let len = 0;
-        for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-        this.walk = { id, pts, len, d: 0 };
-        this.text('tmHint', 'Идём: ' + b.name + '…');
-        Sfx.step({ volume: 0.7 });
+        const pts = TownRoads.route(this.place, id), len = TownRoads.lengthOf(pts), K = this.mapK(), sd = UI.def('tmStep');
+        // a short way at a walk, a long one no longer than TOWN_WALK_MAX seconds
+        const pace = typeof TOWN_WALK_SPEED !== 'undefined' ? TOWN_WALK_SPEED : 230, most = typeof TOWN_WALK_MAX !== 'undefined' ? TOWN_WALK_MAX : 4;
+        this.walk = { id, pts, len, d: 0, speed: Math.max(pace, len / most), stepT: 0 };
+        if (sd) for (let d = 18, n = 0; d < len - 8; d += 18, n++) {
+            const [x, y] = TownRoads.along(pts, d);
+            this.addCopy('tmStep', 'tmS_' + n, { x: x * K - sd.w / 2, y: y * K - sd.h / 2 });
+        }
+        // the mark over its way
+        this.made = this.made.filter(m => m !== 'tmHeroNow');
+        const hero = UI.def('tmHeroNow'), hd = Object.assign({}, hero);
+        UI.remove('tmHeroNow');
+        this.addCopy('tmHero', 'tmHeroNow', { x: hd.x, y: hd.y });
+        this.text('tmHint', 'Идём: ' + TOWN_PLACES[id].name);
     }
 
     stepWalk(dt) {
         const w = this.walk, e = UI.get('tmHeroNow');
         if (!w || !e) return;
-        w.d = Math.min(w.len, w.d + dt * 300);
-        let left = w.d, x = w.pts[0][0], y = w.pts[0][1];
-        for (let k = 1; k < w.pts.length; k++) {
-            const seg = Math.hypot(w.pts[k][0] - w.pts[k - 1][0], w.pts[k][1] - w.pts[k - 1][1]);
-            const t = seg ? Math.min(1, left / seg) : 1;
-            x = w.pts[k - 1][0] + (w.pts[k][0] - w.pts[k - 1][0]) * t;
-            y = w.pts[k - 1][1] + (w.pts[k][1] - w.pts[k - 1][1]) * t;
-            if (left <= seg) break;
-            left -= seg;
-        }
-        e.def.x = x - e.def.w / 2;
-        e.def.y = y - e.def.h / 2;
+        w.d = Math.min(w.len, w.d + dt * w.speed);
+        if ((w.stepT -= dt) <= 0) { w.stepT = 0.42; Sfx.step({ volume: 0.6 }); }
+        const [x, y] = TownRoads.along(w.pts, w.d), K = this.mapK();
+        e.def.x = x * K - e.def.w / 2;
+        e.def.y = y * K - e.def.h / 2;
         e.apply();
         if (w.d >= w.len) {
             this.walk = null;
@@ -716,7 +1025,8 @@ class TownScene {
         }
         for (const f of this.flames) Flipbook3D.step(f, dt);
         this.talk.update(dt);
-        if (this.npc) this.npc.update(dt);
+        for (const n of this.npcs) n.update(dt);
+        for (const n of this.crowd) n.update(dt);
         if (this.walk) this.stepWalk(dt);
     }
 

@@ -17,6 +17,8 @@ const source = () => fs.readFileSync(INK, 'utf8') + '\n' + fs.readFileSync(VAULT
 const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma',
   // M24 the prologue
   'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning',
+  // 2026-11-25 the rest of the author's map
+  'beppo', 'kaspar', 'tilda', 'borislav', 'veda', 'ida', 'yoost', 'kornelis', 'marten',
   // #82 the Vault (SortieScene)
   'echo_bakery', 'echo_grave', 'echo_cages', 'echo_church', 'gate_after', 'echo_funeral', 'echo_edge', 'echo_witnesses', 'renye_after',
   'echo_book', 'echo_chutes', 'echo_names', 'collector_after', 'echo_keys', 'echo_block', 'echo_faces', 'judge_after', 'door',

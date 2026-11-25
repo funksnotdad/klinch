@@ -11,7 +11,19 @@ const NPC_LOOKS = {
     // Ульрих (M24): a faded town tabard, a dented helmet, the halberd
     ulrich: { coat: 0x5c5644, upper: 0x7a6a4c, skin: 0xc09a7c, hat: 0x7d7b74, tool: 'halberd', long: true },
     // Орса (PT 2026-11-20): dark skin, short grey hair, the old order gambeson with its marks cut off, a spear
-    orsa: { coat: 0x4a463e, upper: 0x6a5f4c, skin: 0x6b4a36, hat: 0x8f8a80, tool: 'halberd', long: true }
+    orsa: { coat: 0x4a463e, upper: 0x6a5f4c, skin: 0x6b4a36, hat: 0x8f8a80, tool: 'halberd', long: true },
+    // 2026-11-25 the places of the author's map; size — of a whole person, hair — no hat, the head's top
+    beppo: { coat: 0x6a5a44, upper: 0x8a7a60, skin: 0xb98a66, hat: 0x241c18, hair: true, tool: 'bucket', apron: 0x5c5240, size: 0.95 },
+    kaspar: { coat: 0x4a1c26, upper: 0x5a2230, skin: 0xd8b89c, hat: 0x3a1620, tool: 'book', long: true },
+    tilda: { coat: 0x4a4e44, upper: 0x7a705c, skin: 0xd8b498, hat: 0x9a4a24, hair: true, tool: 'book', dress: true, size: 0.94 },
+    borislav: { coat: 0x3c3a44, upper: 0x4a4650, skin: 0xc8aa90, hat: 0x8a8680, hair: true, tool: '', long: true, big: true, chain: true },
+    veda: { coat: 0x2e2a30, upper: 0xb0a48c, skin: 0xd0ac8e, hat: 0x3a2a22, hair: true, tool: 'flask', dress: true, apron: 0x6a4a78, size: 0.97 },
+    ida: { coat: 0x4c463c, upper: 0x5a5448, skin: 0xd2b296, hat: 0x3c3028, hair: true, tool: '', apron: 0x7a6e58, size: 0.8 },
+    yoost: { coat: 0x5c5644, upper: 0x7a6a4c, skin: 0xc88a6c, hat: 0x7d7b74, tool: 'halberd', big: true },
+    kornelis: { coat: 0x5c5644, upper: 0x7a6a4c, skin: 0xc8a27c, hat: 0x7d7b74, tool: 'halberd', long: true, size: 1.06 },
+    marten: { coat: 0x2e2620, upper: 0x4a3424, skin: 0x4e3626, hat: 0x4e3626, hair: true, tool: '', big: true },
+    // the dull ones: nobody to talk to
+    dull: { coat: 0x4a4844, upper: 0x45433f, skin: 0x9a9184, hat: 0x3a3835, tool: '', long: true }
 };
 
 class NpcFigure {
@@ -29,7 +41,9 @@ class NpcFigure {
         this.root = new BABYLON.TransformNode('npc-' + id, s);
         this.root.position.set(x, 0, y);
         this.root.rotation.y = -heading - Math.PI / 2;     // local −Z (his front) along heading
-        if (L.big) this.root.scaling.set(1.12, 1.04, 1.12);
+        const size = L.size || 1;
+        this.sy = (L.big ? 1.04 : 1) * size;
+        this.root.scaling.set((L.big ? 1.12 : 1) * size, this.sy, (L.big ? 1.12 : 1) * size);
         /** @type {BABYLON.StandardMaterial[]} */
         this.mats = [];
         /** @type {BABYLON.Mesh[]} */
@@ -46,7 +60,8 @@ class NpcFigure {
             mesh.material = m;
             mesh.parent = parent || this.root;
             mesh.position.set(px, py, pz);
-            mesh.metadata = { npc: id };
+            if (TALK_PEOPLE[id]) mesh.metadata = { npc: id };
+            else mesh.isPickable = false;
             World3D.addObject(view, mesh, 'actor', { castShadow: false });
             this.parts.push(mesh);
             return mesh;
@@ -61,7 +76,7 @@ class NpcFigure {
         part(M.CreateCylinder('npc-coat', { height: L.dress ? 96 : L.long ? 88 : 64, diameterTop: 44, diameterBottom: L.dress ? 70 : 58, tessellation: 14 }, s), coat, 0, L.dress ? 70 : L.long ? 82 : 98, 0);
         part(M.CreateBox('npc-chest', { width: L.big ? 58 : 48, height: 46, depth: L.big ? 34 : 28 }, s), upper, 0, 148, 0);
         if (L.apron) part(M.CreateBox('npc-apron', { width: 40, height: 76, depth: 3 }, s), mat(L.apron), 0, 112, -18);
-        if (L.dress) part(M.CreateTorus('npc-shawl', { diameter: 42, thickness: 12, tessellation: 18 }, s), hat, 0, 168, 0);
+        if (L.dress && !L.hair) part(M.CreateTorus('npc-shawl', { diameter: 42, thickness: 12, tessellation: 18 }, s), hat, 0, 168, 0);
         // arms: the right one holds the tool
         this.armR = new BABYLON.TransformNode('npc-armR', s);
         this.armR.parent = this.root;
@@ -81,7 +96,9 @@ class NpcFigure {
         this.head.position.set(0, 186, 0);
         part(M.CreateSphere('npc-head', { diameter: 28, segments: 10 }, s), skin, 0, 0, 0, this.head);
         part(M.CreateBox('npc-nose', { width: 5, height: 7, depth: 6 }, s), skin, 0, -2, -14, this.head);
-        if (L.dress) part(M.CreateSphere('npc-hood', { diameter: 32, segments: 10, slice: 0.55 }, s), hat, 0, 2, 3, this.head);
+        if (L.chain) part(M.CreateTorus('npc-chain', { diameter: 46, thickness: 4, tessellation: 18 }, s), mat(0x8a7238, 0.4), 0, 160, -6).rotation.x = -0.35;
+        if (L.hair) part(M.CreateSphere('npc-hair', { diameter: 31, segments: 10, slice: 0.5 }, s), hat, 0, 1, 2, this.head);
+        else if (L.dress) part(M.CreateSphere('npc-hood', { diameter: 32, segments: 10, slice: 0.55 }, s), hat, 0, 2, 3, this.head);
         else {
             part(M.CreateCylinder('npc-hat', { height: 12, diameter: 30, tessellation: 12 }, s), hat, 0, 14, 0, this.head);
             part(M.CreateCylinder('npc-brim', { height: 3, diameter: 44, tessellation: 14 }, s), hat, 0, 9, 0, this.head);
@@ -100,7 +117,14 @@ class NpcFigure {
         } else if (L.tool === 'hammer') {
             part(M.CreateCylinder('npc-haft', { height: 46, diameter: 5, tessellation: 8 }, s), wood, 0, -14, 0, hand);
             part(M.CreateBox('npc-hammer', { width: 26, height: 14, depth: 14 }, s), iron, 0, -38, 0, hand);
-        } else {
+        } else if (L.tool === 'book') {
+            part(M.CreateBox('npc-book', { width: 8, height: 34, depth: 26 }, s), mat(0x5a3a24), 0, 4, -8, hand);
+        } else if (L.tool === 'bucket') {
+            part(M.CreateCylinder('npc-bucket', { height: 30, diameterTop: 30, diameterBottom: 24, tessellation: 12 }, s), wood, 0, -24, 0, hand);
+        } else if (L.tool === 'flask') {
+            part(M.CreateSphere('npc-flask', { diameter: 14, segments: 8 }, s), mat(0x7a5a9a, 0.4), 0, -4, -6, hand);
+            part(M.CreateCylinder('npc-flask-neck', { height: 12, diameter: 5, tessellation: 8 }, s), mat(0x7a5a9a, 0.4), 0, 6, -6, hand);
+        } else if (L.tool) {
             part(M.CreateCylinder('npc-mug', { height: 14, diameter: 12, tessellation: 10 }, s), wood, 0, -6, -6, hand);
         }
     }
@@ -114,7 +138,7 @@ class NpcFigure {
     update(dt) {
         this.t += dt;
         const b = Math.sin(this.t * 1.6);
-        this.root.scaling.y = (this.root.scaling.x > 1.05 ? 1.04 : 1) * (1 + b * 0.008);
+        this.root.scaling.y = this.sy * (1 + b * 0.008);
         this.head.rotation.y = Math.sin(this.t * 0.37) * 0.25;
         this.armR.rotation.z = Math.sin(this.t * 0.9) * 0.04;
     }
