@@ -37,7 +37,7 @@ class Dungeon3D {
         this.w = Math.max(...this.rows.map(r => r.length));
         this.view = World3D.createView({ sky: c.fogColor, fogDensity: c.fogDensity });
         this.scene = this.view.scene;
-        /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh | null, phase: number, scale: number, steady?: boolean }[]} */
+        /** @type {{ light: BABYLON.PointLight, flame: BABYLON.Mesh | null, wax?: BABYLON.Mesh, phase: number, scale: number, steady?: boolean }[]} */
         this.candles = [];
         /** @type {StandIn3D[]} */
         this.dummies = [];
@@ -376,6 +376,24 @@ class Dungeon3D {
         return !!this.tunnelAt(i, j);
     }
 
+    // How far from the middle of a floor cell the wall stands toward dir (0 N, 1 E, 2 S, 3 W): the cell's edge in
+    // a hall, a tunnel's own wall, a wall pulled in by hand; null — no wall there, the way goes on.
+    wallAt(i, j, dir) {
+        const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][dir], half = this.c.cell / 2;
+        if (!this.isWall(i + dx, j + dy)) return null;
+        const t = this.tunnelAt(i, j);
+        if (t) return Math.min(t.w / 2, half);
+        const r = (this.level.rooms || []).find(q => i >= q.i && i < q.i + q.w && j >= q.j && j < q.j + q.h);
+        const edge = r && ((dx > 0 && i === r.i + r.w - 1) || (dx < 0 && i === r.i) || (dy > 0 && j === r.j + r.h - 1) || (dy < 0 && j === r.j));
+        return half - (edge && r.inset && Number(r.inset[['n', 'e', 's', 'w'][dir]]) || 0);
+    }
+
+    // Where along that wall a thing can hang: [from, to] in px off the middle, the plus is toward dir + 1.
+    wallSpan(i, j, dir) {
+        const half = this.c.cell / 2, a = this.wallAt(i, j, (dir + 3) % 4), b = this.wallAt(i, j, (dir + 1) % 4);
+        return [-(a == null ? half : a) + 30, (b == null ? half : b) - 30];
+    }
+
     // A tunnel cell's make (#81): ',' a collector, ':' the main collector — brick, a gutter; ';' a
     // crawl — the stone of the walls, a low vault, no water. null — not a tunnel.
     tunnelAt(i, j) {
@@ -633,7 +651,7 @@ class Dungeon3D {
         fm.emissiveColor = World3D.hexColor3(0xffd08a);
         flame.material = fm;
         // scale: 0 — a fire not lit yet (the hub's forge, M07); the flicker keeps it dark
-        this.candles.push({ light, flame, phase: this.candles.length * 1.7, scale: l.off ? 0 : (l.scale || 1) });
+        this.candles.push({ light, flame, wax, phase: this.candles.length * 1.7, scale: l.off ? 0 : (l.scale || 1) });
         if (l.off) flame.setEnabled(false);
     }
 

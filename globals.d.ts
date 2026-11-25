@@ -73,7 +73,7 @@ interface LevelDef {
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[];
         /** PT 2026-11-20: 'bridge' is a bridge over a pit (raised, no way), 'grate' an iron grate;
          *  lever: the cell the hero pulls it from and the wall it is in (hidden: a button in the stone) */
-        kind?: string; lever?: { i: number; j: number; dir: number; hidden: boolean } }[];
+        kind?: string; lever?: { i: number; j: number; dir: number; hidden: boolean; u?: number; y?: number } }[];
     /** PT 2026-11-20 greybox props against the walls (tools/level-kit.mjs): t is an Arch3D.addLevelProps
      *  type, dx/dy in cells from the cell centre, r the wall it stands at (a DIRS index). */
     props?: { t: string; i: number; j: number; dx: number; dy: number; r: number; h?: number; l?: number; w?: number; n?: number; v?: number }[];

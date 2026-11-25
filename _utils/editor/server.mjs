@@ -46,7 +46,7 @@ import { listLore, readLore, saveLore, createLore, listImages, vaultImage, uploa
 
 // Server contract version. Bump on EVERY change of the endpoints or the
 // response format — the client checks it against EDITOR_API_VERSION in schema.js.
-const EDITOR_API_VERSION = 24;
+const EDITOR_API_VERSION = 25;
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..', '..');
 const MODELS_DIR = path.join(ROOT, 'assets', 'models');

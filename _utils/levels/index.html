@@ -21,7 +21,8 @@
     <button data-mode="move" title="Двигать (1)">Двигать</button><button data-mode="rotate" title="Крутить (2)">Крутить</button><button data-mode="scale" title="Размер (3)">Размер</button>
   </span>
   <label class="chk" title="Шаг 10 см и 15 градусов (G)"><input type="checkbox" id="snap" checked> привязка</label>
-  <label class="chk" title="Убрать потолок, чтобы смотреть сверху (C)"><input type="checkbox" id="ceiling" checked> потолок</label>
+  <label class="chk" title="Срезать потолки, своды и верх стен, чтобы смотреть сверху (C)"><input type="checkbox" id="ceiling" checked> потолок</label>
+  <label class="chk" id="cutRow" title="На какой высоте срезано, см">срез <input type="range" id="cut" min="60" max="600" step="10"> <span id="cutText"></span></label>
   <label class="chk" title="Туман игры"><input type="checkbox" id="fog"> туман</label>
   <label class="chk" title="Ровный свет редактора поверх света уровня"><input type="checkbox" id="bright" checked> подсветка</label>
   <button id="top" title="Вид сверху (T)">Сверху</button>
@@ -36,7 +37,7 @@
     <div id="catalog"></div>
     <div id="brushes"></div>
   </aside>
-  <section id="view"><canvas id="canvas"></canvas><div id="hint"></div><div id="busy">Собираю ярус…</div></section>
+  <section id="view"><canvas id="canvas"></canvas><div id="hint"></div><div id="busy">Собираю ярус...</div></section>
   <aside id="right"><div id="panel"></div></aside>
 </main>
 <div id="toast"></div>

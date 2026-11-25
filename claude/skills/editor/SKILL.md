@@ -223,8 +223,15 @@ the vault. Paths are Lore-relative `.md` without `..` (`isSafeRel`). Tests: `tes
 Dresses a tier of the Vault by hand and rebuilds it: the page opens the tier with the game's own code
 (`Dungeon3D`, `Arch3D`, `Props3D`, `HouseWays3D`). Two ways to work, the seg in the header:
 - **Things** - props and lights (from the catalog), chests, barrels and crates (the loot spots), levers and
-  hidden buttons, doors, the rooms' guards: a click selects, the gizmo moves (a lever snaps to the nearest
-  wall of its cell, a guard stays in its room), the panel turns, copies, reverts.
+  hidden buttons, doors, the rooms' guards: a click selects; the gizmo moves, turns (a chest freely, a guard by
+  four sides, a lever to the next wall of its cell) and sizes (props); the selected thing is dragged by the mouse
+  itself; carrying (M, `startCarry`) puts it where the next click falls, in any room. A lever hangs on the wall nearest to
+  where it is let go, anywhere on the tier (`nearestSpot`, `Dungeon3D.wallAt / wallSpan`, `Arch3D.placeLever`:
+  `u` along the wall, `y` higher or lower); a guard stays in its room. A chest, a lever, a guard, a light that only
+  moved is put in place (`placeNodes`), the tier is not opened again.
+- The ceiling off (C) and the view from above (T) cut the scene at a height (`scene.clipPlane`, the slider in the
+  header); `buildCaps` darkens the cut stone, picking ignores what is above (`cutRay`); the editor's own marks get
+  `overCut`. The scene is right-handed: for inner faces use `cullBackFaces = false`, not `sideOrientation`.
 - **Walls** - a plan from above: brushes paint floor and wall cells (8 m), a room's panel sets the vault height
   (200..600 cm) and pulls its walls in (0..320 cm, `Dungeon3D.insetBoxes`; the things at the wall go with it).
 The header says what a hand-changed map breaks (`LevelEdits.check`: floor out of reach, a lever nobody can

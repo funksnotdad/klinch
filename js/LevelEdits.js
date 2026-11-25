@@ -10,8 +10,10 @@
 // Structure (2026-11-25):
 //   cells    — { 'i,j': '#' | '.' | ',' | ':' | ';' } walls and floors (a hall, the collectors, a crawl);
 //   rooms    — { id: { vault, inset: { n, e, s, w } } } a room's vault height, its walls pulled in (cm);
-//   loot, spots — { source: { i, j, dx, dy, facing } } chests and the spots of barrels and crates;
-//   gates    — { id: { lever: { i, j, dir, hidden } } } a bridge's lever, a grate's hidden button;
+//   loot, spots — { source: { i, j, dx, dy, facing, a } } chests and the spots of barrels and crates (a — degrees
+//              turned off the facing);
+//   gates    — { id: { lever: { i, j, dir, hidden, u, y } } } a bridge's lever, a grate's hidden button (u — px along
+//              its wall off the middle, y — px higher or lower);
 //   doors    — { 'i,j>ci,cj': 'door' | 'secret' | 'none' } what stands in a doorway;
 //   dummies  — { room id: { i, j, facing } } the guards of the rooms.
 // A prop's key is what it stands like in the generated list (kind, cell, offset, facing; a repeat gets

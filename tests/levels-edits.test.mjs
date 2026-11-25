@@ -112,14 +112,16 @@ test('проверка правки: стена посреди пути, рыч�
 });
 
 test('формат строения: диапазоны и круговая запись', () => {
-  const src = { 1: { cells: { '2,0': '.', '3,4': ':' }, rooms: { R: { vault: 300.4, inset: { n: 60.2, e: 0 } }, Q: {} }, loot: { c1: { i: 1, j: 1, dx: 0.12345, dy: 0, facing: 2 } }, gates: { g1: { lever: { i: 1, j: 2, dir: 3, hidden: true } } }, doors: { '1,1>1,0': 'secret' }, dummies: { R: { i: 2, j: 1, facing: 0 } } } };
+  const src = { 1: { cells: { '2,0': '.', '3,4': ':' }, rooms: { R: { vault: 300.4, inset: { n: 60.2, e: 0 } }, Q: {} }, loot: { c1: { i: 1, j: 1, dx: 0.12345, dy: 0, facing: 2 } }, gates: { g1: { lever: { i: 1, j: 2, dir: 3, hidden: true } }, g2: { lever: { i: 4, j: 2, dir: 0, hidden: false, u: -66.14, y: 20 } } }, spots: { s1: { i: 2, j: 2, dx: 0, dy: 0, facing: 1, a: 30.04 } }, doors: { '1,1>1,0': 'secret' }, dummies: { R: { i: 2, j: 1, facing: 0 } } } };
   const c = cleanEdits(src);
   assert.ok(c.ok, c.error);
+  assert.deepEqual(c.value[1].gates, { g1: { lever: { i: 1, j: 2, dir: 3, hidden: true } }, g2: { lever: { i: 4, j: 2, dir: 0, hidden: false, u: -66.1, y: 20 } } }, 'место рычага на стене');
+  assert.equal(c.value[1].spots.s1.a, 30, 'поворот сундука');
   assert.deepEqual(c.value[1].rooms, { R: { vault: 300, inset: { n: 60 } } });
   const ctx = vm.createContext({});
   vm.runInContext(formatEdits(c.value).replace('const LEVEL_EDITS', 'globalThis.LEVEL_EDITS'), ctx);
   assert.deepEqual(cleanEdits(JSON.parse(JSON.stringify(ctx.LEVEL_EDITS))).value, c.value);
-  for (const bad of [{ cells: { '2,0': 'x' } }, { cells: { a: '#' } }, { rooms: { R: { vault: 2000 } } }, { rooms: { R: { inset: { n: 999 } } } }, { loot: { c: { i: -1, j: 0 } } }, { gates: { g: {} } }, { doors: { '1,1>1,0': 'glass' } }, { dummies: { R: { i: 1, j: 1 } } }]) assert.equal(cleanEdits({ 1: bad }).ok, false, JSON.stringify(bad));
+  for (const bad of [{ cells: { '2,0': 'x' } }, { cells: { a: '#' } }, { rooms: { R: { vault: 2000 } } }, { rooms: { R: { inset: { n: 999 } } } }, { loot: { c: { i: -1, j: 0 } } }, { gates: { g: {} } }, { gates: { g: { lever: { i: 1, j: 1, dir: 0, u: 900 } } } }, { loot: { c: { i: 1, j: 1, a: 999 } } }, { doors: { '1,1>1,0': 'glass' } }, { dummies: { R: { i: 1, j: 1 } } }]) assert.equal(cleanEdits({ 1: bad }).ok, false, JSON.stringify(bad));
 });
 
 // A kind of prop the catalog does not name cannot be placed; a name without a builder would place nothing.

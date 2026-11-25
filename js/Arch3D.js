@@ -235,10 +235,8 @@ class Arch3D {
             bars.position.y = open ? mech.lift : 0;
         }
         // the lever (or the button) in the side wall of the lever's cell
-        const L = g.lever, [lx, ly] = Explore.DIRS[L.dir], p = this.dungeon.cellCenter(L.i, L.j), half = this.wayAt(L.i, L.j).w / 2;
-        const wall = new BABYLON.TransformNode('lever-base', s);
-        wall.position.set(p.x + lx * half, 0, p.y + ly * half);
-        wall.rotation.y = Math.atan2(lx, ly);        // local +Z into the wall
+        const L = g.lever, wall = new BABYLON.TransformNode('lever-base', s);
+        this.placeLever(wall, L);
         mech.base = wall;
         if (L.hidden) {
             const stone = this.dungeon.wallMat;
@@ -262,6 +260,15 @@ class Arch3D {
             mech.handle = pivot;
             pivot.rotation.x = open ? -2.5 : -0.3;     // up and a little out of the wall; pulled, down
         }
+    }
+
+    // Hangs a lever (a button) on the wall `dir` of its cell: u — px along the wall off its middle, y — px
+    // higher or lower than a hand's height (both by the level editor); local +Z looks into the wall.
+    placeLever(node, L) {
+        const d = this.dungeon, [lx, ly] = Explore.DIRS[L.dir], [tx, ty] = Explore.DIRS[(L.dir + 1) % 4], p = d.cellCenter(L.i, L.j), at = d.wallAt(L.i, L.j, L.dir);
+        const half = at == null ? this.wayAt(L.i, L.j).w / 2 : at, [lo, hi] = d.wallSpan(L.i, L.j, L.dir), u = Math.max(lo, Math.min(hi, L.u || 0));
+        node.position.set(p.x + lx * half + tx * u, L.y || 0, p.y + ly * half + ty * u);
+        node.rotation.y = Math.atan2(lx, ly);
     }
 
     // The lever under the canvas point: its gate id or ''.
@@ -558,7 +565,7 @@ class Arch3D {
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell, p = this.dungeon.cellCenter(l.i, l.j);
         const root = new BABYLON.TransformNode('loot-' + l.source, s);
         root.position.set(p.x + (l.dx || 0) * cell, 0, p.y + (l.dy || 0) * cell);
-        root.rotation.y = -(l.facing || 0) * Math.PI / 2;     // the front (local −Z) looks toward `facing`
+        root.rotation.y = Arch3D.lootYaw(l);     // the front (local −Z) looks toward `facing`
         const own = (base) => { const m = base.clone(base.name + '-' + l.source); m.maxSimultaneousLights = 6; return m; };
         const wood = own(this.mats.wood), iron = own(this.mats.iron), mats = [wood, iron];
         const parts = [];
@@ -610,6 +617,11 @@ class Arch3D {
             part(M.CreateCylinder('sack-neck', { height: 18, diameterTop: 10, diameterBottom: 24, tessellation: 10 }, s), canvas, 0, 64, 0);
         }
         this.loot[l.source] = { root, lid, parts, mats, look: l.look, t: 0, opened: false, gone: false };
+    }
+
+    // The yaw of a chest: its facing and the degrees turned by hand (a, the level editor).
+    static lootYaw(l) {
+        return -(l.facing || 0) * Math.PI / 2 + (l.a || 0) * Math.PI / 180;
     }
 
     // PT 2026-11-20: a beaten enemy's body is a container — the figure itself answers the pick (its

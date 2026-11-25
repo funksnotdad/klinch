@@ -6,8 +6,9 @@
 //   «Стены» — floors and walls painted cell by cell on a plan from above, a room's vault height and its
 //             walls pulled in.
 // Props are drawn in merged chunks (a few draw calls, fast); only the selected one is its own node under
-// the gizmo. A change of the level itself (walls, chests, levers, doors, lights, a way up into a house)
-// opens the tier again (a second), a moved prop redraws its chunk. Every edit is one step of the history.
+// the gizmo. A change of the level itself (walls, rooms, doors, a new light, a way up into a house) opens the
+// tier again (a second); a moved prop redraws its chunk, a moved chest, lever, guard or light is put where it
+// stands now. Every edit is one step of the history.
 (() => {
     const $ = (id) => document.getElementById(id);
     const CHUNK = 6;                                  // cells per chunk side
@@ -26,6 +27,10 @@
         edits: {},
         saved: '',
         mode: 'move', snap: true, ceiling: true, fog: false, bright: true, top: false,
+        /** what is above this height (cm) is not drawn while the ceiling is off or the view is from above */
+        cut: 190,
+        /** the next click puts the selected thing there */
+        carry: false,
         /** 'things' | 'walls' */
         work: 'things',
         /** the brush of the walls mode: 'room' picks a room, else a floor character */
@@ -37,7 +42,8 @@
         force: false
     };
     const S = { dungeon: null, arch: null, scene: null, cam: null, camState: null, camBack: null, level: null, built: null, world: null, cell: 800, gizmo: null, sig: '',
-        items: [], chunks: new Map(), markers: [], boxes: [], sel: null, hemi: null, busy: 0, hold: new Set(), nodes: new Map(), problems: [], stroke: null, hl: null, models: [] };
+        items: [], chunks: new Map(), markers: [], boxes: [], sel: null, hemi: null, busy: 0, hold: new Set(), nodes: new Map(), problems: [], stroke: null, hl: null, models: [],
+        drag: null, ghost: null, caps: [], oldServer: false };
 
     // --- The edits ------------------------------------------------------------------------------
 
@@ -114,11 +120,11 @@
         }
         const b = item.base, same = (x, y, ks) => ks.every(k => JSON.stringify(x[k]) === JSON.stringify(y[k]));
         if (item.cat === 'loot' || item.cat === 'spot') {
-            const m = item.cat === 'loot' ? e.loot : e.spots, v = { i: rec.i, j: rec.j, dx: round(rec.dx || 0, 3), dy: round(rec.dy || 0, 3), facing: rec.facing || 0 };
-            if (same(v, { i: b.i, j: b.j, dx: round(b.dx || 0, 3), dy: round(b.dy || 0, 3), facing: b.facing || 0 }, Object.keys(v))) delete m[item.key]; else m[item.key] = v;
+            const m = item.cat === 'loot' ? e.loot : e.spots, v = { i: rec.i, j: rec.j, dx: round(rec.dx || 0, 3), dy: round(rec.dy || 0, 3), facing: rec.facing || 0, a: round(rec.a || 0, 1) };
+            if (same(v, { i: b.i, j: b.j, dx: round(b.dx || 0, 3), dy: round(b.dy || 0, 3), facing: b.facing || 0, a: 0 }, Object.keys(v))) delete m[item.key]; else { if (!v.a) delete v.a; m[item.key] = v; }
         } else if (item.cat === 'gate') {
-            const v = { i: rec.lever.i, j: rec.lever.j, dir: rec.lever.dir, hidden: !!rec.lever.hidden };
-            if (same(v, Object.assign({ hidden: false }, b.lever), Object.keys(v))) delete e.gates[item.key]; else e.gates[item.key] = { lever: v };
+            const v = { i: rec.lever.i, j: rec.lever.j, dir: rec.lever.dir, hidden: !!rec.lever.hidden, u: round(rec.lever.u || 0, 1), y: round(rec.lever.y || 0, 1) };
+            if (same(v, Object.assign({ hidden: false, u: 0, y: 0 }, b.lever), Object.keys(v))) delete e.gates[item.key]; else { if (!v.u) delete v.u; if (!v.y) delete v.y; e.gates[item.key] = { lever: v }; }
         } else if (item.cat === 'dummy') {
             const v = { i: rec.i, j: rec.j, facing: rec.facing || 0 };
             if (same(v, { i: b.i, j: b.j, facing: b.facing || 0 }, Object.keys(v))) delete e.dummies[item.key]; else e.dummies[item.key] = v;
@@ -144,29 +150,32 @@
         const before = JSON.stringify(state.edits);
         fn();
         const after = JSON.stringify(state.edits);
-        if (before === after) return;
+        if (before === after) return false;
         const sel = selectAfter === undefined ? state.sel : selectAfter;
         const put = (text, pick) => { state.edits = JSON.parse(text); redraw(pick); };
         EditHistory.record(label || null, () => put(before, state.sel), () => put(after, sel));
         state.force = false;
         redraw(sel);
+        return true;
     }
 
     // --- The scene -------------------------------------------------------------------------------
 
     const chunkKey = (p) => Math.floor(p.i / CHUNK) + ',' + Math.floor(p.j / CHUNK);
 
-    // What makes the scene open again: the level's structure, the lights, the ways up into the houses.
+    // What makes the scene open again: the level's structure, a light more or less, the ways up into the houses
+    // (a chest, a lever, a guard, a light that only moved is put in its new place by placeNodes).
     function signature() {
         const e = ed(), items = effective();
-        return JSON.stringify([state.tier, state.variant, e.cells, e.rooms, e.loot, e.spots, e.gates, e.doors, e.dummies, items.filter(x => x.light).map(x => x.rec), items.filter(x => x.cat === 'prop' && isHouse(x.rec)).map(x => x.rec)]);
+        return JSON.stringify([state.tier, state.variant, e.cells, e.rooms, e.doors, items.filter(x => x.cat === 'gate').map(x => [x.key, !!x.rec.lever.hidden]),
+            items.filter(x => x.light).map(x => [x.uid, x.rec.color == null ? '' : x.rec.color, !!x.rec.off]), items.filter(x => x.cat === 'prop' && isHouse(x.rec)).map(x => x.rec)]);
     }
 
     async function open(keepCam) {
         const n = ++S.busy;
         $('busy').classList.add('on');
         await new Promise(r => setTimeout(r, 30));
-        const cam = S.cam && keepCam ? Object.assign({}, S.camState) : null;
+        const cam = !!(S.cam && keepCam);          // (the camera stays where it is, or where it was moved meanwhile)
         close();
         S.built = built();
         S.world = null;
@@ -196,7 +205,7 @@
         await S.dungeon.ready;
         S.cam.minZ = 4;
         S.cam.maxZ = 40000;
-        if (cam) S.camState = cam; else resetCamera();
+        if (!cam) resetCamera();
         applyCamera();
         if (n === S.busy) $('busy').classList.remove('on');
         buildPlan();
@@ -214,7 +223,8 @@
         S.nodes.clear();
         S.markers = [];
         S.plan = [];
-        S.hl = null;
+        S.caps = [];
+        S.hl = S.ghost = S.drag = null;
         S.sel = null;
         S.items = [];
     }
@@ -228,7 +238,10 @@
         state.sel = keepSel;
         S.built = built();
         if (signature() !== S.sig) return void open(true);
+        S.level = S.built;
         S.items = effective();
+        placeNodes();
+        checkProblems();
         const wanted = new Map();
         for (const it of S.items) if (it.cat === 'prop') {
             if (it.uid === state.sel) continue;
@@ -289,6 +302,37 @@
         (S.level.dummies || []).forEach((d, k) => { const f = S.dungeon.dummies[k]; if (d.room && f) put('dummy:' + d.room, f.root); });
     }
 
+    // Chests, levers, guards and lights where their records say (after an edit, an undo, a drag given up).
+    function placeNodes() {
+        const cell = S.cell;
+        for (const it of S.items) {
+            const n = S.nodes.get(it.uid), r = it.rec;
+            if (!n) continue;
+            n.node.rotationQuaternion = null;
+            if (it.cat === 'gate') { n.node.rotation.set(0, 0, 0); S.arch.placeLever(n.node, r.lever); } else if (it.cat === 'dummy') {
+                n.node.position.set((r.i + 0.5) * cell, 0, (r.j + 0.5) * cell);
+                n.node.rotation.set(0, -Dungeon3D.headingOf(r.facing), 0);
+            } else {
+                n.node.position.set((r.i + 0.5 + (r.dx || 0)) * cell, 0, (r.j + 0.5 + (r.dy || 0)) * cell);
+                n.node.rotation.set(0, Arch3D.lootYaw(r), 0);
+            }
+        }
+        const lights = S.items.filter(x => x.light);
+        lights.forEach((it, k) => {
+            const r = it.rec, x = (r.i + 0.5) * cell + (r.dx || 0), z = (r.j + 0.5) * cell + (r.dy || 0), c = S.dungeon.candles[k], m = S.markers.find(q => q.item.uid === it.uid);
+            if (m) { m.item = it; m.node.position.set(x, r.h != null ? r.h : 140, z); }
+            if (!c) return;
+            const scale = r.off ? 0 : (r.scale == null ? 1 : r.scale);
+            if (r.color != null) { c.light.position.set(x, r.h != null ? r.h : 300, z); c.light.intensity = S.dungeon.c.torchIntensity * scale; } else {
+                const h = r.h != null ? r.h : 140;
+                c.light.position.set(x, h + 14, z);
+                if (c.flame) c.flame.position.set(x, h + 14, z);
+                if (c.wax) c.wax.position.set(x, h, z);
+            }
+            c.scale = scale;
+        });
+    }
+
     const boxOf = (node, meshes) => {
         const min = new BABYLON.Vector3(Infinity, Infinity, Infinity), max = new BABYLON.Vector3(-Infinity, -Infinity, -Infinity);
         for (const m of meshes) { m.computeWorldMatrix(true); const b = m.getBoundingInfo().boundingBox; min.minimizeInPlace(b.minimumWorld); max.maximizeInPlace(b.maximumWorld); }
@@ -343,10 +387,12 @@
         S.hl = BABYLON.MeshBuilder.CreateLineSystem('ed-hl', { lines }, S.scene);
         S.hl.color = new BABYLON.Color3(1, 0.82, 0.3);
         S.hl.isPickable = false;
+        overCut(S.hl.material);
     }
 
     function dropSelection(rebuild) {
         if (S.hl) { S.hl.dispose(); S.hl = null; }
+        dropGhost();
         if (!S.sel) return;
         const s = S.sel;
         if (S.gizmo) S.gizmo.attachToNode(null);
@@ -359,6 +405,7 @@
     }
 
     function select(uid) {
+        stopCarry();
         if (state.sel === uid) return;
         state.sel = uid;
         redraw(uid);
@@ -378,7 +425,7 @@
             const mat = new BABYLON.StandardMaterial('ed-light', S.scene);
             mat.disableLighting = true;
             mat.emissiveColor = l.color != null ? World3D.hexColor3(l.color) : new BABYLON.Color3(1, 0.75, 0.35);
-            mesh.material = mat;
+            mesh.material = overCut(mat);
             S.markers.push({ item, node, mesh });
         }
     }
@@ -386,7 +433,7 @@
     // --- Gizmo -----------------------------------------------------------------------------------
 
     function setupGizmo() {
-        const gm = S.gizmo = new BABYLON.GizmoManager(S.scene);
+        const gm = S.gizmo = new BABYLON.GizmoManager(S.scene, 2);
         gm.usePointerToAttachGizmos = false;
         const C = (hex) => BABYLON.Color3.FromHexString(hex), colors = { x: C('#f0525f'), y: C('#62d26f'), z: C('#4a90f0') }, hover = C('#ffd24a');
         const paint = (g, color) => { for (const [m, c] of [[g.coloredMaterial, color], [g.hoverMaterial, hover]]) { if (!m) continue; m.disableLighting = true; m.emissiveColor = c; m.diffuseColor = BABYLON.Color3.Black(); m.specularColor = BABYLON.Color3.Black(); } };
@@ -412,16 +459,25 @@
     function setMode(mode) {
         state.mode = mode;
         if (S.gizmo) {
-            const cat = S.sel ? S.sel.item.cat : 'prop', free = cat === 'prop', flat = cat !== 'prop' && cat !== 'light';
-            S.gizmo.positionGizmoEnabled = mode === 'move' || !free;
-            S.gizmo.rotationGizmoEnabled = mode === 'rotate' && free;
-            S.gizmo.scaleGizmoEnabled = mode === 'scale' && free;
+            const cat = S.sel ? S.sel.item.cat : 'prop', turns = cat !== 'light' && cat !== 'door', sizes = cat === 'prop', flat = cat === 'loot' || cat === 'spot' || cat === 'dummy';
+            S.gizmo.positionGizmoEnabled = mode === 'move' || (mode === 'rotate' && !turns) || (mode === 'scale' && !sizes);
+            S.gizmo.rotationGizmoEnabled = mode === 'rotate' && turns;
+            S.gizmo.scaleGizmoEnabled = mode === 'scale' && sizes;
             const pg = S.gizmo.gizmos.positionGizmo, rg = S.gizmo.gizmos.rotationGizmo;
             if (pg) { pg.snapDistance = state.snap ? 10 : 0; if (pg.yGizmo) pg.yGizmo.isEnabled = !flat; }
-            if (rg) rg.snapDistance = state.snap ? Math.PI / 12 : 0;
+            // a guard and a lever have four sides, the rest turn freely
+            if (rg) rg.snapDistance = cat === 'dummy' || cat === 'gate' ? Math.PI / 2 : state.snap ? Math.PI / 12 : 0;
             if (S.gizmo.gizmos.scaleGizmo) S.gizmo.gizmos.scaleGizmo.snapDistance = state.snap ? 0.05 : 0;
         }
         for (const b of $('modes').children) b.classList.toggle('active', b.dataset.mode === mode);
+    }
+
+    // The mode chosen by hand: says so when the selected thing cannot be turned or sized.
+    function pickMode(mode) {
+        setMode(mode);
+        const cat = S.sel ? S.sel.item.cat : '';
+        if (mode === 'rotate' && (cat === 'light' || cat === 'door')) toast(cat === 'light' ? 'Свет не крутится, его можно только двигать' : 'Проём не крутится');
+        else if (mode === 'scale' && cat && cat !== 'prop') toast('Размер меняется только у предметов');
     }
 
     function gizmoHit(e) {
@@ -445,16 +501,24 @@
     // The record as the gizmo left the node; null — it does not stand there.
     function recOfNode() {
         const item = S.sel.item, n = S.sel.root, cell = S.cell, rec = Object.assign({}, item.rec);
-        const at = cellOf(n.position.x, n.position.z, item.cat === 'gate' ? item.rec.lever : item.rec);
+        const yaw = n.rotationQuaternion ? n.rotationQuaternion.toEulerAngles().y : n.rotation.y;
         if (item.cat === 'gate') {
-            // the lever is in the wall: the cell it was dropped in, the nearest of its sides that is a wall
-            const u = n.position.x / cell - at.i - 0.5, v = n.position.z / cell - at.j - 0.5;
-            const sides = [[0, v + 0.5], [1, 0.5 - u], [2, 0.5 - v], [3, u + 0.5]].sort((a, b) => a[1] - b[1]);
-            const d = sides.find(([dir]) => !LevelEdits.isFloor(S.level, at.i + Explore.DIRS[dir][0], at.j + Explore.DIRS[dir][1]));
-            if (!d || !LevelEdits.isFloor(S.level, at.i, at.j)) return null;
-            rec.lever = Object.assign({}, rec.lever, { i: at.i, j: at.j, dir: d[0] });
+            const L = rec.lever;
+            if (state.mode === 'rotate') {
+                // turned: the wall of the same cell it looks at now (the nearest one that is there)
+                const off = (d) => Math.abs(normDeg((yaw - Math.atan2(Explore.DIRS[d][0], Explore.DIRS[d][1])) * 180 / Math.PI));
+                const d = [0, 1, 2, 3].filter(q => S.dungeon.wallAt(L.i, L.j, q) != null).sort((a, b) => off(a) - off(b))[0];
+                if (d == null) return null;
+                rec.lever = Object.assign({}, L, { dir: d }, d === L.dir ? {} : { u: 0 });
+                return rec;
+            }
+            // moved: the wall nearest to where it was let go, in any room or passage
+            const spot = nearestSpot(n.position.x, n.position.z);
+            if (!spot) return null;
+            rec.lever = Object.assign({}, L, spot, { y: round(Math.max(-90, Math.min(80, n.position.y)), 1) });
             return rec;
         }
+        const at = cellOf(n.position.x, n.position.z, item.rec);
         rec.i = at.i;
         rec.j = at.j;
         if (item.light) {
@@ -465,14 +529,26 @@
         }
         rec.dx = round(n.position.x / cell - at.i - 0.5, 3);
         rec.dy = round(n.position.z / cell - at.j - 0.5, 3);
-        if (item.cat === 'loot' || item.cat === 'spot') return LevelEdits.isFloor(S.level, at.i, at.j) ? rec : null;
+        if (item.cat === 'loot' || item.cat === 'spot') {
+            if (!LevelEdits.isFloor(S.level, at.i, at.j)) return null;
+            // never into the wall of its cell: the hero opens it from there
+            const lim = (dir) => { const w = S.dungeon.wallAt(at.i, at.j, dir); return w == null ? Infinity : (w - 34) / cell; };
+            rec.dx = round(Math.max(-lim(3), Math.min(lim(1), rec.dx)), 3);
+            rec.dy = round(Math.max(-lim(0), Math.min(lim(2), rec.dy)), 3);
+            if (state.mode === 'rotate') {
+                const deg = yaw * 180 / Math.PI, q = Math.round(-deg / 90);
+                rec.facing = ((q % 4) + 4) % 4;
+                rec.a = round(normDeg(deg + q * 90), 1);
+            }
+            return rec;
+        }
         if (item.cat === 'dummy') {
             const room = S.level.rooms.find(r => r.id === item.key);
+            if (state.mode === 'rotate') rec.facing = [0, 1, 2, 3].map(d => [d, Math.abs(normDeg((-yaw - Dungeon3D.headingOf(d)) * 180 / Math.PI))]).sort((a, b) => a[1] - b[1])[0][0];
             return LevelEdits.isFloor(S.level, at.i, at.j) && room && at.i >= room.i && at.i < room.i + room.w && at.j >= room.j && at.j < room.j + room.h ? rec : null;
         }
         const y = round(n.position.y, 1);
         if (Math.abs(y) > 0.05) rec.y = y; else delete rec.y;
-        const yaw = n.rotationQuaternion ? n.rotationQuaternion.toEulerAngles().y : n.rotation.y;
         const [wx, wy] = Explore.DIRS[rec.r || 0], a = normDeg((yaw - Math.atan2(wx, wy)) * 180 / Math.PI);
         if (Math.abs(a) > 0.05) rec.a = round(a, 1); else delete rec.a;
         const s = round(n.scaling.x, 3);
@@ -481,16 +557,64 @@
     }
     const normDeg = (d) => ((d + 180) % 360 + 360) % 360 - 180;
 
+    const WHY_NOT = { gate: 'Здесь рядом нет стены: рычагу нужна стена', dummy: 'Враг остаётся в своей комнате', loot: 'Там стена', spot: 'Там стена' };
+
     function commitNode() {
         if (!S.sel) return;
         const item = S.sel.item, rec = recOfNode();
-        if (!rec) { toast({ gate: 'Рычагу нужна стена рядом: отпусти его у стены клетки пола', dummy: 'Враг остаётся в своей комнате', loot: 'Там стена', spot: 'Там стена' }[item.cat] || 'Так нельзя', true); open(true); return; }
-        step('move:' + item.uid, () => writeRec(item, rec), item.uid);
+        dropGhost();
+        if (!rec) { toast(WHY_NOT[item.cat] || 'Так нельзя', true); redraw(item.uid); return; }
+        // where it was let go can be where it already is (a lever on the same spot of the wall): put it back
+        if (!step('move:' + item.uid, () => writeRec(item, rec), item.uid)) redraw(item.uid);
     }
 
     function syncPanelFromNode() {
-        if (!S.sel || (S.sel.item.cat !== 'prop' && S.sel.item.cat !== 'light')) return;
-        updateFields(recOfNode());
+        if (!S.sel) return;
+        const rec = recOfNode(), cat = S.sel.item.cat;
+        if (cat === 'gate') { if (rec) showGhost(rec.lever); return; }
+        if (cat === 'prop' || cat === 'light' || (rec && cat !== 'dummy')) updateFields(rec);
+    }
+
+    // The wall nearest to a point of the map, in any room or passage: { i, j, dir, u }, or null.
+    function nearestSpot(x, z) {
+        const cell = S.cell, ci = Math.floor(x / cell), cj = Math.floor(z / cell);
+        let best = null, bd = Infinity;
+        for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) {
+            if (!LevelEdits.isFloor(S.level, i, j)) continue;
+            const c = S.dungeon.cellCenter(i, j);
+            for (let dir = 0; dir < 4; dir++) {
+                const at = S.dungeon.wallAt(i, j, dir);
+                if (at == null) continue;
+                const [nx, nz] = Explore.DIRS[dir], [tx, tz] = Explore.DIRS[(dir + 1) % 4], [lo, hi] = S.dungeon.wallSpan(i, j, dir);
+                if (hi < lo) continue;
+                const u = Math.max(lo, Math.min(hi, (x - c.x) * tx + (z - c.y) * tz)), d = Math.hypot(c.x + nx * at + tx * u - x, c.y + nz * at + tz * u - z);
+                if (d < bd - 0.5) { bd = d; best = { i, j, dir, u: state.snap ? Math.max(lo, Math.min(hi, Math.round(u / 10) * 10)) : round(u, 1) }; }
+            }
+        }
+        return best;
+    }
+
+    // Where the lever being dragged by its arrows will hang: a bright plate on that wall.
+    function showGhost(lever) {
+        if (!S.ghost) {
+            const node = new BABYLON.TransformNode('ed-ghost', S.scene), b = BABYLON.MeshBuilder.CreateBox('ed-ghost', { width: 46, height: 80, depth: 22 }, S.scene), m = new BABYLON.StandardMaterial('ed-ghost', S.scene);
+            m.disableLighting = true;
+            m.emissiveColor = new BABYLON.Color3(1, 0.82, 0.3);
+            m.alpha = 0.75;
+            b.material = overCut(m);
+            b.isPickable = false;
+            b.parent = node;
+            b.position.set(0, 118, -8);
+            S.ghost = { node, mesh: b };
+        }
+        S.arch.placeLever(S.ghost.node, lever);
+    }
+
+    function dropGhost() {
+        if (!S.ghost) return;
+        S.ghost.mesh.dispose();
+        S.ghost.node.dispose();
+        S.ghost = null;
     }
 
     // --- Camera ---------------------------------------------------------------------------------
@@ -501,14 +625,19 @@
         standOff(c.x, c.y, [500, 300], 0.15);
     }
 
-    // Floor under the point, and not inside a wall pulled into its room.
+    // Floor under the point, and not inside the stone of a tunnel or of a wall pulled into its room.
     function isOpen(x, z) {
         const cell = S.cell, i = Math.floor(x / cell), j = Math.floor(z / cell);
         if (!LevelEdits.isFloor(S.level, i, j)) return false;
-        const r = roomAt(i, j), n = r && r.inset;
-        if (!n) return true;
-        const u = x - r.i * cell, v = z - r.j * cell, W = r.w * cell, H = r.h * cell;
-        return !((n.n && v < n.n) || (n.s && v > H - n.s) || (n.w && u < n.w) || (n.e && u > W - n.e));
+        const c = S.dungeon.cellCenter(i, j), u = x - c.x, v = z - c.y, t = S.dungeon.tunnelAt(i, j);
+        if (t && Math.abs(u) > t.w / 2 && Math.abs(v) > t.w / 2) return false;
+        return [0, 1, 2, 3].every(d => { const w = S.dungeon.wallAt(i, j, d); return w == null || u * Explore.DIRS[d][0] + v * Explore.DIRS[d][1] <= w; });
+    }
+
+    // The height to look from at a point: under the vault of the place.
+    function eyeAt(x, z) {
+        const i = Math.floor(x / S.cell), j = Math.floor(z / S.cell), t = S.dungeon.tunnelAt(i, j);
+        return Math.min(300, (t ? t.v : S.dungeon.vaultOf(i, j)) - 50);
     }
 
     // Stands the camera off a point where there is floor under it (never inside a wall), looking at it:
@@ -521,10 +650,10 @@
             let clear = isOpen(px, pz) && roomAt(Math.floor(px / cell), Math.floor(pz / cell)) === home;
             for (let k = 1; k < 8 && clear; k++) clear = isOpen(px + (x - px) * k / 8, pz + (z - pz) * k / 8);
             if (!clear) continue;
-            Object.assign(c, { x: px, z: pz, yaw, y: 300, pitch: -0.1 - down });
+            Object.assign(c, { x: px, z: pz, yaw, y: eyeAt(px, pz), pitch: -0.1 - down });
             return true;
         }
-        Object.assign(c, { x, z: z + 10, y: 420, pitch: -1.2 });
+        Object.assign(c, { x, z: z + 10, y: eyeAt(x, z), pitch: -1.2 });
         return false;
     }
 
@@ -574,7 +703,15 @@
 
     function focusOn(item) {
         const [x, z] = centerOf(item);
-        standOff(x, z, [500, 340, 220], 0.3);
+        if (item.cat === 'gate' && !state.top) {
+            // face to face with the wall it hangs on
+            const L = item.rec.lever, [nx, nz] = Explore.DIRS[L.dir], at = S.dungeon.wallAt(L.i, L.j, L.dir), p = S.sel && S.sel.root ? S.sel.root.position : { x, z };
+            const d = Math.min(380, Math.max(120, (at || 120) * 2 - 60));
+            Object.assign(S.camState, { x: p.x - nx * d, z: p.z - nz * d, y: 160, yaw: Math.atan2(nx, nz), pitch: -0.12 });
+            applyCamera();
+            return;
+        }
+        if (state.top) Object.assign(S.camState, { x, z: z + 60, y: Math.min(S.camState.y, 3200) }); else standOff(x, z, [500, 340, 220, 120], 0.3);
         applyCamera();
     }
 
@@ -599,24 +736,134 @@
         return tmin;
     }
 
-    // How far the first wall is along the ray (nothing behind it is picked unless looking from above).
+    const isStone = (m) => m === S.dungeon.walls || m.name === 'dungeon-brick';
+
+    // What is above the cut is not there: a ray from above starts at it, one from below ends at it.
+    function cutRay(r) {
+        if (!cutOn() || Math.abs(r.direction.y) < 1e-6) return { r, from: 0, to: Infinity };
+        const t = (state.cut - r.origin.y) / r.direction.y;
+        if (r.direction.y < 0 && t > 0) return { r: new BABYLON.Ray(r.origin.add(r.direction.scale(t)), r.direction, r.length), from: t, to: Infinity };
+        return { r, from: 0, to: r.direction.y > 0 ? Math.max(0, t) : Infinity };
+    }
+
+    // How far the first wall is along the ray (nothing behind it is picked).
     function solidDistance(r) {
-        if (!S.dungeon.walls || !isOpen(S.cam.position.x, S.cam.position.z)) return Infinity;      // the camera flew into a wall
-        const h = S.scene.pickWithRay(r, (m) => m === S.dungeon.walls, false);
+        if (!S.dungeon.walls || !isOpen(r.origin.x, r.origin.z)) return Infinity;      // the camera flew into a wall
+        const h = S.scene.pickWithRay(r, isStone, false);
         return h && h.hit ? h.distance : Infinity;
     }
 
-    function pickAt(e) {
+    // Where a thing is to be put by a click: a lever — the wall under the cursor (or nearest to the floor there),
+    // the rest — the floor. { lever } or { x, z }, or null (a wall, the sky).
+    function targetAt(e, item) {
+        const { r } = cutRay(ray(e)), t = r.direction.y < -1e-6 ? -r.origin.y / r.direction.y : Infinity;
+        const h = isOpen(r.origin.x, r.origin.z) ? S.scene.pickWithRay(r, isStone, false) : null, wall = h && h.hit ? h.distance : Infinity;
+        if (item.cat === 'gate') {
+            const d = Math.min(t, wall);
+            if (d === Infinity) return null;
+            const p = r.origin.add(r.direction.scale(d)), lever = nearestSpot(p.x, p.z);
+            return lever ? { lever } : null;
+        }
+        if (t === Infinity || wall < t - 20) return null;
+        const p = r.origin.add(r.direction.scale(t));
+        return isOpen(p.x, p.z) ? { x: p.x, z: p.z } : null;
+    }
+
+    // "Перенести": the next click puts the selected thing there, in any room.
+    function startCarry() {
+        const item = S.sel && S.sel.item;
+        if (!item || item.cat === 'door') return;
+        state.carry = true;
+        hint(item.cat === 'gate' ? 'Щёлкни по стене в любом месте яруса: рычаг повиснет там. Лети к нужной комнате как обычно. Esc отменяет.' : 'Щёлкни по полу: вещь встанет туда. Esc отменяет.');
+        renderPanel();
+    }
+
+    function stopCarry() {
+        if (!state.carry) return;
+        state.carry = false;
+        hint('');
+        renderPanel();
+    }
+
+    function carryTo(e) {
+        const item = S.sel && S.sel.item;
+        if (!item) { stopCarry(); return; }
+        const to = targetAt(e, item), cell = S.cell;
+        if (!to) { toast(item.cat === 'gate' ? 'Щёлкни по стене' : 'Здесь стена: щёлкни по полу', true); return; }
+        const rec = Object.assign({}, item.rec);
+        if (to.lever) rec.lever = Object.assign({}, rec.lever, to.lever);
+        else {
+            rec.i = Math.floor(to.x / cell);
+            rec.j = Math.floor(to.z / cell);
+            if (item.light) { rec.dx = round(to.x - (rec.i + 0.5) * cell, 1); rec.dy = round(to.z - (rec.j + 0.5) * cell, 1); } else { rec.dx = round(to.x / cell - rec.i - 0.5, 3); rec.dy = round(to.z / cell - rec.j - 0.5, 3); }
+            if (item.cat === 'dummy' && (roomAt(rec.i, rec.j) || {}).id !== item.key) { toast(WHY_NOT.dummy, true); return; }
+        }
+        state.carry = false;
+        hint('');
+        if (!step('carry', () => writeRec(item, rec), item.uid)) renderPanel();
+    }
+
+    // Dragging the selected thing itself: over the floor (a light at its own height), a lever over the walls.
+    function dragStart(e) {
+        const item = S.sel.item, n = S.sel.root, p = planePoint(e, n.position.y);
+        S.drag = { x: e.clientX, y: e.clientY, on: false, off: item.cat === 'gate' || !p ? null : [n.position.x - p.x, n.position.z - p.z], item };
+    }
+
+    function planePoint(e, y) {
         const r = ray(e);
+        if (Math.abs(r.direction.y) < 0.02) return null;
+        const t = (y - r.origin.y) / r.direction.y;
+        return t > 0 && t < 30000 ? r.origin.add(r.direction.scale(t)) : null;
+    }
+
+    function dragMove(e) {
+        const d = S.drag;
+        if (!S.sel || S.sel.item !== d.item || !S.sel.root) { S.drag = null; return; }
+        if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+        d.on = true;
+        if (S.hl) { S.hl.dispose(); S.hl = null; }
+        const n = S.sel.root;
+        if (d.item.cat === 'gate') {
+            const to = targetAt(e, d.item);
+            n.rotationQuaternion = null;
+            if (to) S.arch.placeLever(n, Object.assign({}, d.item.rec.lever, to.lever));
+        } else {
+            const p = planePoint(e, n.position.y);
+            if (p && d.off) {
+                const k = state.snap ? 10 : 1;
+                n.position.x = Math.round((p.x + d.off[0]) / k) * k;
+                n.position.z = Math.round((p.z + d.off[1]) / k) * k;
+            }
+        }
+        syncPanelFromNode();
+        dropGhost();
+    }
+
+    function dragEnd() {
+        const d = S.drag;
+        S.drag = null;
+        if (!d || !d.on || !S.sel) return false;
+        const mode = state.mode;
+        state.mode = 'move';
+        const item = S.sel.item, rec = recOfNode();
+        state.mode = mode;
+        if (!rec) { toast(WHY_NOT[item.cat] || 'Так нельзя', true); redraw(item.uid); return true; }
+        if (!step('drag', () => writeRec(item, rec), item.uid)) redraw(item.uid);
+        return true;
+    }
+
+    function pickAt(e) {
+        const whole = ray(e), { r, from, to } = cutRay(whole);
         let best = null, bestT = Infinity;
+        // (a light above the cut is drawn all the same; from far away its ball is a few pixels: a wider aim)
         for (const m of S.markers) {
-            const c = m.node.position, d = BABYLON.Vector3.Cross(r.direction, c.subtract(r.origin)).length() / Math.max(1e-6, r.direction.length());
-            const t = BABYLON.Vector3.Dot(c.subtract(r.origin), r.direction);
-            if (t > 0 && d < 24 && t < bestT) { best = m.item; bestT = t; }
+            const c = m.node.position, d = BABYLON.Vector3.Cross(whole.direction, c.subtract(whole.origin)).length() / Math.max(1e-6, whole.direction.length());
+            const t = BABYLON.Vector3.Dot(c.subtract(whole.origin), whole.direction);
+            if (t > 0 && d < Math.max(24, t * 0.008) && t - from < bestT) { best = m.item; bestT = t - from; }
         }
         // by the world boxes first, then by the triangles of those the ray crosses, nearest first: a big
         // thing (an arch, a beam) must not swallow a click on what stands behind its empty corner
-        const solid = state.top ? Infinity : solidDistance(r) + 60, hits = [];
+        const solid = Math.min(to, solidDistance(r) + 60), hits = [];
         for (const b of S.boxes) { const t = hitBox(r, b); if (t >= 0 && t <= solid) hits.push({ b, item: b.item, t }); }
         hits.sort((a, b) => a.t - b.t);
         for (const h of hits.slice(0, 18)) {
@@ -725,7 +972,7 @@
         state.room = '';
         stopPlacing();
         setTop(work === 'walls');
-        if (work === 'walls') { S.camState.y = Math.max(S.camState.y, 9000); applyCamera(); }
+        if (work === 'walls') { Object.assign(S.camState, { y: Math.max(S.camState.y, 9000), pitch: -1.5, yaw: Math.PI }); applyCamera(); }
         redraw('');
         renderWalls();
         buildPlan();
@@ -761,23 +1008,25 @@
             m.emissiveColor = BABYLON.Color3.FromHexString(color);
             m.alpha = alpha;
             m.backFaceCulling = false;
-            g.material = m;
+            m.depthFunction = BABYLON.Constants.ALWAYS;
+            g.material = overCut(m);
             g.position.set(x, y, z);
             return put(g);
         };
         for (const ch of Object.keys(byCh)) {
-            const parts = byCh[ch].map(([i, j]) => { const g = BABYLON.MeshBuilder.CreateGround('ed-plan-cell', { width: cell - 24, height: cell - 24 }, S.scene); g.position.set((i + 0.5) * cell, 620, (j + 0.5) * cell); return g; });
+            const parts = byCh[ch].map(([i, j]) => { const g = BABYLON.MeshBuilder.CreateGround('ed-plan-cell', { width: cell - 24, height: cell - 24 }, S.scene); g.position.set((i + 0.5) * cell, 8, (j + 0.5) * cell); return g; });
             const m = BABYLON.Mesh.MergeMeshes(parts, true, true), mat = new BABYLON.StandardMaterial('ed-plan', S.scene);
             mat.disableLighting = true;
             mat.emissiveColor = BABYLON.Color3.FromHexString((BRUSHES.find(x => x[0] === ch) || ['', '', '#888888'])[2] || '#888888');
-            mat.alpha = 0.5;
+            mat.alpha = 0.4;
             mat.backFaceCulling = false;
-            m.material = mat;
+            mat.depthFunction = BABYLON.Constants.ALWAYS;
+            m.material = overCut(mat);
             put(m);
         }
         for (const r of lvl.rooms || []) {
             const sel = r.id === state.room, x0 = r.i * cell + 14, z0 = r.j * cell + 14, x1 = (r.i + r.w) * cell - 14, z1 = (r.j + r.h) * cell - 14, t = sel ? 46 : 26, color = sel ? '#ffd24a' : '#f2e6c8';
-            for (const [w, d, x, z] of [[x1 - x0, t, (x0 + x1) / 2, z0], [x1 - x0, t, (x0 + x1) / 2, z1], [t, z1 - z0, x0, (z0 + z1) / 2], [t, z1 - z0, x1, (z0 + z1) / 2]]) flat(w, d, x, z, color, sel ? 0.95 : 0.6, 630);
+            for (const [w, d, x, z] of [[x1 - x0, t, (x0 + x1) / 2, z0], [x1 - x0, t, (x0 + x1) / 2, z1], [t, z1 - z0, x0, (z0 + z1) / 2], [t, z1 - z0, x1, (z0 + z1) / 2]]) flat(w, d, x, z, color, sel ? 0.95 : 0.6, 10);
             const tex = new BABYLON.DynamicTexture('ed-name', { width: 512, height: 96 }, S.scene, true);
             tex.hasAlpha = true;
             tex.drawText(r.name || r.id, null, 64, 'bold 40px Segoe UI, sans-serif', '#fff6dc', 'transparent', true);
@@ -787,9 +1036,11 @@
             lm.opacityTexture = tex;
             lm.emissiveColor = new BABYLON.Color3(1, 1, 1);
             lm.backFaceCulling = false;
-            lab.material = lm;
+            lm.depthFunction = BABYLON.Constants.ALWAYS;
+            lab.alphaIndex = 20;
+            lab.material = overCut(lm);
             lab.scaling.z = -1;          // seen from above with the north up, a ground's picture is upside down
-            lab.position.set((x0 + x1) / 2, 660, (z0 + z1) / 2);
+            lab.position.set((x0 + x1) / 2, 12, (z0 + z1) / 2);
             put(lab);
         }
     }
@@ -811,9 +1062,11 @@
         m.disableLighting = true;
         m.emissiveColor = BABYLON.Color3.FromHexString(BRUSHES.find(x => x[0] === state.brush)[2]);
         m.alpha = 0.55;
-        b.material = m;
+        m.depthFunction = BABYLON.Constants.ALWAYS;
+        b.material = overCut(m);
+        b.alphaIndex = 30;
         b.isPickable = false;
-        b.position.set((f.i + 0.5) * S.cell, 640, (f.j + 0.5) * S.cell);
+        b.position.set((f.i + 0.5) * S.cell, 8, (f.j + 0.5) * S.cell);
         S.stroke.boxes.push(b);
     }
 
@@ -936,6 +1189,7 @@
             add('Запад-восток, м', 'x', () => round(px(rec) / 100, 2), v => { const o = moveTo(v * 100, pz(rec)); if (o) change(() => o); }, { step: 0.1 }, r => round(px(r) / 100, 2));
             add('Север-юг, м', 'z', () => round(pz(rec) / 100, 2), v => { const o = moveTo(px(rec), v * 100); if (o) change(() => o); }, { step: 0.1 }, r => round(pz(r) / 100, 2));
         }
+        if (flat) add('Довернуть, градусы', 'rot', () => rec.a || 0, v => change(r => { r.a = round(normDeg(v), 1); return r; }), { step: 15 }, r => r.a || 0);
         if (light) {
             add('Высота, см', 'y', () => rec.h != null ? rec.h : 140, v => change(r => { r.h = Math.max(0, v); return r; }), { step: 10, min: 0 }, r => r.h != null ? r.h : 140);
             add('Сила', 'scale', () => rec.scale != null ? rec.scale : 1, v => change(r => { r.scale = Math.max(0, Math.min(10, v)); return r; }), { step: 0.1, min: 0, max: 10 });
@@ -960,14 +1214,19 @@
         }
         if (item.cat === 'gate') {
             const L = rec.lever;
-            box.append(chooseRow('Стена клетки', SIDES.map((s, k) => [k, s]), L.dir, v => change(r => { r.lever = Object.assign({}, r.lever, { dir: +v }); return r; })));
+            const walls = SIDES.map((s, k) => [k, s]).filter(([k]) => k === L.dir || S.dungeon.wallAt(L.i, L.j, k) != null), [lo, hi] = S.dungeon.wallSpan(L.i, L.j, L.dir);
+            box.append(chooseRow('Стена клетки', walls, L.dir, v => change(r => { r.lever = Object.assign({}, r.lever, { dir: +v, u: 0 }); return r; })));
+            add('Вдоль стены, см', 'u', () => L.u || 0, v => change(r => { r.lever = Object.assign({}, r.lever, { u: Math.max(lo, Math.min(hi, v)) }); return r; }), { step: 10, min: lo, max: hi });
+            add('Выше или ниже, см', 'uy', () => L.y || 0, v => change(r => { r.lever = Object.assign({}, r.lever, { y: Math.max(-90, Math.min(80, v)) }); return r; }), { step: 10, min: -90, max: 80 });
             box.append(checkRow('скрытая кнопка (камень в стене)', !!L.hidden, on => change(r => { r.lever = Object.assign({}, r.lever, { hidden: on }); return r; })));
-            box.append(el('p', 'note', 'Рычаг или кнопка висит на стене клетки пола. Тащи стрелками к другой стене: он прилипнет к ближайшей. Открывает: ' + (rec.kind === 'bridge' ? 'мост' : 'решётку') + '.'));
+            box.append(el('p', 'note', 'Рычаг висит на стене, герой дотягивается до него из клетки этой стены. Тащи его мышью по стенам, стрелками или нажми "Перенести" и щёлкни по стене в любой комнате. Открывает: ' + (rec.kind === 'bridge' ? 'мост' : 'решётку') + '. Если рычаг окажется за своим же мостом или решёткой, вверху появится предупреждение.'));
         }
         if (item.cat === 'door') box.append(chooseRow('Проём', [['none', 'пустой проём'], ['door', 'дверь'], ['secret', 'тайная дверь (кладка)']], rec.state, v => change(r => ({ state: v, a: r.a }))));
+        if (item.cat === 'dummy') box.append(el('p', 'note', 'Враг стоит посередине клетки и не выходит из своей комнаты.'));
         if (flat) box.append(el('p', 'note', item.cat === 'loot' ? 'Сундук с добычей: содержимое не меняется, меняются место и поворот.' : 'Сундуки и ящики этого места появляются по шансу Луны. Меняются место и поворот.'));
         const btns = el('div', 'btns'), btn = (text, fn, title) => { const b = el('button', '', text); b.title = title || ''; b.addEventListener('click', fn); btns.append(b); return b; };
         btn('К вещи', () => focusOn(item), 'F');
+        if (item.cat !== 'door') btn(state.carry ? 'Щёлкни, куда' : 'Перенести', () => (state.carry ? stopCarry() : startCarry()), 'M: следующий щелчок ставит вещь туда, хоть в другую комнату').classList.toggle('active', state.carry);
         if (item.cat === 'prop' || light) { btn('Копия', duplicate, 'Ctrl+D'); btn('Удалить', remove, 'Del'); }
         if (item.cat === 'prop') btn('На пол', () => change(r => { delete r.y; return r; }));
         if (item.origin === 'mod') btn('Вернуть как было', () => step('revert', () => revert(item), item.uid));
@@ -1006,7 +1265,7 @@
     }
 
     function keysNote() {
-        return el('p', 'note', 'Камера: правая кнопка мыши крутит взгляд, W A S D летать, E Q вверх и вниз, Shift быстрее, колесо вперёд и назад. Вещь: 1 двигать, 2 крутить, 3 размер, F к вещи, Ctrl+D копия, Del удалить. T вид сверху, C потолок, G привязка, Ctrl+S сохранить.');
+        return el('p', 'note', 'Камера: правая кнопка мыши крутит взгляд, W A S D летать, E Q вверх и вниз, Shift быстрее, колесо вперёд и назад, средняя кнопка тащит вид. Вещь: 1 двигать, 2 крутить, 3 размер, M перенести щелчком, F к вещи, Ctrl+D копия, Del удалить; выбранную вещь можно тащить мышью. T вид сверху, C срезать потолок, G привязка, Ctrl+S сохранить.');
     }
 
     function duplicate() {
@@ -1052,18 +1311,72 @@
 
     // --- Header, look, save ----------------------------------------------------------------------
 
-    function setCeiling(on) {
-        const c = S.dungeon.ceiling;
-        for (const m of Array.isArray(c) ? c : [c]) if (m) m.setEnabled(on);
+    // The ceiling off (C), the view from above (T) and the walls mode: everything above the cut is not drawn, the
+    // vaults, the boards, the beams and the tops of the walls alike; the stone is shown dark where it is cut.
+    const cutOn = () => state.top || !state.ceiling;
+    const NO_CUT = new BABYLON.Plane(0, 1, 0, -1e7);
+    const overCut = (m) => { if (m) m.clipPlane = NO_CUT; return m; };
+
+    function applyCut() {
+        const on = cutOn();
+        S.scene.clipPlane = on ? new BABYLON.Plane(0, 1, 0, -state.cut) : null;
+        if (on && !S.caps.length) buildCaps();
+        for (const m of S.caps) { m.setEnabled(on); if (m.name === 'ed-sheet') m.position.y = state.cut - 2; }
+        for (const m of S.scene.meshes) if (m.name === 'dungeon-ceiling' || m.name === 'dungeon-sky') m.setEnabled(!on);
+        $('cutRow').classList.toggle('on', on);
+        $('cut').value = state.cut;
+        $('cutText').textContent = state.cut + ' см';
+    }
+
+    // The cut stone seen from above: a dark sheet at the height of the cut over the rock, the stone of the tunnels
+    // and the walls pulled in; the stone by the doorways shows its inner faces dark.
+    function buildCaps() {
+        const cell = S.cell, rows = S.level.map, D = S.dungeon, rects = [], dark = new BABYLON.Color3(0.075, 0.062, 0.05);
+        const inner = new BABYLON.StandardMaterial('ed-cap', S.scene);
+        inner.disableLighting = true;
+        inner.emissiveColor = dark;
+        inner.cullBackFaces = false;
+        for (const src of S.scene.meshes.filter(q => q.name.startsWith('arch-stone'))) {
+            const c = src.clone('ed-cap', null);
+            c.material = inner;
+            c.isPickable = false;
+            S.caps.push(c);
+        }
+        for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) {
+            const x = i * cell, z = j * cell;
+            if (!LevelEdits.isFloor(S.level, i, j)) {
+                let n = 1;
+                while (i + n < rows[j].length && !LevelEdits.isFloor(S.level, i + n, j)) n++;
+                rects.push([x, z, x + n * cell, z + cell]);
+                i += n - 1;
+                continue;
+            }
+            const t = D.tunnelAt(i, j), e = t ? Math.max(0, (cell - t.w) / 2) : 0;
+            if (e) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) rects.push([x + a * (cell - e), z + b * (cell - e), x + a * (cell - e) + e, z + b * (cell - e) + e]);
+            for (let d = 0; d < 4; d++) {
+                const at = D.wallAt(i, j, d), k = at == null ? 0 : cell / 2 - at;
+                if (k > 1) rects.push(d === 0 ? [x, z, x + cell, z + k] : d === 2 ? [x, z + cell - k, x + cell, z + cell] : d === 1 ? [x + cell - k, z, x + cell, z + cell] : [x, z, x + k, z + cell]);
+            }
+        }
+        const parts = rects.map(([x0, z0, x1, z1]) => { const g = BABYLON.MeshBuilder.CreateGround('ed-sheet', { width: x1 - x0 + 2, height: z1 - z0 + 2 }, S.scene); g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); return g; });
+        const all = parts.length ? BABYLON.Mesh.MergeMeshes(parts, true, true) : null;
+        if (!all) return;
+        const sheet = new BABYLON.StandardMaterial('ed-sheet', S.scene);
+        sheet.disableLighting = true;
+        sheet.emissiveColor = dark;
+        all.name = 'ed-sheet';
+        all.material = sheet;
+        all.isPickable = false;
+        S.caps.push(all);
     }
 
     function applyLook() {
         if (!S.dungeon) return;
-        setCeiling(state.ceiling && !state.top);
+        applyCut();
         S.scene.fogMode = state.fog ? BABYLON.Scene.FOGMODE_EXP2 : BABYLON.Scene.FOGMODE_NONE;
         const h = S.dungeon.view.hemi;
         if (h && S.hemi) {
-            h.intensity = state.bright ? 0.85 : S.hemi.i;
+            h.intensity = state.bright ? (cutOn() ? 1.25 : 0.85) : S.hemi.i;
             h.diffuse = state.bright ? new BABYLON.Color3(1, 1, 1) : S.hemi.c;
         }
     }
@@ -1098,6 +1411,7 @@
     const hint = (text) => { $('hint').textContent = text || (state.placing ? '' : state.work === 'walls' ? (state.brush === 'room' ? 'Щёлкни по комнате, чтобы поднять потолок или сдвинуть стены.' : 'Веди мышью по клеткам: они станут ' + BRUSHES.find(x => x[0] === state.brush)[1].toLowerCase() + '.') : 'Щёлкни по вещи, чтобы выбрать.'); };
 
     async function save() {
+        if (S.oldServer) { toast('Сервер редактора старый: закрой окно levels.bat и запусти его заново, потом сохрани ещё раз. Страницу не обновляй, правки пропадут.', true); checkServer(); return; }
         checkProblems();
         if (S.problems.length && !state.force) {
             state.force = true;
@@ -1116,6 +1430,16 @@
         } catch (e) { toast('Не сохранилось: ' + e.message, true); }
     }
 
+    // The server reads its own files once: an old one would drop the new kinds of edits without a word.
+    const NEED_API = 25;
+    async function checkServer() {
+        try {
+            const d = await (await fetch('/api/status', { cache: 'no-store' })).json();
+            S.oldServer = !(d.api >= NEED_API);
+        } catch (e) { S.oldServer = false; }
+        return S.oldServer;
+    }
+
     function undo() { if (EditHistory.undo()) updateStatus(); else toast('Отменять нечего'); }
     function redo() { if (EditHistory.redo()) updateStatus(); }
 
@@ -1132,10 +1456,11 @@
         tier.addEventListener('change', () => { state.tier = +tier.value; state.sel = ''; state.room = ''; EditHistory.undoStack = []; EditHistory.redoStack = []; open(false); });
         for (const b of $('variant').children) b.addEventListener('click', () => { state.variant = b.dataset.v; state.sel = ''; for (const x of $('variant').children) x.classList.toggle('active', x === b); open(true); });
         $('variant').children[0].classList.add('active');
-        for (const b of $('modes').children) b.addEventListener('click', () => setMode(b.dataset.mode));
+        for (const b of $('modes').children) b.addEventListener('click', () => pickMode(b.dataset.mode));
         for (const b of $('work').children) b.addEventListener('click', () => setWork(b.dataset.work));
         $('snap').addEventListener('change', (e) => { state.snap = e.target.checked; setMode(state.mode); });
         $('ceiling').addEventListener('change', (e) => { state.ceiling = e.target.checked; applyLook(); });
+        $('cut').addEventListener('input', (e) => { state.cut = +e.target.value; applyCut(); });
         $('fog').addEventListener('change', (e) => { state.fog = e.target.checked; applyLook(); });
         $('bright').addEventListener('change', (e) => { state.bright = e.target.checked; applyLook(); });
         $('top').addEventListener('click', toggleTop);
@@ -1149,19 +1474,36 @@
 
     function bindPointer() {
         const canvas = $('canvas');
-        let look = null, press = null;
+        let look = null, press = null, pan = null;
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
         canvas.addEventListener('pointerdown', (e) => {
             canvas.focus();
             if (e.button === 2) { look = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
+            if (e.button === 1) { e.preventDefault(); pan = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
             if (e.button !== 0) return;
             if (state.work === 'walls' && state.brush !== 'room') { stroke(e, true); canvas.setPointerCapture(e.pointerId); return; }
-            if (!gizmoHit(e)) press = { x: e.clientX, y: e.clientY };
+            if (gizmoHit(e)) return;
+            press = { x: e.clientX, y: e.clientY };
+            // the selected thing itself is dragged by the mouse
+            if (state.work === 'things' && !state.placing && !state.carry && S.sel && S.sel.root && S.sel.item.cat !== 'door') {
+                const item = pickAt(e);
+                if (item && item.uid === state.sel) { dragStart(e); canvas.setPointerCapture(e.pointerId); }
+            }
         });
         canvas.addEventListener('pointermove', (e) => {
             if (S.stroke) { stroke(e, false); return; }
-            if (!look) return;
+            if (S.drag) { dragMove(e); return; }
             const c = S.camState;
+            if (pan) {
+                // the ground follows the cursor: so many cm a pixel at the height of the camera
+                const k = Math.max(0.6, 2 * c.y * Math.tan(S.cam.fov / 2) / Math.max(1, canvas.clientHeight)), dx = (e.clientX - pan.x) * k, dy = (e.clientY - pan.y) * k;
+                pan = { x: e.clientX, y: e.clientY };
+                c.x += Math.cos(c.yaw) * dx + Math.sin(c.yaw) * dy;
+                c.z += -Math.sin(c.yaw) * dx + Math.cos(c.yaw) * dy;
+                applyCamera();
+                return;
+            }
+            if (!look) return;
             c.yaw -= (e.clientX - look.x) * 0.005;
             c.pitch = Math.max(-1.55, Math.min(1.2, c.pitch - (e.clientY - look.y) * 0.005));
             look = { x: e.clientX, y: e.clientY };
@@ -1169,7 +1511,9 @@
         });
         canvas.addEventListener('pointerup', (e) => {
             if (e.button === 2) { look = null; return; }
+            if (e.button === 1) { pan = null; return; }
             if (S.stroke) { endStroke(); return; }
+            if (S.drag && dragEnd()) { press = null; return; }
             if (e.button !== 0 || !press) return;
             const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
             press = null;
@@ -1182,12 +1526,13 @@
                 return;
             }
             if (state.placing) { placeAt(e); return; }
+            if (state.carry) { carryTo(e); return; }
             const item = pickAt(e);
             select(item ? item.uid : '');
         });
         canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-            const c = S.camState, cp = Math.cos(c.pitch), d = -Math.sign(e.deltaY) * 180 * (e.shiftKey ? 4 : 1);
+            const c = S.camState, cp = Math.cos(c.pitch), d = -Math.sign(e.deltaY) * Math.max(180, c.y > 800 ? c.y * 0.14 : 0) * (e.shiftKey ? 4 : 1);
             c.x += Math.sin(c.yaw) * cp * d;
             c.y += Math.sin(c.pitch) * d;
             c.z += Math.cos(c.yaw) * cp * d;
@@ -1200,12 +1545,12 @@
                 if (e.code === 'KeyS') { e.preventDefault(); save(); } else if (e.code === 'KeyD') { e.preventDefault(); duplicate(); } else if (e.code === 'KeyY') { e.preventDefault(); redo(); } else if (e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
                 return;
             }
-            if (e.repeat && ['Digit1', 'Digit2', 'Digit3', 'KeyT', 'KeyC', 'KeyG'].includes(e.code)) return;
-            const map = { Digit1: () => setMode('move'), Digit2: () => setMode('rotate'), Digit3: () => setMode('scale'), KeyT: toggleTop,
+            if (e.repeat && ['Digit1', 'Digit2', 'Digit3', 'KeyT', 'KeyC', 'KeyG', 'KeyM'].includes(e.code)) return;
+            const map = { Digit1: () => pickMode('move'), Digit2: () => pickMode('rotate'), Digit3: () => pickMode('scale'), KeyT: toggleTop, KeyM: () => (state.carry ? stopCarry() : startCarry()),
                 KeyC: () => { state.ceiling = !state.ceiling; $('ceiling').checked = state.ceiling; applyLook(); },
                 KeyG: () => { state.snap = !state.snap; $('snap').checked = state.snap; setMode(state.mode); },
                 KeyF: () => { const it = S.items.find(x => x.uid === state.sel); if (it) focusOn(it); },
-                Delete: remove, Backspace: remove, Escape: () => { if (state.placing) stopPlacing(); else if (state.work === 'walls') { state.room = ''; buildPlan(); renderPanel(); } else select(''); } };
+                Delete: remove, Backspace: remove, Escape: () => { if (state.placing) stopPlacing(); else if (state.carry) stopCarry(); else if (state.work === 'walls') { state.room = ''; buildPlan(); renderPanel(); } else select(''); } };
             if (map[e.code]) { e.preventDefault(); map[e.code](); return; }
             S.hold.add(e.code);
         });
@@ -1235,12 +1580,13 @@
         try { S.models = (await (await fetch('/api/models')).json()).models || []; } catch (e) { S.models = []; }
         renderCatalog();
         renderWalls();
+        if (await checkServer()) toast('Сервер редактора старый: закрой окно levels.bat и запусти его заново, иначе правки не сохранятся', true);
         loop();
         new ResizeObserver(() => World3D.resize()).observe($('view'));
         await open(false);
         updateStatus();
         hint('');
-        window.__EDITOR__ = { state, S, select, step, effective, save, undo, redo, placeAt, startPlacing, setWork, setRoom, checkProblems, writeRec, pickAt };
+        window.__EDITOR__ = { state, S, select, step, effective, save, undo, redo, placeAt, startPlacing, setWork, setRoom, checkProblems, writeRec, pickAt, nearestSpot, targetAt, cutOn, pickMode };
         document.documentElement.dataset.ready = '1';
     }
 

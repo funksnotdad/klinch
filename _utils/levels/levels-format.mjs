@@ -89,12 +89,16 @@ export function cleanStruct(ed) {
         const r = { i: v.i, j: v.j, dx: round(v.dx || 0, 3), dy: round(v.dy || 0, 3) };
         if (!num(r.dx, -1, 1) || !num(r.dy, -1, 1)) return 'сдвиг больше клетки';
         if (v.facing != null) { if (!int(v.facing, 0, 3)) return 'поворот 0..3'; r.facing = v.facing; }
+        if (v.a != null) { if (!num(v.a, -360, 360)) return 'угол -360..360'; if (round(v.a, 1)) r.a = round(v.a, 1); }
         return { value: r };
     };
     const gate = (v) => {
         const l = v && v.lever;
         if (!l || !int(l.i, 0, 999) || !int(l.j, 0, 999) || !int(l.dir, 0, 3)) return 'рычаг: клетка и стена 0..3';
-        return { value: { lever: { i: l.i, j: l.j, dir: l.dir, hidden: !!l.hidden } } };
+        const r = { i: l.i, j: l.j, dir: l.dir, hidden: !!l.hidden };
+        if (l.u != null) { if (!num(l.u, -400, 400)) return 'рычаг: сдвиг вдоль стены -400..400'; if (round(l.u, 1)) r.u = round(l.u, 1); }
+        if (l.y != null) { if (!num(l.y, -90, 80)) return 'рычаг: высота -90..80'; if (round(l.y, 1)) r.y = round(l.y, 1); }
+        return { value: { lever: r } };
     };
     const door = (v) => (['door', 'secret', 'none'].includes(v) ? { value: v } : 'door, secret или none');
     const guard = (v) => {
