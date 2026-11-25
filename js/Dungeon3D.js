@@ -690,7 +690,8 @@ class Dungeon3D {
         };
     }
 
-    // A candle on the wall: warm point light + wax stick + flame.
+    // A candle on the wall: warm point light + wax stick + flame. bare — the light alone (a hearth's, a forge's);
+    // stand — where the candle itself is (on a table), the light stays at its own place.
     addCandle(l) {
         const c = this.c, p = this.cellCenter(l.i, l.j);
         const x = p.x + (l.dx || 0), y = p.y + (l.dy || 0), h = (l.h != null ? l.h : 140) + this.baseY(l.j);
@@ -699,23 +700,32 @@ class Dungeon3D {
         light.specular = light.diffuse.scale(0.7);
         light.intensity = c.torchIntensity;
         light.range = c.torchRange;
-        const wax = BABYLON.MeshBuilder.CreateCylinder('candle-wax', { height: 18, diameter: 5, tessellation: 10 }, this.scene);
-        wax.position.set(x, h, y);
+        // scale: 0 — a fire not lit yet (the hub's forge, M07); the flicker keeps it dark
+        const k = { light, flame: null, wax: null, phase: this.candles.length * 1.7, scale: l.off ? 0 : (l.scale || 1) };
+        this.candles.push(k);
+        if (l.bare) return;
+        const st = l.stand || l, q = l.stand ? this.cellCenter(st.i, st.j) : p, wx = q.x + (st.dx || 0), wy = q.y + (st.dy || 0), wh = l.stand ? st.h + this.baseY(st.j) : h;
+        const wax = k.wax = BABYLON.MeshBuilder.CreateCylinder('candle-wax', { height: 18, diameter: 5, tessellation: 10 }, this.scene);
+        wax.position.set(wx, wh, wy);
         const waxMat = new BABYLON.StandardMaterial('candle-wax', this.scene);
-        waxMat.diffuseColor = World3D.hexColor3(0xd9cdb0);
+        waxMat.diffuseColor = World3D.hexColor3(0x7a6c52);        // (its own light is a hand away)
         waxMat.emissiveColor = World3D.hexColor3(0x3a2a14);
         waxMat.maxSimultaneousLights = 6;   // fill + candles + the Seal + the (dark) sun reach it
         wax.material = waxMat;
-        const flame = BABYLON.MeshBuilder.CreateSphere('candle-flame', { diameter: 4, segments: 8 }, this.scene);
-        flame.scaling.y = 2.2;
-        flame.position.set(x, h + 14, y);
-        const fm = new BABYLON.StandardMaterial('candle-flame', this.scene);
-        fm.disableLighting = true;
-        fm.emissiveColor = World3D.hexColor3(0xffd08a);
-        flame.material = fm;
-        // scale: 0 — a fire not lit yet (the hub's forge, M07); the flicker keeps it dark
-        this.candles.push({ light, flame, wax, phase: this.candles.length * 1.7, scale: l.off ? 0 : (l.scale || 1) });
-        if (l.off) flame.setEnabled(false);
+        k.flame = this.candleFlame(new BABYLON.Vector3(wx, wh + 9, wy), 5);
+        if (l.off) k.flame.setEnabled(false);
+    }
+
+    // A candle's flame (Flipbook3D) with its foot at `at`; its mesh stands `up` over it. Six sheets play for all the
+    // candles of the level, each at its own point of the loop and its own pace, half of them mirrored.
+    candleFlame(at, up) {
+        if (!this.flameSheets) {
+            this.flameSheets = [];
+            for (let n = 0; n < 6; n++) this.flameSheets.push(Flipbook3D.play(this.scene, 'candle', { phase: n / 6, fps: 17 + n, mirror: n % 2 > 0, add: true, level: 1.4 }));
+            this.flameCount = 0;
+        }
+        const sh = this.flameSheets[this.flameCount++ * 5 % 6], lift = up || 0;
+        return Flipbook3D.quad(this.scene, sh, { height: 30, x: at.x, y: at.y + lift, z: at.z, lift: -lift });
     }
 
     // A campfire's light (Fires.js): warm, low, flickering; the fire itself is Arch3D's. setFire turns it down and off.
@@ -785,11 +795,12 @@ class Dungeon3D {
     update(dt) {
         this.time += dt;
         const f = this.c.flicker, t = this.time;
+        for (const sh of this.flameSheets || []) Flipbook3D.step(sh, dt);
         for (const k of this.candles) {
             if (k.steady) continue;
             const w = 1 + f * (0.6 * Math.sin(9.1 * t + k.phase) + 0.4 * Math.sin(23.7 * t + 2 * k.phase));
             k.light.intensity = this.c.torchIntensity * w * k.scale;
-            if (k.flame) k.flame.scaling.y = 2.2 * (0.9 + 0.1 * w);
+            if (k.flame) k.flame.scaling.y = 0.85 + 0.15 * w;
         }
         for (const d of this.dummies) d.update(dt);
     }

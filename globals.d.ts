@@ -41,7 +41,7 @@ interface LevelDef {
     start: { i: number; j: number; facing: number };
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor;
      *  color — another light than the candle's (hex: the cold sky over a ravine). */
-    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number; color?: number; fire?: string }[];
+    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number; color?: number; fire?: string; bare?: boolean; stand?: { i: number; j: number; dx?: number; dy?: number; h: number } }[];
     /** Own stone and air of a level (hex colors, fog density, cold fill) instead of DUNGEON_*. */
     wallColor?: number;
     floorColor?: number;

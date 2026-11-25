@@ -21,7 +21,7 @@
 | A013 hero_hands — руки, Печать, короткий меч | character/FP | латунь с ключевым разрезом, ржавый клинок | ≤ 4k tris | Blender | plan |
 | A014 anim_enemy — idle, 3 позы, 4 атаки, реакция, stagger, death | animation | читаемые плечи, оружие, свободная рука | — | UAL + ключи в Blender | plan |
 | A015 vfx_clash — искры сшибки, вспышка парирования | VFX | тёплые искры, не закрывают кисть врага | атлас ≤ 512² | Arcadia Effector | plan |
-| A016 vfx_dust — пыль Шевеления, огонь горна | VFX | пыль из шва, живой огонь | атлас ≤ 512² | Arcadia Effector | plan |
+| A016 vfx_dust — пыль Шевеления, огонь горна | VFX | пыль из шва, живой огонь | атлас ≤ 512² | Arcadia Effector | огонь горна, очага и свечи в игре (25.11), пыль plan |
 | A017 ui_fonts — PT Serif, Alegreya SC | UI | пергамент на умбре, латунь | — | Google Fonts (OFL), локально | plan |
 | A018 ui_icons — сектора, атаки, заряды, знамения | UI | пиктограммы тушью, без эмодзи | SVG | код (SVG) | plan |
 | A019 sfx_core — шаг, выбор, подтверждение, парирование, попадание, stagger, возврат | SFX | глухой камень, сталь | ogg/wav | Kenney audio, Openverse CC0 | plan |
@@ -57,7 +57,8 @@
 ## License registry
 | asset / pack | source (URL) | license | author | path | attribution |
 |---|---|---|---|---|---|
-| Brackeys VFX bundle: flame_01, flame_02 (пламя костра) | ../Assets/VFX/brackeys_vfx_bundle (LICENSE & CREDITS.txt) | CC0 | Thomas Iché (Unity), сборка Brackeys | assets/vfx/campfire.webp (Arcadia Effects library/Campfire.json, art/vfx/make-campfire.mjs) | не нужна, в титрах по желанию |
+| Brackeys VFX bundle: flame_05, spotlight_01 (пламя свечи) | ../Assets/VFX/brackeys_vfx_bundle (LICENSE & CREDITS.txt) | CC0 | RPicster, Kenney, сборка Brackeys | assets/vfx/candle.webp (Arcadia Effects library/Candle.json, art/vfx/make-candle.mjs) | не нужна, в титрах по желанию |
+| Brackeys VFX bundle: flame_01, flame_02 (пламя костра, горна, очага) | ../Assets/VFX/brackeys_vfx_bundle (LICENSE & CREDITS.txt) | CC0 | Thomas Iché (Unity), сборка Brackeys | assets/vfx/campfire.webp (Arcadia Effects library/Campfire.json, art/vfx/make-campfire.mjs) | не нужна, в титрах по желанию |
 | artbook sheets ×24 (#82) | ../Артбук/Lore-2026-11-15 (manifest.json) | own art direction, AI-generated (mark «AI» for Steam) | the user | assets/art/*.jpg (tools/make-art.mjs) | — |
 | ambiences ×6 (#82) | tools/make-sounds.mjs | generated, no licence | — | assets/sounds/amb_*.wav (с 21.11 в игре не звучат) | — |
 | Medieval Fantasy 2, Horror, Building and Crafting Audio Bundle (21.11) | taoandsound.com, куплено автором, ../Assets/AUDIO | Tao & Sound EULA, https://taoandsound.com/ASEULA.htm: бессрочная лицензия покупателя | Tao & Sound | assets/sounds/mus_*, env_*, fx_*, vo_*, ui_* (tools/audio-picks.json) | по EULA; в титрах укажем |

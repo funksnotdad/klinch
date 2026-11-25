@@ -194,6 +194,7 @@
         S.level = S.built;
         S.cell = S.built.cell || 800;
         const items = effective(), lights = items.filter(x => x.light), houses = items.filter(x => x.cat === 'prop' && isHouse(x.rec)).map(x => x.rec);
+        Flipbook3D.assetBase = '/';
         S.dungeon = new Dungeon3D(Object.assign({}, S.built, { props: houses, lights: lights.map(x => x.rec) }));
         S.world = Explore.build(Object.assign({}, S.built, { props: [] }));
         // the spots of barrels and crates stand in the editor as loot, the game rolls whether they are there

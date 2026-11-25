@@ -85,9 +85,7 @@ class Arch3D {
             log.rotation.y = -a;
         }
         put(M.CreateCylinder('campfire-coals', { height: 16, diameterTop: 14, diameterBottom: 52, tessellation: 14 }, s), coal, 0, 8, 0);
-        // the flames: the fire itself and two lower ones adding to it, each at its own pace, so they never move as one
-        const flames = [[0, 0, 168, 0, 24, 1], [13, 8, -128, 0.37, 27, 0.4], [-14, -6, 138, 0.71, 21, 0.4]].map(([dx, dz, height, phase, fps, alpha], n) =>
-            Flipbook3D.make(s, 'campfire', { x: x + dx, y: y0 + 9, z: z + dz, height: Math.abs(height), mirror: height < 0, phase, fps, alpha, add: n > 0 }));
+        const flames = Flipbook3D.fire(s, { x, y: y0 + 9, z, height: 168 });
         // what a click on the flames hits (the sheets themselves are mostly empty)
         const hit = M.CreateCylinder('campfire-hit', { height: 90, diameterTop: 16, diameterBottom: 50, tessellation: 8 }, s);
         hit.position.set(x, y0 + 52, z);
@@ -479,6 +477,8 @@ class Arch3D {
         const box = (w, h, d, x, y, z, m, rx, ry, rz) => add(M.CreateBox('prop', { width: w, height: h, depth: d }, s), m, x, y, z, rx, ry, rz);
         const cyl = (top, bot, h, x, y, z, m, rx, rz) => add(M.CreateCylinder('prop', { height: h, diameterTop: top, diameterBottom: bot, tessellation: 12 }, s), m, x, y, z, rx, 0, rz);
         const ball = (d, x, y, z, m, sy) => { const b = add(M.CreateSphere('prop', { diameter: d, segments: 6 }, s), m, x, y, z); b.scaling.y = sy || 1; return b; };
+        // a burning wick: its flame stands apart from the merged props; where a prop is its own root, a ball of light
+        const wicks = [], wick = (x, y, z, d) => { if (o.separate || o.bare) ball(d, x, y + d * 0.8, z, mt.ember, 2); else wicks.push({ root, at: new BABYLON.Vector3(x, y, z) }); };
         const torus = (d, t, x, y, z, m, rx, rz) => add(M.CreateTorus('prop', { diameter: d, thickness: t, tessellation: 12 }, s), m, x, y, z, rx, 0, rz);
         const hoops = (d, ys) => { for (const y of ys) cyl(d + 3, d + 3, 5, 0, y, 0, mt.iron); };
         const T = {
@@ -508,7 +508,7 @@ class Arch3D {
             lectern: () => { box(10, 110, 10, 0, 55, 20, mt.dark); box(40, 6, 40, 0, 3, 20, mt.dark); box(60, 6, 44, 0, 116, 20, mt.wood, -0.45, 0, 0); box(44, 3, 32, 0, 120, 18, mt.paper, -0.45, 0, 0); },
             bucket: () => { cyl(36, 30, 36, 0, 18, 10, mt.wood); cyl(37, 37, 4, 0, 30, 10, mt.iron); },
             planks: () => { box(160, 6, 22, 0, 3, 20, mt.wood, 0, 0.2, 0); box(140, 6, 20, 10, 8, 40, mt.wood, 0, -0.3, 0.05); box(120, 6, 18, -20, 3, 0, mt.dark, 0, 0.6, 0); },
-            candles: () => { for (let k = 0; k < 5; k++) { const h = 14 + (k * 7) % 20, x = -24 + k * 12, z = 20 + (k % 2) * 12; cyl(6, 6, h, x, h / 2, z, mt.wax); ball(4, x, h + 4, z, mt.ember, 2); } },
+            candles: () => { for (let k = 0; k < 5; k++) { const h = 14 + (k * 7) % 20, x = -24 + k * 12, z = 20 + (k % 2) * 12; cyl(6, 6, h, x, h / 2, z, mt.wax); wick(x, h, z, 4); } },
             bowl: () => { cyl(52, 30, 14, 0, 7, 20, mt.clay); cyl(44, 44, 2, 0, 13, 20, mt.dark); },
             boat: () => { box(230, 26, 90, 0, 13, 40, mt.dark, 0, 0, 0.22); box(200, 4, 66, 0, 22, 40, mt.wood, 0, 0, 0.22); box(10, 4, 120, 60, 2, -30, mt.wood, 0, 0.4, 0); },
             rope: () => { for (let k = 0; k < 3; k++) add(M.CreateTorus('prop', { diameter: 46 - k * 6, thickness: 9, tessellation: 12 }, s), mt.straw, 0, 5 + k * 8, 20); },
@@ -518,7 +518,7 @@ class Arch3D {
             scales: () => { cyl(40, 50, 10, 0, 5, 20, mt.dark); box(10, 120, 10, 0, 64, 20, mt.iron); box(110, 5, 6, 0, 124, 20, mt.iron); for (const x of [-50, 50]) { box(2, 30, 2, x, 108, 20, mt.iron); cyl(32, 32, 3, x, 92, 20, mt.iron); } },
             wax: () => { cyl(72, 60, 50, 0, 25, 20, mt.iron); cyl(64, 64, 4, 0, 49, 20, mt.wax); for (const a of [0, 2.1, 4.2]) box(16, 16, 16, Math.cos(a) * 26, 8, 20 + Math.sin(a) * 26, mt.ember); },
             stool: () => { cyl(36, 36, 6, 0, 46, 10, mt.wood); for (const a of [0, 2.1, 4.2]) box(5, 44, 5, Math.cos(a) * 12, 22, 10 + Math.sin(a) * 12, mt.dark); },
-            candlestick: () => { cyl(36, 40, 8, 0, 4, 0, mt.iron); cyl(8, 8, 180, 0, 94, 0, mt.iron); cyl(22, 10, 10, 0, 188, 0, mt.iron); cyl(7, 7, 22, 0, 204, 0, mt.wax); ball(5, 0, 219, 0, mt.ember, 2); },
+            candlestick: () => { cyl(36, 40, 8, 0, 4, 0, mt.iron); cyl(8, 8, 180, 0, 94, 0, mt.iron); cyl(22, 10, 10, 0, 188, 0, mt.iron); cyl(7, 7, 22, 0, 204, 0, mt.wax); wick(0, 215, 0, 5); },
             block: () => { cyl(72, 76, 62, 0, 31, 10, mt.dark); box(70, 8, 6, 0, 62, 10, mt.iron); box(26, 4, 30, 50, 2, -20, mt.wood, 0, 0.4, 0); },
             urn: () => { cyl(30, 44, 60, 0, 30, 20, mt.clay); cyl(24, 30, 14, 0, 67, 20, mt.clay); }
         };
@@ -545,6 +545,7 @@ class Arch3D {
             out.roots.push(...roots);
             return out;
         }
+        for (const q of wicks) out.meshes.push(this.dungeon.candleFlame(BABYLON.Vector3.TransformCoordinates(q.at, q.root.getWorldMatrix())));
         for (const [m, meshes] of byMat) {
             const merged = BABYLON.Mesh.MergeMeshes(meshes, true, true);
             if (!merged) continue;

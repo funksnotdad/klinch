@@ -83,7 +83,9 @@ class TownScene {
         this.m.glow.emissiveColor = World3D.hexColor3(0xc98a45);
         this.fireMat = new BABYLON.StandardMaterial('town-fire', this.scene);
         this.fireMat.disableLighting = true;
-        this.fireMat.emissiveColor = World3D.hexColor3(0xffa040);
+        this.fireMat.emissiveColor = World3D.hexColor3(0xe0641e);        // the coals under a fire
+        /** @type {any[]} the fires of the room (Flipbook3D) */
+        this.flames = [];
     }
 
     // A mesh into the room; act — what a click on it does (its own material copy, to glow).
@@ -189,7 +191,10 @@ class TownScene {
         const hf = this.at(1, 1, 20, 0);
         this.put(M.CreateBox('forge', { width: 180, height: 100, depth: 140 }, s), this.m.stone, hf.x, 50, hf.y);
         this.put(M.CreateBox('chimney', { width: 100, height: 320, depth: 90 }, s), this.m.stone, hf.x, 260, hf.y - 30);
-        this.fire = this.put(M.CreateCylinder('forge-fire', { height: 40, diameterTop: 6, diameterBottom: 70, tessellation: 12 }, s), this.fireMat, hf.x, 115, hf.y + 10);
+        // the fire before the chimney, on its coals
+        this.fire = this.put(M.CreateCylinder('forge-coals', { height: 10, diameterTop: 64, diameterBottom: 100, tessellation: 14 }, s), this.fireMat, hf.x, 104, hf.y + 44);
+        this.fire.scaling.z = 0.5;
+        this.flames = Flipbook3D.fire(s, { x: hf.x, y: 104, z: hf.y + 46, height: 180, spread: 1.6 });
         const an = this.at(4, 2, -80, 40);
         this.put(M.CreateBox('anvil', { width: 80, height: 22, depth: 36 }, s), this.m.iron, an.x, 70, an.y);
         this.put(M.CreateBox('anvil-foot', { width: 34, height: 60, depth: 30 }, s), this.m.iron, an.x, 30, an.y);
@@ -215,7 +220,8 @@ class TownScene {
         if (!this.fire) return;
         const lit = this.profile.forgeLit, c = this.dungeon.candles[this.dungeon.candles.length - 1];
         this.fire.setEnabled(lit);
-        if (c) { c.scale = lit ? 3 : 0; c.flame.setEnabled(lit); }
+        for (const f of this.flames) f.mesh.setEnabled(lit);
+        if (c) c.scale = lit ? 3 : 0;
         for (const m of this.cart) m.setEnabled(!lit);
     }
 
@@ -232,7 +238,10 @@ class TownScene {
         for (const k of [0, 1, 2]) { const bl = this.at(4, 1, 60 + k * 64, -130); this.put(M.CreateCylinder('barrel', { height: 90, diameter: 60, tessellation: 14 }, s), this.m.wood, bl.x, 45, bl.y); }
         const h = this.at(1, 1, -40, -60);
         this.put(M.CreateBox('hearth', { width: 160, height: 120, depth: 60 }, s), this.m.stone, h.x, 60, h.y);
-        this.put(M.CreateCylinder('hearth-fire', { height: 30, diameterTop: 6, diameterBottom: 60, tessellation: 12 }, s), this.fireMat, h.x, 40, h.y + 20);
+        this.put(M.CreateBox('hearth-mouth', { width: 112, height: 88, depth: 4 }, s), this.m.pit, h.x, 48, h.y + 30);
+        this.put(M.CreateCylinder('hearth-coals', { height: 10, diameterTop: 50, diameterBottom: 84, tessellation: 14 }, s), this.fireMat, h.x, 6, h.y + 46).scaling.z = 0.5;
+        for (const [dx, a] of [[-18, 0.5], [16, -0.6], [0, 0.1]]) { const log = this.put(M.CreateCylinder('hearth-log', { height: 58, diameter: 10, tessellation: 8 }, s), this.m.wood, h.x + dx, 14, h.y + 46); log.rotation.z = Math.PI / 2 - 0.25; log.rotation.y = a; }
+        this.flames = Flipbook3D.fire(s, { x: h.x, y: 12, z: h.y + 46, height: 130, spread: 1.5 });
         // the bed by the hearth (2026-11-25): a night costs silver
         const bed = this.at(2, 1, -110, -90);
         this.put(M.CreateBox('bed-frame', { width: 210, height: 34, depth: 110 }, s), this.m.darkWood, bed.x, 17, bed.y, 'bed');
@@ -695,6 +704,7 @@ class TownScene {
             this.scene.imageProcessingConfiguration.exposure = f.from + (f.to - f.from) * f.t;
             if (f.t >= 1) this.dim = null;
         }
+        for (const f of this.flames) Flipbook3D.step(f, dt);
         this.talk.update(dt);
         if (this.npc) this.npc.update(dt);
         if (this.walk) this.stepWalk(dt);

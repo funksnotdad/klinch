@@ -226,26 +226,26 @@ const LEVEL_TOWN = {
         name: 'town-crypt', ceiling: 340, wallColor: 0x4b463e, floorColor: 0x37332d, fogDensity: 0.0006, fillIntensity: 0.2,
         map: ['#####', '#...#', '#...#', '#####'],
         start: { i: 2, j: 2, facing: 0 },
-        lights: [{ i: 2, j: 1, dx: -120, dy: -150, h: 150 }, { i: 2, j: 1, dx: 120, dy: -150, h: 150 }, { i: 1, j: 1, dx: 60, dy: 40, h: 120, scale: 0.8 }, { i: 3, j: 1, dx: -40, dy: 120, h: 110, scale: 0.6 }]
+        lights: [{ i: 2, j: 1, dx: -120, dy: -150, h: 150 }, { i: 2, j: 1, dx: 120, dy: -150, h: 150 }, { i: 1, j: 1, dx: 60, dy: 40, h: 120, scale: 0.8, stand: { i: 1, j: 1, dx: 64, dy: 18, h: 79 } }, { i: 3, j: 1, dx: -40, dy: 120, h: 110, scale: 0.6, stand: { i: 3, j: 1, dx: -32, dy: 84, h: 79 } }]
     },
     cemetery: {
         name: 'town-cemetery', ceiling: 1600, noCeiling: true, wallHeight: 110, fogColor: 0x10151b, wallColor: 0x58534a, floorColor: 0x35352a,
         fogDensity: 0.00045, fillIntensity: 0.34,
         map: ['#########', '#.......#', '#.......#', '#.......#', '#.......#', '#########'],
         start: { i: 4, j: 4, facing: 0 },
-        lights: [{ i: 6, j: 3, dx: 120, dy: 40, h: 176, scale: 1.4 }, { i: 1, j: 2, dx: 180, dy: 170, h: 150 }, { i: 4, j: 2, dx: -60, dy: 60, h: 200, scale: 0.7 }]
+        lights: [{ i: 6, j: 3, dx: 120, dy: 40, h: 176, scale: 1.4 }, { i: 1, j: 2, dx: 180, dy: 170, h: 150 }, { i: 4, j: 2, dx: -60, dy: 60, h: 200, scale: 0.7, bare: true }]
     },
     forge: {
         name: 'town-forge', ceiling: 520, wallColor: 0x6a5642, floorColor: 0x45392d, fogDensity: 0.0006, fillIntensity: 0.3,
         map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
         start: { i: 3, j: 3, facing: 0 },
-        lights: [{ i: 4, j: 1, dx: 60, dy: -160, h: 200 }, { i: 2, j: 2, dy: 80, h: 180, scale: 0.7 }, { i: 3, j: 2, dy: -60, h: 200, scale: 0.8 }, { i: 1, j: 1, dx: 20, dy: 20, h: 130, off: true }]
+        lights: [{ i: 4, j: 1, dx: 60, dy: -160, h: 200 }, { i: 2, j: 2, dy: 80, h: 180, scale: 0.7, bare: true }, { i: 3, j: 2, dy: -60, h: 200, scale: 0.8, bare: true }, { i: 1, j: 1, dx: 20, dy: 40, h: 140, off: true, bare: true }]
     },
     tavern: {
         name: 'town-tavern', ceiling: 420, wallColor: 0x6e5a44, floorColor: 0x4a3c2e, fogDensity: 0.0006, fillIntensity: 0.24,
         map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
         start: { i: 3, j: 3, facing: 0 },
-        lights: [{ i: 1, j: 1, dx: -40, dy: -20, h: 70, scale: 1.4 }, { i: 3, j: 1, dy: 170, h: 210 }, { i: 4, j: 3, dy: 20, h: 190, scale: 0.8 }]
+        lights: [{ i: 1, j: 1, dx: -40, dy: 0, h: 70, scale: 1.4, bare: true }, { i: 3, j: 1, dy: 170, h: 210, stand: { i: 3, j: 1, dx: 110, dy: 78, h: 109 } }, { i: 4, j: 3, dy: 20, h: 190, scale: 0.8, stand: { i: 4, j: 2, dx: 60, dy: 20, h: 85 } }]
     },
     descent: {
         name: 'town-descent', ceiling: 1600, noCeiling: true, wallHeight: 220, fogColor: 0x10141a, wallColor: 0x4a463f, floorColor: 0x302d27,
@@ -259,7 +259,7 @@ const LEVEL_TOWN = {
         name: 'town-watch', ceiling: 420, wallColor: 0x5a5248, floorColor: 0x3c362e, fogDensity: 0.0006, fillIntensity: 0.26,
         map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
         start: { i: 3, j: 3, facing: 0 },
-        lights: [{ i: 2, j: 1, dx: -60, dy: -150, h: 190 }, { i: 4, j: 2, dx: 120, dy: 20, h: 170, scale: 0.8 }]
+        lights: [{ i: 2, j: 1, dx: -60, dy: -150, h: 190 }, { i: 4, j: 2, dx: 120, dy: 20, h: 170, scale: 0.8, bare: true }]
     },
     // M24: the Western gate under the cemetery hill — Ульрих and his journal; beyond the open leaves,
     // the fog of the West road.
@@ -268,7 +268,7 @@ const LEVEL_TOWN = {
         fogDensity: 0.0005, fillIntensity: 0.3,
         map: ['#######', '#.....#', '#.....#', '#.....#', '#######'],
         start: { i: 3, j: 3, facing: 0 },
-        lights: [{ i: 4, j: 1, dx: 60, dy: 40, h: 190, scale: 1.1 }, { i: 2, j: 2, dy: 40, h: 170, scale: 0.7 }]
+        lights: [{ i: 4, j: 1, dx: 60, dy: 40, h: 190, scale: 1.1, stand: { i: 4, j: 1, dx: 44, dy: 22, h: 99 } }, { i: 2, j: 2, dy: 40, h: 170, scale: 0.7, bare: true }]
     }
 };
 
