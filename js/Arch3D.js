@@ -63,12 +63,12 @@ class Arch3D {
         for (const id of Object.keys(world.rooms)) this.addProps(world.rooms[id]);
         for (const l of world.loot || []) this.addLoot(l);
         this.addLevelProps(world.props || []);
-        /** @type {Record<string, { flames: BABYLON.Mesh[], coal: BABYLON.StandardMaterial, parts: BABYLON.Mesh[], smoke: BABYLON.Mesh, k: number, t: number, mats: BABYLON.StandardMaterial[] }>} the campfires (Fires.js) by id */
+        /** @type {Record<string, { flames: any[], coal: BABYLON.StandardMaterial, parts: BABYLON.Mesh[], smoke: BABYLON.Mesh, k: number, t: number, mats: BABYLON.StandardMaterial[] }>} the campfires (Fires.js) by id */
         this.fires = {};
         for (const f of dungeon.level.fires || []) this.addCampfire(f);
     }
 
-    // A campfire: a ring of stones, logs leaning together, coals, tongues of flame; out — black coals, a thread of
+    // A campfire: a ring of stones, logs leaning together, coals, flames (Flipbook3D); out — black coals, a thread of
     // smoke. Every part answers a pick (metadata.fire).
     addCampfire(f) {
         const s = this.scene, M = BABYLON.MeshBuilder, c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell, y0 = this.dungeon.baseY(f.j);
@@ -85,22 +85,14 @@ class Arch3D {
             log.rotation.y = -a;
         }
         put(M.CreateCylinder('campfire-coals', { height: 16, diameterTop: 14, diameterBottom: 52, tessellation: 14 }, s), coal, 0, 8, 0);
-        const flames = [];
-        [[0, 0, 84, 40, 0xe8781c, 0.6], [11, 6, 58, 28, 0xd9601a, 0.55], [-12, 5, 64, 28, 0xe06a1c, 0.55], [2, -11, 52, 26, 0xd05414, 0.55], [0, 0, 52, 22, 0xffc860, 0.8], [5, -3, 30, 12, 0xffeeb0, 0.85]].forEach(([dx, dz, h, w, hex, a], n) => {
-            const m = new BABYLON.StandardMaterial('campfire-flame', s);
-            m.disableLighting = true;
-            m.emissiveColor = World3D.hexColor3(hex);
-            m.alpha = a;
-            m.alphaMode = BABYLON.Engine.ALPHA_ADD;
-            m.backFaceCulling = false;
-            m.disableDepthWrite = true;
-            const b = M.CreateCylinder('campfire-flame', { height: h, diameterTop: 0, diameterBottom: w, tessellation: 9 }, s);
-            b.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, h / 2, 0));      // it grows from its foot
-            b.material = m;
-            b.position.set(x + dx, y0 + 10 + n, z + dz);
-            b.metadata = { fire: f.id };
-            flames.push(b);
-        });
+        // the flames: the fire itself and two lower ones adding to it, each at its own pace, so they never move as one
+        const flames = [[0, 0, 168, 0, 24, 1], [13, 8, -128, 0.37, 27, 0.4], [-14, -6, 138, 0.71, 21, 0.4]].map(([dx, dz, height, phase, fps, alpha], n) =>
+            Flipbook3D.make(s, 'campfire', { x: x + dx, y: y0 + 9, z: z + dz, height: Math.abs(height), mirror: height < 0, phase, fps, alpha, add: n > 0 }));
+        // what a click on the flames hits (the sheets themselves are mostly empty)
+        const hit = M.CreateCylinder('campfire-hit', { height: 90, diameterTop: 16, diameterBottom: 50, tessellation: 8 }, s);
+        hit.position.set(x, y0 + 52, z);
+        hit.visibility = 0;
+        hit.metadata = { fire: f.id };
         const sm = new BABYLON.StandardMaterial('campfire-smoke', s);
         sm.disableLighting = true;
         sm.emissiveColor = new BABYLON.Color3(0.2, 0.2, 0.2);
@@ -119,7 +111,7 @@ class Arch3D {
         const f = this.fires[id];
         if (!f) return;
         f.k = k;
-        for (const b of f.flames) b.setEnabled(k > 0);
+        for (const q of f.flames) { q.mesh.setEnabled(k > 0); q.mesh.scaling.set(0.7 + 0.3 * k, 0.5 + 0.5 * k, 1); }
         f.smoke.setEnabled(k <= 0);
         f.coal.emissiveColor = k > 0 ? World3D.hexColor3(0xd9662a).scale(0.5 + 0.5 * k) : new BABYLON.Color3(0.05, 0.02, 0.01);
         this.dungeon.setFire(id, k);
@@ -139,11 +131,7 @@ class Arch3D {
         for (const id in this.fires) {
             const f = this.fires[id];
             f.t += dt;
-            if (f.k > 0) f.flames.forEach((b, n) => {
-                const w = Math.sin(f.t * (7 + n * 1.7) + n) * 0.16 + Math.sin(f.t * (15 + n) + n * 2) * 0.08;
-                b.scaling.set((0.8 + 0.25 * f.k) * (1 - w * 0.5), (0.45 + 0.6 * f.k) * (1 + w), (0.8 + 0.25 * f.k) * (1 - w * 0.5));
-                b.rotation.y += dt * (0.8 + n * 0.3);
-            });
+            if (f.k > 0) for (const q of f.flames) Flipbook3D.step(q, dt);
             else f.smoke.scaling.x = f.smoke.scaling.z = 1 + 0.15 * Math.sin(f.t * 1.3);
         }
     }

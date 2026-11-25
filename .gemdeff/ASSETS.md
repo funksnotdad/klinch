@@ -12,7 +12,7 @@
 | A004 kit_arch — арка прохода + знамение | environment/kit | каменная арка, место под знак комнаты | ≤ 500 tris | Blender | plan |
 | A005 kit_door_seam — дверь Шевеления с латунным знаком | environment/kit | каменный шов, половинки латунного знака (крючок H3) | ≤ 800 tris | Blender | plan |
 | A006 prop_candle — свеча на кронштейне | prop | воск, ржавое железо; тёплый ключ комнаты | ≤ 300 tris | Blender | plan |
-| A007 prop_campfire — кострище Привала | prop | камни, угли, тёплый свет = безопасно | ≤ 800 tris | Blender + VFX | plan |
+| A007 prop_campfire — кострище Привала | prop | камни, угли, тёплый свет = безопасно | ≤ 800 tris | камни и поленья в коде, пламя Arcadia Effects (25.11) | in game |
 | A008 prop_chain — цепь «Рвануть цепь» | prop | ржавые звенья на стене | ≤ 600 tris | Blender | plan |
 | A009 prop_cache — ящик/мешок тайника | prop | дерево, мешковина | ≤ 600 tris | Blender | plan |
 | A010 enemy_goblin — гоблин-налётчик | character | реальные пропорции, жилистый, рваная ткань (R63) | ≤ 6k tris, 1K | Blender на риге UAL | plan |
@@ -57,6 +57,7 @@
 ## License registry
 | asset / pack | source (URL) | license | author | path | attribution |
 |---|---|---|---|---|---|
+| Brackeys VFX bundle: flame_01, flame_02 (пламя костра) | ../Assets/VFX/brackeys_vfx_bundle (LICENSE & CREDITS.txt) | CC0 | Thomas Iché (Unity), сборка Brackeys | assets/vfx/campfire.webp (Arcadia Effects library/Campfire.json, art/vfx/make-campfire.mjs) | не нужна, в титрах по желанию |
 | artbook sheets ×24 (#82) | ../Артбук/Lore-2026-11-15 (manifest.json) | own art direction, AI-generated (mark «AI» for Steam) | the user | assets/art/*.jpg (tools/make-art.mjs) | — |
 | ambiences ×6 (#82) | tools/make-sounds.mjs | generated, no licence | — | assets/sounds/amb_*.wav (с 21.11 в игре не звучат) | — |
 | Medieval Fantasy 2, Horror, Building and Crafting Audio Bundle (21.11) | taoandsound.com, куплено автором, ../Assets/AUDIO | Tao & Sound EULA, https://taoandsound.com/ASEULA.htm: бессрочная лицензия покупателя | Tao & Sound | assets/sounds/mus_*, env_*, fx_*, vo_*, ui_* (tools/audio-picks.json) | по EULA; в титрах укажем |
