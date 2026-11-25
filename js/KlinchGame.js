@@ -24,6 +24,7 @@ class KlinchGame {
     /** @param {{ gym?: string }} [opts] */
     constructor(opts) {
         const o = opts || {};
+        GameLog.event('видеокарта: ' + World3D.engine.getGlInfo().renderer);
         Talk.load();                       // the talks (Ink, #73) compile while the menu is up
         Flipbook3D.preload();              // the fire sheets, once for all rooms
         this.profile = Sortie.newProfile();
@@ -597,7 +598,7 @@ class KlinchGame {
         this.whereT = (this.whereT || 0) - dt;
         if (this.whereT <= 0) {
             this.whereT = typeof GAME_LOG_WHERE_SEC !== 'undefined' ? GAME_LOG_WHERE_SEC : 1;
-            try { GameLog.where(this.whereLine()); } catch (e) { /* the log never breaks the game */ }
+            try { const e = World3D.engine; GameLog.where(this.whereLine(), { fps: Math.round(e.getFps()), size: e.getRenderWidth() + 'x' + e.getRenderHeight() }); } catch (e) { /* the log never breaks the game */ }
         }
         // a talk or a report: the music and ambience step back (audio-design: ducking under speech)
         const want = this.afterReport || (UI.get('talkDim') && UI.get('talkDim').visible) ? 0.45 : 1;

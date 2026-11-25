@@ -250,15 +250,15 @@ class Dungeon3D {
             (t.brick ? bricks : boxes).push(...this.narrowBoxes(i, j));
             if (t.gutter) gutters.push(...this.gutterBoxes(i, j, t.gutter));
         }
-        const walls = boxes.length ? BABYLON.Mesh.MergeMeshes(boxes, true, true) : null;
-        if (walls) {
-            walls.name = 'dungeon-walls';
-            walls.material = wallMat;
+        // by blocks of cells: what is behind the walls is not drawn (Cull3D)
+        const walls = Cull3D.merge(boxes, c.cell), brick = Cull3D.merge(bricks, c.cell);
+        for (const m of walls) {
+            m.name = 'dungeon-walls';
+            m.material = wallMat;
         }
-        const brick = bricks.length ? BABYLON.Mesh.MergeMeshes(bricks, true, true) : null;
-        if (brick) {
-            brick.name = 'dungeon-brick';
-            brick.material = this.stoneMaterial('dungeon-brick', c.brickPattern, c.brickColor, 512, 448, 1, 1, 53);
+        if (brick.length) {
+            const bm = this.stoneMaterial('dungeon-brick', c.brickPattern, c.brickColor, 512, 448, 1, 1, 53);
+            for (const m of brick) { m.name = 'dungeon-brick'; m.material = bm; }
         }
         const gutter = gutters.length ? BABYLON.Mesh.MergeMeshes(gutters, true, true) : null;
         if (gutter) {
@@ -270,9 +270,9 @@ class Dungeon3D {
         const skyLid = this.skyLid();
         this.floor = floor;
         this.ceiling = ceil;
-        this.walls = walls;
+        this.walls = walls[0] || null;
         this.wallMat = wallMat;
-        for (const m of [floor, ceil, walls, brick, gutter]) {
+        for (const m of [floor, ceil, ...walls, ...brick, gutter]) {
             if (!m) continue;
             World3D.addObject(this.view, m, 'prop', { castShadow: false, ink: false, outline: false });
             m.receiveShadows = false;

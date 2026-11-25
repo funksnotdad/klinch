@@ -547,11 +547,11 @@ class Arch3D {
         }
         for (const q of wicks) out.meshes.push(this.dungeon.candleFlame(BABYLON.Vector3.TransformCoordinates(q.at, q.root.getWorldMatrix())));
         for (const [m, meshes] of byMat) {
-            const merged = BABYLON.Mesh.MergeMeshes(meshes, true, true);
-            if (!merged) continue;
-            merged.name = 'props-' + m.name;
-            merged.material = m;
-            out.meshes.push(this.register(merged));
+            for (const merged of Cull3D.merge(meshes, cell)) {       // by blocks: what is behind the walls is not drawn
+                merged.name = 'props-' + m.name;
+                merged.material = m;
+                out.meshes.push(this.register(merged));
+            }
         }
         for (const r of roots) r.dispose();
         return out;

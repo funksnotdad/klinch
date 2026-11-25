@@ -73,10 +73,10 @@ const GameLog = {
 
     // Where the player is (KlinchGame: the scene, the place, the tier, the cell, what is open):
     // written only when it changes — the log's last «where» is where he is now.
-    where(text) {
+    where(text, d) {
         if (text === this.last) return;
         this.last = text;
-        this.line('where', text);
+        this.line('where', text, d);
     },
 
     flush(beacon) {

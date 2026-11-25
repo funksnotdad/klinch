@@ -95,22 +95,23 @@ const Storeys3D = {
         for (const w of level.ways || []) if (w.kind === 'ladder') this.rungs(d, box, lists, w, H, cell);
 
         const merge = (list, name, mat) => {
-            if (!list.length) return null;
-            const m = BABYLON.Mesh.MergeMeshes(list, true, true);
-            m.name = name;
-            m.material = mat;
-            World3D.addObject(d.view, m, 'prop', { castShadow: false, ink: false, outline: false });
-            m.receiveShadows = false;
-            return m;
+            const out = Cull3D.merge(list, cell);
+            for (const m of out) {
+                m.name = name;
+                m.material = mat;
+                World3D.addObject(d.view, m, 'prop', { castShadow: false, ink: false, outline: false });
+                m.receiveShadows = false;
+            }
+            return out;
         };
         const walls = merge(lists.stone, 'dungeon-walls', wallMat), floor = merge(lists.floor, 'dungeon-floor-low', floorMat);
-        if (!under) { d.walls = walls; d.floor = floor; }
+        if (!under) { d.walls = walls[0] || null; d.floor = floor[0] || null; }
         const brick = merge(lists.brick, 'dungeon-brick', brickMat);
         merge(lists.wood, 'storey-wood', wood);
         merge(lists.dark, 'storey-dark', dark);
         merge(lists.iron, 'storey-iron', iron);
         d.wallMat = wallMat;
-        for (const m of [walls, floor, brick]) if (m) d.stoneFinish(/** @type {BABYLON.StandardMaterial} */ (m.material));
+        for (const m of [...walls, ...floor, ...brick]) d.stoneFinish(/** @type {BABYLON.StandardMaterial} */ (m.material));
         if (c.floorSpecular) { floorMat.specularColor = new BABYLON.Color3(c.floorSpecular, c.floorSpecular, c.floorSpecular); floorMat.specularPower = 64; }
         this.water(d, level, cell);
     },

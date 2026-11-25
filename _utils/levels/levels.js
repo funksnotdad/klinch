@@ -753,7 +753,7 @@
         return tmin;
     }
 
-    const isStone = (m) => m === S.dungeon.walls || m.name === 'dungeon-brick';
+    const isStone = (m) => m.name === 'dungeon-walls' || m.name === 'dungeon-brick';
 
     // What is above the cut is not there: a ray from above starts at it, one from below ends at it.
     function cutRay(r) {

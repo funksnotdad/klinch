@@ -66,6 +66,7 @@ class FirstPerson {
         this.seal.range = c.sealRange;
         dungeon.sunLast();
         this.apply();
+        Cull3D.attach(dungeon, this.camera);
         this.publish();
     }
 
