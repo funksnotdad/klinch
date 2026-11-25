@@ -179,15 +179,15 @@ test('Ждан (#56, #58, #61): подарок один раз — лопата 
   assert.deepEqual([Sortie.wallet(p), [...p.belt].join(',')], [15, 'bandage,bandage,draught']);
 });
 
-test('снадобья вне боя (2026-11-22): настой половину хитов сразу, бинт треть сейчас и по трети за два следующих действия; при полных HP нет; в городе не нужно', () => {
+test('снадобья вне боя (2026-11-25): первая часть сейчас, остальное за следующие действия; при полных HP нет; в городе разом', () => {
   const Sortie = load();
   const p = Sortie.newProfile();
   const s = Sortie.begin(p);
   p.belt = ['bandage', '', ''];
   const d = Sortie.Inventory.add(p, 'draught');
   assert.equal(Sortie.useItem(p, s, { belt: 0 }).reason, 'HP и так полны');
-  const half = Math.round(s.hpMax / 2);
-  assert.deepEqual([Sortie.healOf('bandage', s.hpMax), Sortie.healOf('draught', s.hpMax)], [half, half]);
+  const half = Math.round(s.hpMax / 2), three = Math.round(s.hpMax * 0.75);
+  assert.deepEqual([Sortie.healOf('bandage', s.hpMax), Sortie.healOf('draught', s.hpMax)], [half, three]);
   s.hp = 2;
   const r = Sortie.useItem(p, s, { belt: 0 });
   assert.deepEqual([r.ok, r.healed, s.hp, p.belt[0], s.regen.length], [true, Math.floor(half / 3), 2 + Math.floor(half / 3), '', 1]);
@@ -198,6 +198,40 @@ test('снадобья вне боя (2026-11-22): настой половину
   assert.equal(Sortie.useItem(p, s, { bag: d.uid }).healed, 3, 'лишнее сверх максимума пропадает');
   assert.deepEqual([s.hp, p.bag.length], [s.hpMax, 0]);
   assert.equal(Sortie.useItem(p, null, { belt: 1 }).ok, false);
+  // the town: the whole of it at once, on the hero's own HP
+  const b = Sortie.Inventory.add(p, 'draught');
+  assert.equal(Sortie.useItem(p, null, { bag: b.uid }).reason, 'HP и так полны');
+  p.hp = 2;
+  assert.equal(Sortie.useItem(p, null, { bag: b.uid }).healed, three);
+  assert.equal(p.hp, 2 + three);
+});
+
+// 2026-11-25 (the author's list, 23): nothing heals by itself — HP outlive the sortie; a bed for the night heals,
+// turns the Moon and rebuilds the Vault, the Seal's cycle stays as it was.
+test('лечение не само: HP остаются после вылазки; ночь в таверне лечит и сменяет Луну; гибель возвращает целым', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile(), max = Sortie.params().heroHp;
+  assert.equal(Sortie.begin(p).hp, max);
+  const s = Sortie.begin(p);
+  s.hp = 7;
+  s.regen = [{ id: 'bandage', left: [2, 1] }];
+  Sortie.home(p, s);
+  assert.deepEqual([p.hp, s.regen.length, Sortie.begin(p).hp], [10, 0, 10], 'недолеченное дошло, новый спуск с теми же HP');
+  // an old save knows no HP: full
+  const old = Sortie.newProfile();
+  delete old.hp;
+  assert.equal(Sortie.hpOf(old), max);
+  const price = Sortie.params().bedPrice;
+  assert.deepEqual([Sortie.canSleep(p).ok, Sortie.sleep(p).ok, p.moon, p.hp], [false, false, 1, 10], 'без серебра кровати нет');
+  Sortie.earn(p, price + 5, 'test');
+  Object.assign(p, { debt: 40, cycle: 2, defeated: { E: true }, containers: { chest_a: { items: [] } }, maps: { 1: {} }, restMoon: 1 });
+  const r = Sortie.sleep(p);
+  assert.deepEqual([r.ok, r.healed, Sortie.wallet(p), p.hp, p.moon, p.layout], [true, max - 10, 5, null, 2, 'B']);
+  assert.deepEqual([Object.keys(p.defeated).length, Object.keys(p.containers).length, Object.keys(p.maps).length, Sortie.canRest(p).ok], [0, 0, 0, true], 'Хранилище перестроено, кострище заново');
+  assert.deepEqual([p.debt, p.cycle, p.deaths], [40, 2, 0], 'долг и срок Печати на месте');
+  p.hp = 3;
+  Sortie.die(p, Sortie.begin(p));
+  assert.equal(Sortie.hpOf(p), max, 'после гибели HP полные');
 });
 
 test('кладовая (#62): 3 вкладки 6×7 в Кромке; гибель её не трогает; привязанное туда не положить', () => {

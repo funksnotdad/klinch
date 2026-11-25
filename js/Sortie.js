@@ -18,7 +18,9 @@
 // iron pack) stay, the belt is lost; a live exit keeps the belt and the rest of the bag. The town's
 // STASH «Кладовая» (#62) keeps whatever is left in it; only the Seal reaches it at a death, writing the
 // debt off it (2026-11-22; what it cannot cover stays debt, the Moon's cycle counts the deaths). A bandage or a
-// draught may be used outside a fight too (useItem).
+// draught may be used outside a fight too (useItem). 2026-11-25 (the author's list, 23): nothing heals by
+// itself — the hero's HP outlives the sortie (profile.hp), the town does not heal for free: a remedy, or a bed
+// for the night at the tavern (sleep: full HP, a new Moon and the other layout, the Seal's cycle as it was).
 
 /** Containers (Материалы/04; #81 tier 1 — the district's cellars): what lies in each and its grid
  *  (w × h cells); room — where it stands on tier 1 (LevelsTier1.js). */
@@ -107,6 +109,7 @@ const Sortie = {
             debtMax: typeof SORTIE_DEBT_MAX !== U ? SORTIE_DEBT_MAX : 120,
             sealCycle: typeof SORTIE_SEAL_CYCLE !== U ? SORTIE_SEAL_CYCLE : 4,
             withhold: typeof SORTIE_WITHHOLD !== U ? SORTIE_WITHHOLD : 0.25,
+            bedPrice: typeof SORTIE_BED_PRICE !== U ? SORTIE_BED_PRICE : 8,
             contractPay: typeof SORTIE_CONTRACT_PAY !== U ? SORTIE_CONTRACT_PAY : 80,
             zhdanBandages: typeof SORTIE_ZHDAN_BANDAGES !== U ? SORTIE_ZHDAN_BANDAGES : 2,
             forgeSilver: typeof SORTIE_FORGE_SILVER !== U ? SORTIE_FORGE_SILVER : 60,
@@ -126,6 +129,8 @@ const Sortie = {
         return {
             debt: 0, deaths: 0,
             cycle: 0,                          // deaths in a row the debt outlived (2026-11-22; the cycle's end — the game's)
+            /** @type {number | null} HP between the sorties; null — full (a death returns him whole) */
+            hp: null,
             moon: 1, layout: 'A',
             /** @type {Record<string, Record<string, any>>} the ink map of this Moon, by tier (#82; Explore memory) */
             maps: {},
@@ -192,25 +197,40 @@ const Sortie = {
         return { tab: 0, pages: Array.from({ length: tabs }, (_, k) => ({ name: 'Кладовая · ' + ['I', 'II', 'III', 'IV', 'V'][k], look: 'stash', w, h, items: [] })) };
     },
 
+    // The hero's HP between the sorties.
+    hpOf(profile) {
+        const max = this.params().heroHp;
+        return profile.hp == null ? max : Math.max(1, Math.min(max, profile.hp));
+    },
+
+    setHp(profile, hp) {
+        profile.hp = hp >= this.params().heroHp ? null : Math.max(1, Math.round(hp));
+    },
+
+    // Out of the Vault alive: the HP he came out with (what the remedies still had to give is given).
+    home(profile, sortie) {
+        if (!sortie) return;
+        BRAWL_HEAL.all(sortie);
+        this.setHp(profile, sortie.hp);
+    },
+
     // A bandage or a draught out of a fight (#62): ref { belt: k } | { bag: uid }; sortie — the
-    // descent (its HP), null in the town (HP are full there). { ok, reason, healed }.
+    // descent (its HP), null in the town (the whole of it at once there). { ok, reason, healed }.
     useItem(profile, sortie, ref) {
         const id = ref.belt != null ? profile.belt[ref.belt] : (Inventory.find(profile, ref.bag) || {}).id;
         const it = id ? Inventory.item(id) : null;
         if (!it || !(it.heal > 0)) return { ok: false, reason: 'это не применить', healed: 0 };
-        if (!sortie) return { ok: false, reason: 'в городе раны лечат даром', healed: 0 };
-        if (sortie.hp >= sortie.hpMax) return { ok: false, reason: 'HP и так полны', healed: 0 };
-        // 2026-11-22: the draught half at once; the bandage a third now, the rest over the next actions
-        const parts = BRAWL_HEAL.parts(id, sortie.hpMax);
-        const healed = Math.min(parts.shift() || 0, sortie.hpMax - sortie.hp);
-        sortie.hp += healed;
-        if (parts.length) (sortie.regen = sortie.regen || []).push(parts);
+        const town = !sortie, h = town ? { hp: this.hpOf(profile), hpMax: this.params().heroHp, regen: [] } : sortie;
+        if (h.hp >= h.hpMax) return { ok: false, reason: 'HP и так полны', healed: 0 };
+        // the first part now, the rest over the next actions (in the town — all of it)
+        let healed = BRAWL_HEAL.take(h, id);
+        if (town) { healed += BRAWL_HEAL.all(h); this.setHp(profile, h.hp); }
         if (ref.belt != null) profile.belt[ref.belt] = '';
         else Inventory.remove(profile, ref.bag);
         return { ok: true, reason: '', healed };
     },
 
-    // How much a remedy heals in all (2026-11-22: half the hit points, at once or over three turns).
+    // How much a remedy heals in all.
     healOf(id, hpMax) {
         return BRAWL_HEAL.parts(id, hpMax || this.params().heroHp).reduce((a, b) => a + b, 0);
     },
@@ -224,11 +244,40 @@ const Sortie = {
         return healed;
     },
 
-    // A descent: full HP (the town heals for free); the gear goes as it is (the profile's). The
-    // silver the hero takes down is not income when he brings it back (#63).
+    // A bed for the night at the tavern: full HP, a new Moon — the Vault rebuilt, the chests shut, the enemies
+    // back, the campfire lit. The debt and the Seal's cycle of deaths stay as they are.
+    canSleep(profile) {
+        const price = this.params().bedPrice;
+        return this.wallet(profile) >= price ? { ok: true, reason: '', price } : { ok: false, reason: 'за кровать просят ' + price + ' серебра', price };
+    },
+
+    sleep(profile) {
+        const can = this.canSleep(profile);
+        if (!can.ok || !this.pay(profile, can.price)) return Object.assign({ healed: 0 }, can, { ok: false });
+        const healed = this.params().heroHp - this.hpOf(profile);
+        profile.hp = null;
+        this.newMoon(profile);
+        profile.log.push('Ночь в таверне: ' + can.price + ' серебра, HP +' + healed + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.');
+        return { ok: true, reason: '', price: can.price, healed, moon: profile.moon, layout: profile.layout };
+    },
+
+    // A new Moon: the other layout with its map hidden, fresh encounters, the chests closed and refilled, what lay
+    // in them gone (#58, #61), a fresh campfire (restMoon is another Moon's).
+    newMoon(profile) {
+        profile.moon++;
+        profile.layout = profile.layout === 'A' ? 'B' : 'A';
+        profile.maps = {};
+        profile.defeated = {};
+        profile.fallen = {};
+        profile.duels = {};
+        profile.containers = {};
+    },
+
+    // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).
+    // The silver the hero takes down is not income when he brings it back (#63).
     begin(profile, tier) {
         const p = this.params();
-        return { hp: p.heroHp, hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
+        return { hp: this.hpOf(profile), hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
     },
 
     // --- Silver (#63): purses in the bag and the stash ------------------------------------------
@@ -425,13 +474,8 @@ const Sortie = {
         profile.debt = Math.min(p.debtMax, profile.debt + p.deathDebt);
         const debtAdded = profile.debt - debtBefore, due = profile.debt, stash = this.stashCoins(profile);
         profile.deaths++;
-        profile.moon++;
-        profile.layout = profile.layout === 'A' ? 'B' : 'A';
-        profile.maps = {};
-        profile.defeated = {};
-        profile.fallen = {};
-        profile.duels = {};
-        profile.containers = {};
+        profile.hp = null;                 // the Seal returns him whole
+        this.newMoon(profile);
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;
         // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with

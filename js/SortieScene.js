@@ -681,7 +681,7 @@ class SortieScene extends ExploreScene {
         GameLog.event('бой окончен: ' + kind, { room: this.encounter, enemy: bs && bs.enemyId, round: bs && bs.round, hp: bs && bs.hero && bs.hero.hp });
         const room = this.encounter, so = this.sortie, h = bs.hero, wasBoss = !!(this.world.rooms[room] && this.world.rooms[room].boss);
         so.hp = h.hp;
-        so.regen = h.regen && h.regen.length ? h.regen.map(r => r.slice()) : [];     // a bandage goes on working
+        so.regen = h.regen && h.regen.length ? h.regen.map(BRAWL_HEAL.copy) : [];     // a bandage goes on working
         this.profile.belt = this.fight.beltSlots.slice();
         this.show('exploreHud', true);
         this.show('sortieHud', true);
@@ -839,7 +839,8 @@ class SortieScene extends ExploreScene {
         while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }
         this.checkpoint();
         const so = this.sortie, p = this.profile;
-        this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
+        const more = BRAWL_HEAL.left(so);
+        this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax + (more ? ', лечится +' + more : ''));
         const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
         // the belt: three slots — a click or 1/2/3 uses one out of a fight (#62)
@@ -869,7 +870,8 @@ class SortieScene extends ExploreScene {
         const id = this.profile.belt[k];
         if (!id) { this.seal('Слот ' + (k + 1) + ' пуст — пояс собирают в снаряжении (I).'); return; }
         const r = Sortie.useItem(this.profile, this.sortie, { belt: k });
-        this.seal(r.ok ? Inventory.name(id) + ': +' + r.healed + ' HP.' : 'Не сейчас: ' + r.reason + '.');
+        const more = BRAWL_HEAL.left(this.sortie);
+        this.seal(r.ok ? Inventory.name(id) + ': +' + r.healed + ' HP' + (more ? ', ещё +' + more + ' за следующие шаги, если не ударят' : '') + '.' : 'Не сейчас: ' + r.reason + '.');
         if (r.ok) Sfx.play(id === 'bandage' ? 'bandage' : 'potion');
         this.refresh();
     }

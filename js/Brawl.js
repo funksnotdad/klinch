@@ -148,8 +148,8 @@ const Brawl = {
             rolls: o.rolls ? o.rolls.slice() : null,
             hero: {
                 hp: c ? Math.min(c.hp, heroMax) : heroMax, hpMax: heroMax, timeouts: 0,
-                /** @type {number[][]} a bandage's parts still to come, one an exchange (2026-11-22) */
-                regen: c && c.regen ? c.regen.map(r => r.slice()) : [],
+                /** @type {{ id: string, left: number[] }[]} the remedies at work: their parts still to come, one an exchange */
+                regen: c && c.regen ? c.regen.map(BRAWL_HEAL.copy) : [],
                 /** @type {Record<string, number>} D&D conditions: prone, poisoned, restrained → exchanges left */
                 cond: {},
                 kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['swords+fists'] ? 'swords+fists' : Object.keys(BRAWL_KITS)[0],
@@ -466,8 +466,7 @@ const Brawl = {
         return '';
     },
 
-    // 2026-11-22 the remedies' parts (BrawlData.js BRAWL_HEAL: the sortie heals the same way)
-    healParts(id, hpMax) { return BRAWL_HEAL.parts(id, hpMax); },
+    // the remedies at work (BrawlData.js BRAWL_HEAL: the sortie heals the same way)
     tickRegen(h) { return BRAWL_HEAL.tick(h); },
 
     // Is the stance ready (its rest is over)?
@@ -915,16 +914,13 @@ const Brawl = {
         const foeGuard = pl.block, first = s.init ? s.init.who : 'both';
         ev.push({ type: 'init', who: first });
 
-        // The belt first (2026-11-22): a remedy heals before his blows, the blows stay; the draught its
-        // half at once, the bandage a third of it now and the rest over the next two exchanges.
+        // The belt first (2026-11-22): a remedy heals before his blows, the blows stay; its first part now,
+        // the rest over the next exchanges — as long as no blow lands (2026-11-25, BRAWL_HEAL.hurt below).
         let healed = 0, regen = this.tickRegen(h);
         if (regen) ev.push({ type: 'heal', item: 'regen', hp: regen });
         const use = o ? o.use : '';
         if (use) {
-            const parts = this.healParts(use, h.hpMax);
-            healed = Math.min(parts.shift() || 0, h.hpMax - h.hp);
-            h.hp += healed;
-            if (parts.length) (h.regen = h.regen || []).push(parts);
+            healed = BRAWL_HEAL.take(h, use);
             h.belt[use]--;
             ev.push({ type: 'heal', item: use, hp: healed });
         }
@@ -1000,6 +996,9 @@ const Brawl = {
 
         // The damage, and the Стойкость the stopped blows cost; a side that lost none gets some back.
         h.hp -= toHero;
+        // a blow that drew blood tears the bandage off, spills a part of the draught
+        const spilled = toHero > 0 ? BRAWL_HEAL.hurt(h) : [];
+        for (const x of spilled) ev.push({ type: 'spilled', item: x.id, torn: x.torn, lost: x.lost });
         h.posture -= heroCost;
         f.posture -= foeCost;
         if (!heroCost && !reeling) h.posture = Math.min(h.postureMax, h.posture + this.regen(s));
@@ -1021,7 +1020,7 @@ const Brawl = {
         if (caught) { f.flee = 0; f.caught = true; ev.push({ type: 'caught' }); }
         s.history.push({
             round: s.round, timeout, init: first,
-            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, reeling, use, healed, regen, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
+            hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, reeling, use, healed, regen, spilled, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 cost: heroCost, stopped: heroStopped,
                 blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cut: x.cut, miss: !!x.miss, roll: x.roll || null, opp: !!x.opp })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, cost: foeCost, stopped: foeStopped,

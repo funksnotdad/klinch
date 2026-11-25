@@ -12,6 +12,9 @@ EXTERNAL pay_debt()             // 10 silver off the Seal's debt
 EXTERNAL light_forge()          // the iron and 60 silver: the forge burns, Радим's sword
 EXTERNAL take_task(quest)       // the task goes to the journal: "down" | "fire"
 EXTERNAL can_pay_debt()         // there is debt and silver to pay it
+EXTERNAL bed_price()            // 2026-11-25 silver for a bed at the tavern
+EXTERNAL can_bed()              // the hero has that much
+EXTERNAL take_bed()             // after the talk: the night, full HP, a new Moon
 EXTERNAL can_light_forge()      // the iron pack and 60 silver
 EXTERNAL task_taken(quest)      // the task is already in the journal
 EXTERNAL set_stage(stage)       // M24 the prologue's stage: "road" | "night" | "done"
@@ -285,12 +288,27 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 + [Сберегу.] -> END
 
 // Карма (#69): the town is heard at her tables.
+// 2026-11-25 a bed for the night: it heals, the Moon turns, the Vault is dug anew.
+=== karma_bed ===
+{not can_bed(): -> poor}
+Кровать за печью, {bed_price()} серебра, деньги вперёд. Отлежишься, раны затянет.
+Только Луна за ночь повернётся. Внизу всё перероют: ходы, сундуки, кто там шастает.
++ [Беру. Разбуди утром.]
+    ~ take_bed()
+    -> END
++ [Не сегодня.] -> END
+
+= poor
+За кровать {bed_price()} серебра. У тебя столько не звенит. Грейся у печи, а спать тут негде.
++ [Зайду с деньгами.] -> END
+
 === karma ===
 {flag_is("janek_home") && not flag_is("karma_thanked"): -> son_home}
 {flag_is("janek_lost") && not flag_is("karma_chalk"): -> son_lost}
 Заходи, сухого места на всех хватит. Что тебе — новости или тишину?
 + [Что слышно в городе?] -> news
 + [Что за Тень?] -> shade
++ [Кровать на ночь.] -> karma_bed
 + [Тишину. Погреюсь.] -> END
 
 = news

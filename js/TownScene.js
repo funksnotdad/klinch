@@ -233,6 +233,13 @@ class TownScene {
         const h = this.at(1, 1, -40, -60);
         this.put(M.CreateBox('hearth', { width: 160, height: 120, depth: 60 }, s), this.m.stone, h.x, 60, h.y);
         this.put(M.CreateCylinder('hearth-fire', { height: 30, diameterTop: 6, diameterBottom: 60, tessellation: 12 }, s), this.fireMat, h.x, 40, h.y + 20);
+        // the bed by the hearth (2026-11-25): a night costs silver
+        const bed = this.at(2, 1, -110, -90);
+        this.put(M.CreateBox('bed-frame', { width: 210, height: 34, depth: 110 }, s), this.m.darkWood, bed.x, 17, bed.y, 'bed');
+        this.put(M.CreateBox('bed-tick', { width: 200, height: 16, depth: 100 }, s), this.m.cloth, bed.x, 42, bed.y, 'bed');
+        this.put(M.CreateBox('bed-pillow', { width: 36, height: 14, depth: 80 }, s), this.m.cloth, bed.x - 76, 54, bed.y, 'bed');
+        this.put(M.CreateBox('bed-blanket', { width: 120, height: 10, depth: 108 }, s), this.m.wood, bed.x + 34, 52, bed.y, 'bed');
+        this.put(M.CreateBox('bed-head', { width: 10, height: 90, depth: 116 }, s), this.m.darkWood, bed.x - 108, 45, bed.y, 'bed');
         this.npcAt = this.at(3, 1, 0, -10);
     }
 
@@ -334,6 +341,7 @@ class TownScene {
         const p = this.profile;
         if (c === 'canRepay') return Sortie.canRepay(p, Math.min(10, p.debt, Sortie.wallet(p))).ok;
         if (c === 'canForge') return Sortie.canBuildForge(p).ok;
+        if (c === 'canBed') return Sortie.canSleep(p).ok;
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
         if (c.startsWith('stage:')) return this.stage === c.slice(6);   // M24: the prologue's stage
         if (c === 'roadTried') return !!p.roadTried;
@@ -382,6 +390,7 @@ class TownScene {
         // M24 the prologue: a stage reached; the road (after the talk); the night and the morning
         if (d.startsWith('stage:')) { p.prologue = d.slice(6); this.refresh(); return ''; }
         if (d === 'road') { this.after = () => this.game.prologueRoad(); return ''; }
+        if (d === 'bed') { this.after = () => this.bedNight(); return ''; }
         if (d === 'sleep') { this.after = () => this.night(); return ''; }
         if (d === 'wake') { this.after = () => this.morning(); return ''; }
         if (d === 'repay') {
@@ -441,6 +450,7 @@ class TownScene {
         const p = TALK_PEOPLE[this.npcId];
         this.text('hubHint', k === 'npc' && p ? p.name + ' — поговорить' : k === 'stash' ? 'Сундук — кладовая (K)' : k === 'descend' ? 'Спуститься в Хранилище'
             : k === 'road' ? 'Западная дорога — прочь из Кромки'
+            : k === 'bed' ? 'Кровать: ночь за ' + Sortie.params().bedPrice + ' серебра'
             : k && k.startsWith('door:') ? 'Дверь — ' + TOWN_PLACES[k.slice(5)].short.toLowerCase() : this.hintLine());
     }
 
@@ -449,6 +459,7 @@ class TownScene {
         if (k === 'npc') this.talkTo();
         else if (k === 'stash') this.game.heroWin.openStash();
         else if (k === 'descend') this.game.descend(1);
+        else if (k === 'bed') this.askBed();
         else if (k === 'road') this.game.prologueRoad();
         else if (k.startsWith('door:')) {
             Sfx.play('doorSmall');
@@ -458,6 +469,8 @@ class TownScene {
 
     hintLine() {
         const p = TALK_PEOPLE[this.npcId];
+        const hp = Sortie.hpOf(this.profile), max = Sortie.params().heroHp;
+        if (this.place === 'descent' && hp < max / 2) return 'Вы ранены: HP ' + hp + ' / ' + max + '. Снадобье (I) или кровать в таверне';
         return p ? 'Кликните по человеку — поговорить · «Выйти в Кромку» — план города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
     }
 
@@ -482,6 +495,7 @@ class TownScene {
         if (this.place === 'crypt') return { label: 'Выйти на кладбище', fn: () => this.act('door:cemetery') };
         if (this.place === 'cemetery') return { label: 'Войти в склеп', fn: () => this.act('door:crypt') };
         if (this.place === 'descent') return { label: 'Спуститься в Хранилище · ярус I', fn: () => this.game.descend(1) };
+        if (this.place === 'tavern' && this.stage === 'done') return { label: 'Кровать на ночь: ' + Sortie.params().bedPrice + ' серебра', fn: () => this.askBed() };
         if (this.place === 'gate') return { label: 'Уйти по Западной дороге', fn: () => this.game.prologueRoad() };
         if (this.place === 'tavern' && this.stage === 'night') return { label: 'Остаться на ночь', fn: () => this.talkTo() };
         return null;
@@ -594,7 +608,8 @@ class TownScene {
         const p = this.profile, sp = Sortie.params(), info = this.info;
         this.text('hubTitle', info.name);
         if (this.game.heroWin) this.game.heroWin.badge();
-        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : ''));
+        const hp = Sortie.hpOf(p);
+        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: смерть ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
         const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;
@@ -622,6 +637,31 @@ class TownScene {
             this.show('prolDim', true);
             this.talk.start('night');
         }, 1500);
+    }
+
+    // A bed for the night (2026-11-25): Карма names the price, the hero decides.
+    askBed() {
+        if (this.stage !== 'done') { this.talkTo(); return; }
+        if (!Talk.story) { Talk.load().then(() => { if (!this.dead && Talk.story && !this.talk.open) this.askBed(); }); return; }
+        this.showChrome(false);
+        GameLog.event('разговор: karma_bed');
+        this.talk.start('karma_bed');
+    }
+
+    // The night in that bed: the dark, the price paid, full HP, a new Moon, the light again.
+    bedNight() {
+        this.dim = { from: 1, to: 0.04, t: 0, dur: 1.2 };
+        this.showChrome(false);
+        this.nightT = setTimeout(() => {
+            if (this.dead) return;
+            const r = Sortie.sleep(this.profile);
+            GameLog.event('ночь в таверне', { ok: r.ok, healed: r.healed, moon: this.profile.moon });
+            this.dim = { from: 0.04, to: 1, t: 0, dur: 1.4 };
+            this.showChrome(true);
+            this.refresh();
+            Sfx.play('heal');
+            this.seal(r.ok ? 'Ночь учтена. Луна ' + Klinch.roman(r.moon) + ', внизу всё заново.' : 'Не вышло: ' + r.reason + '.');
+        }, 1700);
     }
 
     // The morning: the light comes back; Карма has something to say (the talk opens by itself).

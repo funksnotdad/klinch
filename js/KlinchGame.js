@@ -372,6 +372,7 @@ class KlinchGame {
         sc.over = true;                     // the sortie is settled: no more writing itself
         this.saveMap(sc.s);
         sc.locked = true;
+        Sortie.home(this.profile, this.sortie);          // the wounds come home with him
         const r = Sortie.settle(this.profile, this.sortie);
         const p = this.profile;
         // #82 who walked out with the hero is home (q-melovye-metki, q-senna-kletka)
@@ -384,7 +385,8 @@ class KlinchGame {
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
             'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
             (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами',
-            home === 'janek' ? 'Янек дома: Карма молча ставит на стол вторую миску' : home === 'senna' ? 'Сенна в Кромке: Карма даст ей угол и работу' : ''
+            home === 'janek' ? 'Янек дома: Карма молча ставит на стол вторую миску' : home === 'senna' ? 'Сенна в Кромке: Карма даст ей угол и работу'
+                : 'HP ' + Sortie.hpOf(p) + ' / ' + Sortie.params().heroHp + (p.hp == null ? '' : ': сами раны не заживут. Снадобье или кровать в таверне')
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.',
             () => this.toTown(place, r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.'));
     }

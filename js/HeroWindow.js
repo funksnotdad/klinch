@@ -232,7 +232,7 @@ class HeroWindow {
             const img = UI.get('hwBelt' + k + 'Img');
             if (img) img.setImage(id ? Icons.item(id, 0) : '');
         }
-        const so = this.game.sortie, hp = so && this.game.scene instanceof SortieScene ? so.hp : Sortie.params().heroHp;
+        const so = this.game.sortie, hp = so && this.game.scene instanceof SortieScene ? so.hp : Sortie.hpOf(p);
         const coins = Inventory.coins(p);
         this.text('hwStats', 'HP ' + hp + ' / ' + Sortie.params().heroHp + '\nСеребро: в мешке ' + coins + ' · в кладовой ' + Sortie.stashCoins(p) + '\nДолг Печати: ' + p.debt);
         // the middle column: the combos, or the open container (#61)

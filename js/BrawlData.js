@@ -20,9 +20,12 @@ const BRAWL_ZONE_TO = { head: 'в голову', arms: 'по рукам', body: 
 /** «закрыл …»: what a guard covers. @type {Record<string, string>} */
 const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'корпус', legs: 'ноги' };
 
-/** 2026-11-22 the remedies: healPct of the max hit points over healTurns turns (the bandage: half over
- *  three; the draught: half at once), a turn being an exchange in a fight and a world action outside one.
- *  parts — the heal of each turn; tick — the next part of each remedy still working (h.regen), now.
+/** 2026-11-22 the remedies: healPct of the max hit points over healTurns turns, a turn being an exchange in a
+ *  fight and a world action outside one. 2026-11-25 (the author's list, 24): nothing heals at once — the bandage
+ *  half over three turns, a blow that lands tears it off (torn: the rest is lost); the draught three quarters
+ *  over four, a blow spills the next part only. h.regen — the remedies still working, { id, left: parts to come }
+ *  (a save from before — a bare list of parts: a bandage's).
+ *  parts — the heal of each turn; tick — the next part of each remedy, now; hurt — a blow landed.
  *  @satisfies {Record<string, any>} */
 const BRAWL_HEAL = {
     parts(id, hpMax) {
@@ -31,15 +34,49 @@ const BRAWL_HEAL = {
         const total = Math.max(1, Math.round(hpMax * (it.healPct || 50) / 100)), n = Math.max(1, it.healTurns || 1);
         return Array.from({ length: n }, (_, k) => Math.floor(total * (k + 1) / n) - Math.floor(total * k / n));
     },
+    copy(r) {
+        return Array.isArray(r) ? { id: 'bandage', left: r.slice() } : { id: r.id, left: r.left.slice() };
+    },
+    // A remedy taken: its first part now, the rest goes on working; returns what it healed.
+    take(h, id) {
+        const parts = this.parts(id, h.hpMax), healed = Math.min(parts.shift() || 0, h.hpMax - h.hp);
+        h.hp += healed;
+        if (parts.length) h.regen = (h.regen || []).map(this.copy).concat([{ id, left: parts }]);
+        return healed;
+    },
     tick(h) {
         let healed = 0;
-        for (const r of h.regen || []) if (r.length) healed += r.shift();
-        h.regen = (h.regen || []).filter(r => r.length);
+        h.regen = (h.regen || []).map(this.copy);
+        for (const r of h.regen) if (r.left.length) healed += r.left.shift();
+        h.regen = h.regen.filter(r => r.left.length);
         healed = Math.min(healed, h.hpMax - h.hp);
         h.hp += healed;
         return healed;
     },
-    // A belt slot's short line: '+50% за 3' (the bandage), '+50% сразу' (the draught).
+    // A blow landed on the hero: what was lost of each remedy, [{ id, torn, lost }].
+    hurt(h) {
+        const out = [];
+        h.regen = (h.regen || []).map(this.copy);
+        for (const r of h.regen) {
+            const torn = !!(BRAWL_ITEM_DB[r.id] && BRAWL_ITEM_DB[r.id].torn);
+            const gone = torn ? r.left.splice(0) : r.left.splice(0, 1);
+            if (gone.length) out.push({ id: r.id, torn, lost: gone.reduce((a, b) => a + b, 0) });
+        }
+        h.regen = h.regen.filter(r => r.left.length);
+        return out;
+    },
+    // What is still to come of the remedies at work.
+    left(h) {
+        return (h.regen || []).map(this.copy).reduce((a, r) => a + r.left.reduce((x, y) => x + y, 0), 0);
+    },
+    // All of it at once (the town: nobody hits there).
+    all(h) {
+        const healed = Math.min(this.left(h), h.hpMax - h.hp);
+        h.hp += healed;
+        h.regen = [];
+        return healed;
+    },
+    // A belt slot's short line: '+50% за 3' (the bandage), '+75% за 4' (the draught).
     label(id) {
         const it = BRAWL_ITEM_DB[id];
         if (!it || !(it.heal > 0)) return '';

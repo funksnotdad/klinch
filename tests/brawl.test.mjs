@@ -265,20 +265,27 @@ test('Гнилец: брюхо берёт половину любого удар
 
 // --- #52: the belt (BB-01 §6.1) ---------------------------------------------------------------
 
-test('пояс (2026-11-22): бинт половину хитов за три размена, настой половину сразу; удары остаются; лишнее срезается; при полном HP не тратится', () => {
+test('пояс (2026-11-25): бинт половину хитов за три размена, удар его срывает; настой три четверти за четыре, удар сбивает один глоток; при полном HP не тратится', () => {
   const { Brawl, get } = load();
-  const parts = (id, max) => get('BRAWL_HEAL').parts(id, max);
-  const s = Brawl.start('shade', { seed: 1, hero: { hp: 10 }, script: [order({ head: 20 }, 'legs'), order({ arms: 10 }, 'legs'), order({}, 'legs')] });
-  const max = s.hero.hpMax, band = parts('bandage', max), half = parts('draught', max)[0];
-  assert.deepEqual([band.length, band.reduce((a, b) => a + b, 0), half], [3, Math.round(max / 2), Math.round(max / 2)]);
+  const parts = (id, max) => get('BRAWL_HEAL').parts(id, max), sum = (l) => l.reduce((a, b) => a + b, 0), plain = (x) => JSON.parse(JSON.stringify(x));
+  const s = Brawl.start('shade', { seed: 1, hero: { hp: 10 }, script: [order({ head: 20 }, 'legs'), order({ arms: 10 }, 'legs'), order({}, 'legs'), order({ head: 5 }, 'legs'), order({}, 'legs')] });
+  const max = s.hero.hpMax, band = parts('bandage', max), dr = parts('draught', max);
+  assert.deepEqual([band.length, sum(band), dr.length, sum(dr)], [3, Math.round(max / 2), 4, Math.round(max * 0.75)]);
   Brawl.resolve(s, { stance: 'a1b1', atk: 'head', block: 'body', use: 'bandage' });
   const x = s.history[0];
   assert.deepEqual([x.hero.use, x.hero.healed, x.hero.atk.length, s.hero.hp], ['bandage', band[0], 1, 10 + band[0] - 20], 'бинт до удара, свой удар остаётся');
+  assert.deepEqual(plain(x.hero.spilled), [{ id: 'bandage', torn: true, lost: band[1] + band[2] }], 'удар прошёл: бинт сорван');
   Brawl.resolve(s, { stance: 'a1b1', atk: 'head', block: 'arms', use: 'draught' });
-  assert.deepEqual([s.history[1].hero.regen, s.history[1].hero.healed, s.hero.belt.draught], [band[1], half, 0], 'вторая часть бинта и настой разом');
+  assert.deepEqual([s.history[1].hero.regen, s.history[1].hero.healed, s.hero.belt.draught, s.history[1].hero.spilled.length], [0, dr[0], 0, 0], 'первый глоток сразу; удар в блок ничего не сбивает');
   Brawl.resolve(s, { stance: 'a1b1', atk: 'head', block: 'arms' });
-  assert.equal(s.history[2].hero.regen, Math.min(band[2], max - (10 + band[0] - 20 + band[1] + half)), 'третья часть, лишнее срезано');
-  assert.equal(s.hero.regen.length, 0, 'бинт отработал');
+  assert.equal(s.history[2].hero.regen, dr[1], 'второй глоток');
+  Brawl.resolve(s, { stance: 'a1b1', atk: 'head', block: 'arms' });
+  assert.deepEqual([s.history[3].hero.regen, plain(s.history[3].hero.spilled)], [dr[2], [{ id: 'draught', torn: false, lost: dr[3] }]], 'третий дошёл, удар сбил последний');
+  assert.equal(s.hero.regen.length, 0);
+  // two parts to come: a blow spills the nearest, the other heals on
+  const h = { hp: 10, hpMax: 100, regen: [{ id: 'draught', left: [7, 8] }, { id: 'bandage', left: [5] }] }, H = get('BRAWL_HEAL');
+  assert.deepEqual([plain(H.hurt(h)), plain(h.regen), H.left(h)], [[{ id: 'draught', torn: false, lost: 7 }, { id: 'bandage', torn: true, lost: 5 }], [{ id: 'draught', left: [8] }], 8]);
+  assert.deepEqual(plain(H.copy([3, 4])), { id: 'bandage', left: [3, 4] }, 'старое сохранение: список частей считается бинтом');
   const full = Brawl.start('shade', { seed: 1, script: [order({}, 'legs')] });
   Brawl.resolve(full, { stance: 'a1b1', atk: 'head', block: 'body', use: 'bandage' });
   assert.deepEqual([full.history[0].hero.use, full.hero.belt.bandage, full.history[0].hero.atk.length], ['', 2, 1], 'полное HP: бинт не тратится');
@@ -511,13 +518,13 @@ test('D&D: тяжёлый размах попал — спасбросок Си�
   assert.deepEqual([r.adv, r.nat, s.foe.hp, s.hero.cond.prone], [-1, 4, 30 - 4, undefined]);
 });
 
-test('D&D (2026-11-22): настой половину хитов сразу, бинт треть сейчас; удар остаётся у обоих; вторая рука без модификатора', () => {
+test('D&D (2026-11-25): настой по глоткам, бинт треть сейчас; удар остаётся у обоих; вторая рука без модификатора', () => {
   const { Brawl } = load({ dnd: true, plain: true });
   const s = Brawl.start('warden', { kit: 'swords+fists', hero: { hp: 10 }, script: [order({}, 'legs'), order({}, 'legs')], rolls: [3, 2, 10, 6, 4, 3, 2, 10, 6, 4] });
   Brawl.resolve(s, { atk: 'arms', block: 'body', use: 'draught' });
-  assert.deepEqual([s.history[0].hero.healed, s.hero.hp, s.history[0].hero.atk.length], [15, 25, 1]);
+  assert.deepEqual([s.history[0].hero.healed, s.hero.hp, s.history[0].hero.atk.length], [5, 15, 1], '23 хита: глотки 5, 6, 6, 6');
   Brawl.resolve(s, { atk: 'arms', block: 'body', use: 'bandage' });
-  assert.deepEqual([s.history[1].hero.healed, s.hero.hp, s.history[1].hero.atk.length, s.hero.regen.length], [5, 30, 1, 1]);
+  assert.deepEqual([s.history[1].hero.regen, s.history[1].hero.healed, s.hero.hp, s.history[1].hero.atk.length, s.hero.regen.length], [6, 5, 26, 1, 2]);
   const k = Brawl.start('chained', { kit: 'knives+knives', script: [order({}, '')], rolls: [15, 15, 15, 15, 2, 2, 2, 2] });
   Brawl.resolve(k, { stance: 'a4', atk: ['head', 'arms', 'body', 'legs'], block: [] });
   assert.deepEqual(Array.from(k.history[0].hero.blows, x => x.dmg), [5, 2, 5, 2], 'нож правой 1d4+3, левой 1d4');

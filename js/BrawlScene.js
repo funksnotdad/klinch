@@ -280,7 +280,13 @@ class BrawlScene {
     healText(it) {
         if (!it) return '';
         const n = it.healTurns || 1;
-        return '+' + (it.healPct || 50) + '% хитов' + (n > 1 ? ' за ' + n + ' размена' : ' сразу') + ', удары остаются';
+        return '+' + (it.healPct || 50) + '% хитов' + (n > 1 ? ' за ' + n + (n > 4 ? ' разменов' : ' размена') : ' сразу') + ', удары остаются'
+            + (n > 1 ? (it.torn ? '; удар врага сорвёт остаток' : '; удар врага собьёт один глоток') : '');
+    }
+
+    // What a blow did to the remedies at work (2026-11-25), for the log.
+    spilledText(list) {
+        return (list || []).map(x => (x.torn ? 'удар сорвал бинт' : 'удар сбил глоток настоя') + ' (' + x.lost + ' хитов пропало)').join(', ');
     }
 
     // A roll of the D&D rules in the log: the d20 (both under advantage or disadvantage), + bonus = total
@@ -611,6 +617,7 @@ class BrawlScene {
         else if (!h.blows.length) hero += timeout ? 'время вышло — не били' : 'не били';
         else hero += h.blows.map(b => BRAWL_ZONE_TO[b.zone] + (b.blocked ? ' — в его блок' + (b.dmg ? ', сквозь −' + b.dmg : '')
             : ' −' + b.dmg + (b.crit ? ' крит' : '') + (b.bonus ? all : '')) + (b.cut ? ' (вполсилы)' : '')).join(', ');
+        if (h.spilled && h.spilled.length) hero += ', ' + this.spilledText(h.spilled);
         if (h.cost) hero += ', Стойкость −' + h.cost;
         if (x.foe.caught) hero += ', подрезали — не уйдёт';
         hero += ' · ' + (h.block.length ? 'закрыли ' + this.zoneList(h.block, BRAWL_ZONE_COVER) : 'без блока');
@@ -629,12 +636,13 @@ class BrawlScene {
         const out = (b) => (b.miss ? 'мимо' : b.parried ? 'парировали' : b.blocked ? 'в блок' : '−' + b.dmg + (b.crit ? ' крит' : '')) + (b.opp ? ' (вдогонку)' : '');
         const gained = (who) => (x.gains || []).filter(g => g.who === who).map(g => BRAWL_COND_NAMES[g.cond] + (g.save ? ' (спасбросок ' + g.save.total + ' против ' + g.save.dc + ')' : ''));
         let hero = x.round + '. ' + init + ' Вы: ';
-        const heal = [h.regen ? 'перевязка +' + h.regen + ' хитов' : '', h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' хитов' : ''].filter(Boolean).join(', ');
+        const heal = [h.regen ? 'снадобье +' + h.regen + ' хитов' : '', h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' хитов' : ''].filter(Boolean).join(', ');
         if (h.reeling) hero += 'шатает, не били';
         else if (h.stopped) hero += 'не успели ударить';
         else if (h.skip) hero += 'пропуск хода, не били';
         else if (!h.blows.length) hero += (heal ? heal + ', не били' : timeout ? 'время вышло, не били' : 'не били');
         else hero += (heal ? heal + '; ' : '') + h.blows.map(b => BRAWL_ZONE_TO[b.zone] + ' ' + this.rollText(b.roll) + ': ' + out(b)).join('; ');
+        if (h.spilled && h.spilled.length) hero += '; ' + this.spilledText(h.spilled);
         const gf = gained('foe');
         if (gf.length) hero += '; враг ' + gf.join(', ');
         if (x.foe.caught) hero += '; подрезали, не уйдёт';
@@ -982,7 +990,8 @@ class BrawlScene {
         this.text('bEnemyAtk', 'Бьёт: ' + e.attack);
         this.text('bEnemyDef', 'Защита: ' + e.defense);
         this.bar('bHeroHp', hp / h.hpMax);
-        this.text('bHeroHpText', (s.dnd ? 'Хиты ' : 'HP ') + hp + ' / ' + h.hpMax);
+        const more = BRAWL_HEAL.left(h);
+        this.text('bHeroHpText', (s.dnd ? 'Хиты ' : 'HP ') + hp + ' / ' + h.hpMax + (more ? ', лечится +' + more : ''));
         if (s.dnd) this.text('bEnemyHpText', 'Хиты ' + foeHp + ' / ' + f.hpMax);
         // D&D (PT 2026-11-20): the armor classes, the conditions in force
         const st = s.dnd ? Brawl.foeStats(s) : null, conds = (c) => Object.keys(c || {}).map(k => BRAWL_COND_NAMES[k] || k);
