@@ -546,18 +546,20 @@ test('D&D: у каждого врага блок характеристик и �
   }
 });
 
-test('D&D баланс (2026-11-22): первый ярус по целям автора (кулаки 40..45%, одноручное 45..50%, двуручный меч около 70%), оборона без ударов не выигрывает; глубокие ярусы как были', () => {
+test('D&D баланс (22.11, мечи и топоры 25.11): первый ярус по целям автора (кулаки 40..45%, булава 45..50%, меч и топор около 62%, двуручный меч около 82%), оборона без ударов не выигрывает; глубокие ярусы как были', () => {
   const { Brawl, KITS } = load({ dnd: true });
   const w = (e, k, n) => simKit(Brawl, e, k, n).win, p100 = (x) => (x * 100).toFixed(0) + '%';
   for (const e of ['shnyr', 'rotter']) {
     const fists = w(e, 'fists+fists', 300);
     assert.ok(fists >= 0.37 && fists <= 0.5, e + ', кулаки: ' + p100(fists));
-    const one = ['swords+fists', 'maces+fists', 'axes+fists'].map(k => w(e, k, 200));
-    for (const x of one) assert.ok(x >= 0.41 && x <= 0.56, e + ', одноручное: ' + one.map(p100));
+    const mace = w(e, 'maces+fists', 200);
+    assert.ok(mace >= 0.41 && mace <= 0.56, e + ', булава: ' + p100(mace));
+    const one = ['swords+fists', 'axes+fists'].map(k => w(e, k, 200));
+    for (const x of one) assert.ok(x >= 0.52 && x <= 0.72, e + ', меч и топор: ' + one.map(p100));
     const guard = w(e, 'swords+shields', 200), best = w(e, 'swords2h', 200);
-    assert.ok(best >= 0.62 && best <= 0.78, e + ', двуручный меч: ' + p100(best));
+    assert.ok(best >= 0.74 && best <= 0.9, e + ', двуручный меч: ' + p100(best));
     const avg = one.reduce((a, b) => a + b, 0) / one.length;
-    assert.ok(fists < avg && avg < guard && guard < best, e + ': лесенка ' + [fists, avg, guard, best].map(p100).join(' < '));
+    assert.ok(fists < avg && mace < avg && avg < guard && guard < best, e + ': лесенка ' + [fists, mace, avg, guard, best].map(p100).join(' < '));
   }
   // a stance without blows (two guards) breaking his Стойкость alone must not win the fight for you
   const turtle = simKit(Brawl, 'shnyr', 'swords+fists', 200).all.filter(x => KITS['swords+fists'].stances.find(st => st.id === x.stance).a === 0);

@@ -8,7 +8,7 @@
 // Steps: 1) each enemy's hit points and damage factor so that fists win ~43% in about ten exchanges;
 // 2) for each enemy and kit, how much of the kit's blows he takes (BRAWL_DND_VS) so that the kit wins
 // its share of the ladder; 3) the table: every enemy × every kit.
-//   node tools/balance-dnd.mjs [--write] [--n 200] [--fast] [--skip-enemies] [--enemies shnyr,rotter]
+//   node tools/balance-dnd.mjs [--write] [--n 200] [--fast] [--skip-enemies] [--skip-kits] [--enemies shnyr,rotter]
 //   --write   BrawlData.js (the enemies' stat lines and BRAWL_DND_VS), .gemdeff/research/balance-dnd.md
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,13 +29,18 @@ const FISTS = 'fists+fists';
 // The user's ladder: what each kit should win against each of them.
 const TARGET = (k) => {
     if (k === FISTS) return 0.43;
-    if (k === 'swords2h') return 0.70;                                  // the strongest
+    // 2026-11-25 the author: swords and axes harder (dmul of their blows x1.25, with a shield x1.17)
+    if (k === 'swords2h') return 0.82;                                  // the strongest
+    if (k === 'axes2h') return 0.78;
+    if (k === 'swords+fists' || k === 'axes+fists') return 0.62;
+    if (k === 'swords+shields' || k === 'axes+shields') return 0.74;
+    if (['swords+swords', 'axes+axes', 'swords+axes', 'swords+knives', 'axes+knives'].includes(k)) return 0.75;
     if (k === 'shields+fists') return 0.46;                             // a shield and a bare fist
     if (k === 'shovel') return 0.52;                                    // an improvised two-hander
     if (/\+fists$/.test(k)) return 0.475;                               // a one-handed weapon, the other hand free
     if (/\+shields$/.test(k)) return 0.56;                              // a weapon and a shield
     if (k === 'polearms') return 0.66;
-    if (k === 'axes2h' || k === 'mauls') return 0.64;
+    if (k === 'mauls') return 0.64;
     return 0.61;                                                        // two weapons
 };
 const win = (e, k, n) => simKit(B, e, k, n || N).win;
@@ -102,8 +107,8 @@ if (!process.argv.includes('--skip-enemies')) {
 }
 
 // 2) each enemy, each kit: the share of its blows he takes (bisection; the win rises with it)
-console.log('2) each kit against each enemy');
-for (const e of ENEMIES) {
+if (!process.argv.includes('--skip-kits')) console.log('2) each kit against each enemy');
+for (const e of process.argv.includes('--skip-kits') ? [] : ENEMIES) {
     const vs = VS[e] = {};
     for (const k of kits) {
         if (k === FISTS) continue;
@@ -160,6 +165,7 @@ if (WRITE) {
     const doc = path.join(ROOT, '.gemdeff/research/balance-dnd.md');
     fs.writeFileSync(doc, '# Баланс D&D, первый ярус, ' + new Date().toISOString().slice(0, 10) + '\n\n'
         + 'tools/balance-dnd.mjs: боты по связкам (лучшая стойка каждой), ' + N + ' боёв на стойку, правила D&D, герой 30 хитов, КД 13, без снадобий. '
+        + 'Мечи и топоры с 25.11 сильнее (просьба автора от 23.11): множитель удара +25%, со щитом +17%. '
         + 'Цели автора от 22.11: кулаки 40..45% против Шныря и Гнильца, одноручное оружие 45..50%, и так далее по снаряжению, самая сильная связка около 70%. '
         + 'Глубокие ярусы и боссы не трогали: там сложнее, герой придёт лучше снаряжённым (будет броня). В скобках: разменов в бою.\n\n'
         + md + '\n\nУдары врагов: ' + blowText + '.\n');
