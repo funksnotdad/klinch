@@ -24,7 +24,7 @@ class SortieScene extends ExploreScene {
         this.sortie = game.sortie;
         /** @type {{ id: string, acc: number, wait: number, crackle: number } | null} sitting by a campfire (Fires.js) */
         this.sitting = null;
-        for (const f of level.fires || []) this.arches.setFire(f.id, Math.min(1, Fires.left(this.profile, f.id) / Fires.params().sec));
+        for (const f of level.fires || []) this.arches.setFire(f.id, Fires.high(this.profile, f.id));
         this.over = false;                 // a death or an exit is written: the sortie no longer writes itself
         /** @type {any} the death applied at the fatal exchange (a reload under the reveal cannot undo it) */
         this.deathRec = null;
@@ -823,17 +823,17 @@ class SortieScene extends ExploreScene {
         if (!this.canAct()) return;
         const f = (this.level.fires || []).find(x => x.id === id), can = Fires.canSit(this.profile, this.sortie, this.level, this.world, this.s, id);
         if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.'); return; }
-        const c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell, first = !(id in (this.profile.fires || {}));
+        const c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell;
         GameLog.event('костёр: сел', { id, hp: this.sortie.hp, left: Fires.left(this.profile, id) });
         this.queue = [];
         this.sitting = { id, acc: 0, wait: 0, crackle: 0 };
         this.hero.sit({ x: c.x + f.dx * cell, y: c.y + f.dy * cell });
         this.setHover('');
         this.stats.rests++;
-        const ev = Explore.sitDown(this.world, this.s, first);
+        const ev = Explore.wait(this.world, this.s, false);
         this.handle(ev);
         Sfx.play('fire', { volume: 0.5 });
-        this.seal('Вы садитесь к огню.' + (first ? ' Треск слышно по ходам: Чутьё ' + this.s.pressure + '.' : ''));
+        this.seal('Вы садитесь к огню.');
         this.refresh();
         if (ev.some(e => e.type === 'encounter')) { this.standFromFire(''); this.encounterIn(ev); }
     }
@@ -856,11 +856,20 @@ class SortieScene extends ExploreScene {
         // he sits down first
         if (this.hero.seatK < 0.95) return;
         const so = this.sortie, P = Fires.params(), r = Fires.sit(this.profile, so, st.id, st, dt);
-        this.arches.setFire(st.id, r.out ? 0 : Math.min(1, Fires.left(this.profile, st.id) / P.sec));
+        if (r.healed) this.arches.setFire(st.id, Fires.high(this.profile, st.id));
         if ((st.crackle += dt) > 7) { st.crackle = 0; Sfx.play('fire', { volume: 0.35 }); }
         if (r.out) {
+            // burnt to the end: the Vault feels it
             Sfx.play('heal');
-            this.standFromFire(r.full ? 'Раны затянулись, HP полны. Костёр догорел.' : 'Дрова кончились, костёр погас. HP ' + so.hp + ' / ' + so.hpMax + '.');
+            const ev = Explore.wait(this.world, this.s, true);
+            this.handle(ev);
+            this.standFromFire('Костёр догорел. ' + (r.full ? 'HP полны' : 'HP ' + so.hp + ' / ' + so.hpMax) + ', Чутьё ' + this.s.pressure + '.');
+            this.encounterIn(ev);
+            return;
+        }
+        if (r.full) {
+            Sfx.play('heal');
+            this.standFromFire('HP полны. Костёр ещё горит, в нём ' + Fires.left(this.profile, st.id) + ' HP.');
             return;
         }
         st.wait += dt;
@@ -880,7 +889,7 @@ class SortieScene extends ExploreScene {
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
         const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
-        this.text('doorHint', 'У костра: ещё ' + Math.ceil(Fires.secondsLeft(this.profile, so, st.id, st)) + ' с. Клик или пробел, чтобы встать');
+        this.text('doorHint', 'У костра: ещё ' + Math.ceil(Fires.secondsLeft(this.profile, so, st.id, st)) + ' с, в огне ' + Fires.left(this.profile, st.id) + ' HP. Клик или пробел, чтобы встать');
     }
 
     // M12: the bag rings on every step — louder the heavier it is.
@@ -909,7 +918,7 @@ class SortieScene extends ExploreScene {
         // a room with a fire: the button sits him down by it
         const fire = this.encounter ? null : Fires.near(this.level, this.world, this.s), wood = fire ? Fires.left(p, fire.id) : 0;
         this.show('restBtn', !!fire && !this.sitting);
-        if (fire) this.text('restBtn', wood <= 0 ? 'Костёр догорел' : so.hp >= so.hpMax ? 'Костёр: HP полны' : 'Сесть к огню, ' + Math.ceil(Fires.secondsLeft(p, so, fire.id, null)) + ' с');
+        if (fire) this.text('restBtn', wood <= 0 ? 'Костёр догорел' : so.hp >= so.hpMax ? 'Костёр: HP полны' : 'К огню, в нём ' + wood + ' HP');
         if (this.sitting) this.sitText();
         const more = BRAWL_HEAL.left(so);
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax + (more ? ', лечится +' + more : ''));
@@ -951,7 +960,7 @@ class SortieScene extends ExploreScene {
     bindUI() {
         super.bindUI();
         // sitting by a fire: a click or a key of movement gets him up
-        const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire('Вы встаёте от огня. Костёр ещё горит.'); };
+        const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire('Вы встаёте от огня. Костёр ещё горит, в нём ' + Fires.left(this.profile, this.sitting.id) + ' HP.'); };
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
         if (canvas) canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && !this.dead) up(); });
         window.addEventListener('keydown', (e) => {

@@ -411,24 +411,13 @@ const Explore = {
         return ev;
     },
 
-    // 2026-11-25 sitting down by a campfire (Fires.js): noise (+1 Чутьё, the first time at this fire) and a world
-    // action; then time goes by — a world action each (wait), the hero where he is.
-    sitDown(world, s, first) {
+    // 2026-11-25 by a campfire (Fires.js) time goes by, a world action each, the hero where he is: he sits down, he
+    // waits; burnt — the fire has burnt out, the Vault feels it (+1 Чутьё).
+    wait(world, s, burnt) {
         /** @type {Record<string, any>[]} */
         const ev = [], before = s.pressure;
         s.actions++;
-        ev.push({ type: 'rest' });
-        if (first) this.addPressure(world, s, 1, 'fire', ev);
-        this.afterAction(world, s, ev, before);
-        this.patrolTurn(world, s, ev);
-        this.patrolContact(world, s, ev);
-        return ev;
-    },
-
-    wait(world, s) {
-        /** @type {Record<string, any>[]} */
-        const ev = [], before = s.pressure;
-        s.actions++;
+        if (burnt) this.addPressure(world, s, 1, 'fire', ev);
         this.afterAction(world, s, ev, before);
         this.patrolTurn(world, s, ev);
         this.patrolContact(world, s, ev);

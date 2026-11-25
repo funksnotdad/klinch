@@ -133,7 +133,7 @@ const Sortie = {
             cycle: 0,                          // the Moons in a row the debt outlived: deaths and nights (the cycle's end — the game's)
             /** @type {number | null} HP between the sorties; null — full (a death returns him whole) */
             hp: null,
-            /** @type {Record<string, number>} the campfires of this Moon the hero has sat by: seconds of wood left (Fires.js) */
+            /** @type {Record<string, number>} the campfires of this Moon the hero has sat by: HP left in each (Fires.js) */
             fires: {},
             /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
             bought: {},

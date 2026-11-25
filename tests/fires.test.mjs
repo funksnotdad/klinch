@@ -28,29 +28,38 @@ test('костры: привал яруса горит всегда, тихие 
   assert.ok(share > 0.22 && share < 0.38, 'тихих костров ' + Math.round(share * 100) + '%');
 });
 
-test('у костра: с нуля до полных за минуту, раненый сидит меньше; полные HP или дрова кончились: погас до новой Луны', () => {
+test('у костра: с нуля до полных за минуту, раненый сидит меньше; встал или долечился, костёр горит; отдал 60 HP, погас до новой Луны', () => {
   const p = Sortie.newProfile(), so = Sortie.begin(p), st = { acc: 0 };
-  const sit = (sec, s, id, state) => { let r; for (let t = 0; t < sec * 20; t++) { r = Fires.sit(p, s, id, state, 0.05); if (r.out) return { r, t: (t + 1) / 20 }; } return { r, t: sec }; };
+  const sit = (sec, s, id, state) => { let r; for (let t = 0; t < sec * 20; t++) { r = Fires.sit(p, s, id, state, 0.05); if (r.out || r.full) return { r, t: (t + 1) / 20 }; } return { r, t: sec }; };
   so.hp = 0;
   const a = sit(90, so, 'fire_D', st);
-  assert.ok(a.r.full && Math.abs(a.t - 60) < 1.5, 'с нуля за ' + a.t + ' с');
-  assert.equal(Fires.left(p, 'fire_D'), 0);
+  assert.ok(a.r.full && !a.r.out && Math.abs(a.t - 60) < 1.5, 'с нуля за ' + a.t + ' с, костёр не погас');
+  assert.equal(Fires.left(p, 'fire_D'), 60 - so.hpMax, 'отдал сколько вылечил');
   so.hp = 20;
   assert.ok(Math.abs(Fires.secondsLeft(p, so, 'fire_X', null) - 20) < 0.01, '10 из 30 это треть минуты');
   const b = sit(90, so, 'fire_X', { acc: 0 });
   assert.ok(b.r.full && Math.abs(b.t - 20) < 1, 'с 20 за ' + b.t + ' с');
-  // in parts: the wood is one minute in all
+  assert.equal(Fires.left(p, 'fire_X'), 50);
+  // broken off and come back to: it gives its 60 in parts, then it is out
   so.hp = 5;
   sit(30, so, 'fire_Y', { acc: 0 });
-  assert.ok(Math.abs(Fires.left(p, 'fire_Y') - 30) < 0.2 && so.hp === 20);
+  assert.deepEqual([so.hp, Fires.left(p, 'fire_Y')], [20, 45]);
   so.hp = 1;
-  const c = sit(60, so, 'fire_Y', { acc: 0 });
-  assert.deepEqual([c.r.out, c.r.full, so.hp], [true, false, 16], 'осталось дров на полминуты');
+  assert.equal(sit(90, so, 'fire_Y', { acc: 0 }).r.out, false);
+  assert.deepEqual([so.hp, Fires.left(p, 'fire_Y')], [30, 16]);
+  so.hp = 1;
+  const c = sit(90, so, 'fire_Y', { acc: 0 });
+  assert.deepEqual([c.r.out, c.r.full, so.hp, Fires.left(p, 'fire_Y')], [true, false, 17, 0], 'последние 16 отданы');
+  // the last of it and whole at once
+  p.fires.fire_Z = 4;
+  so.hp = so.hpMax - 4;
+  const z = sit(60, so, 'fire_Z', { acc: 0 });
+  assert.deepEqual([z.r.out, z.r.full], [true, true]);
   Sortie.newMoon(p);
-  assert.equal(Fires.left(p, 'fire_D'), Fires.params().sec, 'новая Луна, новые дрова');
+  assert.equal(Fires.left(p, 'fire_Y'), Fires.params().hp, 'новая Луна, новый огонь');
 });
 
-test('у костра: садятся в его комнате, без врага и не при полных HP; шум один раз, время идёт, ходоки ходят', () => {
+test('у костра: садятся в его комнате, без врага и не при полных HP; шум только когда догорел, время идёт, ходоки ходят', () => {
   const p = Sortie.newProfile(), level = Fires.light(p, T[1].A, 1), world = Explore.build(level), s = Explore.start(world, level), so = Sortie.begin(p);
   assert.ok(level.lights.some(l => l.fire === 'fire_D') && T[1].A.lights.every(l => !l.fire), 'исходный уровень не тронут');
   const can = () => Fires.canSit(p, so, level, world, s, 'fire_D').reason;
@@ -64,10 +73,10 @@ test('у костра: садятся в его комнате, без враг�
   so.hp = 10;
   const acts = s.actions;
   for (const id of Object.keys(s.patrols)) if (id !== 'TB') s.defeated[id] = true;
-  Explore.sitDown(world, s, true);
-  assert.deepEqual([s.pressure, s.actions], [1, acts + 1]);
-  Explore.sitDown(world, s, false);
-  assert.equal(s.pressure, 1, 'второй раз у того же огня тихо');
+  Explore.wait(world, s, false);
+  assert.deepEqual([s.pressure, s.actions], [0, acts + 1], 'сесть и сидеть тихо');
+  const ev = Explore.wait(world, s, true);
+  assert.deepEqual([s.pressure, ev.some(e => e.type === 'pressure' && e.by === 'fire')], [1, true], 'догорел: Чутьё +1');
   const at = s.patrols.TB.i + ',' + s.patrols.TB.j;
   for (let k = 0; k < 6; k++) Explore.wait(world, s);
   assert.notEqual(s.patrols.TB.i + ',' + s.patrols.TB.j, at, 'ходок прошёл дальше');

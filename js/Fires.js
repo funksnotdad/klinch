@@ -1,10 +1,11 @@
 // Fires.js — the campfires of the Vault (2026-11-25, the author's rule), pure JS: no Babylon, no DOM. A fire burns
 // in every tier's camp room for sure and, this Moon or not, in some of the quiet rooms (the Moon's dice). The hero
 // sits down by it and heals as long as he sits: from nothing to full in a minute (SORTIE_FIRE_SEC), less when there
-// is less to heal. Full, or the wood spent (a fire has that minute of wood in it, sitting in parts too) — it goes
-// out till the next Moon. Sitting down is noise (Чутьё +1, once a fire) and time goes: every SORTIE_FIRE_STEP seconds
-// the walkers of the tier take a step (Explore.wait), one that comes up breaks it off.
-// The profile keeps what is burnt: profile.fires { id: seconds of wood left }, 0 — out; a new Moon forgets it.
+// is less to heal. He gets up when he likes, or when he is whole: the fire goes on burning, he may come back to it.
+// A fire has so much in it (SORTIE_FIRE_HP, taken in parts too): that given away, it burns out till the next Moon,
+// and only then Чутьё grows by one. Time goes while he sits: every SORTIE_FIRE_STEP seconds the walkers of the tier
+// take a step (Explore.wait), one that comes up breaks it off.
+// The profile keeps what is given: profile.fires { id: HP left in it }, 0 — out; a new Moon forgets it.
 
 /** The quiet rooms a fire may burn in, by tier. @type {Record<number, string[]>} */
 const FIRE_ROOMS = {
@@ -21,6 +22,7 @@ const Fires = {
         const U = 'undefined';
         return {
             sec: typeof SORTIE_FIRE_SEC !== U ? SORTIE_FIRE_SEC : 60,
+            hp: typeof SORTIE_FIRE_HP !== U ? SORTIE_FIRE_HP : 60,
             step: typeof SORTIE_FIRE_STEP !== U ? SORTIE_FIRE_STEP : 6,
             chance: typeof SORTIE_FIRE_CHANCE !== U ? SORTIE_FIRE_CHANCE : 30
         };
@@ -33,10 +35,15 @@ const Fires = {
         return Sortie.roll(profile, 'fire_' + room.id, 31) * 100 < this.params().chance;
     },
 
-    // Seconds of wood left in a fire.
+    // The HP left in a fire.
     left(profile, id) {
         const f = profile.fires || {};
-        return id in f ? f[id] : this.params().sec;
+        return id in f ? f[id] : this.params().hp;
+    },
+
+    // How high it burns, 0..1.
+    high(profile, id) {
+        return Math.max(0, Math.min(1, this.left(profile, id) / this.params().hp));
     },
 
     // Where it stands: of the corners of the room's middle cells the one farthest from what stands there (the props,
@@ -84,22 +91,23 @@ const Fires = {
     },
 
     // dt seconds by the fire; acc — the part of a hit point not healed yet (kept by the caller in `st`).
-    // { healed, out } — out: the fire is over (the hero is whole, or the wood is spent).
+    // { healed, out, full } — out: the fire has given all it had; full: the hero is whole (it may be both).
     sit(profile, sortie, id, st, dt) {
-        const p = this.params(), left = this.left(profile, id), t = Math.min(dt, left);
+        const p = this.params(), left = this.left(profile, id);
         profile.fires = profile.fires || {};
-        st.acc = (st.acc || 0) + t * sortie.hpMax / p.sec;
-        const n = Math.min(Math.floor(st.acc + 1e-9), sortie.hpMax - sortie.hp);
+        st.acc = (st.acc || 0) + dt * sortie.hpMax / p.sec;
+        const n = Math.max(0, Math.min(Math.floor(st.acc + 1e-9), sortie.hpMax - sortie.hp, left));
         st.acc -= n;
-        sortie.hp += n;
-        const full = sortie.hp >= sortie.hpMax, rest = Math.max(0, left - t);
-        profile.fires[id] = full || rest < 0.01 ? 0 : Math.round(rest * 100) / 100;
-        return { healed: n, out: profile.fires[id] === 0, full };
+        if (n) {
+            sortie.hp += n;
+            profile.fires[id] = left - n;
+        }
+        return { healed: n, out: this.left(profile, id) <= 0, full: sortie.hp >= sortie.hpMax };
     },
 
-    // Seconds to sit till the hero is whole (or the wood is spent).
+    // Seconds to sit till the hero is whole (or the fire has nothing left).
     secondsLeft(profile, sortie, id, st) {
-        const p = this.params();
-        return Math.min(this.left(profile, id), Math.max(0, (sortie.hpMax - sortie.hp - ((st && st.acc) || 0)) * p.sec / sortie.hpMax));
+        const n = Math.min(sortie.hpMax - sortie.hp, this.left(profile, id)) - ((st && st.acc) || 0);
+        return Math.max(0, n * this.params().sec / sortie.hpMax);
     }
 };
