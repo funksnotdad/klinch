@@ -73,7 +73,7 @@ interface LevelDef {
     gates?: { id: string; i: number; j: number; ni: number; nj: number; open: boolean; rooms: string[];
         /** PT 2026-11-20: 'bridge' is a bridge over a pit (raised, no way), 'grate' an iron grate;
          *  lever: the cell the hero pulls it from and the wall it is in (hidden: a button in the stone) */
-        kind?: string; lever?: { i: number; j: number; dir: number; hidden: boolean; u?: number; y?: number } }[];
+        kind?: string; lever?: { i: number; j: number; dir: number; hidden: boolean; u?: number; y?: number; wheel?: boolean } }[];
     /** PT 2026-11-20 greybox props against the walls (tools/level-kit.mjs): t is an Arch3D.addLevelProps
      *  type, dx/dy in cells from the cell centre, r the wall it stands at (a DIRS index). */
     props?: { t: string; i: number; j: number; dx: number; dy: number; r: number; h?: number; l?: number; w?: number; n?: number; v?: number }[];
@@ -82,6 +82,13 @@ interface LevelDef {
     spots?: { source: string; type: string; look: string; i: number; j: number; dx: number; dy: number; facing: number; sure?: boolean }[];
     /** M04 Шевеление: at Чутьё warnAt a warning, `countdown` world actions later the pair flips. */
     shift?: { warnAt: number; countdown: number; pair: string[] } | null;
+    /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join
+     *  them (a stair, rungs, a jump down), `flood` is the standing water a sluice holds back, by gate id. */
+    storeys?: { rows: number; height: number };
+    ways?: { kind: string; i: number; j: number; dir: number; ni: number; nj: number; hurt?: number }[];
+    flood?: Record<string, { y: number; cells: number[][] }>;
+    /** a street grate in the vault of the top floor: the cell, half its side, where its light falls to (px) */
+    oculus?: { i: number; j: number; r?: number; to?: number }[];
     /** px: this level's ceiling instead of DUNGEON_CEILING (PT-07: the sortie vaults higher). */
     ceiling?: number;
     /** #82 the deep tiers: the tier's number and name, where the hero stands coming back up from

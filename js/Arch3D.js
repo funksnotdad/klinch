@@ -52,7 +52,7 @@ class Arch3D {
         this.assetBase = '';
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
-        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
+        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
         this.mechs = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
@@ -69,13 +69,13 @@ class Arch3D {
     frame(a) {
         const [nx, ny] = Explore.DIRS[a.dir], cell = this.dungeon.c.cell;
         const p = this.dungeon.cellCenter(a.i, a.j);
-        return { nx, ny, tx: -ny, ty: nx, cx: p.x + nx * cell / 2, cy: p.y + ny * cell / 2 };
+        return { nx, ny, tx: -ny, ty: nx, cx: p.x + nx * cell / 2, cy: p.y + ny * cell / 2, y0: this.dungeon.baseY(a.j) };
     }
 
     // A box in an arch frame: u — along t, v — along n (px from the boundary center), y — center height.
     boxAt(f, name, w, h, d, u, v, y) {
         const b = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d, faceUV: Dungeon3D.boxUV(w, h, d), wrap: true }, this.scene);
-        b.position.set(f.cx + f.tx * u + f.nx * v, y, f.cy + f.ty * u + f.ny * v);
+        b.position.set(f.cx + f.tx * u + f.nx * v, y + (f.y0 || 0), f.cy + f.ty * u + f.ny * v);
         b.rotation.y = -Math.atan2(f.ty, f.tx);    // local +X along t (the kit: rotation.y = −heading)
         return b;
     }
@@ -110,7 +110,7 @@ class Arch3D {
         if (a.secret) { this.addSecret(a); return; }
         const f = this.frame(a), OW = this.OW, OH = this.ohOf(a), s = this.scene;
         const hinge = new BABYLON.TransformNode('door-hinge', s);
-        hinge.position.set(f.cx - f.tx * OW / 2, 0, f.cy - f.ty * OW / 2);
+        hinge.position.set(f.cx - f.tx * OW / 2, f.y0, f.cy - f.ty * OW / 2);
         const t0 = -Math.atan2(f.ty, f.tx);
         hinge.rotation.y = t0;
         const W = OW - 6, parts = [];
@@ -136,7 +136,7 @@ class Arch3D {
     addSecret(a) {
         const f = this.frame(a), OW = this.OW, OH = this.ohOf(a), s = this.scene, T = this.T;
         const hinge = new BABYLON.TransformNode('secret-hinge', s);
-        hinge.position.set(f.cx - f.tx * OW / 2, 0, f.cy - f.ty * OW / 2);
+        hinge.position.set(f.cx - f.tx * OW / 2, f.y0, f.cy - f.ty * OW / 2);
         const t0 = -Math.atan2(f.ty, f.tx);
         hinge.rotation.y = t0;
         const slab = BABYLON.MeshBuilder.CreateBox('secret-slab', { width: OW, height: OH, depth: T - 4, faceUV: Dungeon3D.boxUV(OW, OH, T - 4), wrap: true }, s);
@@ -174,7 +174,7 @@ class Arch3D {
             slab.material = this.dungeon.wallMat;
             this.register(slab);
             const dust = [-1, 1].map(side => this.dustAt(f, side, OH));
-            this.seams[g.id] = { slab, open, t: 1, from: open ? up : down, to: open ? up : down, dust, oh: OH };
+            this.seams[g.id] = { slab, open, t: 1, from: (open ? up : down) + f.y0, to: (open ? up : down) + f.y0, dust, oh: OH };
         }
         this.setDust(0);
     }
@@ -201,12 +201,12 @@ class Arch3D {
         glow.diffuseColor = this.mats.iron.diffuseColor.clone();
         glow.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
         glow.maxSimultaneousLights = 6;
-        /** @type {{ kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
-        const mech = { kind: g.kind, open, t: 1, mat: glow };
+        /** @type {{ kind: string, open: boolean, t: number, y0: number, dur: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
+        const mech = { kind: g.kind, open, t: 1, mat: glow, y0: f.y0, dur: g.kind === 'sluice' ? 3.2 : 0.9 };
         this.mechs[g.id] = mech;
         const node = (name, u, v, y) => {
             const n = new BABYLON.TransformNode(name, s);
-            n.position.set(f.cx + f.tx * u + f.nx * v, y, f.cy + f.ty * u + f.ny * v);
+            n.position.set(f.cx + f.tx * u + f.nx * v, y + f.y0, f.cy + f.ty * u + f.ny * v);
             n.rotation.y = heading;
             return n;
         };
@@ -225,6 +225,16 @@ class Arch3D {
             }
             mech.plank = hinge;
             hinge.rotation.x = open ? 0 : 1.35;
+        } else if (g.kind === 'sluice') {
+            // the sluice: boards in iron guides that hold the water behind them; they rise as it is let out
+            const bars = node('sluice', 0, 0, 0), h = Math.min(vault - 30, 250), n = 7;
+            for (let k = 0; k < n; k++) put(M.CreateBox('sluice-board', { width: w - 16, height: h / n - 3, depth: 22 }, s), k % 2 ? this.mats.darkWood : this.mats.wood, bars, 0, (k + 0.5) * h / n, 0);
+            for (const x of [-w * 0.3, w * 0.3]) put(M.CreateBox('sluice-band', { width: 16, height: h, depth: 30 }, s), this.mats.iron, bars, x, h / 2, 0);
+            for (const x of [-w / 2 + 8, w / 2 - 8]) this.register(Object.assign(this.boxAt(f, 'sluice-guide', 22, vault - 6, 46, x, 0, (vault - 6) / 2), { material: this.mats.iron }));
+            mech.bars = bars;
+            mech.lift = h - 24;
+            bars.position.y = f.y0 + (open ? mech.lift : 0);
+            if (this.dungeon.level.storeys) Storeys3D.setWater(this.dungeon, g.id, open ? 1 : 0);
         } else {
             // the grate: bars across the way at the boundary, rising into the vault when opened
             const bars = node('grate', 0, 0, 0), h = vault - 4, n = Math.max(3, Math.floor((w - 20) / 26));
@@ -232,13 +242,30 @@ class Arch3D {
             for (const y of [h * 0.3, h * 0.75]) put(M.CreateBox('grate-cross', { width: w - 10, height: 9, depth: 9 }, s), this.mats.iron, bars, 0, y, 0);
             mech.bars = bars;
             mech.lift = h - 30;
-            bars.position.y = open ? mech.lift : 0;
+            bars.position.y = f.y0 + (open ? mech.lift : 0);
         }
         // the lever (or the button) in the side wall of the lever's cell
         const L = g.lever, wall = new BABYLON.TransformNode('lever-base', s);
         this.placeLever(wall, L);
         mech.base = wall;
-        if (L.hidden) {
+        if (L.wheel) {
+            // a sluice's wheel: an iron ring on a shaft out of the wall
+            glow.diffuseColor = World3D.hexColor3(0x2f6a62);      // painted green, to be seen across a room
+            const plate = put(M.CreateBox('lever-plate', { width: 70, height: 70, depth: 10 }, s), this.mats.iron, wall, 0, 128, -5);
+            plate.metadata = { lever: g.id };
+            const hub = new BABYLON.TransformNode('lever-wheel', s);
+            hub.parent = wall;
+            hub.position.set(0, 128, -34);
+            const ring = put(M.CreateTorus('lever-ring', { diameter: 86, thickness: 10, tessellation: 24 }, s), glow, hub, 0, 0, 0);
+            ring.rotation.x = Math.PI / 2;
+            const shaft = put(M.CreateCylinder('lever-shaft', { height: 60, diameter: 12, tessellation: 10 }, s), this.mats.iron, hub, 0, 0, 14);
+            shaft.rotation.x = Math.PI / 2;
+            const parts = [ring, shaft];
+            for (let k = 0; k < 3; k++) { const b = put(M.CreateBox('lever-spoke', { width: 84, height: 8, depth: 8 }, s), glow, hub, 0, 0, 0); b.rotation.z = k * Math.PI / 3; parts.push(b); }
+            for (const q of parts) q.metadata = { lever: g.id };
+            mech.wheel = hub;
+            hub.rotation.z = open ? 9 : 0;
+        } else if (L.hidden) {
             const stone = this.dungeon.wallMat;
             const btn = put(M.CreateBox('lever-button', { width: 34, height: 30, depth: 16, faceUV: Dungeon3D.boxUV(34, 30, 16), wrap: true }, s), glow, wall, 0, 104, -6);
             glow.diffuseTexture = /** @type {BABYLON.StandardMaterial} */ (stone).diffuseTexture;
@@ -267,7 +294,7 @@ class Arch3D {
     placeLever(node, L) {
         const d = this.dungeon, [lx, ly] = Explore.DIRS[L.dir], [tx, ty] = Explore.DIRS[(L.dir + 1) % 4], p = d.cellCenter(L.i, L.j), at = d.wallAt(L.i, L.j, L.dir);
         const half = at == null ? this.wayAt(L.i, L.j).w / 2 : at, [lo, hi] = d.wallSpan(L.i, L.j, L.dir), u = Math.max(lo, Math.min(hi, L.u || 0));
-        node.position.set(p.x + lx * half + tx * u, L.y || 0, p.y + ly * half + ty * u);
+        node.position.set(p.x + lx * half + tx * u, (L.y || 0) + d.baseY(L.j), p.y + ly * half + ty * u);
         node.rotation.y = Math.atan2(lx, ly);
     }
 
@@ -294,10 +321,12 @@ class Arch3D {
         for (const id in this.mechs) {
             const m = this.mechs[id];
             if (m.t >= 1) continue;
-            m.t = Math.min(1, m.t + dt / 0.9);
+            m.t = Math.min(1, m.t + dt / (m.dur || 0.9));
             const e = m.t * m.t * (3 - 2 * m.t), k = m.open ? e : 1 - e;
             if (m.plank) m.plank.rotation.x = 1.35 * (1 - k);
-            if (m.bars) m.bars.position.y = m.lift * k;
+            if (m.bars) m.bars.position.y = m.y0 + m.lift * k;
+            if (m.wheel) m.wheel.rotation.z = 9 * k;
+            if (m.kind === 'sluice' && this.dungeon.level.storeys) Storeys3D.setWater(this.dungeon, id, k);
             if (m.handle) m.handle.rotation.x = -0.3 - 2.2 * Math.min(1, k * 2.5);
             if (m.button) m.button.position.z = m.push[0] + (m.push[1] - m.push[0]) * Math.min(1, k * 3);
         }
@@ -404,7 +433,7 @@ class Arch3D {
             if (!build && !model) continue;
             const c = this.dungeon.cellCenter(p.i, p.j), [wx, wy] = Explore.DIRS[p.r || 0];
             root = new BABYLON.TransformNode('prop-' + p.t, s);
-            root.position.set(c.x + (p.dx || 0) * cell, p.y || 0, c.y + (p.dy || 0) * cell);
+            root.position.set(c.x + (p.dx || 0) * cell, (p.y || 0) + c.h, c.y + (p.dy || 0) * cell);
             root.rotation.y = Math.atan2(wx, wy) + (p.a || 0) * P / 180;          // local +Z toward the wall
             if (p.s) root.scaling.setAll(p.s);
             if (model) { this.addModelProp(p, root, out); continue; }
@@ -564,7 +593,7 @@ class Arch3D {
     addLoot(l) {
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell, p = this.dungeon.cellCenter(l.i, l.j);
         const root = new BABYLON.TransformNode('loot-' + l.source, s);
-        root.position.set(p.x + (l.dx || 0) * cell, 0, p.y + (l.dy || 0) * cell);
+        root.position.set(p.x + (l.dx || 0) * cell, p.h, p.y + (l.dy || 0) * cell);
         root.rotation.y = Arch3D.lootYaw(l);     // the front (local −Z) looks toward `facing`
         const own = (base) => { const m = base.clone(base.name + '-' + l.source); m.maxSimultaneousLights = 6; return m; };
         const wood = own(this.mats.wood), iron = own(this.mats.iron), mats = [wood, iron];
@@ -748,9 +777,9 @@ class Arch3D {
     // Greybox props by room kind: the campfire, the stairs (the loot is the level's own list).
     addProps(r) {
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
-        const cx = (r.i + r.w / 2) * cell, cy = (r.j + r.h / 2) * cell;
+        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j);
         const list = this.roomProps[r.id] = [];
-        const put = (mesh, material, x, y, z) => { mesh.material = material; mesh.position.set(x, y, z); list.push(mesh); return this.register(mesh); };
+        const put = (mesh, material, x, y, z) => { mesh.material = material; mesh.position.set(x, y + y0, z); list.push(mesh); return this.register(mesh); };
         const kinds = [r.kind].concat(r.extra ? [r.extra] : []);
         if (kinds.includes('rest')) {
             for (let k = 0; k < 6; k++) {

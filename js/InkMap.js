@@ -27,6 +27,7 @@ class InkMap {
         this.marks = [];
         this.ox = 0;                       // the window's top-left cell (#81)
         this.oy = 0;
+        this.floor = 0;                    // the floor shown (Storeys)
         this.drawnAt = '';                 // the window the parchment's copies were made for
         /** @type {number[][]} the planned route (redrawn when the window moves) */
         this.path = [];
@@ -90,21 +91,42 @@ class InkMap {
         return { vw, vh, cell, x: area ? area.x : (UI.def('mapRoom') || { x: 50 }).x, y: area ? area.y : (UI.def('mapRoom') || { y: 50 }).y };
     }
 
-    // The window at (ox, oy), kept inside the level.
+    // The window at (ox, oy), kept inside the level (inside the floor shown, on a level of several).
     setWindow(ox, oy) {
-        const { vw, vh } = this.win();
+        const { vw, vh } = this.win(), st = this.world.storeys, top = st ? this.floor * st.rows : 0, h = st ? st.rows : this.world.h;
         this.ox = Math.max(0, Math.min(Math.max(0, this.world.w - vw), Math.round(ox)));
-        this.oy = Math.max(0, Math.min(Math.max(0, this.world.h - vh), Math.round(oy)));
+        this.oy = top + Math.max(0, Math.min(Math.max(0, h - vh), Math.round(oy) - top));
+    }
+
+    // Another floor on the parchment (PageUp, PageDown), over the same place of the plan.
+    showFloor(d, s) {
+        const st = this.world.storeys;
+        if (!st) return;
+        const n = Math.round(this.world.h / st.rows), f = Math.max(0, Math.min(n - 1, this.floor + d));
+        if (f === this.floor) return;
+        this.oy += (f - this.floor) * st.rows;
+        this.floor = f;
+        this.setWindow(this.ox, this.oy);
+        this.drawFull(s);
+        this.text('mapHint', this.floorLine());
+    }
+
+    floorLine() {
+        const st = this.world.storeys;
+        return st ? 'Этаж ' + (this.floor + 1) + ' из ' + Math.round(this.world.h / st.rows) + '. PageUp и PageDown: другой этаж' : '';
     }
 
     // Centered on a cell.
     centerOn(i, j) {
-        const { vw, vh } = this.win();
+        const { vw, vh } = this.win(), st = this.world.storeys;
+        if (st) this.floor = Math.floor(j / st.rows);
         this.setWindow(i - vw / 2, j - vh / 2);
     }
 
     inWindow(i, j) {
         const { vw, vh } = this.win();
+        const st = this.world.storeys;
+        if (st && Math.floor(j / st.rows) !== this.floor) return false;
         return i >= this.ox && i < this.ox + vw && j >= this.oy && j < this.oy + vh;
     }
 
@@ -141,7 +163,8 @@ class InkMap {
     drawMini(s) {
         for (const { c, r } of this.slots) {
             const i = s.i + c - this.R, j = s.j + r - this.R;
-            const inked = !!s.inked[Explore.key(i, j)];
+            const st = this.world.storeys, same = !st || Math.floor(j / st.rows) === Math.floor(s.j / st.rows);
+            const inked = same && !!s.inked[Explore.key(i, j)] && Explore.isFloor(this.world, i, j);
             const room = inked && Explore.isFloor(this.world, i, j) ? this.world.roomAt[j][i] : '';
             this.show('miniRoom_' + c + '_' + r, inked && !!room);
             this.show('miniCorr_' + c + '_' + r, inked && !room);
@@ -157,7 +180,7 @@ class InkMap {
         this.show('mapDim', true);
         this.show('mapPanel', true);
         const { vw, vh } = this.win();
-        this.show('mapPan', this.world.w > vw || this.world.h > vh);
+        this.show('mapPan', this.world.w > vw || (this.world.storeys ? this.world.storeys.rows : this.world.h) > vh);
         this.drawFull(s);
     }
 
@@ -187,13 +210,13 @@ class InkMap {
     drawFull(s) {
         this.state = s;
         const w = this.world, wn = this.win(), cell = wn.cell, k = cell / 24;
-        const at = this.ox + ',' + this.oy;
+        const at = this.ox + ',' + this.oy + ',' + this.floor;
         if (this.drawnAt !== at) { this.clearFull(); this.drawnAt = at; }
         // Inked cells: buttons — a click plans a route.
         for (const key of Object.keys(s.inked)) {
             const [i, j] = key.split(',').map(Number);
             const id = 'mapC_' + i + '_' + j;
-            if (this.made[id] || !this.inWindow(i, j)) continue;
+            if (this.made[id] || !this.inWindow(i, j) || !Explore.isFloor(w, i, j)) continue;
             const e = this.place(w.roomAt[j][i] ? 'mapRoom' : 'mapCorr', id, i, j, 0, 0);
             if (e) e.onClick(() => this.onPick(i, j));
         }

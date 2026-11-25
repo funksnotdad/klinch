@@ -176,7 +176,8 @@ class SortieScene extends ExploreScene {
         const fig = new StandIn3D(this.dungeon.view, 'shnyr', c.x, c.y, Dungeon3D.headingOf(f.facing || 0), f.id);
         fig.setPose('neutral', 0);
         this.dungeon.dummies.push(fig);
-        this.walkers.follower = { fig, x0: c.x, y0: c.y, x1: c.x, y1: c.y, h0: 0, h1: 0, t: 1 };
+        this.walkers.follower = { fig, x0: c.x, y0: c.y, x1: c.x, y1: c.y, h0: 0, h1: 0, t: 1, f0: c.h, f1: c.h, r0: false, r1: false, j: f.j };
+        fig.root.position.y = c.h;
     }
 
     // The sleepwalker's way: from the tavern's cellar to the gravediggers' stair, over any floor

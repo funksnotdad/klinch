@@ -19,9 +19,12 @@ class FirstPerson {
         const p = dungeon.cellCenter(this.i, this.j);
         this.x = p.x;
         this.y = p.y;
+        this.fy = p.h;             // the height under the feet (Storeys: the floors, a ramp between them)
+        this.slope = 0;            // rad, the eye tilts with a stair under the feet
+        this.slopeTarget = 0;
         this.yaw = this.facing * Math.PI / 2;
         this.bob = 0;
-        /** @type {{ kind: string, t: number, dur: number, x0: number, y0: number, x1: number, y1: number, yaw0: number, yaw1: number } | null} */
+        /** @type {{ kind: string, t: number, dur: number, x0: number, y0: number, x1: number, y1: number, yaw0: number, yaw1: number, h0?: number, h1?: number, r0?: boolean, r1?: boolean, rungs?: number } | null} */
         this.move = null;
         /** @type {string[]} commands that came mid-animation, in order (PT 2026-11-19: one slot lost
          *  the second of two — the eye drifted off the hero's cell and facing) */
@@ -69,6 +72,8 @@ class FirstPerson {
             stride: typeof FP_STRIDE_PX !== U ? FP_STRIDE_PX : 170,
             footstepSec: typeof FP_FOOTSTEP_SEC !== U ? FP_FOOTSTEP_SEC : 0.2,
             turnSec: typeof FP_TURN_SEC !== U ? FP_TURN_SEC : 0.25,
+            climbSec: typeof FP_CLIMB_SEC !== U ? FP_CLIMB_SEC : 2.4,
+            dropSec: typeof FP_DROP_SEC !== U ? FP_DROP_SEC : 1.1,
             bob: typeof FP_BOB !== U ? FP_BOB : 4,
             swayPx: typeof FP_SWAY_PX !== U ? FP_SWAY_PX : 2,
             rollDeg: typeof FP_ROLL_DEG !== U ? FP_ROLL_DEG : 0.5,
@@ -116,14 +121,15 @@ class FirstPerson {
             this.move = { kind: 'turn', t: 0, dur: this.c.turnSec, x0: this.x, y0: this.y, x1: this.x, y1: this.y,
                 yaw0: this.yaw, yaw1: this.yaw + d * Math.PI / 2 };
         } else if (cmd === 'forward' || cmd === 'back') {
-            const [dx, dy] = FirstPerson.dir(cmd === 'forward' ? this.facing : this.facing + 2);
-            if (this.dungeon.isWall(this.i + dx, this.j + dy)) { this.stats.bumps++; this.publish(); return; }
-            this.i += dx;
-            this.j += dy;
+            const to = this.dungeon.stepTo(this.i, this.j, (this.facing + (cmd === 'forward' ? 0 : 2)) % 4);
+            if (!to) { this.stats.bumps++; this.publish(); return; }
+            const ramp = (i, j) => !!this.dungeon.level.storeys && Storeys.isRamp(this.dungeon.level, i, j), r0 = ramp(this.i, this.j);
+            this.i = to.i;
+            this.j = to.j;
             this.stats.steps++;
-            const p = this.dungeon.cellCenter(this.i, this.j);
-            this.move = { kind: 'step', t: 0, dur: this.stepSec * (cmd === 'back' ? 1.15 : 1), x0: this.x, y0: this.y, x1: p.x, y1: p.y,
-                yaw0: this.yaw, yaw1: this.yaw };
+            const p = this.dungeon.cellCenter(this.i, this.j), kind = to.kind === 'ladder' ? 'climb' : to.kind === 'drop' ? 'drop' : 'step';
+            const dur = kind === 'climb' ? this.c.climbSec : kind === 'drop' ? this.c.dropSec : this.stepSec * (cmd === 'back' ? 1.15 : 1) * (r0 || ramp(to.i, to.j) ? 1.2 : 1);
+            this.move = { kind, t: 0, dur, x0: this.x, y0: this.y, x1: p.x, y1: p.y, yaw0: this.yaw, yaw1: this.yaw, h0: this.fy, h1: p.h, r0, r1: ramp(to.i, to.j), rungs: 0 };
             this.feet = 0;
         }
         this.publish();
@@ -132,7 +138,7 @@ class FirstPerson {
     // The eye on a cell at once, facing that way (a sortie resumed from a save, #79).
     place(i, j, facing) {
         const p = this.dungeon.cellCenter(i, j);
-        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, move: null, queued: [] });
+        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, fy: p.h, slopeTarget: 0, move: null, queued: [] });
         this.yaw = this.facing * Math.PI / 2;
         this.apply();
         this.publish();
@@ -159,6 +165,7 @@ class FirstPerson {
         this.advance += (this.advanceTarget - this.advance) * (1 - Math.exp(-dt * 8));
         this.pitch += (this.pitchTarget - this.pitch) * (1 - Math.exp(-dt * 8));
         this.drop += (this.dropTarget - this.drop) * (1 - Math.exp(-dt * 8));
+        this.slope += (this.slopeTarget - this.slope) * (1 - Math.exp(-dt * 5));
         this.fov += (this.fovTarget - this.fov) * (1 - Math.exp(-dt * 8));
         this.camera.fov = this.fov * Math.PI / 180;
         if (this.shakeAmp > 0) {
@@ -169,6 +176,8 @@ class FirstPerson {
         if (m) {
             m.t = m.dur > 0 ? Math.min(1, m.t + dt / m.dur) : 1;
             if (m.kind === 'step') this.stride(m);
+            else if (m.kind === 'climb') this.climb(m);
+            else if (m.kind === 'drop') this.fall(m);
             else {
                 const e = m.t * m.t * (3 - 2 * m.t);   // smoothstep
                 this.x = m.x0 + (m.x1 - m.x0) * e;
@@ -177,6 +186,8 @@ class FirstPerson {
             }
             if (m.t >= 1) {
                 this.move = null;
+                if (m.kind !== 'turn') { this.x = m.x1; this.y = m.y1; this.fy = m.h1 || 0; this.slopeTarget = 0; }
+                if (m.kind === 'drop') { this.shake(14, 0.45); Sfx.step({ volume: 1 }); }
                 this.yaw = this.facing * Math.PI / 2;
                 this.bob = 0;
                 this.sway = 0;
@@ -205,6 +216,12 @@ class FirstPerson {
         this.x = m.x0 + (m.x1 - m.x0) * s;
         this.y = m.y0 + (m.y1 - m.y0) * s;
         this.yaw = m.yaw0;
+        if (m.h0 !== m.h1) {
+            // a stair under the feet: the height follows the ramp, the eye tilts along it
+            this.fy = Storeys.along(m.h0, m.r0, m.h1, m.r1, Math.max(0, Math.min(1, s)));
+            const on = m.r0 === m.r1 || (m.r1 ? s > 0.4 : s < 0.6), back = Math.abs(Math.sin(this.yaw) * (m.x1 - m.x0) - Math.cos(this.yaw) * (m.y1 - m.y0)) > 1 && Math.sin(this.yaw) * (m.x1 - m.x0) - Math.cos(this.yaw) * (m.y1 - m.y0) < 0;
+            this.slopeTarget = on ? (m.h1 > m.h0 ? -1 : 1) * (back ? -0.4 : 1) * 0.2 : 0;
+        }
         // footfalls at the middle of every stride: the head lowest there, highest between
         const dip = (1 - Math.cos(2 * Math.PI * u)) / 2;
         this.bob = -this.c.bob * dip;
@@ -218,6 +235,29 @@ class FirstPerson {
         }
     }
 
+    // Up or down the rungs: to the wall, along it, back to the middle of the cell on the other floor.
+    climb(m) {
+        const sx = Math.sin(this.yaw), sy = -Math.cos(this.yaw), reach = this.dungeon.c.cell * 0.4, t = m.t, ease = (a) => a * a * (3 - 2 * a);
+        const near = t < 0.2 ? ease(t / 0.2) : t > 0.8 ? ease((1 - t) / 0.2) : 1, up = ease(Math.max(0, Math.min(1, (t - 0.2) / 0.6)));
+        this.x = m.x0 + (m.x1 - m.x0) * up + sx * reach * near;
+        this.y = m.y0 + (m.y1 - m.y0) * up + sy * reach * near;
+        this.fy = m.h0 + (m.h1 - m.h0) * up;
+        this.slopeTarget = t > 0.15 && t < 0.75 ? (m.h1 > m.h0 ? -0.35 : 0.5) : 0;
+        this.bob = -3 * Math.abs(Math.sin(up * Math.PI * 6));
+        while (m.rungs < 6 && t > 0.22 + m.rungs * 0.1) { m.rungs++; Sfx.step({ volume: 0.5 }); }
+    }
+
+    // Over the edge: two strides to it, then down.
+    fall(m) {
+        const t = m.t, go = Math.min(1, t / 0.45), down = Math.max(0, (t - 0.4) / 0.6), k = t < 0.45 ? 0.62 * go : 0.62 + 0.38 * (t - 0.45) / 0.55;
+        this.x = m.x0 + (m.x1 - m.x0) * k;
+        this.y = m.y0 + (m.y1 - m.y0) * k;
+        this.fy = m.h0 + (m.h1 - m.h0) * down * down;
+        this.slopeTarget = t > 0.2 ? 0.55 : 0;
+        this.bob = t < 0.4 ? -this.c.bob * (1 - Math.cos(t * 30)) / 2 : 0;
+        while (m.rungs < 2 && t > 0.1 + m.rungs * 0.15) { m.rungs++; Sfx.step({ volume: 0.7 }); }
+    }
+
     footfall(last) {
         const left = this.feet % 2 === 0;
         // Paths stay literals: the builder's asset scanner finds them only that way.
@@ -229,10 +269,10 @@ class FirstPerson {
         // Shake: a decaying sine pair, no randomness (frames stay repeatable).
         const k = this.shakeAmp > 0 ? this.shakeAmp * (1 - this.shakeT / this.shakeDur) : 0;
         const jx = k * Math.sin(this.shakeT * 90) + this.sway, jy = k * Math.sin(this.shakeT * 67 + 1.3);
-        const h = this.c.eye - this.drop + this.bob + jy;
+        const h = this.fy + this.c.eye - this.drop + this.bob + jy;
         const ex = this.x + sx * this.advance - sy * jx, ey = this.y + sy * this.advance + sx * jx;
         this.camera.position.set(ex, h, ey);
-        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch + this.nod) * 100, ey + sy * 100));
+        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch + this.nod + this.slope) * 100, ey + sy * 100));
         // the head's tilt with the sway: the up vector leans toward the planted foot
         this.camera.upVector.set(-sy * Math.sin(this.roll), Math.cos(this.roll), sx * Math.sin(this.roll));
         // The Seal glows at the left wrist: a little below and to the left of the eye.

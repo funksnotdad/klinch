@@ -39,7 +39,7 @@ class ExploreScene {
         this.enemies = {};
         this.dungeon.dummies.forEach((f, k) => { const d = (level.dummies || [])[k]; if (d && d.room) this.enemies[d.room] = f; });
         // M17 (#66): the patrols — a figure each, sliding from cell to cell as the rules move them
-        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number, next?: Record<string, any>[], fast?: boolean }>} */
+        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number, f0: number, f1: number, r0: boolean, r1: boolean, j: number, next?: Record<string, any>[], fast?: boolean }>} */
         this.walkers = {};
         for (const pt of this.world.patrols) {
             const ps = this.s.patrols[pt.id], p = this.dungeon.cellCenter(ps.i, ps.j), h = Dungeon3D.headingOf(ps.facing);
@@ -48,16 +48,18 @@ class ExploreScene {
             if (!fig) {
                 fig = new StandIn3D(this.dungeon.view, pt.kind || 'shnyr', p.x, p.y, h, pt.look);
                 fig.setPose(pt.pose || 'overhead', 0);
+                fig.root.position.y = p.h;
                 this.dungeon.dummies.push(fig);
                 this.enemies[pt.id] = fig;
             } else if (ps.i !== pt.route[0][0] || ps.j !== pt.route[0][1]) {
                 // a guard away from his post (a restored sortie, #79): his figure stands where he is
                 fig.root.position.x = p.x;
                 fig.root.position.z = p.y;
+                fig.root.position.y = p.h;
                 fig.root.rotation.y = -h;
             }
             if (this.s.defeated[pt.id]) fig.setPose('dead', 0);
-            this.walkers[pt.id] = { fig, x0: p.x, y0: p.y, x1: p.x, y1: p.y, h0: h, h1: h, t: 1 };
+            this.walkers[pt.id] = { fig, x0: p.x, y0: p.y, x1: p.x, y1: p.y, h0: h, h1: h, t: 1, f0: p.h, f1: p.h, r0: false, r1: false, j: ps.j };
         }
         /** @type {string[]} autopath moves left */
         this.queue = [];
@@ -142,8 +144,11 @@ class ExploreScene {
         // a run of several cells at once (the Shade breaking away) plays one cell after another
         if (e.run && wk.t < 1) { (wk.next = wk.next || []).push(e); return; }
         const p = this.dungeon.cellCenter(e.i, e.j), r = wk.fig.root;
-        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0, fast: !!e.run });
-        const d = Math.max(Math.abs(e.i - this.s.i), Math.abs(e.j - this.s.j));
+        const level = this.level, ramp = !!level.storeys && Storeys.isRamp(level, e.i, e.j);
+        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0, fast: !!e.run, f0: wk.f1, f1: p.h, r0: wk.r1, r1: ramp, j: e.j });
+        // how far he sounds: over the plan, a floor counts as two cells
+        const row = (j) => (level.storeys ? Storeys.fold(level, j) : j), lay = (j) => (level.storeys ? Storeys.layer(level, j) : 0);
+        const d = Math.max(Math.abs(e.i - this.s.i), Math.abs(row(e.j) - row(this.s.j))) + 2 * Math.abs(lay(e.j) - lay(this.s.j));
         if (d <= 3 && !e.blocked) Sfx.play('walker', { volume: 0.25 + 0.6 * (3 - d) / 3 });
     }
 
@@ -210,7 +215,7 @@ class ExploreScene {
                 this.seal('Шевеление: где-то сдвинулся камень.');
                 // GDD §8.4 invariant: every floor cell still leads to the entrance.
                 let floor = 0;
-                for (const row of this.level.map) for (const ch of row) if ('.,:;'.includes(ch)) floor++;
+                for (const row of this.level.map) for (const ch of row) if ('.,:;=/'.includes(ch)) floor++;
                 const reach = Object.keys(Explore.reachableAll(w, this.s.gates)).length;
                 if (reach !== floor) console.error('Explore: после Шевеления ко входу ведут ' + reach + ' из ' + floor + ' клеток');
             }
@@ -225,6 +230,7 @@ class ExploreScene {
         this.stats.steps++;                // the footfalls sound in FirstPerson (M25)
         this.handle(ev);
         for (const e of ev) {
+            if (e.type === 'step' && e.way === 'drop') this.landed(e);
             if (e.type === 'enterRoom') {
                 const r = this.world.rooms[e.room];
                 this.seal(e.first ? 'Новое помещение: ' + r.name + '.' : '');
@@ -232,6 +238,11 @@ class ExploreScene {
             if (e.type === 'encounter') this.showEncounter(e.room, e.enemy);
         }
         this.refresh();
+    }
+
+    // Jumped down over a broken parapet (the sortie takes the HP).
+    landed(e) {
+        this.seal('Прыжок вниз. Колени гудят: ' + e.hurt + ' HP.');
     }
 
     // --- The encounter (the duel itself — M05) --------------------------------------------
@@ -276,7 +287,7 @@ class ExploreScene {
         let f = this.s.facing, i = this.s.i, j = this.s.j;
         this.queue = [];
         for (const [ni, nj] of this.route) {
-            const dir = Explore.dirTo(i, j, ni, nj);
+            const dir = Explore.dirTo(i, j, ni, nj, this.world);
             this.queue.push(...Explore.movesTo(f, dir));
             f = dir; i = ni; j = nj;
         }
@@ -306,7 +317,7 @@ class ExploreScene {
         this.route = null;
         this.map.setRoute(null);
         this.show('mapGo', false);
-        this.text('mapHint', 'Нажмите на клетку с тушью — проложу путь');
+        this.text('mapHint', this.map.floorLine() || 'Нажмите на клетку с тушью — проложу путь');
         const ex = this.escapeInfo();
         this.show('mapExit', !!ex);
         if (ex) this.text('mapExit', ex.label);
@@ -326,7 +337,8 @@ class ExploreScene {
         const g = Explore.lever(this.world, id), ev = Explore.pull(this.world, this.s, id);
         this.arches.setLever(id, true);
         Sfx.play(g.kind === 'bridge' ? 'lever' : 'grate');
-        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
+        if (g.kind === 'sluice') this.rumble(0.7);
+        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Внизу загудела вода, доски поползли вверх.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
@@ -466,13 +478,17 @@ class ExploreScene {
         this.text('roomName', room ? room.name : 'Коридор');
         // #59: no omens — what lies ahead is seen, not read.
         const [dx, dy] = Explore.DIRS[s.facing];
+        const way = Explore.link(w, s.i, s.j, s.facing);
         this.text('roomOmens', '');
         const door = Explore.doorAhead(w, s);
         const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
         const lv = g && g.lever && g.lever.i === s.i && g.lever.j === s.j;
         this.text('doorHint', g && !s.gates[g.id] ? (g.kind === 'bridge' ? (lv ? 'Мостки подняты. Рычаг в стене рядом' : 'Мостки подняты, через яму не перейти')
-            : g.kind === 'grate' ? 'Решётка опущена' : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
-            : door ? 'Дверь — клик, чтобы открыть' : '');
+            : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
+            : door ? 'Дверь — клик, чтобы открыть'
+            : way && way.kind === 'ladder' ? (way.up ? 'Скобы наверх: клик, чтобы подняться' : 'Скобы вниз: клик, чтобы спуститься')
+            : way && way.kind === 'drop' ? 'Парапет сломан. Прыжок вниз: ' + way.hurt + ' HP, обратно не залезть'
+            : way && way.kind === 'stair' ? (way.up ? 'Ступени наверх' : 'Ступени вниз') : '');
         // Чутьё and the Шевеление warning.
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
         this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);
@@ -532,7 +548,8 @@ class ExploreScene {
             wk.fig.root.position.x = wk.x0 + (wk.x1 - wk.x0) * e;
             wk.fig.root.position.z = wk.y0 + (wk.y1 - wk.y0) * e;
             // M25: it walks in strides too — a bounce per stride, not a glide
-            wk.fig.root.position.y = wk.t < 1 ? 3 * Math.abs(Math.sin(Math.PI * (this.hero.strides || 4) * e)) : 0;
+            const foot = wk.f0 === wk.f1 ? wk.f1 : Storeys.along(wk.f0, wk.r0, wk.f1, wk.r1, e);
+            wk.fig.root.position.y = foot + (wk.t < 1 ? 3 * Math.abs(Math.sin(Math.PI * (this.hero.strides || 4) * e)) : 0);
             wk.fig.root.rotation.y = -(wk.h0 + dh * Math.min(1, e * 2));
         }
         if (this.shiftShownT > 0) { this.shiftShownT -= dt; if (this.shiftShownT <= 0) this.refresh(); }
@@ -583,6 +600,9 @@ class ExploreScene {
                 KeyA: () => this.turn(-1), KeyQ: () => this.turn(-1), ArrowLeft: () => this.turn(-1),
                 KeyD: () => this.turn(1), KeyE: () => this.turn(1), ArrowRight: () => this.turn(1),
                 KeyM: () => this.toggleMap(),
+                // the other floors of the level on the open map
+                PageUp: () => { if (this.map.isOpen) this.map.showFloor(1, this.s); },
+                PageDown: () => { if (this.map.isOpen) this.map.showFloor(-1, this.s); },
                 // «Идти к выходу» (PT 2026-11-20): only on the open map; first the warning, F again — go
                 KeyF: () => { if (this.map.isOpen) this.escapeAsk(); },
                 Escape: () => { if (this.asking) this.escapeCancel(); else if (this.map.isOpen) this.closeMap(); },

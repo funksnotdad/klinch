@@ -28,6 +28,9 @@
 // him; at 3 the Шевеление comes (once) and the enemies hear him 3 cells off and chase; at 4 — 5 cells,
 // at 5 — 10; at the top, 6, the Шевеление comes again and every enemy of the tier hunts him by the
 // shortest way. The Shade (a walker with `doors`) opens doors as she goes.
+// 2026-11-25 STOREYS: a level of several floors (Storeys.js) keeps them one after another in the same
+// grid; next() and near() take the step where it leads — up a stair, up the rungs, down over a broken
+// parapet. Enemies walk the stairs, never the rungs; nobody but the hero jumps.
 // Facing: 0 — north (−j), 1 — east, 2 — south, 3 — west (as FirstPerson).
 
 /** Omens: glyph and word (GDD §8.2: Бой, Запас, Привал, Контракт, «?»; + the certain ones). */
@@ -73,7 +76,7 @@ const Explore = {
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
         const exits = (level.rooms || []).filter(r => r.kind === 'exit');
-        const world = { w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
+        const world = { storeys: level.storeys || null, links: typeof Storeys !== 'undefined' ? Storeys.links(level) : {}, w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
             /** @type {Record<string, any>[]} M17: enemies walking their routes */
             patrols: guards.concat((level.patrols || []).map(p => Object.assign({}, p))),
             // the entrance (the first exit) — where every floor cell must lead; #81: a district may
@@ -87,6 +90,7 @@ const Explore = {
         for (const r of level.rooms || []) {
             for (let j = r.j; j < r.j + r.h; j++) {
                 for (let i = r.i; i < r.i + r.w; i++) {
+                    if (!this.isFloor(world, i, j)) continue;          // a gallery's room has the void in it
                     this.DIRS.forEach(([dx, dy], dir) => {
                         const ci = i + dx, cj = j + dy;
                         if (!this.isFloor(world, ci, cj) || roomAt[cj][ci] !== '') return;
@@ -144,7 +148,7 @@ const Explore = {
             while (q.length) {
                 const [i, j] = q.shift();
                 if (i === b[0] && j === b[1]) { const out = []; for (let c = key(i, j); c; c = from[c]) out.unshift(c.split(',').map(Number)); return out; }
-                for (const [dx, dy] of this.DIRS) { const ni = i + dx, nj = j + dy; if (key(ni, nj) in from || !ok(i, j, ni, nj)) continue; from[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
+                for (const [ni, nj] of this.near(world, i, j, true)) { if (key(ni, nj) in from || !ok(i, j, ni, nj)) continue; from[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
             }
             return null;
         };
@@ -159,8 +163,7 @@ const Explore = {
             let far = via[0];
             while (q.length) {
                 const [i, j] = q.shift();
-                for (const [dx, dy] of this.DIRS) {
-                    const ni = i + dx, nj = j + dy;
+                for (const [ni, nj] of this.near(world, i, j, true)) {
                     if (key(ni, nj) in seen || !ok(i, j, ni, nj)) continue;
                     seen[key(ni, nj)] = seen[key(i, j)] + 1;
                     if (seen[key(ni, nj)] > seen[key(far[0], far[1])]) far = [ni, nj];
@@ -172,10 +175,33 @@ const Explore = {
         return route;
     },
 
-    // Floor: '.' a hall, ',' a collector, ':' the main collector, ';' a crawl (#81).
+    // Floor: '.' a hall, ',' a collector, ':' the main collector, ';' a crawl (#81); '=' a plank walk,
+    // '/' a stair's ramp (Storeys.js; 'o', the void, is no floor).
     isFloor(world, i, j) {
         const ch = j >= 0 && j < world.h && i >= 0 && i < world.w ? world.rows[j][i] : '#';
-        return ch === '.' || ch === ',' || ch === ':' || ch === ';';
+        return ch === '.' || ch === ',' || ch === ':' || ch === ';' || ch === '=' || ch === '/';
+    },
+
+    // The way between floors a step from a cell takes (Storeys.links), or null.
+    link(world, i, j, dir) {
+        return world.links[i + ',' + j + ':' + dir] || null;
+    },
+
+    // Where a step that way leads.
+    next(world, i, j, dir) {
+        const l = this.link(world, i, j, dir);
+        return l ? [l.ni, l.nj] : [i + this.DIRS[dir][0], j + this.DIRS[dir][1]];
+    },
+
+    // The neighbour cells by the ways that lead there and back (no jump); walker — an enemy: no rungs.
+    near(world, i, j, walker) {
+        const out = [];
+        for (let dir = 0; dir < 4; dir++) {
+            const l = this.link(world, i, j, dir);
+            if (l && (l.oneWay || (walker && l.kind === 'ladder'))) continue;
+            out.push(l ? [l.ni, l.nj] : [i + this.DIRS[dir][0], j + this.DIRS[dir][1]]);
+        }
+        return out;
     },
 
     // Can the hero take this loot from where he stands? A room's — from anywhere in that room, a
@@ -264,7 +290,7 @@ const Explore = {
             const k = pt.start || 0, [i, j] = pt.route[k];
             if (pt.route.length < 2) { s.patrols[pt.id] = { k: 0, dir: 1, i, j, facing: pt.face || 0, mode: 'idle', lost: 0 }; continue; }
             const dir = !pt.loop && k >= pt.route.length - 1 ? -1 : 1, [ni, nj] = pt.route[(k + dir) % pt.route.length];
-            s.patrols[pt.id] = { k, dir, i, j, facing: this.dirTo(i, j, ni, nj), mode: 'idle', lost: 0 };
+            s.patrols[pt.id] = { k, dir, i, j, facing: this.dirTo(i, j, ni, nj, world), mode: 'idle', lost: 0 };
         }
         this.arrive(world, s);
         return s;
@@ -413,8 +439,8 @@ const Explore = {
         const seen = { [this.key(r.i, r.j)]: true }, queue = [[r.i, r.j]];
         while (queue.length) {
             const [i, j] = queue.shift();
-            for (const [dx, dy] of this.DIRS) {
-                const ni = i + dx, nj = j + dy, k = this.key(ni, nj);
+            for (const [ni, nj] of this.near(world, i, j, false)) {
+                const k = this.key(ni, nj);
                 if (seen[k] || !this.isFloor(world, ni, nj)) continue;
                 const g = this.gate(world, i, j, ni, nj);
                 if (g && !gates[g.id]) continue;
@@ -440,28 +466,29 @@ const Explore = {
 
     // Where the nearest way up is from the hero's eyes: «впереди», «сзади слева»…
     exitDirection(world, s) {
-        const dist = (x) => Math.abs(x.i + x.w / 2 - s.i - 0.5) + Math.abs(x.j + x.h / 2 - s.j - 0.5);
+        const st = world.storeys, row = (j) => (st ? j % st.rows : j), lay = (j) => (st ? Math.floor(j / st.rows) : 0);
+        const dist = (x) => Math.abs(x.i + x.w / 2 - s.i - 0.5) + Math.abs(row(x.j) + x.h / 2 - row(s.j) - 0.5) + 20 * Math.abs(lay(x.j) - lay(s.j));
         const r = (world.exits || []).slice().sort((a, b) => dist(a) - dist(b))[0] || world.exit;
         if (!r) return '';
         if (world.roomAt[s.j][s.i] === r.id) return 'вы у выхода';
-        const dx = r.i + r.w / 2 - (s.i + 0.5), dy = r.j + r.h / 2 - (s.j + 0.5);
+        const dx = r.i + r.w / 2 - (s.i + 0.5), dy = row(r.j) + r.h / 2 - (row(s.j) + 0.5), floors = lay(r.j) - lay(s.j);
         const [fx, fy] = this.DIRS[s.facing];
         const ahead = dx * fx + dy * fy, right = dx * -fy + dy * fx;
         const a = Math.atan2(right, ahead) * 180 / Math.PI;
         const names = ['впереди', 'впереди справа', 'справа', 'сзади справа', 'сзади', 'сзади слева', 'слева', 'впереди слева'];
-        return names[(Math.round(a / 45) + 8) % 8];
+        return names[(Math.round(a / 45) + 8) % 8] + (floors > 0 ? ', выше' : floors < 0 ? ', ниже' : '');
     },
 
     // Can the hero step forward (or back, keeping the facing)? { ok, reason, ni, nj, arch }.
     canStep(world, s, back) {
-        const [dx, dy] = this.DIRS[(s.facing + (back ? 2 : 0)) % 4];
-        const ni = s.i + dx, nj = s.j + dy;
-        if (!this.isFloor(world, ni, nj)) return { ok: false, reason: 'стена', ni, nj, arch: null };
+        const dir = (s.facing + (back ? 2 : 0)) % 4, link = this.link(world, s.i, s.j, dir), [ni, nj] = this.next(world, s.i, s.j, dir);
+        if (link && back && link.kind !== 'stair') return { ok: false, reason: link.kind === 'ladder' ? 'сзади скобы, повернитесь к ним' : 'сзади край', ni, nj, arch: null };
+        if (!this.isFloor(world, ni, nj)) return { ok: false, reason: (world.rows[nj] || '')[ni] === 'o' ? 'обрыв' : 'стена', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
         const g = this.gate(world, s.i, s.j, ni, nj);
-        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : 'проход замурован', ni, nj, arch };
+        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : 'проход замурован', ni, nj, arch };
         if (arch && arch.door && !s.open[arch.id]) return { ok: false, reason: 'дверь закрыта', ni, nj, arch };
-        return { ok: true, reason: '', ni, nj, arch };
+        return { ok: true, reason: '', ni, nj, arch, link };
     },
 
     step(world, s, back) {
@@ -472,7 +499,8 @@ const Explore = {
         s.j = can.nj;
         s.steps++;
         s.actions++;
-        const ev = [{ type: 'step', back: !!back }].concat(this.arrive(world, s));
+        /** @type {Record<string, any>[]} */
+        const ev = [Object.assign({ type: 'step', back: !!back }, can.link ? { way: can.link.kind, up: can.link.up, hurt: can.link.hurt } : {}), ...this.arrive(world, s)];
         // The pair switches after the step and before its fight: the encounter goes last. Then the
         // patrols: the hero walked into one — a fight; else they take their step.
         const fight = ev.filter(e => e.type === 'encounter');
@@ -519,8 +547,8 @@ const Explore = {
 
     // The closed door right ahead, or null.
     doorAhead(world, s) {
-        const [dx, dy] = this.DIRS[s.facing];
-        const a = this.arch(world, s.i, s.j, s.i + dx, s.j + dy);
+        const [ni, nj] = this.next(world, s.i, s.j, s.facing);
+        const a = this.arch(world, s.i, s.j, ni, nj);
         return a && a.door && !s.open[a.id] ? a : null;
     },
 
@@ -573,7 +601,7 @@ const Explore = {
     canPull(world, s, id) {
         const g = this.lever(world, id);
         if (!g) return { ok: false, reason: '' };
-        if (s.gates[id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки уже опущены' : 'решётка уже поднята' };
+        if (s.gates[id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки уже опущены' : g.kind === 'sluice' ? 'вода уже спущена' : 'решётка уже поднята' };
         if (s.i !== g.lever.i || s.j !== g.lever.j) return { ok: false, reason: 'не дотянуться, подойдите ближе' };
         return { ok: true, reason: '' };
     },
@@ -637,8 +665,8 @@ const Explore = {
         for (let d = 0; d < max && frontier.length; d++) {
             const next = [];
             for (const [i, j] of frontier) {
-                for (const [dx, dy] of this.DIRS) {
-                    const ni = i + dx, nj = j + dy, k = this.key(ni, nj);
+                for (const [ni, nj] of this.near(world, i, j, !!pt)) {
+                    const k = this.key(ni, nj);
                     if (k in from || !this.isFloor(world, ni, nj) || !this.passable(world, s, i, j, ni, nj, pt)) continue;
                     from[k] = this.key(i, j);
                     if (k === goal) {
@@ -658,7 +686,7 @@ const Explore = {
     // door between (world, s, pt given — the view swings it: walkerDoor).
     moveWalker(ps, cell, id, ev, world, s, pt) {
         if (world && pt && pt.doors) this.walkerDoor(world, s, ps.i, ps.j, cell[0], cell[1], id, ev);
-        ps.facing = this.dirTo(ps.i, ps.j, cell[0], cell[1]);
+        ps.facing = this.dirTo(ps.i, ps.j, cell[0], cell[1], world);
         ps.i = cell[0];
         ps.j = cell[1];
         ev.push({ type: 'patrolMove', id, i: ps.i, j: ps.j, facing: ps.facing });
@@ -675,8 +703,7 @@ const Explore = {
     // cornered: he turns to face him.
     fleeStep(world, s, pt, ps, d, ev) {
         let best = null, bestD = d;
-        for (const [dx, dy] of this.DIRS) {
-            const ni = ps.i + dx, nj = ps.j + dy;
+        for (const [ni, nj] of this.near(world, ps.i, ps.j, true)) {
             if (!this.isFloor(world, ni, nj) || !this.passable(world, s, ps.i, ps.j, ni, nj, pt) || (ni === s.i && nj === s.j)) continue;
             const p = this.pathTo(world, s, s.i, s.j, ni, nj, 30), dd = p ? p.length : 99;
             if (dd > bestD) { bestD = dd; best = [ni, nj]; }
@@ -684,7 +711,7 @@ const Explore = {
         if (best) this.moveWalker(ps, best, pt.id, ev, world, s, pt);
         else {
             const p = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, 2);
-            if (p && p.length === 1) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
+            if (p && p.length === 1) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j, world); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
         }
     },
 
@@ -706,7 +733,7 @@ const Explore = {
             if (pt.id === s.hold) continue;               // the hero is stepping back from it right now
             if (s.waiting[pt.id]) {                       // a head start: stands while he is near, turns to him beside it
                 if (d <= 2) {
-                    if (d === 1 && !this.facesHero(world, s, ps)) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
+                    if (d === 1 && !this.facesHero(world, s, ps)) { ps.facing = this.dirTo(ps.i, ps.j, s.i, s.j, world); ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: ps.facing, blocked: true }); }
                     continue;
                 }
                 delete s.waiting[pt.id];                  // he is away — after him
@@ -727,7 +754,7 @@ const Explore = {
                     const [pi, pj] = pt.route[0], next = toHero[0];
                     if (Math.abs(next[0] - pi) + Math.abs(next[1] - pj) > pt.tether) {
                         // at the end of his tether: he stands and watches the hero go
-                        const f = this.dirTo(ps.i, ps.j, next[0], next[1]);
+                        const f = this.dirTo(ps.i, ps.j, next[0], next[1], world);
                         if (f >= 0 && f !== ps.facing) { ps.facing = f; ev.push({ type: 'patrolMove', id: pt.id, i: ps.i, j: ps.j, facing: f, blocked: true }); }
                         if (++ps.lost >= 3) ps.mode = 'home';
                         continue;
@@ -760,7 +787,7 @@ const Explore = {
                 continue;
             }
             if (pt.doors) this.walkerDoor(world, s, ps.i, ps.j, ni, nj, pt.id, ev);
-            ps.facing = this.dirTo(ps.i, ps.j, ni, nj);
+            ps.facing = this.dirTo(ps.i, ps.j, ni, nj, world);
             Object.assign(ps, { i: ni, j: nj, k: next });
             ev.push({ type: 'patrolMove', id: pt.id, i: ni, j: nj, facing: ps.facing });
         }
@@ -768,8 +795,8 @@ const Explore = {
 
     // The patrol stands in front of the hero, facing him, with nothing shut between them.
     facesHero(world, s, ps) {
-        const [dx, dy] = this.DIRS[ps.facing];
-        return ps.i + dx === s.i && ps.j + dy === s.j && this.passable(world, s, ps.i, ps.j, s.i, s.j);
+        const [ni, nj] = this.next(world, ps.i, ps.j, ps.facing), l = this.link(world, ps.i, ps.j, ps.facing);
+        return ni === s.i && nj === s.j && !(l && l.kind !== 'stair') && this.passable(world, s, ps.i, ps.j, s.i, s.j);
     },
 
     // A patrol meets the hero (in his cell, or facing him from the next one): a fight — the first
@@ -805,8 +832,8 @@ const Explore = {
         const queue = [[s.i, s.j]];
         while (queue.length) {
             const [i, j] = queue.shift();
-            for (const [dx, dy] of this.DIRS) {
-                const ni = i + dx, nj = j + dy, k = this.key(ni, nj);
+            for (const [ni, nj] of this.near(world, i, j, false)) {
+                const k = this.key(ni, nj);
                 if (k in from || !s.inked[k] || !this.isFloor(world, ni, nj)) continue;
                 const a = this.arch(world, i, j, ni, nj);
                 if (a && a.door && !s.open[a.id]) continue;
@@ -832,8 +859,9 @@ const Explore = {
         return d === 0 ? ['forward'] : d === 1 ? ['right', 'forward'] : d === 3 ? ['left', 'forward'] : ['right', 'right', 'forward'];
     },
 
-    // Direction from a cell to its neighbour.
-    dirTo(i, j, ni, nj) {
+    // Direction from a cell to its neighbour (world — by the ways between floors too); -1 — not one.
+    dirTo(i, j, ni, nj, world) {
+        if (world) for (let dir = 0; dir < 4; dir++) { const l = this.link(world, i, j, dir); if (l && l.ni === ni && l.nj === nj) return dir; }
         return this.DIRS.findIndex(([dx, dy]) => i + dx === ni && j + dy === nj);
     }
 };

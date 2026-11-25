@@ -42,6 +42,8 @@ class Dungeon3D {
         /** @type {StandIn3D[]} */
         this.dummies = [];
         this.time = 0;
+        /** @type {Record<string, { mesh: BABYLON.Mesh, y0: number, y1: number }[]>} standing water by gate id (Storeys3D) */
+        this.waters = {};
         this.applyLight();
         this.buildGeometry();
         for (const l of level.lights || []) { if (l.color != null) this.addGlow(l); else this.addCandle(l); }
@@ -93,8 +95,24 @@ class Dungeon3D {
         return ch === undefined || ch === '#' || ch === ' ';
     }
 
+    // The middle of a cell on the plan (one floor of a level under another: Storeys) and h — its floor's height.
     cellCenter(i, j) {
-        return { x: (i + 0.5) * this.c.cell, y: (j + 0.5) * this.c.cell };
+        if (!this.level.storeys) return { x: (i + 0.5) * this.c.cell, y: (j + 0.5) * this.c.cell, h: 0 };
+        return { x: (i + 0.5) * this.c.cell, y: (Storeys.fold(this.level, j) + 0.5) * this.c.cell, h: Storeys.floorY(this.level, i, j) };
+    }
+
+    // The height of the floor a cell belongs to (a ramp's lower end).
+    baseY(j) {
+        return this.level.storeys ? Storeys.baseY(this.level, j) : 0;
+    }
+
+    // Where a step from a cell leads (Storeys.links, or the next cell); null — rock or the void.
+    stepTo(i, j, dir) {
+        if (!this.links) this.links = this.level.ways && typeof Storeys !== 'undefined' ? Storeys.links(this.level) : {};
+        const l = this.links[i + ',' + j + ':' + dir], [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][dir];
+        const ni = l ? l.ni : i + dx, nj = l ? l.nj : j + dy;
+        if (this.isWall(ni, nj) || this.rows[nj][ni] === 'o') return null;
+        return { i: ni, j: nj, kind: l ? l.kind : '' };
     }
 
     // No sun underground: a dim cold fill does the "everything outside warm light" part.
@@ -120,6 +138,15 @@ class Dungeon3D {
     // (one draw call); the collectors' brick and gutters — two more.
     buildGeometry() {
         const c = this.c, s = this.scene, W = this.w * c.cell, H = this.h * c.cell;
+        /** @type {Record<string, { ni: number, nj: number, kind: string }> | null} the ways between floors, made once (stepTo) */
+        this.links = null;
+        if (this.level.storeys) {
+            this.sky = new Set();
+            this.vaultAt = {};
+            this.holes = [];
+            Storeys3D.build(this);
+            return;
+        }
         /** @type {Set<string>} cells open to the sky (#81) */
         this.sky = new Set(this.level.noCeiling ? [] : (this.level.sky || []).map(([i, j]) => i + ',' + j));
         /** @type {Record<string, number>} a room cell's own vault (#81: a house cellar is low) */
@@ -630,7 +657,7 @@ class Dungeon3D {
     // A candle on the wall: warm point light + wax stick + flame.
     addCandle(l) {
         const c = this.c, p = this.cellCenter(l.i, l.j);
-        const x = p.x + (l.dx || 0), y = p.y + (l.dy || 0), h = l.h != null ? l.h : 140;
+        const x = p.x + (l.dx || 0), y = p.y + (l.dy || 0), h = (l.h != null ? l.h : 140) + this.baseY(l.j);
         const light = new BABYLON.PointLight('candle', new BABYLON.Vector3(x, h + 14, y), this.scene);
         light.diffuse = World3D.hexColor3(c.torchColor);
         light.specular = light.diffuse.scale(0.7);
@@ -658,7 +685,7 @@ class Dungeon3D {
     // A light that is not a candle (#81: the cold sky over a ravine): no wax, no flame, no flicker.
     addGlow(l) {
         const p = this.cellCenter(l.i, l.j);
-        const light = new BABYLON.PointLight('glow', new BABYLON.Vector3(p.x + (l.dx || 0), l.h != null ? l.h : 300, p.y + (l.dy || 0)), this.scene);
+        const light = new BABYLON.PointLight('glow', new BABYLON.Vector3(p.x + (l.dx || 0), (l.h != null ? l.h : 300) + this.baseY(l.j), p.y + (l.dy || 0)), this.scene);
         light.diffuse = World3D.hexColor3(l.color);
         light.specular = light.diffuse.scale(0.4);
         light.intensity = this.c.torchIntensity * (l.scale || 1);
@@ -686,6 +713,7 @@ class Dungeon3D {
         const p = this.cellCenter(d.i, d.j);
         const f = new StandIn3D(this.view, d.kind || 'shnyr', p.x, p.y, Dungeon3D.headingOf(d.facing));
         f.setPose(d.pose || 'overhead', 0);
+        f.root.position.y = p.h;
         this.dummies.push(f);
         return f;
     }

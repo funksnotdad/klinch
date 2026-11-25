@@ -33,9 +33,10 @@ function startGame() {
     // ?scene=game — the game loop of P0 (Кромка ↔ sorties, M05–M07); ?scene=duel — the fight gym
     // «Дистанция» (M18, replaces the M01–M02 duel); ?scene=explore — the exploration gym (M03–M04,
     // layout A); ?scene=hero — the M20 gym: the town with the hero window open and a bag of weapons;
-    // anything else — the walkable hello level. ?seed=N — fight seed.
+    // anything else — the walkable hello level. ?seed=N — fight seed. ?scene=shaft — the gym of
+    // floors (Storeys.js): the fall shaft, three floors, stairs, rungs, a jump, a sluice.
     const params = new URLSearchParams(window.location.search);
-    const scene = params.get('scene') || 'hello';
+    const asked = params.get('scene') || 'hello', scene = asked === 'shaft' ? 'explore' : asked;
     if (scene === 'game' || scene === 'hero') {
         UI.init(canvas);
         const game = new KlinchGame({ gym: scene === 'hero' ? 'hero' : '' });
@@ -53,7 +54,7 @@ function startGame() {
         return;
     }
     // ?scene=brawl — the M19 «Зоны» exchange gym (BB-01), compared with «Дистанция»: the same room.
-    const level = scene === 'duel' || scene === 'brawl' ? LEVEL_DUEL : scene === 'explore' ? LEVEL_EXPLORE : LEVEL_HELLO;
+    const level = scene === 'duel' || scene === 'brawl' ? LEVEL_DUEL : scene === 'explore' ? (asked === 'shaft' ? LEVEL_SHAFT : LEVEL_EXPLORE) : LEVEL_HELLO;
     const dungeon = new Dungeon3D(level);
     const hero = new FirstPerson(dungeon, level.start);
     window.app = { dungeon, hero };
