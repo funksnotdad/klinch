@@ -21,6 +21,7 @@ const Icons = {
         if (id === 'fist') return 'fist';
         const it = typeof BRAWL_ITEM_DB !== 'undefined' ? BRAWL_ITEM_DB[id] : null;
         const g = it ? it.group : '';
+        if (it && it.slot) return 'armor_' + it.slot;
         if (id === 'shovel') return 'shovel';
         if (g === 'swords' || g === 'swords2h') return 'sword';
         if (g === 'knives') return 'knife';
@@ -307,6 +308,108 @@ const Icons = {
         ctx.strokeStyle = blue; ctx.lineWidth = W * 0.13; path(); ctx.stroke();
         ctx.strokeStyle = dark; ctx.lineWidth = 1.5;
         for (const [x, y] of [[0.78, 0.24], [0.86, 0.22], [0.84, 0.3]]) { ctx.beginPath(); ctx.moveTo(W * 0.82, H * 0.28); ctx.lineTo(W * x, H * y - H * 0.06); ctx.stroke(); }
+    },
+
+    // --- Armour (2026-11-25): leather, mail or plate by the piece's weight ---
+
+    // What it is made of: 'leather' | 'mail' | 'plate'.
+    stuff(id) {
+        const it = (typeof BRAWL_ITEM_DB !== 'undefined' && BRAWL_ITEM_DB[id]) || {};
+        return /mail|chausses/.test(id) ? 'mail' : !it.noise ? 'leather' : 'plate';
+    },
+
+    // fill + outline of a piece, then its stuff: stitches, rings or a shine (inside the outline).
+    armorShape(ctx, id, W, H, path) {
+        const C = this.C, k = this.stuff(id), cloth = id === 'gambeson' || id === 'leather_cap';
+        this.shape(ctx, k === 'plate' ? C.steelDark : k === 'mail' ? C.iron : cloth ? C.clothDark : C.leather, path, 3.5);
+        ctx.save();
+        ctx.beginPath();
+        path();
+        ctx.clip();
+        if (k === 'mail') {
+            ctx.strokeStyle = C.steelDark;
+            ctx.lineWidth = 1.6;
+            for (let y = 0; y < H; y += 7) for (let x = (y / 7) % 2 ? 4 : 0; x < W; x += 8) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0.2, Math.PI - 0.2); ctx.stroke(); }
+        } else if (k === 'plate') {
+            const g = ctx.createLinearGradient(0, 0, W, 0);
+            g.addColorStop(0, 'rgba(255,250,235,0)'); g.addColorStop(0.32, 'rgba(255,250,235,0.55)'); g.addColorStop(0.5, 'rgba(255,250,235,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.4)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+        } else if (cloth) {
+            ctx.strokeStyle = 'rgba(60,48,30,0.55)';
+            ctx.lineWidth = 2;
+            for (let d = -H; d < W + H; d += 13) { ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + H, H); ctx.stroke(); ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d - H, H); ctx.stroke(); }
+        } else {
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(W * 0.55, 0, W, H);
+        }
+        ctx.restore();
+        ctx.beginPath();
+        path();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = C.ink;
+        ctx.stroke();
+    },
+
+    d_armor_head(ctx, W, H, id) {
+        const C = this.C;
+        if (id === 'great_helm') {
+            this.armorShape(ctx, id, W, H, () => ctx.roundRect(W * 0.2, H * 0.12, W * 0.6, H * 0.76, [W * 0.22, W * 0.22, 8, 8]));
+            ctx.fillStyle = C.ink;
+            ctx.fillRect(W * 0.26, H * 0.4, W * 0.48, H * 0.055);
+            ctx.fillStyle = C.brass;
+            ctx.fillRect(W * 0.475, H * 0.14, W * 0.05, H * 0.74);
+            ctx.fillStyle = C.ink;
+            for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(W * (0.58 + (k % 3) * 0.06), H * (0.6 + Math.floor(k / 3) * 0.08), 2.4, 0, 7); ctx.fill(); }
+        } else if (id === 'kettle_hat') {
+            this.armorShape(ctx, id, W, H, () => { ctx.ellipse(W / 2, H * 0.66, W * 0.44, H * 0.13, 0, 0, Math.PI * 2); });
+            this.armorShape(ctx, id, W, H, () => { ctx.moveTo(W * 0.22, H * 0.62); ctx.bezierCurveTo(W * 0.22, H * 0.1, W * 0.78, H * 0.1, W * 0.78, H * 0.62); ctx.closePath(); });
+            ctx.strokeStyle = C.leather; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(W * 0.3, H * 0.74); ctx.quadraticCurveTo(W / 2, H * 1.02, W * 0.7, H * 0.74); ctx.stroke();
+        } else {
+            this.armorShape(ctx, id, W, H, () => { ctx.moveTo(W * 0.2, H * 0.86); ctx.lineTo(W * 0.18, H * 0.5); ctx.bezierCurveTo(W * 0.2, H * 0.08, W * 0.8, H * 0.08, W * 0.82, H * 0.5); ctx.lineTo(W * 0.8, H * 0.86); ctx.lineTo(W * 0.66, H * 0.84); ctx.bezierCurveTo(W * 0.66, H * 0.5, W * 0.34, H * 0.5, W * 0.34, H * 0.84); ctx.closePath(); });
+        }
+    },
+
+    d_armor_body(ctx, W, H, id) {
+        const C = this.C, plate = id === 'cuirass', long = !plate;
+        this.armorShape(ctx, id, W, H, () => {
+            ctx.moveTo(W * 0.3, H * 0.08); ctx.quadraticCurveTo(W / 2, H * 0.2, W * 0.7, H * 0.08);
+            ctx.lineTo(W * 0.9, H * 0.16); ctx.lineTo(W * (plate ? 0.8 : 0.94), H * 0.36); ctx.lineTo(W * 0.8, H * 0.38);
+            ctx.lineTo(W * (long ? 0.86 : 0.74), H * (long ? 0.94 : 0.72)); ctx.lineTo(W * (long ? 0.14 : 0.26), H * (long ? 0.94 : 0.72)); ctx.lineTo(W * 0.2, H * 0.38);
+            ctx.lineTo(W * (plate ? 0.2 : 0.06), H * 0.36); ctx.lineTo(W * 0.1, H * 0.16); ctx.closePath();
+        });
+        if (id === 'brigandine') {
+            ctx.fillStyle = C.brass;
+            for (let y = 0.3; y < 0.9; y += 0.12) for (let x = 0.3; x < 0.75; x += 0.13) { ctx.beginPath(); ctx.arc(W * x, H * y, 3, 0, 7); ctx.fill(); }
+        } else if (plate) {
+            ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(W / 2, H * 0.17); ctx.lineTo(W / 2, H * 0.7); ctx.stroke();
+            for (const sx of [0.3, 0.7]) this.rect(ctx, C.leather, W * sx - 5, H * 0.7, 10, H * 0.2, 2);
+        } else if (id === 'gambeson') {
+            ctx.strokeStyle = C.leather; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(W * 0.18, H * 0.62); ctx.lineTo(W * 0.82, H * 0.62); ctx.stroke();
+        }
+    },
+
+    d_armor_arms(ctx, W, H, id) {
+        const low = H < W * 0.8;
+        for (const side of [0, 1]) {
+            const x = W * (side ? 0.54 : 0.1), w = W * 0.36, y = low ? H * 0.14 : H * 0.1, h = low ? H * 0.72 : H * 0.8;
+            this.armorShape(ctx, id, W, H, () => { ctx.moveTo(x + w * 0.08, y); ctx.lineTo(x + w * 0.92, y); ctx.lineTo(x + w * 0.78, y + h); ctx.lineTo(x + w * 0.22, y + h); ctx.closePath(); });
+            ctx.strokeStyle = this.C.ink; ctx.lineWidth = 2;
+            if (id === 'gauntlets') for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(x + w * 0.14, y + h * k / 5.5); ctx.lineTo(x + w * 0.86, y + h * k / 5.5); ctx.stroke(); }
+            else if (id === 'bracers') for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + w * 0.4, y + h * k / 4.4); ctx.lineTo(x + w * 0.6, y + h * (k + 0.4) / 4.4); ctx.moveTo(x + w * 0.6, y + h * k / 4.4); ctx.lineTo(x + w * 0.4, y + h * (k + 0.4) / 4.4); ctx.stroke(); }
+        }
+    },
+
+    d_armor_legs(ctx, W, H, id) {
+        for (const side of [0, 1]) {
+            const x = W * (side ? 0.54 : 0.1), w = W * 0.36;
+            if (id === 'tall_boots') this.armorShape(ctx, id, W, H, () => { ctx.moveTo(x + w * 0.1, H * 0.08); ctx.lineTo(x + w * 0.8, H * 0.08); ctx.lineTo(x + w * 0.74, H * 0.7); ctx.lineTo(x + w * 1.08, H * 0.82); ctx.lineTo(x + w * 1.08, H * 0.94); ctx.lineTo(x + w * 0.08, H * 0.94); ctx.closePath(); });
+            else this.armorShape(ctx, id, W, H, () => { ctx.moveTo(x + w * 0.06, H * 0.08); ctx.lineTo(x + w * 0.94, H * 0.08); ctx.quadraticCurveTo(x + w * 1.02, H * 0.4, x + w * 0.8, H * 0.94); ctx.lineTo(x + w * 0.2, H * 0.94); ctx.quadraticCurveTo(x - w * 0.02, H * 0.4, x + w * 0.06, H * 0.08); });
+            if (id === 'greaves') this.shape(ctx, this.C.steel, () => ctx.ellipse(x + w / 2, H * 0.22, w * 0.3, H * 0.1, 0, 0, Math.PI * 2), 2.5);
+        }
     },
 
     d_thing(ctx, W, H, id) {

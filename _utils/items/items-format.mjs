@@ -40,9 +40,17 @@ export const FIELDS = {
     healPct: { label: 'Лечит, % хитов', kind: 'number', min: 0, max: 100, step: 5, def: 0, hint: 'сколько процентов наибольших хитов возвращает (2026-11-22: бинт и настой по 50)' },
     healTurns: { label: 'За сколько ходов', kind: 'number', min: 1, max: 10, step: 1, def: 1, hint: '1: сразу; 3: поровну за три хода (в бою размен, на вылазке действие)' },
     torn: { label: 'Удар срывает', kind: 'number', min: 0, max: 1, step: 1, def: 0, hint: '1: пропущенный удар срывает снадобье целиком (бинт); 0: сбивает только следующую часть (настой)' },
+    // 2026-11-25 armour: worn on a place, it raises the armor class there
+    slot: { label: 'Место брони', kind: 'slot', def: '', hint: 'куда надевается: КД растёт только там' },
+    ac: { label: 'КД', kind: 'number', min: 0, max: 8, step: 1, def: 0, hint: 'сколько прибавляет к КД своего места' },
+    noise: { label: 'Шум', kind: 'number', min: 0, max: 6, step: 1, def: 0, hint: 'шум всей брони складывается: каждые два слышно на клетку дальше' },
+    slow: { label: 'Медлительность', kind: 'number', min: 0, max: 6, step: 1, def: 0, hint: 'сколько отнимает у броска инициативы' },
     price: { label: 'Цена', kind: 'number', min: 0, max: 99999, step: 1, def: 0, hint: 'цена в серебре у торговца (#65); продать ему — за долю цены (SORTIE_SELL_RATE)' },
     weight: { label: 'Вес', kind: 'number', min: 0, max: 999, step: 0.1, def: 0, hint: 'вес (пока нигде не используется)' }
 };
+
+/** The places armour is worn on (BrawlData BRAWL_ZONES). */
+export const ARMOR_SLOTS = { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' };
 
 /** Stance fields: key → label, kind, range, default (a default is not written to the file). */
 export const STANCE_FIELDS = {
@@ -132,6 +140,7 @@ export function validateItems(db) {
             if (it[k] == null) continue;
             if (f.kind === 'text' && !text(it[k], 40)) return bad(w, f.label + ': текст до 40 знаков');
             if (f.kind === 'number' && (!num(it[k]) || it[k] < f.min || it[k] > f.max)) return bad(w, f.label + ': число от ' + f.min + ' до ' + f.max);
+            if (f.kind === 'slot' && it[k] !== '' && !ARMOR_SLOTS[it[k]]) return bad(w, f.label + ': ' + Object.keys(ARMOR_SLOTS).join(', '));
             if (f.kind === 'group' && !groups.has(it[k])) return bad(w, f.label + ': нет такой группы: ' + it[k]);
             if (k === 'size' && !/^[1-4]x[1-4]$/.test(it[k])) return bad(w, f.label + ': ширина×высота от 1 до 4, например 1x3');
         }

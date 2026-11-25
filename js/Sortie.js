@@ -75,18 +75,21 @@ const SORTIE_SHOPS = {
 // PT 2026-11-20: the D&D 5 weapons too, now and then
 const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h', 'axe2h', 'club', 'mace', 'spear', 'handaxe', 'shortsword', 'scimitar', 'quarterstaff', 'warhammer', 'flail', 'morningstar', 'war_pick', 'rapier', 'halberd', 'glaive', 'maul', 'greatclub', 'trident', 'whip', 'sickle', 'javelin', 'light_hammer', 'pike', 'lance'];
 
+/** 2026-11-25 how often a chest's armour is light, middling or heavy (ac 1, 2, 3 and more), by tier. @type {Record<number, number[]>} */
+const SORTIE_ARMOR_WEIGHTS = { 1: [6, 2.5, 0.6], 2: [5, 3, 1], 3: [4, 3, 1.5], 4: [3, 3, 2], 5: [2, 3, 3] };
+
 /** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
  *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
 const SORTIE_BODY_LOOT = {
     shnyr: { coins: [2, 6], extra: [['bandage', 0.15]] },
     rotter: { coins: [3, 8], extra: [['bandage', 0.25]] },
-    warden: { coins: [5, 12], extra: [['bandage', 0.2]] },
+    warden: { coins: [5, 12], extra: [['bandage', 0.2], ['kettle_hat', 0.05], ['mail', 0.03]] },
     chained: { coins: [4, 10] },
     faceless: { coins: [3, 9], extra: [['draught', 0.1]] },
     drowned: { coins: [4, 10], extra: [['bandage', 0.2]] },
     communicant: { coins: [3, 8], extra: [['draught', 0.15]] },
     scribe: { coins: [8, 16] },
-    executioner: { coins: [10, 20], extra: [['draught', 0.3]] },
+    executioner: { coins: [10, 20], extra: [['draught', 0.3], ['great_helm', 0.05], ['cuirass', 0.03]] },
     gatekeeper: { coins: [15, 30], extra: [['draught', 0.5]] },
     renye: { coins: [15, 30], extra: [['draught', 0.5]] },
     collector: { coins: [25, 45] },
@@ -160,6 +163,8 @@ const Sortie = {
             duels: {},
             /** What is in the hands (ItemsData.js ids): the game starts unarmed (#56). */
             hands: { r: 'fist', l: 'fist' },
+            /** What is worn (2026-11-25): armour ids by place, '' — bare. */
+            armor: { head: '', body: '', arms: '', legs: '' },
             /** @type {string[]} belt slots: consumable ids, '' — empty (M20) */
             belt: new Array(Inventory.params().belt).fill(''),
             /** @type {Record<string, any>[]} the bag: item instances on the grid (M20) */
@@ -185,7 +190,7 @@ const Sortie = {
             iron: 0,
             forgeLit: false,
             depthOpen: false,
-            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number, hands?: { r: string, l: string } } | null} his bag (he carries it until beaten; PT 2026-11-20: always on the first tier, with the hands the hero died with) */
+            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number, hands?: { r: string, l: string }, armor?: Record<string, string> } | null} his bag (he carries it until beaten; PT 2026-11-20: always on the first tier, with the hands the hero died with) */
             shade: null,
             /** @type {Record<string, boolean>} PT 2026-11-20: the enemies met in the Vault (Орса can tell of them) */
             foesMet: {},
@@ -390,9 +395,29 @@ const Sortie = {
             const bossChance = typeof SORTIE_BOSS_CHANCE !== U ? SORTIE_BOSS_CHANCE : 0.35, rare = typeof SORTIE_RARE_CHANCE !== U ? SORTIE_RARE_CHANCE : 0.05;
             if (src.boss && r < bossChance) Inventory.addIn(profile, g, src.boss, { source });
             else if (!src.boss && !src.item && r < rare) Inventory.addIn(profile, g, SORTIE_RARE_POOL[Math.floor(this.roll(profile, source, 2) * SORTIE_RARE_POOL.length)], { source });
+            // 2026-11-25 armour lies in the Vault only, and rarely
+            const armor = typeof SORTIE_ARMOR_CHANCE !== U ? SORTIE_ARMOR_CHANCE : 0.03;
+            if (src.look === 'chest' && this.roll(profile, source, 5) < armor) Inventory.addIn(profile, g, this.armorPick(profile, source), { source });
         }
         profile.containers[source] = box;
         return box;
+    },
+
+    // The tier a container of the level data stands on.
+    tierOfSource(source) {
+        const m = /^t([1-5])_/.exec(source);
+        return m ? Number(m[1]) : 1;
+    },
+
+    // The piece of armour a chest holds: light, middling or heavy by the tier's weights, any of that kind alike.
+    armorPick(profile, source) {
+        const w = SORTIE_ARMOR_WEIGHTS[this.tierOfSource(source)] || SORTIE_ARMOR_WEIGHTS[1];
+        const all = ITEM_DB.items.filter(x => x.category === 'armor' && x.slot), rank = (x) => Math.min(2, Math.max(0, (x.ac || 1) - 1));
+        const kinds = [0, 1, 2].map(k => all.filter(x => rank(x) === k)), weight = kinds.map((list, k) => (list.length ? w[k] : 0));
+        let r = this.roll(profile, source, 6) * weight.reduce((a, b) => a + b, 0), k = 0;
+        while (k < 2 && (r -= weight[k]) >= 0) k++;
+        const list = kinds[k];
+        return list[Math.min(list.length - 1, Math.floor(this.roll(profile, source, 7) * list.length))].id;
     },
 
     // PT 2026-11-20: a container of a kind (ITEM_DB.containers, the items editor): its grid, its
@@ -503,7 +528,7 @@ const Sortie = {
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;
         // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with
-        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l } } : null;
+        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l }, armor: Object.assign({}, Inventory.armorOf(profile)) } : null;
         profile.bag = profile.bag.filter(x => x.bound);
         const beltLost = Inventory.beltCount(profile.belt);
         profile.belt = profile.belt.map(() => '');

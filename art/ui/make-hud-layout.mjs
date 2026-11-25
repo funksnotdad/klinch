@@ -416,6 +416,8 @@ const zoneRow = (side, k) => {
     p('b' + side + Z + 'Foe', 'bChoose', 'middle-center', x, ZY(k), 178, 52, { fill: atk ? BRASS2 : RED, border: '', radius: 8, alpha: 0.9, visible: 0 }),
     p('b' + side + Z + 'Sel', 'bChoose', 'middle-center', x, ZY(k), 168, 48, { fill: atk ? GOLD : STEEL, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
     b('b' + side + Z, 'bChoose', 'middle-center', x, ZY(k), 160, 42, name, { fontSize: 15 }),
+    // 2026-11-25 the armor class of the zone, where armour is worn (the hero's, the Shade's)
+    t('b' + side + Z + 'Ac', 'bChoose', 'middle-center', x + 60, ZY(k), '', 11, { color: '#b9c4cc' }),
   ];
 };
 // The log's lines: a dim copy (older exchanges) and a bright one (the last) at each place.
@@ -531,21 +533,28 @@ const brawl = [
 
 
 // The hero window (M20, #60) and the quest journal (M21): one window, two tabs. Hero — the hands
-// (two tall slots), the belt (3 slots, Q/W/E in a fight), the kit's combos (a name, under it a chip
+// (two tall slots), the armour by place (2026-11-25: four slots), the belt (3 slots, Q/W/E in a fight), the kit's combos (a name, under it a chip
 // per action: blows — the striking weapon, warm frame; guards — the shield or the weapon, cold
 // frame; hover — what it does), the bag 8×5 (cells 54 px; items are copies of heroItem on their
 // footprint, the place under a held item — heroFitOk / heroFitBad). The tooltip and the held item are
 // copies of their templates moved with the cursor. heroBlock catches clicks behind the window.
 const SLOT = { fill: '#1a1512', border: '#6b5434', radius: 6, fontSize: 12 };
 const handSlot2 = (id, x, cap) => [
-  b(id, 'hwPageHero', 'top-left', x, 84, 140, 236, '', SLOT),
-  img(id + 'Img', id, 'top-left', 14, 30, 0, 0, { stretch: 'both' }),
+  b(id, 'hwPageHero', 'top-left', x, 84, 146, 164, '', SLOT),
+  img(id + 'Img', id, 'top-left', 14, 24, 0, 0, { stretch: 'both' }),
   t(id + 'Cap', id, 'top-left', 8, 6, cap, 11, { color: '#8a7c6a' }),
   t(id + 'Name', id, 'bottom-center', 0, 6, '', 12, { color: '#e6d5b8' }),
 ];
+// the armour's places (2026-11-25): what each adds to its armor class in the corner
+const armorSlot = ([id, cap], k) => [
+  b('hwArm' + id, 'hwPageHero', 'top-left', 24 + k * 76, 278, 72, 88, '', SLOT),
+  img('hwArm' + id + 'Img', 'hwArm' + id, 'top-left', 8, 20, 0, 0, { stretch: 'both' }),
+  t('hwArm' + id + 'Cap', 'hwArm' + id, 'top-left', 6, 4, cap, 11, { color: '#8a7c6a' }),
+  t('hwArm' + id + 'Ac', 'hwArm' + id, 'bottom-right', 5, 3, '', 13, { color: GOLD }),
+];
 const beltSlot = (k) => [
-  b('hwBelt' + k, 'hwPageHero', 'top-left', 24 + k * 104, 356, 92, 92, '', SLOT),
-  img('hwBelt' + k + 'Img', 'hwBelt' + k, 'top-left', 12, 12, 0, 0, { stretch: 'both' }),
+  b('hwBelt' + k, 'hwPageHero', 'top-left', 24 + k * 102, 396, 96, 74, '', SLOT),
+  img('hwBelt' + k + 'Img', 'hwBelt' + k, 'top-left', 12, 8, 0, 0, { stretch: 'both' }),
   t('hwBelt' + k + 'Key', 'hwBelt' + k, 'top-left', 6, 4, 'QWE'[k], 12, { color: GOLD }),
 ];
 const comboRow = (k) => [
@@ -580,10 +589,12 @@ const heroWin = [
   p('hwPageHero', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
   t('hwHandsHead', 'hwPageHero', 'top-left', 24, 64, 'РУКИ', 11, { color: '#8a7c6a' }),
   ...handSlot2('hwHandR', 24, 'Правая'),
-  ...handSlot2('hwHandL', 184, 'Левая'),
-  t('hwBeltHead', 'hwPageHero', 'top-left', 24, 334, 'ПОЯС · в бою Q W E', 11, { color: '#8a7c6a' }),
+  ...handSlot2('hwHandL', 178, 'Левая'),
+  t('hwArmHead0', 'hwPageHero', 'top-left', 24, 258, 'БРОНЯ: КД растёт только на своём месте', 11, { color: '#8a7c6a' }),
+  ...[['Head', 'Голова'], ['Body', 'Корпус'], ['Arms', 'Руки'], ['Legs', 'Ноги']].flatMap(armorSlot),
+  t('hwBeltHead', 'hwPageHero', 'top-left', 24, 376, 'ПОЯС · в бою Q W E', 11, { color: '#8a7c6a' }),
   ...[0, 1, 2].flatMap(beltSlot),
-  t('hwStats', 'hwPageHero', 'top-left', 24, 464, '', 13, { color: '#bfae90' }),
+  t('hwStats', 'hwPageHero', 'top-left', 24, 482, '', 13, { color: '#bfae90' }),
   t('hwCombosHead', 'hwPageHero', 'top-left', 348, 64, 'СОЧЕТАНИЯ · наведите — что делает', 11, { color: '#8a7c6a' }),
   t('hwKitName', 'hwPageHero', 'top-left', 348, 80, '', 18, { color: GOLD }),
   ...[0, 1, 2, 3].flatMap(comboRow),

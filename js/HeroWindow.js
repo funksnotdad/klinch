@@ -1,5 +1,5 @@
 // HeroWindow.js — the hero window (I) and the quest journal (J) of the game (M20/M21, #60): one window
-// over the town or the Vault (never in a fight, a talk or a report). Hero tab: the hands, the belt,
+// over the town or the Vault (never in a fight, a talk or a report). Hero tab: the hands, the armour, the belt,
 // the kit's combos (a name, a chip per action — blows by the striking weapon, guards by the shield or
 // the weapon; hover — what it does), the bag grid. An item is moved by dragging it OR by a click to
 // pick it up and a click to put it down; R turns the held item, a right click does the quick action
@@ -152,6 +152,7 @@ class HeroWindow {
         // The hands and the belt: pick up, quick action, hover.
         for (const hand of ['r', 'l']) this.slotEvents('hwHand' + hand.toUpperCase(), { from: 'hand', hand });
         for (let k = 0; k < 3; k++) this.slotEvents('hwBelt' + k, { from: 'belt', k });
+        for (const z of Inventory.SLOTS) this.slotEvents(HeroWindow.armorEl(z), { from: 'armor', slot: z });
         for (let k = 0; k < 4; k++) {
             const e = UI.get('hwCombo' + k);
             if (!e) continue;
@@ -232,9 +233,15 @@ class HeroWindow {
             const img = UI.get('hwBelt' + k + 'Img');
             if (img) img.setImage(id ? Icons.item(id, 0) : '');
         }
+        const worn = Inventory.armorOf(p), armorAc = Inventory.armorAc(p);
+        for (const z of Inventory.SLOTS) {
+            const id = this.held && this.held.from === 'armor' && this.held.slot === z ? '' : worn[z], el = HeroWindow.armorEl(z), img = UI.get(el + 'Img');
+            if (img) img.setImage(id ? Icons.item(id, 0) : '');
+            this.text(el + 'Ac', id ? '+' + armorAc[z] : '');
+        }
         const so = this.game.sortie, hp = so && this.game.scene instanceof SortieScene ? so.hp : Sortie.hpOf(p);
         const coins = Inventory.coins(p);
-        this.text('hwStats', 'HP ' + hp + ' / ' + Sortie.params().heroHp + '\nСеребро: в мешке ' + coins + ' · в кладовой ' + Sortie.stashCoins(p) + '\nДолг Печати: ' + p.debt);
+        this.text('hwStats', 'HP ' + hp + ' / ' + Sortie.params().heroHp + '\nСеребро: в мешке ' + coins + ' · в кладовой ' + Sortie.stashCoins(p) + '\nДолг Печати: ' + p.debt + '\n' + this.armorLine());
         // the middle column: the combos, or the open container (#61)
         const boxOn = !!this.box;
         for (const id of ['hwCombosHead', 'hwKitName']) this.show(id, !boxOn);
@@ -245,6 +252,17 @@ class HeroWindow {
         this.text('hwBagInfo', 'Занято ' + Inventory.used(p) + ' из ' + ip.w * ip.h + ' ячеек');
         this.buildCells();
         this.renderItems(p.bag, 'hwGrid', 'hwIt_', 'bag');
+    }
+
+    static armorEl(slot) { return 'hwArm' + slot[0].toUpperCase() + slot.slice(1); }
+
+    // The armor class by place and what the armour costs.
+    armorLine() {
+        const p = this.profile, ac = Inventory.armorAc(p), P = Brawl.params(), base = P.heroAc + (this.handItems().some(x => Inventory.isShield(x)) ? P.shieldAc : 0);
+        const same = Inventory.SLOTS.every(z => ac[z] === ac.head), names = { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' };
+        const noise = Inventory.noiseCells(p), slow = Inventory.armorSum(p, 'slow');
+        return 'КД ' + (same ? base + ac.head : Inventory.SLOTS.map(z => names[z] + ' ' + (base + ac[z])).join(', '))
+            + (noise || slow ? '\n' + [noise ? 'слышно на ' + noise + ' кл. дальше' : '', slow ? 'инициатива -' + slow : ''].filter(Boolean).join(', ') : '');
     }
 
     // Item tiles of a grid's list on its panel (the held one is lifted — not drawn).
@@ -315,6 +333,7 @@ class HeroWindow {
         }
         if (ref.from === 'hand') return Inventory.unequip(p, ref.hand, null);
         if (ref.from === 'belt') return Inventory.fromBelt(p, ref.k, null);
+        if (ref.from === 'armor') return Inventory.takeOff(p, ref.slot, null);
         // nothing open: a weapon — into a hand, a consumable — onto the belt
         if (!this.box) return Inventory.quick(p, { bag: ref.uid });
         const box = Inventory.boxGrid(this.box.data), from = ref.from === 'bag' ? bag : box, to = ref.from === 'bag' ? box : bag;
@@ -495,6 +514,7 @@ class HeroWindow {
         if (ref.from === 'bag') { const it = Inventory.find(p, ref.uid); return it ? it.id : ''; }
         if (ref.from === 'box') { const it = this.box ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null; return it ? it.id : ''; }
         if (ref.from === 'hand') return p.hands[ref.hand] === 'fist' ? '' : p.hands[ref.hand];
+        if (ref.from === 'armor') return Inventory.armorOf(p)[ref.slot] || '';
         return p.belt[ref.k] || '';
     }
 
@@ -517,7 +537,7 @@ class HeroWindow {
             const use = (ref.from === 'bag' || ref.from === 'belt') && Inventory.isConsumable(id);
             const sortie = this.game.scene instanceof SortieScene ? this.game.sortie : null;
             const r = use ? Sortie.useItem(this.profile, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid })
-                : ref.from === 'box' ? this.quickMove(ref, false) : Inventory.quick(this.profile, ref.from === 'bag' ? { bag: ref.uid } : ref.from === 'hand' ? { hand: ref.hand } : { belt: ref.k });
+                : ref.from === 'box' ? this.quickMove(ref, false) : Inventory.quick(this.profile, ref.from === 'bag' ? { bag: ref.uid } : ref.from === 'hand' ? { hand: ref.hand } : ref.from === 'armor' ? { armor: ref.slot } : { belt: ref.k });
             if (use && r.ok) { this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.'); Sfx.play(id === 'bandage' ? 'bandage' : 'potion'); }
             else if (r.ok) Sfx.play('item');
             else if (!r.ok) this.seal('Нельзя: ' + r.reason + '.');
@@ -576,6 +596,7 @@ class HeroWindow {
         if (this.box && this.box.stash) for (let k = 0; k < 3; k++) if (inRect('hwStashTab' + k)) return { to: 'tab', k };
         for (const hand of ['r', 'l']) if (inRect('hwHand' + hand.toUpperCase())) return { to: 'hand', hand };
         for (let k = 0; k < 3; k++) if (inRect('hwBelt' + k)) return { to: 'belt', k };
+        for (const z of Inventory.SLOTS) if (inRect(HeroWindow.armorEl(z))) return { to: 'armor', slot: z };
         return null;
     }
 
@@ -592,7 +613,7 @@ class HeroWindow {
             const d = Inventory.dims(this.held.id, this.held.rot);
             this.add(ok ? 'hwFitOk' : 'hwFitBad', 'hwFitNow', { parent: t.to === 'box' ? 'hwBoxNow' : 'hwGrid', x: t.x * C, y: t.y * C, w: d.w * C, h: d.h * C });
         } else {
-            const s = UI.def(t.to === 'hand' ? 'hwHand' + t.hand.toUpperCase() : t.to === 'tab' ? 'hwStashTab' + t.k : 'hwBelt' + t.k);
+            const s = UI.def(t.to === 'hand' ? 'hwHand' + t.hand.toUpperCase() : t.to === 'tab' ? 'hwStashTab' + t.k : t.to === 'armor' ? HeroWindow.armorEl(t.slot) : 'hwBelt' + t.k);
             if (s) this.add(ok ? 'hwSlotOk' : 'hwSlotBad', 'hwSlotNow', { x: s.x - 3, y: s.y - 3, w: s.w + 6, h: s.h + 6 });
         }
     }
@@ -601,7 +622,7 @@ class HeroWindow {
     // Grids: the bag and the open container — the same rules both ways.
     tryDrop(t, dry) {
         const real = this.profile, h = this.held;
-        const p = dry ? JSON.parse(JSON.stringify({ bag: real.bag, belt: real.belt, hands: real.hands, uid: real.uid })) : real;
+        const p = dry ? JSON.parse(JSON.stringify({ bag: real.bag, belt: real.belt, hands: real.hands, armor: Inventory.armorOf(real), uid: real.uid })) : real;
         const boxData = this.box ? (dry ? JSON.parse(JSON.stringify(this.box.data)) : this.box.data) : null;
         const G = (w) => (w === 'box' ? Inventory.boxGrid(boxData) : Inventory.bagGrid(p));
         const grid = t.to === 'bag' || t.to === 'box';
@@ -615,7 +636,7 @@ class HeroWindow {
                 if (!can.ok) return can;
                 const inst = { uid: p.uid++, id: good.id, x: 0, y: 0, rot: h.rot }, tmp = { list: [inst], w: 4, h: 4 };
                 const r = t.auto ? Inventory.transfer(p, tmp, G('bag'), inst.uid) : t.to === 'bag' ? Inventory.transfer(p, tmp, G('bag'), inst.uid, { x: t.x, y: t.y, rot: h.rot })
-                    : t.to === 'hand' ? Inventory.equip(p, inst.uid, t.hand, tmp) : t.to === 'belt' ? Inventory.toBelt(p, inst.uid, t.k, tmp) : { ok: false, reason: 'сюда не положить' };
+                    : t.to === 'hand' ? Inventory.equip(p, inst.uid, t.hand, tmp) : t.to === 'belt' ? Inventory.toBelt(p, inst.uid, t.k, tmp) : t.to === 'armor' ? Inventory.wear(p, inst.uid, t.slot, tmp) : { ok: false, reason: 'сюда не положить' };
                 if (r.ok && !dry) {
                     Sfx.play('buy');
                     Sortie.pay(real, good.price);
@@ -630,6 +651,7 @@ class HeroWindow {
                 if (!SORTIE_SHOPS[shopId].open(real)) return { ok: false, reason: SORTIE_SHOPS[shopId].closed };
                 if (dry) return { ok: true, reason: '' };
                 if (h.from === 'bag') Inventory.remove(real, h.uid);
+                else if (h.from === 'armor') Inventory.armorOf(real)[h.slot] = '';
                 else if (h.from === 'hand') { if (Inventory.hands(h.id) === 2) real.hands = { r: 'fist', l: 'fist' }; else real.hands[h.hand] = 'fist'; }
                 else real.belt[h.k] = '';
                 Sortie.sold(real, shopId, h.id);
@@ -643,15 +665,22 @@ class HeroWindow {
             const page = Inventory.boxGrid(dry ? JSON.parse(JSON.stringify(real.stash.pages[t.k])) : real.stash.pages[t.k]);
             if (h.from === 'bag' || h.from === 'box') return Inventory.transfer(p, G(h.from), page, h.uid);
             if (h.from === 'hand') return Inventory.unequip(p, h.hand, null, null, 0, page);
+            if (h.from === 'armor') return Inventory.takeOff(p, h.slot, null, null, 0, page);
             return Inventory.fromBelt(p, h.k, null, null, 0, page);
         }
         if (h.from === 'bag' || h.from === 'box') {
             const from = G(h.from);
             if (grid) return h.from === t.to ? Inventory.moveIn(from, h.uid, t.x, t.y, h.rot) : Inventory.transfer(p, from, G(t.to), h.uid, { x: t.x, y: t.y, rot: h.rot });
             if (t.to === 'hand') return Inventory.equip(p, h.uid, t.hand, from);
+            if (t.to === 'armor') return Inventory.wear(p, h.uid, t.slot, from);
             return Inventory.toBelt(p, h.uid, t.k, from);
         }
+        if (h.from === 'armor') {
+            if (grid) return Inventory.takeOff(p, h.slot, t.x, t.y, h.rot, G(t.to));
+            return t.to === 'armor' && t.slot === h.slot ? { ok: true, reason: '' } : { ok: false, reason: 'это надевают не сюда' };
+        }
         if (h.from === 'hand') {
+            if (t.to === 'armor') return { ok: false, reason: 'это не броня' };
             if (grid) return Inventory.unequip(p, h.hand, t.x, t.y, h.rot, G(t.to));
             if (t.to === 'belt') return { ok: false, reason: 'на пояс — только снадобья' };
             if (t.hand === h.hand || Inventory.hands(h.id) === 2) return { ok: true, reason: '' };
@@ -662,6 +691,7 @@ class HeroWindow {
         }
         if (grid) return Inventory.fromBelt(p, h.k, t.x, t.y, h.rot, G(t.to));
         if (t.to === 'belt') return Inventory.beltSwap(p, h.k, t.k);
+        if (t.to === 'armor') return { ok: false, reason: 'это не броня' };
         return { ok: false, reason: 'в руки — оружие и щиты' };
     }
 
@@ -675,12 +705,13 @@ class HeroWindow {
             return;
         }
         // the sound of where it went: into a hand by what it is, onto the belt, into a grid
-        if (!(this.box && this.box.shop)) Sfx.play(t.to === 'hand' ? HeroWindow.equipSound(this.held.id) : t.to === 'belt' ? 'item' : 'itemDrop');
+        if (!(this.box && this.box.shop)) Sfx.play(t.to === 'hand' || t.to === 'armor' ? HeroWindow.equipSound(this.held.id) : t.to === 'belt' ? 'item' : 'itemDrop');
         this.held = null;
         this.changed();
     }
 
     static equipSound(id) {
+        if (Inventory.slotOf(id)) return (Inventory.item(id).noise || 0) > 0 ? 'equipShield' : 'equipWood';
         const w = Sfx.weapon(id);
         return w === 'thud' ? 'equipShield' : w === 'stick' || id === 'shovel' ? 'equipWood' : 'equipMetal';
     }
@@ -721,12 +752,18 @@ class HeroWindow {
     itemTip(ref) {
         const id = this.idOf(ref);
         if (!id) return ref.from === 'belt' ? { name: 'Пустой слот пояса', body: 'Снадобья: бинт, настой. В бою — ' + 'QWE'[ref.k] + '.\nПеретащите сюда из мешка или ПКМ по снадобью.' }
+            : ref.from === 'armor' ? { name: 'Без брони: ' + { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' }[ref.slot], body: 'Броня лежит только в Хранилище, и редко. Надеть: перетащите или ПКМ.' }
             : ref.from === 'hand' ? { name: 'Пустая рука', body: 'Дерётся кулаком. Оружие или щит — из мешка: перетащите или ПКМ.' } : null;
         const it = BRAWL_ITEM_DB[id];
         const inst = ref.from === 'bag' ? Inventory.find(this.profile, ref.uid) : ref.from === 'box' && this.box ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null;
         const cat = (ITEM_DB.categories.find(c => c.id === it.category) || {}).name || '', s = Inventory.size(id), n = Inventory.hands(id);
         const lines = [cat + ' · ' + s.w + '×' + s.h + (n === 2 ? ' · двуручное' : n ? ' · одноручное' : '')];
         if (n && it.dmg) lines.push('Урон ' + it.dmg + (it.cleave ? ' · сквозь блок ' + it.cleave + '%' : '') + (it.critMul && it.critMul !== 2 ? ' · крит ×' + it.critMul : ''));
+        if (it.slot) {
+            const was = Inventory.armorOf(this.profile)[it.slot], now = ((Inventory.item(was) || {}).ac || 0), d = (it.ac || 0) - now;
+            lines.push('Надевается: ' + { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' }[it.slot] + ', КД там +' + (it.ac || 0) + (ref.from !== 'armor' && was ? ' (сейчас +' + now + ', станет ' + (d >= 0 ? 'больше на ' + d : 'меньше на ' + -d) + ')' : ''));
+            lines.push(it.noise || it.slow ? [it.noise ? 'Шум ' + it.noise : '', it.slow ? 'медлительность ' + it.slow : ''].filter(Boolean).join(', ') : 'Тихая и лёгкая');
+        }
         if (it.heal) lines.push('+' + (it.healPct || 50) + '% хитов ' + ((it.healTurns || 1) > 1 ? 'за ' + it.healTurns + ' хода' : 'сразу') + ', без штрафа, в любой момент; в бою с пояса (Q/W/E)');
         if (inst && inst.coins) lines.push('Серебро: ' + inst.coins + ' — в доход при живом выходе');
         if (inst && inst.bound) lines.push('Привязан: смерть его не отнимет');
@@ -743,7 +780,7 @@ class HeroWindow {
             return { name: it.name, body: lines.join('\n') };
         }
         const act = ref.from === 'box' ? 'ПКМ или Shift+ЛКМ — забрать в мешок'
-            : ref.from === 'bag' ? [n ? 'ПКМ — в руку' : it.heal ? 'ПКМ — применить' : '', this.box ? 'Shift+ЛКМ — оставить здесь' : it.heal ? 'Shift+ЛКМ — на пояс' : ''].filter(Boolean).join(' · ')
+            : ref.from === 'bag' ? [n ? 'ПКМ — в руку' : it.slot ? 'ПКМ: надеть' : it.heal ? 'ПКМ — применить' : '', this.box ? 'Shift+ЛКМ — оставить здесь' : it.heal ? 'Shift+ЛКМ — на пояс' : ''].filter(Boolean).join(' · ')
             : ref.from === 'belt' ? 'ПКМ — применить · Shift+ЛКМ — в мешок' : 'ПКМ — в мешок';
         if (act) lines.push(act + ' · ЛКМ — взять');
         return { name: it.name, body: lines.join('\n') };

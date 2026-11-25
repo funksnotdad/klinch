@@ -671,11 +671,18 @@ class SortieScene extends ExploreScene {
         this.show('exploreHud', false);
         this.show('sortieHud', false);
         this.fight.engage(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
-            { hero: { hp: so.hp, belt: this.profile.belt, regen: so.regen || null }, hands: this.profile.hands, resume: this.profile.duels[room] || null,
+            { hero: { hp: so.hp, belt: this.profile.belt, regen: so.regen || null }, hands: this.profile.hands, armor: Inventory.armorAc(this.profile), slow: Inventory.armorSum(this.profile, 'slow'), resume: this.profile.duels[room] || null,
                 // PT 2026-11-20: the Shade fights as the hero did, with the weapons he died with
-                mirror: shade ? (this.profile.shade.hands || this.profile.hands) : null });
+                // (2026-11-25 and in the armour he died in)
+                mirror: shade ? this.shadeGear() : null });
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
         this.checkpoint();
+    }
+
+    // What the Shade fights with: the hands and the armour of the hero's death.
+    shadeGear() {
+        const sh = this.profile.shade, worn = { armor: sh.armor || { head: '', body: '', arms: '', legs: '' } };
+        return Object.assign({}, sh.hands || this.profile.hands, { armor: Inventory.armorAc(worn), slow: Inventory.armorSum(worn, 'slow') });
     }
 
     // The fight is over: 'won' | 'lost' | 'retreated' (a step back; the enemy follows) | 'fled' (the
@@ -897,10 +904,21 @@ class SortieScene extends ExploreScene {
         super.afterStep(ev);
         const coins = Sortie.bagCoins(this.profile);
         if (coins > 0) this.jingle(Math.min(1, 0.15 + coins / 120));
+        // 2026-11-25 the armour rings too
+        const noise = Inventory.armorSum(this.profile, 'noise');
+        if (noise > 0) Sfx.play('chain', { volume: Math.min(0.3, 0.06 * noise) });
         this.followTurn();
         // #82: a memory in the room just entered (no fight in it), else a quest's moment there
         const e = ev.find(x => x.type === 'enterRoom');
         if (e && !ev.some(x => x.type === 'encounter') && !this.talk.open) { if (!this.echoHere(e.room)) this.questHere(e.room); }
+    }
+
+    // How much farther the worn armour is heard, for the walkers (Explore.hearing).
+    hearArmor() {
+        const n = Inventory.noiseCells(this.profile);
+        if (this.s.noise === n || (!n && !this.s.noise)) return;
+        this.s.noise = n;
+        super.refresh();
     }
 
     jingle(volume) {
@@ -910,6 +928,7 @@ class SortieScene extends ExploreScene {
     refresh() {
         super.refresh();
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
+        this.hearArmor();
         // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
         if (this.regenAt == null) this.regenAt = this.s.actions || 0;
         while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }

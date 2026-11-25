@@ -125,6 +125,9 @@ class BrawlScene {
         this.view.setAt(at);
         this.hands = { r: o.hands.r, l: o.hands.l };
         this.owned = [...new Set(['fist', o.hands.r, o.hands.l])];
+        /** @type {Record<string, number>} the worn armour by zone, what it takes from the initiative (2026-11-25) */
+        this.armor = o.armor || {};
+        this.slow = o.slow || 0;
         this.beltSlots = (o.hero.belt || []).slice();     // the hero's belt slots (M20), spent here
         this.active = true;
         this.leaving = false;
@@ -136,6 +139,8 @@ class BrawlScene {
             h.belt = Inventory.beltCounts(this.beltSlots);
             h.kit = this.kitKey();
             h.items = this.handItems(this.hands.r, this.hands.l);
+            h.armor = Object.assign({}, this.armor);
+            h.slow = this.slow;
             h.skip = 0;
             const cornered = s.phase === 'fled';      // the Shade run down: he fights it out (fleeing stays set)
             if (s.phase === 'retreated' || cornered) { s.phase = 'choose'; if (s.limit) { s.limit = false; s.round = 1; } }
@@ -209,7 +214,7 @@ class BrawlScene {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
         const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots), regen: carry && carry.regen ? carry.regen : null };
-        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), mirror: mirror || null });
+        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), armor: this.armor || {}, slow: this.slow || 0, mirror: mirror || null });
         this.view.setHands(this.hands.r, this.hands.l);
         this.timeline = [];
         this.entries = [];
@@ -912,12 +917,12 @@ class BrawlScene {
         let what;
         if (atkSide && s.dnd) {
             // D&D: the roll against his armor class, the damage dice
-            const i = Math.max(0, next.atk.indexOf(z)), b = Brawl.blow(nst, i, s.hero.items), w = Brawl.weapon(b.w, s.hero.items), ac = Brawl.foeStats(s).ac;
+            const i = Math.max(0, next.atk.indexOf(z)), b = Brawl.blow(nst, i, s.hero.items), w = Brawl.weapon(b.w, s.hero.items), ac = Brawl.foeAc(s, z);
             const dice = w.dice + (w.mod > 0 ? '+' + w.mod : ''), pct = Brawl.zonePct(s, z);
             what = (nst.span ? 'Удар по ' + next.atk.length + ' соседним: ' + names(next.atk) + ', ' : 'Бить ' + BRAWL_ZONE_TO[z] + ': ')
                 + 'd20+' + w.hit + ' против КД ' + ac + ' (закроет: ' + (ac + Brawl.params().guardAc) + '), урон ' + dice + (pct < 100 ? ', зона берёт ' + pct + '%' : '');
         } else if (!atkSide && s.dnd) {
-            const g = nst.guard != null ? nst.guard : 100, ac = Brawl.heroAc(s);
+            const g = nst.guard != null ? nst.guard : 100, ac = Brawl.heroAc(s, z);
             what = 'Закрыть ' + BRAWL_ZONE_COVER[z] + ': там ваш КД ' + (ac + Math.round(Brawl.params().guardAc * g / 100)) + ' вместо ' + ac;
         } else if (atkSide) {
             const pct = Brawl.zonePct(s, z), dmg = Brawl.strikeDmg(s, z, nst, Math.max(0, next.atk.indexOf(z)));
@@ -998,7 +1003,12 @@ class BrawlScene {
         // the Shade with your weapons (PT 2026-11-20)
         if (f.mirror) this.text('bEnemyAtk', 'Бьёт: ' + f.mirror.items.map(x => (x === 'fist' ? 'кулак' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name.toLowerCase() : x)).join(' и ') + ', как бились вы');
         this.text('bEnemyAc', st ? 'КД ' + st.ac + ', атака +' + st.atk : '');
-        this.text('bHeroAc', s.dnd ? 'КД ' + Brawl.heroAc(s) : '');
+        const acs = BRAWL_ZONES.map(z => Brawl.heroAc(s, z)), lo = Math.min(...acs), hi = Math.max(...acs), foeArmor = !!(st && st.armor && Object.values(st.armor).some(Boolean));
+        this.text('bHeroAc', s.dnd ? 'КД ' + lo + (hi > lo ? '-' + hi : '') : '');
+        for (const z of BRAWL_ZONES) {
+            this.text('bD' + BRAWL_ZONE_ID[z] + 'Ac', s.dnd && hi > lo ? 'КД ' + Brawl.heroAc(s, z) : '');
+            this.text('bA' + BRAWL_ZONE_ID[z] + 'Ac', foeArmor ? 'КД ' + Brawl.foeAc(s, z) : '');
+        }
         const hc = conds(h.cond);
         this.text('bHeroTitle', 'Ключник' + (hc.length ? ': ' + hc.join(', ') : ''));
         // PT 2026-11-20 Стойкость: drains as the stopped blows land, the rest of it after the exchange

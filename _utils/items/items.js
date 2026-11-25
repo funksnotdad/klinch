@@ -6,7 +6,7 @@
 // every edit, so the stance previews and the fights use what is on the screen, saved or not.
 // A kit names weapon groups (any sword with any shield) or a very item (its own kit, which wins
 // over the group's): a new sword joins every sword kit at once and strikes with its own numbers.
-import { FIELDS, STANCE_FIELDS, BLOW_FIELDS, CONTAINER_FIELDS, CONTAINER_LOOKS, validateItems } from './items-format.mjs';
+import { FIELDS, STANCE_FIELDS, BLOW_FIELDS, CONTAINER_FIELDS, CONTAINER_LOOKS, ARMOR_SLOTS, validateItems } from './items-format.mjs';
 import { simKit, ENEMIES } from '/tools/brawl-sim.mjs';
 import { Wiki } from '/_utils/wiki/wiki.js';
 
@@ -323,6 +323,7 @@ function renderItems(main) {
             ...(cat ? cat.fields : []).map(f => {
                 const F = FIELDS[f];
                 const input = F.kind === 'group' ? selectField(it, f, [['', '— не оружие —'], ...db.groups.map(g => [g.id, g.name + (g.hands === 2 ? ' (обе руки)' : '')])], () => render())
+                    : F.kind === 'slot' ? selectField(it, f, [['', 'не надевается'], ...Object.entries(ARMOR_SLOTS)])
                     : F.kind === 'text' ? textField(it, f, 40) : numField(it, f, F);
                 return field(F.label, input, F.hint);
             }),

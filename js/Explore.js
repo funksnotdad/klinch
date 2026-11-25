@@ -647,8 +647,15 @@ const Explore = {
         return !(g && !s.gates[g.id]);
     },
 
-    // PT 2026-11-20: how far the enemies hear the hero at this Чутьё (cells; Infinity — they hunt him).
+    // PT 2026-11-20: how far the enemies hear the hero at this Чутьё (cells; Infinity — they hunt him). 2026-11-25
+    // s.noise — the cells his armour adds (a quiet Vault hears it too: over the cell it notices anybody at).
     hearing(s) {
+        const U = 'undefined', base = this.hearingOf(s), n = s.noise || 0;
+        if (!n || base === Infinity) return base;
+        return Math.max(base, typeof EXPLORE_SIGHT !== U ? EXPLORE_SIGHT : 1) + n;
+    },
+
+    hearingOf(s) {
         const U = 'undefined', p = s.pressure, max = typeof EXPLORE_PRESSURE_MAX !== U ? EXPLORE_PRESSURE_MAX : 6;
         if (p >= max) return Infinity;
         if (p >= 5) return typeof EXPLORE_HEAR_5 !== U ? EXPLORE_HEAR_5 : 10;

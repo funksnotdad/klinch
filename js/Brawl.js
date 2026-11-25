@@ -155,6 +155,8 @@ const Brawl = {
                 kit: BRAWL_KITS[o.kit] ? o.kit : BRAWL_KITS['swords+fists'] ? 'swords+fists' : Object.keys(BRAWL_KITS)[0],
                 /** @type {string[]} the items in the hands: they strike with their own numbers */
                 items: [],
+                /** @type {Record<string, number>} 2026-11-25 the worn armour: what it adds to the armor class of a zone; slow — what it takes from the initiative */
+                armor: Object.assign({}, o.armor || {}), slow: o.slow || 0,
                 /** @type {Record<string, number>} stance id → exchanges before it is ready again */
                 cool: {},
                 skip: 0,                   // exchanges the hero sits out (after «Всем весом»)
@@ -236,7 +238,7 @@ const Brawl = {
         const b = this.blow(st, 0, items), w = this.weapon(b.w, items), shield = items.some(x => this.groupOf(x) === 'shields');
         // a, span: the stance's blows, so the Shade strikes as often as the hero did with these hands
         return { r, l, items, w: b.w, a: st.a || 1, span: !!st.span, dice: w.dice + (w.mod > 0 ? '+' + w.mod : w.mod < 0 ? String(w.mod) : ''), mul: b.dmul,
-            ac: p.heroAc + (shield ? p.shieldAc : 0), hp: p.dndHeroHp, atk: w.hit, dex: this.mod(p.dex), save: p.prof + this.mod(p.str), dmg: 1 };
+            ac: p.heroAc + (shield ? p.shieldAc : 0), armor: Object.assign({}, m.armor || {}), hp: p.dndHeroHp, atk: w.hit, dex: this.mod(p.dex) - (m.slow || 0), save: p.prof + this.mod(p.str), dmg: 1 };
     },
 
     // How much of the hero's blows (their damage and their weight on his Стойкость) this enemy takes
@@ -330,10 +332,16 @@ const Brawl = {
         return idx[n % idx.length];
     },
 
-    // The hero's armor class: the jerkin and Ловкость, a shield in a hand.
-    heroAc(s) {
+    // The hero's armor class: the jerkin and Ловкость, a shield in a hand; in a zone — the armour worn there too.
+    heroAc(s, zone) {
         const p = this.params();
-        return p.heroAc + (s.hero.items.some(x => this.groupOf(x) === 'shields') ? p.shieldAc : 0);
+        return p.heroAc + (s.hero.items.some(x => this.groupOf(x) === 'shields') ? p.shieldAc : 0) + ((zone && s.hero.armor && s.hero.armor[zone]) || 0);
+    },
+
+    // The enemy's: his own, and in a zone the armour there (the Shade wears what the hero died in).
+    foeAc(s, zone) {
+        const st = this.foeStats(s);
+        return st.ac + ((zone && st.armor && st.armor[zone]) || 0);
     },
 
     groupOf(id) {
@@ -362,7 +370,7 @@ const Brawl = {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     },
 
-    // What the hands add to the hero's initiative: a knife is quick, a two-handed weapon slow.
+    // What the gear adds to the hero's initiative: a knife is quick, a two-handed weapon and heavy armour slow.
     initBonus(s) {
         const p = this.params();
         let knife = 0, heavy = 0;
@@ -370,7 +378,7 @@ const Brawl = {
             if (BRAWL_ITEMS[id] && BRAWL_ITEMS[id].group === 'knives') knife = p.initKnife;
             if (this.handsOf(id) === 2) heavy = p.initHeavy;
         }
-        return knife + heavy;
+        return knife + heavy - (s.hero.slow || 0);
     },
 
     // This exchange's initiative, rolled in secret before the choice: a die for each side plus the
@@ -1116,10 +1124,10 @@ const Brawl = {
             const covered = o.foeGuard === zone, guard = covered ? Math.round(p.guardAc * (1 - (b.cleave || 0) / 100)) : 0;
             const adv = this.advantage(f, h, [open ? 1 : 0, shaken ? -1 : 0]);
             const d = this.d20(s, adv), total = d.nat + wpn.hit, auto = d.nat === 20, fumble = d.nat === 1;
-            const baseHit = auto || (!fumble && total >= stats.ac), landed = auto || (!fumble && total >= stats.ac + guard);
+            const ac = this.foeAc(s, zone), baseHit = auto || (!fumble && total >= ac), landed = auto || (!fumble && total >= ac + guard);
             const crit = landed && (auto || b.crit >= 100 || (b.crit > 0 && this.rand(s) * 100 < b.crit));
             return { zone, w: b.w, wpn, mul: b.dmul, opp, landed, blocked: covered && baseHit && !landed, crit, natCrit: auto,
-                roll: { nat: d.nat, nats: d.nats, total, ac: stats.ac + guard, guard, adv } };
+                roll: { nat: d.nat, nats: d.nats, total, ac: ac + guard, guard, adv } };
         });
         // a knife's crit only when no blow went into his guard (a natural 20 always crits)
         if (st && st.critAll && res.some(x => !x.landed)) for (const x of res) if (!x.natCrit) x.crit = false;
@@ -1152,11 +1160,11 @@ const Brawl = {
     // weapon in hand). A heavy blow that hits — the hero's save of Сила or prone; the Rotter's spit —
     // Телосложение or poisoned for two exchanges.
     foeBlowsDnd(s, o, shaken, r, ev) {
-        const p = this.params(), h = s.hero, f = s.foe, pl = o.pl, stats = this.foeStats(s), ac = this.heroAc(s), mir = f.mirror;
+        const p = this.params(), h = s.hero, f = s.foe, pl = o.pl, stats = this.foeStats(s), mir = f.mirror;
         // the parry: a weapon in hand (parryFinesse — only a finesse one, the Defensive Duelist of the book)
         const armed = h.items.some(x => { const g = this.groupOf(x); return g && g !== 'fists' && g !== 'shields' && (!p.parryFinesse || this.weapon(x, h.items).finesse); });
         return pl.strikes.map(k => {
-            const covered = o.heroGuard.includes(k.zone), guard = covered ? Math.round(p.guardAc * o.guardQ) : 0;
+            const ac = this.heroAc(s, k.zone), covered = o.heroGuard.includes(k.zone), guard = covered ? Math.round(p.guardAc * o.guardQ) : 0;
             const adv = this.advantage(h, f, [shaken ? -1 : 0]);
             const d = this.d20(s, adv), total = d.nat + stats.atk, auto = d.nat === 20, fumble = d.nat === 1;
             const baseHit = auto || (!fumble && total >= ac);

@@ -3,7 +3,9 @@
 //           source? }: nothing stacks (two bandages are two things), each lies on its own footprint —
 //           ItemsData `size` «1x3» (default 1×1), rot — turned 90° (h × w);
 //   belt  — SORTIE_BELT_SLOTS slots of consumables (ids, '' — empty): outside the bag, Q/W/E in a fight;
-//   hands — { r, l } item ids, 'fist' — empty; a two-handed item stands in both.
+//   hands — { r, l } item ids, 'fist' — empty; a two-handed item stands in both;
+//   armor — { head, body, arms, legs } item ids, '' — bare (2026-11-25): a piece raises the armor class of its own
+//           place only (ItemsData slot, ac), the heavy ones ring (noise) and are slow (slow: the initiative).
 // A GRID is { list, w, h }: the bag (bagGrid) or a container — a chest, a crate, a sack, the town's
 // stash (boxGrid, #61): the same rules move items between them; bound items (the iron pack) stay
 // with the hero. STACKS (#62): an item with ItemsData `stack` > 1 (the purse) is one thing however
@@ -56,6 +58,12 @@ const Inventory = {
     isConsumable(id) {
         const it = this.item(id);
         return !!(it && it.heal > 0);
+    },
+
+    // The place an armour piece is worn on ('' — not armour).
+    slotOf(id) {
+        const it = this.item(id);
+        return (it && it.category === 'armor' && it.slot) || '';
     },
 
     stackable(id) {
@@ -294,6 +302,60 @@ const Inventory = {
         return { ok: true, reason: '' };
     },
 
+    // --- Armour (2026-11-25) ---------------------------------------------------------------------
+
+    SLOTS: ['head', 'body', 'arms', 'legs'],
+
+    // What is worn; an older profile has none yet.
+    armorOf(profile) {
+        if (!profile.armor) profile.armor = { head: '', body: '', arms: '', legs: '' };
+        return profile.armor;
+    },
+
+    // What it adds to the armor class of each place: { head, body, arms, legs }.
+    armorAc(profile) {
+        const a = this.armorOf(profile);
+        return Object.fromEntries(this.SLOTS.map(z => [z, (this.item(a[z]) || {}).ac || 0]));
+    },
+
+    // A sum over the pieces worn: 'noise' or 'slow'.
+    armorSum(profile, key) {
+        const a = this.armorOf(profile);
+        return this.SLOTS.reduce((n, z) => n + ((this.item(a[z]) || {})[key] || 0), 0);
+    },
+
+    // How many cells farther the worn armour is heard.
+    noiseCells(profile) {
+        const step = typeof EXPLORE_NOISE_STEP !== 'undefined' ? EXPLORE_NOISE_STEP : 2;
+        return Math.ceil(this.armorSum(profile, 'noise') / step);
+    },
+
+    // An item of a grid (the bag by default) onto its place; what was worn there goes into that grid.
+    wear(profile, uid, slot, g) {
+        const grid = g || this.bagGrid(profile), it = this.findIn(grid, uid);
+        if (!it) return { ok: false, reason: 'нет такой вещи' };
+        const own = this.slotOf(it.id), a = this.armorOf(profile);
+        if (!own) return { ok: false, reason: 'это не броня' };
+        if (slot && slot !== own) return { ok: false, reason: 'это надевают не сюда' };
+        const was = a[own], at = { x: it.x, y: it.y, rot: it.rot };
+        this.removeIn(grid, uid);
+        if (was && !this.addIn(profile, grid, was, null, at) && !this.addIn(profile, grid, was)) {
+            grid.list.push(it);
+            return { ok: false, reason: 'нет места для: ' + this.name(was) };
+        }
+        a[own] = it.id;
+        return { ok: true, reason: '' };
+    },
+
+    // A worn piece into a grid (the bag by default): at (x, y, rot), or the first place when x is null.
+    takeOff(profile, slot, x, y, rot, g) {
+        const a = this.armorOf(profile), id = a[slot];
+        if (!id) return { ok: false, reason: 'здесь ничего не надето' };
+        if (!this.addIn(profile, g || this.bagGrid(profile), id, null, x == null ? null : { x, y, rot })) return { ok: false, reason: x == null ? 'нет места' : 'здесь не помещается' };
+        a[slot] = '';
+        return { ok: true, reason: '' };
+    },
+
     // --- Belt ----------------------------------------------------------------------------------
 
     // A grid's item (the bag by default) onto belt slot k; an item already there goes back into that
@@ -342,14 +404,17 @@ const Inventory = {
 
     // --- Quick action (right click) ------------------------------------------------------------
 
-    // ref: { bag: uid } | { hand: 'r' | 'l' } | { belt: k }. A weapon from the bag — into a hand
-    // (a shield — the left one), a consumable — onto a free belt slot; a hand or a belt slot — into the bag.
+    // ref: { bag: uid } | { hand: 'r' | 'l' } | { belt: k } | { armor: slot }. A weapon from the bag — into a hand
+    // (a shield — the left one), armour — on, a consumable — onto a free belt slot; a hand, a belt slot or a worn
+    // piece — into the bag.
     quick(profile, ref) {
         if (ref.hand) return this.unequip(profile, ref.hand, null);
         if (ref.belt != null) return this.fromBelt(profile, ref.belt, null);
+        if (ref.armor) return this.takeOff(profile, ref.armor, null);
         const it = this.find(profile, ref.bag);
         if (!it) return { ok: false, reason: 'нет такой вещи' };
         if (this.hands(it.id)) return this.equip(profile, it.uid, this.isShield(it.id) ? 'l' : 'r');
+        if (this.slotOf(it.id)) return this.wear(profile, it.uid);
         if (this.isConsumable(it.id)) {
             const k = profile.belt.indexOf('');
             return k < 0 ? { ok: false, reason: 'на поясе нет места' } : this.toBelt(profile, it.uid, k);

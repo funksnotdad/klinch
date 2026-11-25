@@ -180,6 +180,7 @@ const SORTIE_STASH_TABS = 3;
 const SORTIE_SELL_RATE = 0.5;           // a merchant buys at this share of the price (#65, Dark and Darker pays little)
 const SORTIE_BUYBACK = 6;
 const SORTIE_RARE_CHANCE = 0.05;        // a chest holds a weapon or a shield of the base set (#56: «крайне мал»), rolled once a Moon
+const SORTIE_ARMOR_CHANCE = 0.03;       // a chest holds a piece of armour (2026-11-25: only the Vault has it, and rarely), rolled once a Moon
 const SORTIE_BOSS_CHANCE = 0.35;        // a boss's stash holds the boss's own item (#56: «с повышенным шансом»)               // the last sold things a merchant keeps to sell back at the same price            // its tabs; nothing in it is lost to death
 const SORTIE_ZHDAN_BANDAGES = 2;        // bandages Ждан gives at the first talk, with his shovel (#58)
 const GAME_LOG_FLUSH_SEC = 2;           // s between the game log's batches to the dev server (GameLog.js -> logs/game.log)
@@ -189,6 +190,7 @@ const TALK_TYPE_CPS = 55;               // letters per second: a talk's line typ
 const TALK_WRAP = 80;                   // letters per line in the talk box
 const TALK_PAGE = 260;                  // #82: letters of one speaker shown as one page (a new speaker — a new page)
 const TIER_CARD_SEC = 4.5;              // #82: s a tier's card stays on the first arrival (a click ends it)
+const EXPLORE_NOISE_STEP = 2;           // worn armour's noise: every so much of it the enemies hear the hero a cell farther
 const EXPLORE_PRESSURE_MAX = 6;             // Чутьё 0…max (GDD §8.4); at max — no Привал
 const EXPLORE_SIGHT = 1;                // cells: an enemy notices the hero this near while Чутьё is low (PT 2026-11-20: only right beside him)
 // PT 2026-11-20 Чутьё: from 3 the enemies HEAR the hero (by the way, through open doors) and chase him

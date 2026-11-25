@@ -502,7 +502,7 @@ class ExploreScene {
         this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);
         // PT 2026-11-20: what Чутьё means now — how far the enemies hear the hero
         const hear = Explore.hearing(s);
-        this.text('pressureNote', hear === Infinity ? 'все враги яруса идут к вам' : hear ? 'враги слышат вас за ' + hear + ' клеток' : 'бой +1, костёр дотла +1');
+        this.text('pressureNote', hear === Infinity ? 'все враги яруса идут к вам' : hear ? 'враги слышат вас за ' + hear + (hear % 10 === 1 && hear !== 11 ? ' клетку' : hear % 10 > 1 && hear % 10 < 5 && (hear < 12 || hear > 14) ? ' клетки' : ' клеток') : 'бой +1, костёр дотла +1');
         const bar = UI.get('pressureBar');
         if (bar) bar.setValue(s.pressure / max);
         const sh = w.shift;
