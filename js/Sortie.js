@@ -312,6 +312,18 @@ const Sortie = {
         return { hp: this.hpOf(profile), hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
     },
 
+    // The stairs the hero goes down by are remembered by the sortie (M27, 2026-11-25): a tier may have several.
+    wentDown(sortie, tier, room) {
+        sortie.stairs = Object.assign({}, sortie.stairs, { [tier]: room });
+    },
+
+    // Where he stands coming back up to a tier from the one below: at the stairs he went down by (by the lift he
+    // came down by none: the tier's own landing); null: the tier has no landing.
+    landing(level, sortie, tier) {
+        const room = ((sortie && sortie.stairs) || {})[tier];
+        return (room && level.landings && level.landings[room]) || level.landing || null;
+    },
+
     // --- Silver (#63): purses in the bag and the stash ------------------------------------------
 
     stashCoins(profile) {

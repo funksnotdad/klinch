@@ -100,6 +100,8 @@ interface LevelDef {
     tier?: number;
     title?: string;
     landing?: { i: number; j: number; facing: number };
+    /** a tier of several stairs down: the landing of each, by its room (Sortie.landing) */
+    landings?: Record<string, { i: number; j: number; facing: number }>;
     ceilingColor?: number;
     mortarColor?: number;
     fillColor?: number;

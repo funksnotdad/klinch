@@ -149,10 +149,18 @@ const LEVEL_TIER1_FAR = {
     }
 };
 
-// The tier with its lower floor and its far levers (before the hand edits are laid over: LevelEdits.js).
+// Where the hero stands who comes back up from tier 2 (M27, 2026-11-25): the tier has two stairs down, a landing for
+// each, by the room's id (in the room, facing its way out); both layouts have the rooms in the same place.
+/** @type {Record<string, { i: number, j: number, facing: number }>} */
+const LEVEL_TIER1_LANDINGS = {
+    H: { i: 18, j: 6, facing: 1 },
+    H2: { i: 41, j: 22, facing: 0 }
+};
+
+// The tier with its lower floor, its far levers and its landings (before the hand edits are laid over: LevelEdits.js).
 if (typeof LEVEL_TIERS !== 'undefined' && typeof Storeys !== 'undefined') {
     for (const v of ['A', 'B']) {
         const t = LEVEL_TIERS[1][v], far = LEVEL_TIER1_FAR[v];
-        LEVEL_TIERS[1][v] = Storeys.attach(Object.assign({}, t, { gates: (t.gates || []).concat(far.gates), spots: (t.spots || []).concat(far.spots) }), LEVEL_TIER1_LOW);
+        LEVEL_TIERS[1][v] = Storeys.attach(Object.assign({}, t, { gates: (t.gates || []).concat(far.gates), spots: (t.spots || []).concat(far.spots), landing: LEVEL_TIER1_LANDINGS.H, landings: LEVEL_TIER1_LANDINGS }), LEVEL_TIER1_LOW);
     }
 }

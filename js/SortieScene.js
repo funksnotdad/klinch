@@ -14,7 +14,7 @@ class SortieScene extends ExploreScene {
      * @param {LevelDef} level
      * @param {KlinchGame} game
      * @param {any} [run] a sortie written mid-way (#79)
-     * @param {string} [way] 'up' — come back up from the tier below: the hero stands in the stairs room
+     * @param {string} [way] 'up' — come back up from the tier below: the hero stands at the stairs he went down by
      */
     // run — a sortie written mid-way (#79): its whole exploration state, the hero's cell, the fight.
     constructor(app, level, game, run, way) {
@@ -40,8 +40,9 @@ class SortieScene extends ExploreScene {
         this.tier = level.tier || 1;
         const lr = (level.rooms || []).find(r => r.lair);
         this.lair = lr ? lr.id : 'G';
-        if (!run && way === 'up' && level.landing) {
-            Object.assign(this.s, { i: level.landing.i, j: level.landing.j, facing: level.landing.facing });
+        const land = !run && way === 'up' ? Sortie.landing(level, this.sortie, this.tier) : null;
+        if (land) {
+            Object.assign(this.s, { i: land.i, j: land.j, facing: land.facing });
             this.hero.place(this.s.i, this.s.j, this.s.facing);
             Explore.arrive(this.world, this.s);
         }

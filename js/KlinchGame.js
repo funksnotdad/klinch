@@ -173,6 +173,9 @@ class KlinchGame {
         GameLog.event('ярус: смена', { from: this.sortie.tier, to: n, way });
         const sc = this.scene;
         if (sc && sc.s) this.saveMap(sc.s);
+        // the stairs taken down: he comes back up by the same ones (M27)
+        const st = way === 'down' && sc && sc.s && sc.world ? sc.world.rooms[sc.s.room] : null;
+        if (st && st.kind === 'stairs') Sortie.wentDown(this.sortie, this.sortie.tier, st.id);
         // who follows the hero comes down (or up) the stairs with him
         const f = sc && sc.s && sc.s.follow;
         this.carryFollower = f && f.mode === 'follow' ? { id: f.id, mode: 'follow', facing: 0 } : null;

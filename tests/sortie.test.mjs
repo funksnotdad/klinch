@@ -374,3 +374,27 @@ test('полка Радима: два разных оружия на Луну, �
   assert.equal(Sortie.stock(p, 'radim').length, 2, 'новая Луна, новая полка');
   assert.ok(Sortie.stock(p, 'zhdan').includes('bandage'), 'у Ждана всё как было');
 });
+
+// M27, 2026-11-25: back from the tier below the hero stood at the entrance of the first one.
+test('возврат снизу: первый ярус, герой у той лестницы, по которой спустился; с подъёмника у главной', () => {
+  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js']);
+  const Sortie = g.get('Sortie'), Explore = g.get('Explore'), TIERS = g.get('LEVEL_TIERS');
+  for (const v of ['A', 'B']) {
+    const level = TIERS[1][v], world = Explore.build(level);
+    const at = (so) => { const l = Sortie.landing(level, so, 1); return world.roomAt[l.j][l.i]; };
+    const stairs = level.rooms.filter(r => r.kind === 'stairs');
+    assert.equal(stairs.length, 2);
+    for (const r of stairs) {
+      const so = Sortie.begin(Sortie.newProfile(), 1);
+      Sortie.wentDown(so, 1, r.id);
+      assert.equal(at(so), r.id, level.name + ': вернулся к ' + r.name);
+      assert.equal(at(JSON.parse(JSON.stringify(so))), r.id, 'и после перезагрузки');
+      const l = Sortie.landing(level, so, 1);
+      assert.ok(world.arches.some(a => a.i === l.i && a.j === l.j && a.dir === l.facing), level.name + ': лицом к выходу из ' + r.name);
+    }
+    assert.equal(at(Sortie.begin(Sortie.newProfile(), 2)), 'H', 'с подъёмника: у главной лестницы');
+  }
+  // a tier of one stair: the same landing whatever is remembered
+  const so = { stairs: { 1: 'H2', 2: '2H' } };
+  assert.deepEqual({ ...Sortie.landing(TIERS[2].A, so, 2) }, { ...TIERS[2].A.landing });
+});
