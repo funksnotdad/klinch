@@ -14,9 +14,23 @@ const FLIPBOOKS = {
 const Flipbook3D = {
     assetBase: '',          // the level editor's page stands elsewhere: '/'
 
+    /** @type {Record<string, string>} sheets already in memory: every room asks for them anew */
+    kept: {},
+
+    // The sheets into memory once, when the game starts; until then (or if it fails) they load from the server.
+    preload() {
+        return Promise.all(Object.keys(FLIPBOOKS).map(id => fetch(this.assetBase + FLIPBOOKS[id].src)
+            .then(r => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
+            .then(b => { this.kept[id] = URL.createObjectURL(b); })
+            .catch(e => console.warn('Flipbook3D: ' + FLIPBOOKS[id].src + ' не загрузился: ' + e.message))));
+    },
+
     // A sheet being played. o: { phase 0..1, fps, mirror, alpha, add, level — its brightness }
     play(scene, id, o) {
-        const b = FLIPBOOKS[id], tex = new BABYLON.Texture(this.assetBase + b.src, scene), m = new BABYLON.StandardMaterial('flipbook-' + id, scene);
+        const b = FLIPBOOKS[id], m = new BABYLON.StandardMaterial('flipbook-' + id, scene);
+        // a sheet that did not load: no flame rather than the engine's red checks
+        const failed = () => { m.alpha = 0; m.emissiveTexture = m.opacityTexture = null; };
+        const tex = new BABYLON.Texture(this.kept[id] || this.assetBase + b.src, scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE, null, failed);
         tex.wrapU = tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
         tex.hasAlpha = true;
         tex.uScale = (o.mirror ? -1 : 1) / b.cols;

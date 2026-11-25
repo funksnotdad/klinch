@@ -25,6 +25,7 @@ class KlinchGame {
     constructor(opts) {
         const o = opts || {};
         Talk.load();                       // the talks (Ink, #73) compile while the menu is up
+        Flipbook3D.preload();              // the fire sheets, once for all rooms
         this.profile = Sortie.newProfile();
         /** @type {any} */
         this.sortie = null;
