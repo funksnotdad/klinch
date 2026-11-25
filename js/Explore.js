@@ -209,6 +209,7 @@ const Explore = {
     lootReach(world, s, l) {
         if (!l) return { ok: false, reason: 'нечего брать' };
         if (this.hostile(world, s, l.room)) return { ok: false, reason: 'сначала враг' };
+        if (l.here) return s.i === l.i && s.j === l.j ? { ok: true, reason: '' } : { ok: false, reason: 'далеко, станьте у неё' };
         const near = l.room ? s.room === l.room : Math.max(Math.abs(s.i - l.i), Math.abs(s.j - l.j)) <= 1;
         return near ? { ok: true, reason: '' } : { ok: false, reason: 'далеко — подойдите' };
     },

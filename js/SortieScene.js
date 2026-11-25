@@ -30,6 +30,10 @@ class SortieScene extends ExploreScene {
         for (const t of level.traps || []) if (Traps.state(this.profile, t.id)) { this.traps.set(t.id, Traps.state(this.profile, t.id), true); if (t.kind === 'rot') this.openHole(t); }
         /** @type {{ t: number, trap: any, r: any, ev: any[], dead: boolean } | null} a trap went off under him, not shown yet */
         this.trapFx = null;
+        // the levers of three and the slabs (Devices.js), as this Moon has them
+        this.devices = new Devices3D(this.dungeon, this.arches, level);
+        for (const g of this.world.gates) if (g.levers) this.devices.set(g.id, this.s.gates[g.id] ? [0, 1, 2] : (this.s.combo || {})[g.id] || [], true);
+        for (const x of Devices.weigh(this.profile, this.world, this.s)) this.arches.setLever(x.id, x.open);
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
@@ -115,7 +119,7 @@ class SortieScene extends ExploreScene {
             if (id === 'shade_sack') { if ((box.tier || 1) === this.tier) this.makeBody(this.lair, this.enemies[this.lair], id); continue; }
             if (id.startsWith('body_')) { const room = id.slice(5); if (this.profile.defeated[room]) this.makeBody(room, this.enemies[room], id); continue; }
             this.arches.openLoot(id, true);
-            if (box.look !== 'chest' && !box.items.length) this.arches.hideLoot(id);
+            if (box.look !== 'chest' && box.look !== 'plate' && !box.items.length) this.arches.hideLoot(id);
         }
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
@@ -856,6 +860,53 @@ class SortieScene extends ExploreScene {
         return true;
     }
 
+    // The slab's window closed: the grate by the weight on it; a moved one is a world action.
+    plateMoved(source) {
+        const n = Devices.load(this.profile, source), moved = Devices.weigh(this.profile, this.world, this.s);
+        for (const x of moved) {
+            this.arches.setLever(x.id, x.open);
+            Sfx.play('grate');
+            GameLog.event('плита', { id: x.id, open: x.open, load: n });
+        }
+        if (!moved.length) { this.seal(n && n < Devices.need() ? 'Плита просела и остановилась: груз ' + n + ' из ' + Devices.need() + ' клеток.' : ''); return; }
+        const ev = Explore.wait(this.world, this.s, false);
+        this.handle(ev);
+        this.seal(moved[0].open ? 'Плита ушла вниз, решётка поднялась. Снимете груз, и она упадёт.' : 'Груз снят, решётка упала.');
+        this.refresh();
+        this.encounterIn(ev);
+    }
+
+    // A lever of three, or the chalk that tells their order; the rest as ever.
+    pullLever(id) {
+        if (!this.canAct()) return;
+        if (id.startsWith('note:')) { this.readNote(id); return; }
+        if (!Devices.parse(id)) { super.pullLever(id); return; }
+        const can = Devices.canPull(this.world, this.s, id);
+        if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
+        const g = can.gate, r = Devices.pull(this.profile, this.world, this.s, id);
+        GameLog.event('три рычага', { id, result: r.result });
+        Sfx.play('lever');
+        this.devices.set(g.id, r.result === 'wrong' ? [] : this.s.combo[g.id]);
+        if (r.result === 'open') { this.arches.setLever(g.id, true); Sfx.play('grate'); }
+        if (r.result === 'wrong') { Sfx.play('clang'); this.hero.shake(5, 0.25); }
+        this.handle(r.ev);
+        this.seal(r.result === 'open' ? 'Третий щелчок. Решётка поднялась.' : r.result === 'next' ? 'Рычаг щёлкнул и остался внизу.' : 'Не тот. Рычаги отскочили, лязг по всему ходу. Чутьё ' + this.s.pressure + '.');
+        this.setHover('');
+        this.refresh();
+        this.encounterIn(r.ev);
+    }
+
+    noteOf(id) { return (this.level.notes || []).find(n => 'note:' + n.gate === id) || null; }
+
+    readNote(id) {
+        const n = this.noteOf(id);
+        if (!n) return;
+        if (Math.abs(n.i - this.s.i) + Math.abs(n.j - this.s.j) > 1) { this.seal('Отсюда не разобрать, подойдите ближе.'); return; }
+        Traps.set(this.profile, id, 'off');             // (forgotten with the Moon, as the traps are)
+        this.seal('Мелом на стене: ' + Devices.hint(n.order) + '.');
+        this.refresh();
+    }
+
     // A knock on a shut lid (the right button): a world action heard around; a mimic gives itself away.
     knock() {
         if (this.hover !== 'loot' || !this.canAct()) return;
@@ -878,6 +929,7 @@ class SortieScene extends ExploreScene {
 
     // The container's window closed: an emptied crate or sack is carried off; the bag rings.
     afterBox(source) {
+        if (/^plate_/.test(source)) { this.plateMoved(source); return; }
         const box = this.profile.containers[source];
         if (box && box.look !== 'chest' && !box.items.length) {
             const x = this.arches.loot[source];
@@ -1005,12 +1057,18 @@ class SortieScene extends ExploreScene {
         if (this.hover === 'loot') {
             const l = w.loot.find(x => x.source === this.hoverLoot), src = SORTIE_SOURCES[this.hoverLoot] || {}, box = p.containers[this.hoverLoot], type = src.type ? Sortie.containerType(src.type) : null;
             if (!l) return null;
+            if (l.look === 'plate') { const can = Explore.lootReach(w, s, l); return { name: 'Плита', sub: can.ok ? 'груз ' + Devices.load(p, l.source) + ' из ' + Devices.need() + ' клеток' : can.reason }; }
             const reach = Explore.lootReach(w, s, l), look = l.look || (box && box.look) || '';
             return { name: (box && box.name) || src.name || (type && type.name) || { chest: 'Сундук', crate: 'Ящик', box: 'Ящик', sack: 'Мешок', barrel: 'Бочка', body: 'Тело' }[look] || 'Находка',
                 sub: !reach.ok ? reach.reason.replace(' — ', ', ') : box ? (box.items.length ? 'внутри ' + many(box.items.length) : 'пусто') : Traps.mimicState(p, l.source) ? 'с зубами, в пасти клин' : 'не открывали' + (Traps.canKnock(p, l) ? ', правая кнопка: постучать' : ''),
                 color: src.type === 'rich_chest' || /rich/.test(l.source) ? '#f0c35e' : look === 'chest' ? '#e6d5b8' : look === 'body' ? '#c98f7a' : '#bfae90' };
         }
         if (this.hover === 'fire') { const n = Fires.left(p, this.hoverFire); return { name: 'Костёр', sub: n > 0 ? 'в нём ' + n + ' HP' : 'догорел до новой Луны', color: n > 0 ? '#f0a35a' : '#8a7c6a' }; }
+        if (this.hover === 'lever' && this.hoverLever.startsWith('note:')) return { name: 'Рисунок мелом', sub: Traps.state(p, this.hoverLever) ? Devices.hint(this.noteOf(this.hoverLever).order) : 'клик: рассмотреть' };
+        if (this.hover === 'lever' && Devices.parse(this.hoverLever)) {
+            const x = Devices.parse(this.hoverLever), can = Devices.canPull(w, s, this.hoverLever), n = this.noteOf('note:' + x.id), known = n && Traps.state(p, 'note:' + x.id);
+            return { name: 'Рычаг, знак: ' + Devices.SIGNS[x.k], sub: can.ok ? (known ? 'на стене было: ' + Devices.hint(n.order) : '') : can.reason };
+        }
         if (this.hover === 'lever') {
             const g = Explore.lever(w, this.hoverLever);
             if (!g || g.lever.hidden) return null;          // a hidden button gives itself away to the eye only
@@ -1201,6 +1259,9 @@ class SortieScene extends ExploreScene {
         super.refresh();
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
         this.hearArmor();
+        const [gx, gy] = Explore.DIRS[this.s.facing], gate = Explore.gate(this.world, this.s.i, this.s.j, this.s.i + gx, this.s.j + gy);
+        if (gate && !this.s.gates[gate.id] && gate.plate) this.text('doorHint', 'Решётка опущена, цепь уходит под плиту. Положите на неё груз из мешка');
+        if (gate && !this.s.gates[gate.id] && gate.levers) this.text('doorHint', 'Решётка опущена, от неё три цепи. Рычаги где-то рядом');
         if (this.encounter || this.map.isOpen || (this.talk && this.talk.open)) this.game.worldTip(null);
         // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
         if (this.regenAt == null) this.regenAt = this.s.actions || 0;
@@ -1279,6 +1340,7 @@ class SortieScene extends ExploreScene {
         this.sitUpdate(dt);
         this.trapUpdate(dt);
         this.snareUpdate(dt);
+        this.devices.update(dt);
         this.fight.update(dt);
         this.talk.update(dt);
         this.escapeUpdate(dt);

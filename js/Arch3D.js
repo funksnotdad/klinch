@@ -334,6 +334,7 @@ class Arch3D {
             mech.lift = h - 30;
             bars.position.y = f.y0 + (open ? mech.lift : 0);
         }
+        if (g.levers || g.plate) return;       // its own ways to open: Devices3D, the slab
         // the lever (or the button) in the side wall of the lever's cell
         const L = g.lever, wall = new BABYLON.TransformNode('lever-base', s);
         this.placeLever(wall, L);
@@ -730,6 +731,15 @@ class Arch3D {
             lid.parent = root;
             lid.position.set(0, 84, 27);
             part(M.CreateCylinder('barrel-lid', { height: 5, diameter: 52, tessellation: 14 }, s), wood, 0, 2.5, -27, lid);
+        } else if (l.look === 'plate') {
+            // a slab that weighs (Devices.js): a frame in the floor, the slab a little out of it, a chain to the grate
+            iron.diffuseColor = World3D.hexColor3(0x6a6258);
+            part(M.CreateBox('plate-frame', { width: 150, height: 4, depth: 150 }, s), iron, 0, 2, 0);
+            const stone = own(this.mats.iron);
+            stone.diffuseColor = World3D.hexColor3(0x8d8578);
+            mats.push(stone);
+            part(M.CreateBox('plate-slab', { width: 126, height: 16, depth: 126 }, s), stone, 0, 8, 0);
+            for (const x of [-71, 71]) for (const z of [-71, 71]) part(M.CreateCylinder('plate-bolt', { height: 8, diameter: 14, tessellation: 8 }, s), iron, x, 5, z);
         } else if (l.look === 'crate') {
             part(M.CreateBox('contract-crate', { size: 74 }, s), wood, 0, 37, 0);
             const seal = own(this.mats.seal);
