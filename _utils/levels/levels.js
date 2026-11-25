@@ -330,7 +330,11 @@
         const item = S.sel.item, n = S.sel.root, cell = S.cell, lvl = base();
         const W = lvl.map[0].length, H = lvl.map.length;
         const rec = Object.assign({}, item.rec);
-        const i = Math.max(0, Math.min(W - 1, Math.floor(n.position.x / cell))), j = Math.max(0, Math.min(H - 1, Math.floor(n.position.z / cell)));
+        // its cell: the one it stands in, but a thing at the very edge (a wall prop, a candle on the wall)
+        // stays in its own cell — the next one over may be a wall, where an added thing is left out
+        const u = n.position.x / cell, v = n.position.z / cell, own = item.rec, near = Math.abs(u - own.i - 0.5) <= 0.56 && Math.abs(v - own.j - 0.5) <= 0.56;
+        let i = Math.max(0, Math.min(W - 1, Math.floor(u))), j = Math.max(0, Math.min(H - 1, Math.floor(v)));
+        if (near || (!LevelEdits.isFloor(lvl, i, j) && LevelEdits.isFloor(lvl, own.i, own.j))) { i = own.i; j = own.j; }
         rec.i = i;
         rec.j = j;
         if (item.light) {
