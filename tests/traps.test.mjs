@@ -106,3 +106,54 @@ test('далёкие рычаги: за решёткой сундуки, рыч�
   }
 });
 
+test('враг в погоне наступает на ловушку: рана ждёт боя, может убить, хозяина не убивает, дальний и Тень целы', () => {
+  const { p, level, world, s } = start(1, 'A', 1), t = level.traps.find(x => x.kind === 'bolt');
+  const run = (moon, o, d = 1, duel = null) => {
+    const q = JSON.parse(JSON.stringify(Object.assign({}, p, { moon }))), ev = [], st = Object.assign({}, s, { defeated: {} });
+    if (duel) q.duels.w = { foe: { hp: duel } };
+    const r = Traps.snare(q, level, 1, world, st, Object.assign({ id: 'w', kind: 'shnyr' }, o), Object.assign({ i: t.i, j: t.j, mode: 'chase' }, o.ps), d, ev);
+    return { q, r, ev, st };
+  };
+  let hits = 0, kills = 0;
+  for (let m = 1; m <= 40; m++) {
+    const a = run(m, {});
+    assert.equal(a.q.traps[t.id], 'sprung');
+    if (!a.r.hit) { assert.equal(a.r.dmg, 0); continue; }
+    hits++;
+    assert.equal(a.q.wounds.w, a.r.dmg);
+    const b = run(m, {}, 1, 1);
+    if (b.r.dead && b.q.defeated.w && b.st.defeated.w && !b.q.duels.w) kills++;
+    assert.equal(run(m, { tether: 2 }, 1, 1).q.duels.w.foe.hp, 1, 'хозяин жив');
+  }
+  assert.ok(hits > 10 && kills === hits, hits + ' ' + kills);
+  assert.equal(run(1, {}, 20).r, null);
+  assert.equal(run(1, { ps: { flee: true } }).r, null);
+});
+
+test('погоня доходит до ловушки: ходок по ту сторону шнура, герой по эту', () => {
+  const { p, level, world, s } = start(1, 'A', 3), t = level.traps.find(x => x.kind === 'bolt'), pt = world.patrols.find(x => s.patrols[x.id] && x.tether == null && x.kind !== 'rotter');
+  const dir = t.axis === 'x' ? 1 : 2, [dx, dy] = Explore.DIRS[dir], ps = s.patrols[pt.id], ev = [];
+  world.patrols = [pt];
+  Object.assign(s, { i: t.i + dx, j: t.j + dy });
+  Object.assign(ps, { i: t.i - dx, j: t.j - dy, facing: dir, mode: 'chase' });
+  world.snare = (a, b, d, e) => Traps.snare(p, level, 1, world, s, a, b, d, e);
+  Explore.patrolTurn(world, s, ev);
+  assert.equal(ev.filter(e => e.type === 'snared').length, 1);
+});
+
+test('сундук-обманка: редкий, стук выдаёт, укус один раз', () => {
+  const chests = Explore.build(T[1].A).loot.filter(l => l.look === 'chest');
+  let n = 0, all = 0, bites = 0;
+  for (let moon = 1; moon <= 60; moon++) for (const l of chests) {
+    const p = Object.assign(Sortie.newProfile(), { moon });
+    all++;
+    if (!Traps.isMimic(p, l)) { assert.ok(!Traps.knock(p, l) && !Traps.bite(p, l, 1, () => 1)); continue; }
+    n++;
+    const q = JSON.parse(JSON.stringify(p));
+    assert.ok(Traps.canKnock(p, l) && Traps.knock(p, l) && !Traps.canKnock(p, l) && !Traps.bite(p, l, 1, () => 1));
+    const r = Traps.bite(q, l, 1, () => 1);
+    if (r.hit) bites++;
+    assert.ok(r.place === 'arms' && r.dmg <= 8 && !Traps.bite(q, l, 1, () => 1) && !Traps.canKnock(q, l));
+  }
+  assert.ok(n / all > 0.04 && n / all < 0.1 && bites > 0, n + ' из ' + all);
+});

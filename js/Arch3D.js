@@ -42,7 +42,7 @@ class Arch3D {
         this.mats.pit.disableLighting = true;
         /** @type {Record<string, BABYLON.Mesh[]>} props by room */
         this.roomProps = {};
-        /** @type {Record<string, { root: BABYLON.TransformNode, lid: BABYLON.TransformNode | null, parts: BABYLON.Mesh[], mats: BABYLON.StandardMaterial[], look: string, t: number, opened: boolean, gone: boolean, fig?: StandIn3D }>} loot by source (fig — a body, PT 2026-11-20) */
+        /** @type {Record<string, { root: BABYLON.TransformNode, lid: BABYLON.TransformNode | null, parts: BABYLON.Mesh[], mats: BABYLON.StandardMaterial[], look: string, t: number, opened: boolean, gone: boolean, teeth?: boolean, fig?: StandIn3D }>} loot by source (fig — a body, PT 2026-11-20) */
         this.loot = {};
         /** @type {Record<string, { hinge: BABYLON.TransformNode, slab: BABYLON.Mesh, t: number, open: boolean, t0: number }>} */
         this.doors = {};
@@ -828,6 +828,30 @@ class Arch3D {
         if (!x || x.opened) return;
         x.opened = true;
         if (x.lid && instant) { x.t = 1; x.lid.rotation.x = ARCH_LID_OPEN; }
+    }
+
+    // A mimic shows itself: teeth along the mouth of the chest and its lid (list 20), the lid a hand open.
+    mimic(id) {
+        const x = this.loot[id], s = this.scene;
+        if (!x || !x.lid || x.teeth) return;
+        x.teeth = true;
+        const bone = new BABYLON.StandardMaterial('mimic-tooth', s);
+        bone.diffuseColor = World3D.hexColor3(0xcbbf9a);
+        bone.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+        const tooth = (parent, px, y, z, down) => {
+            const m = BABYLON.MeshBuilder.CreateCylinder('mimic-tooth', { height: 17, diameterTop: 0, diameterBottom: 9, tessellation: 6 }, s);
+            m.material = bone;
+            m.parent = parent;
+            m.position.set(px, y, z);
+            if (down) m.rotation.x = Math.PI;
+            m.metadata = { loot: id };
+            World3D.addObject(this.view, m, 'prop', { castShadow: false, ink: false, outline: false });
+        };
+        for (let k = 0; k < 7; k++) {
+            tooth(x.root, -39 + k * 13, 59, -27, false);
+            if (k < 6) tooth(x.lid, -32 + k * 13, -8, -58, true);
+        }
+        if (!x.opened) x.lid.rotation.x = ARCH_LID_OPEN * 0.25;
     }
 
     // An emptied crate or sack is carried off.

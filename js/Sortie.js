@@ -140,6 +140,8 @@ const Sortie = {
             fires: {},
             /** @type {Record<string, string>} the traps of this Moon that went off or were made safe: 'sprung' | 'off' (Traps.js) */
             traps: {},
+            /** @type {Record<string, number>} HP the walkers of this Moon have lost to traps before a fight (Traps.snare) */
+            wounds: {},
             /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
             bought: {},
             moon: 1, layout: 'A',
@@ -303,6 +305,7 @@ const Sortie = {
         profile.containers = {};
         profile.fires = {};
         profile.traps = {};
+        profile.wounds = {};
     },
 
     // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).

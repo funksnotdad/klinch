@@ -30,6 +30,10 @@ class SortieScene extends ExploreScene {
         for (const t of level.traps || []) if (Traps.state(this.profile, t.id)) { this.traps.set(t.id, Traps.state(this.profile, t.id), true); if (t.kind === 'rot') this.openHole(t); }
         /** @type {{ t: number, trap: any, r: any, ev: any[], dead: boolean } | null} a trap went off under him, not shown yet */
         this.trapFx = null;
+        /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
+        this.snares = [];
+        this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
+        for (const l of this.world.loot) if (Traps.mimicState(this.profile, l.source)) this.arches.mimic(l.source);
         this.over = false;                 // a death or an exit is written: the sortie no longer writes itself
         /** @type {any} the death applied at the fatal exchange (a reload under the reveal cannot undo it) */
         this.deathRec = null;
@@ -100,6 +104,7 @@ class SortieScene extends ExploreScene {
                 const l = Object.assign({ room: this.world.roomAt[sp.j][sp.i] || '' }, sp);
                 this.world.loot.push(l);
                 this.arches.addLoot(l);
+                if (Traps.mimicState(this.profile, l.source)) this.arches.mimic(l.source);
             } else if (sp.look !== 'chest') plain.push({ t: sp.look === 'box' ? 'crate' : 'barrel', i: sp.i, j: sp.j, dx: sp.dx, dy: sp.dy, r: (sp.facing + 2) % 4 });
         }
         this.arches.addLevelProps(plain);
@@ -696,6 +701,14 @@ class SortieScene extends ExploreScene {
                 // PT 2026-11-20: the Shade fights as the hero did, with the weapons he died with
                 // (2026-11-25 and in the armour he died in)
                 mirror: shade ? this.shadeGear() : null });
+        // 2026-11-25 what a trap has already taken off him
+        const hurt = (this.profile.wounds || {})[room];
+        if (hurt && !shade) {
+            this.fight.s.foe.hp = Math.max(1, this.fight.s.foe.hp - hurt);
+            delete this.profile.wounds[room];
+            this.fight.refresh();
+            this.fight.seal('Враг ранен ловушкой: -' + hurt + ' HP.');
+        }
         if (shade) this.fight.seal('Тень. На ней ваш мешок — тот самый ремень.');
         this.checkpoint();
     }
@@ -819,11 +832,48 @@ class SortieScene extends ExploreScene {
 
     // A click on a container in reach (#61): it opens — its grid next to the bag in the hero window.
     takeLoot(l) {
+        if (this.bitten(l)) return;
         if (!this.game.heroWin.openBox(l.source)) return;
         if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
             this.arches.openLoot(l.source);
             Sfx.play(l.look === 'chest' ? 'chest' : l.look === 'barrel' ? 'barrel' : l.look === 'box' || l.look === 'crate' ? 'crate' : 'sack');
         }
+    }
+
+    // A chest with teeth (list 20): the hand is bitten at once, a reload does not undo it. true — it bit.
+    bitten(l) {
+        const so = this.sortie, p = this.profile, r = so && !this.over ? Traps.bite(p, l, this.tier, (z) => this.acOf(z)) : null;
+        if (!r) return false;
+        const before = so.hp, dmg = Brawl.god ? 0 : r.dmg;
+        so.hp = Math.max(0, so.hp - dmg);
+        if (dmg > 0) BRAWL_HEAL.hurt(so);
+        GameLog.event('сундук-обманка', { source: l.source, roll: r.roll, dmg, hp: so.hp, before });
+        const dead = so.hp <= 0;
+        if (dead) { this.locked = true; this.deathRec = this.game.applyDeath(); }
+        this.arches.mimic(l.source);
+        this.trapFx = { t: 0.15, trap: { kind: 'mimic', id: 'mimic:' + l.source }, r: Object.assign(r, { dmg }), ev: dead ? [] : Explore.wait(this.world, this.s, false), dead };
+        this.setHover('');
+        return true;
+    }
+
+    // A knock on a shut lid (the right button): a world action heard around; a mimic gives itself away.
+    knock() {
+        if (this.hover !== 'loot' || !this.canAct()) return;
+        const p = this.profile, l = this.world.loot.find(x => x.source === this.hoverLoot);
+        if (!l || l.look !== 'chest') return;
+        const can = Explore.lootReach(this.world, this.s, l);
+        if (!can.ok) { this.seal('Не постучать: ' + can.reason.replace(' — ', ', ') + '.'); return; }
+        if (!Traps.canKnock(p, l)) return;
+        const found = Traps.knock(p, l), ev = [];
+        GameLog.event('стук по крышке', { source: l.source, found });
+        Sfx.play('thud', { volume: 0.8 });
+        if (found) { this.arches.mimic(l.source); Sfx.play('crate'); this.hero.shake(5, 0.2); }
+        Explore.alarm(this.world, this.s, this.s.i, this.s.j, typeof MIMIC_KNOCK_HEARD !== 'undefined' ? MIMIC_KNOCK_HEARD : 4, ev);
+        ev.push(...Explore.wait(this.world, this.s, false));
+        this.handle(ev);
+        this.seal(found ? 'Крышка щёлкнула зубами. Вы вбили клин ей в пасть, теперь можно брать.' : 'Глухой стук дерева. Сундук как сундук.');
+        this.refresh();
+        this.encounterIn(ev);
     }
 
     // The container's window closed: an emptied crate or sack is carried off; the bag rings.
@@ -957,7 +1007,7 @@ class SortieScene extends ExploreScene {
             if (!l) return null;
             const reach = Explore.lootReach(w, s, l), look = l.look || (box && box.look) || '';
             return { name: (box && box.name) || src.name || (type && type.name) || { chest: 'Сундук', crate: 'Ящик', box: 'Ящик', sack: 'Мешок', barrel: 'Бочка', body: 'Тело' }[look] || 'Находка',
-                sub: !reach.ok ? reach.reason.replace(' — ', ', ') : box ? (box.items.length ? 'внутри ' + many(box.items.length) : 'пусто') : 'не открывали',
+                sub: !reach.ok ? reach.reason.replace(' — ', ', ') : box ? (box.items.length ? 'внутри ' + many(box.items.length) : 'пусто') : Traps.mimicState(p, l.source) ? 'с зубами, в пасти клин' : 'не открывали' + (Traps.canKnock(p, l) ? ', правая кнопка: постучать' : ''),
                 color: src.type === 'rich_chest' || /rich/.test(l.source) ? '#f0c35e' : look === 'chest' ? '#e6d5b8' : look === 'body' ? '#c98f7a' : '#bfae90' };
         }
         if (this.hover === 'fire') { const n = Fires.left(p, this.hoverFire); return { name: 'Костёр', sub: n > 0 ? 'в нём ' + n + ' HP' : 'догорел до новой Луны', color: n > 0 ? '#f0a35a' : '#8a7c6a' }; }
@@ -1027,6 +1077,53 @@ class SortieScene extends ExploreScene {
         return true;
     }
 
+    // What a trap has done to a walker: written at once, seen when he gets there.
+    handle(ev) {
+        super.handle(ev);
+        for (const e of ev) {
+            if (e.type !== 'snared') continue;
+            const p = this.dungeon.cellCenter(e.i, e.j), so = this.dungeon.cellCenter(this.s.i, this.s.j);
+            GameLog.event('враг в ловушке', { id: e.id, trap: e.trap.kind, dmg: e.dmg, dead: e.dead });
+            if (e.dead) {
+                this.profile.fallen[e.id] = { x: p.x, y: p.y, f: p.h, h: Math.atan2(so.y - p.y, so.x - p.x) };
+                Sortie.bodyBox(this.profile, e.id, e.kind, BRAWL_ENEMIES[e.kind].name);
+            }
+            this.snares.push({ t: (this.hero.stepSec || 1) * 0.95, e });
+        }
+    }
+
+    snareUpdate(dt) {
+        for (const x of this.snares.slice()) {
+            if ((x.t -= dt) > 0) continue;
+            this.snares.splice(this.snares.indexOf(x), 1);
+            const e = x.e, t = e.trap, name = BRAWL_ENEMIES[e.kind].short, wk = this.walkers[e.id], fig = this.enemies[e.id], ps = this.s.patrols[e.id];
+            this.traps.set(t.id, 'sprung', false);
+            if (t.kind === 'rot') this.openHole(t);
+            if (t.kind === 'bell') for (const k of [0, 260, 520]) setTimeout(() => Sfx.play('clang', { rate: 2.1, volume: 0.55 - k / 1600 }), k);
+            else Sfx.play(t.kind === 'rot' ? 'crate' : e.hit ? 'meat' : 'miss');
+            if (t.kind === 'rot' && wk && ps) {
+                const p = this.dungeon.cellCenter(ps.i, ps.j);
+                Object.assign(wk, { x0: p.x, y0: p.y, x1: p.x, y1: p.y, t: 1, f0: p.h, f1: p.h, r0: false, r1: false, j: ps.j });
+                wk.fig.root.position.set(p.x, p.h, p.y);
+            }
+            if (e.dead && fig) {
+                const at = this.profile.fallen[e.id], p = this.dungeon.cellCenter(e.i, e.j);
+                fig.root.position.set(p.x, p.h, p.y);
+                fig.setPose('dead', 0.4);
+                if (at) Object.assign(at, this.lieAt(fig, at));
+                const bx = at ? at.x : p.x, by = at ? at.y : p.y;
+                fig.root.position.x = bx;
+                fig.root.position.z = by;
+                if (wk) Object.assign(wk, { x0: bx, y0: by, x1: bx, y1: by, t: 1, f0: p.h, f1: p.h });
+                this.bodies.push(fig);
+                this.makeBody(e.id, fig, 'body_' + e.id);
+            }
+            const what = { spikes: 'наступил на плиту', bolt: 'порвал шнур самострела', bell: 'задел колокольчик', rot: 'провалился на нижний этаж' }[t.kind];
+            this.seal(name + ' ' + what + (e.dead ? ' и больше не встанет. Тело можно обыскать.' : e.dmg ? ': -' + e.dmg + ' HP.' : t.kind === 'bell' ? '. Звон слышат все рядом.' : ', но уцелел.'));
+            this.refresh();
+        }
+    }
+
     // He looks down at his feet for a moment.
     lookDown(deg, sec) {
         this.hero.setAdvance(0, deg);
@@ -1041,6 +1138,7 @@ class SortieScene extends ExploreScene {
         this.trapFx = null;
         const { trap: t, r } = f, worn = r.place ? Inventory.armorOf(this.profile)[r.place] : '', hp = ': -' + r.dmg + ' HP.';
         this.traps.set(t.id, 'sprung', false);
+        if (t.kind === 'mimic') { Sfx.play('crate'); Sfx.play(r.hit ? 'meat' : worn ? 'clang' : 'miss'); }
         if (t.kind === 'spikes') { Sfx.play('dagger'); Sfx.play('thud', { volume: 0.7 }); this.lookDown(50, 1); }
         if (t.kind === 'bolt') { Sfx.play('lever', { rate: 1.5 }); Sfx.play(r.hit ? 'meat' : worn ? 'clang' : 'miss'); }
         if (t.kind === 'bell') for (const k of [0, 260, 520]) setTimeout(() => Sfx.play('clang', { rate: 2.1, volume: 0.55 - k / 1600 }), k);
@@ -1055,6 +1153,7 @@ class SortieScene extends ExploreScene {
         this.handle(f.ev);
         this.seal(t.kind === 'spikes' ? (r.hit ? 'Плита ушла вниз, из щелей ударили шипы' + hp : worn ? 'Шипы скрежетнули по броне, ноги целы.' : 'Шипы прошли мимо: ногу вы отдёрнули.') + roll
             : t.kind === 'bolt' ? (r.hit ? 'Щёлкнул самострел, болт в корпус' + hp : worn ? 'Болт ударил в броню и отскочил.' : 'Болт свистнул мимо.') + roll
+            : t.kind === 'mimic' ? (r.hit ? 'Крышка сомкнулась на руке' + hp : worn ? 'Зубы скрежетнули по наручу.' : 'Зубы щёлкнули, руку вы отдёрнули.') + roll + ' Клин в пасть, теперь можно брать.'
             : t.kind === 'bell' ? 'Шнур дёрнул колокольчик. Звон по всему ходу, Чутьё ' + this.s.pressure + '.'
             : 'Доски под ногами разошлись. Падение' + hp);
         if (f.dead) {
@@ -1062,7 +1161,7 @@ class SortieScene extends ExploreScene {
             this.text('sHpText', 'HP 0 / ' + this.sortie.hpMax);
             const hb = UI.get('sHpBar');
             if (hb) hb.setValue(0);
-            const cause = { spikes: 'шипы из плиты', bolt: 'болт самострела', rot: 'падение с гнилого пола' }[t.kind];
+            const cause = { spikes: 'шипы из плиты', bolt: 'болт самострела', rot: 'падение с гнилого пола', mimic: 'зубы сундука' }[t.kind];
             setTimeout(() => this.game.onDeath('', null, this.deathRec, cause), 1300);
             return;
         }
@@ -1155,7 +1254,14 @@ class SortieScene extends ExploreScene {
         // sitting by a fire: a click or a key of movement gets him up
         const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire('Вы встаёте от огня. Костёр ещё горит, в нём ' + Fires.left(this.profile, this.sitting.id) + ' HP.'); };
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
-        if (canvas) canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && !this.dead) up(); });
+        if (canvas) {
+            canvas.addEventListener('pointerdown', (e) => {
+                if (this.dead) return;
+                if (e.button === 0) up();
+                if (e.button === 2 && this.canAct()) { this.hoverAt(e.offsetX, e.offsetY); this.knock(); }
+            });
+            canvas.addEventListener('contextmenu', (e) => { if (!this.dead) e.preventDefault(); });
+        }
         window.addEventListener('keydown', (e) => {
             if (!this.dead && this.sitting && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); up(); }
         });
@@ -1172,6 +1278,7 @@ class SortieScene extends ExploreScene {
         super.update(dt);
         this.sitUpdate(dt);
         this.trapUpdate(dt);
+        this.snareUpdate(dt);
         this.fight.update(dt);
         this.talk.update(dt);
         this.escapeUpdate(dt);

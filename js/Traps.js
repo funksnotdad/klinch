@@ -8,7 +8,7 @@
 //   rot    — where there is a floor below: the boards give way, the hero is down there; made safe it is only a hole
 //            (forward into it — a jump), and a way down.
 // Where they lie this Moon is the Moon's dice (of); profile.traps { id: 'sprung' | 'off' } — what came of them, a
-// new Moon forgets it. The enemies live here: they step over them.
+// new Moon forgets it. The enemies live here: they step over them, but not one that runs after the hero (snare).
 
 /** By tier: how many, the bonus to hit, the damage dice, the cells a bell is heard. @type {Record<number, { n: number, atk: number, spikes: string, bolt: string, bell: number }>} */
 const TRAP_TIERS = {
@@ -130,13 +130,80 @@ const Traps = {
     // Stepped on. ac(place) — the hero's armor class there. { kind, hit, dmg, place, roll: { nat, total, ac } }; the
     // trap is done with.
     spring(profile, trap, tier, ac) {
-        const P = this.params(tier), die = (n, salt) => 1 + Math.min(n - 1, Math.floor(Sortie.roll(profile, trap.id, salt) * n));
-        const dice = (expr, salt) => { const x = Brawl.parseDice(expr); let t = x.m; for (let k = 0; k < x.n; k++) t += die(x.d, salt + k); return Math.max(1, t); };
         this.set(profile, trap.id, 'sprung');
         if (trap.kind === 'bell') return { kind: 'bell', hit: false, dmg: 0, place: '', roll: null };
-        if (trap.kind === 'rot') return { kind: 'rot', hit: true, dmg: dice(TRAP_FALL, 60), place: '', roll: null };
-        const place = this.PLACE[trap.kind], A = ac(place), nat = die(20, 50), total = nat + P.atk, hit = nat === 20 || (nat !== 1 && total >= A);
-        return { kind: trap.kind, hit, dmg: hit ? dice(P[trap.kind], 60) : 0, place, roll: { nat, total, ac: A } };
+        if (trap.kind === 'rot') return { kind: 'rot', hit: true, dmg: this.dice(profile, trap.id, TRAP_FALL), place: '', roll: null };
+        return Object.assign(this.blow(profile, trap.id, tier, this.PLACE[trap.kind], this.params(tier)[trap.kind], ac), { kind: trap.kind });
+    },
+
+    dice(profile, id, expr) {
+        const x = Brawl.parseDice(expr);
+        let t = x.m;
+        for (let k = 0; k < x.n; k++) t += 1 + Math.min(x.d - 1, Math.floor(Sortie.roll(profile, id, 60 + k) * x.d));
+        return Math.max(1, t);
+    },
+
+    // d20 + the tier's bonus against the armor class of a place; the thing is done with.
+    blow(profile, id, tier, place, expr, ac) {
+        this.set(profile, id, 'sprung');
+        const A = ac(place), nat = 1 + Math.min(19, Math.floor(Sortie.roll(profile, id, 50) * 20)), total = nat + this.params(tier).atk, hit = nat === 20 || (nat !== 1 && total >= A);
+        return { hit, dmg: hit ? this.dice(profile, id, expr) : 0, place, roll: { nat, total, ac: A } };
+    },
+
+    // A walker in a chase has stepped onto an armed trap near the hero (list 19): the same dice against his own armor
+    // class. Wounds wait for the fight (profile.wounds, or the fight broken off); he may die of them. A master (a
+    // tether or a room with a boss) lives on with one hit point and steps over rotten boards.
+    snare(profile, level, tier, world, s, pt, ps, d, ev) {
+        const reach = typeof TRAP_SNARE_REACH !== 'undefined' ? TRAP_SNARE_REACH : 8;
+        const t = ps.flee || d > reach ? null : this.at(profile, level.traps, ps.i, ps.j), E = BRAWL_DND_STATS[pt.kind || 'shnyr'];
+        if (!t || !E || (ps.i === s.i && ps.j === s.j)) return null;
+        const room = world.rooms[pt.id], master = pt.tether != null || !!(room && room.boss);
+        if (t.kind === 'rot' && master) return null;
+        const r = this.spring(profile, t, tier, () => E.ac), duel = profile.duels[pt.id];
+        const was = duel ? duel.foe.hp : E.hp - ((profile.wounds || {})[pt.id] || 0);
+        const hp = Math.max(master ? 1 : 0, was - r.dmg), dead = hp <= 0;
+        if (duel) duel.foe.hp = hp;
+        else if (r.dmg > 0) (profile.wounds || (profile.wounds = {}))[pt.id] = E.hp - hp;
+        const out = { type: 'snared', id: pt.id, kind: pt.kind || 'shnyr', trap: t, hit: r.hit, dmg: was - hp, dead, i: ps.i, j: t.kind === 'rot' ? t.nj : ps.j };
+        ev.push(out);
+        if (t.kind === 'bell') Explore.alarm(world, s, ps.i, ps.j, this.params(tier).bell, ev);
+        if (t.kind === 'rot') { this.collapse(world, t); Object.assign(ps, { j: t.nj, mode: 'home', lost: 0 }); }
+        if (dead) {
+            profile.defeated[pt.id] = s.defeated[pt.id] = true;
+            delete profile.duels[pt.id];
+            if (profile.wounds) delete profile.wounds[pt.id];
+        }
+        return out;
+    },
+
+    // --- Mimics (list 20): a chest with teeth, the Moon's dice; a knock on the lid gives it away ---
+    // Its state lies with the traps': 'mimic:<source>' — 'sprung' (it has bitten) | 'off' (a wedge in its jaws).
+
+    isMimic(profile, l) {
+        const src = l && SORTIE_SOURCES[l.source], chance = typeof MIMIC_CHANCE !== 'undefined' ? MIMIC_CHANCE : 0.07;
+        if (!src || l.look !== 'chest' || src.item || (src.items || []).some(x => x.bound)) return false;
+        return Sortie.roll(profile, l.source, 44) < chance;
+    },
+
+    mimicState(profile, source) { return this.state(profile, 'mimic:' + source); },
+
+    // Shut, and nobody has knocked yet.
+    canKnock(profile, l) {
+        return !!l && l.look === 'chest' && !!SORTIE_SOURCES[l.source] && !profile.containers[l.source] && !this.state(profile, 'knock:' + l.source) && !this.mimicState(profile, l.source);
+    },
+
+    // true — it was one: the wedge is in its jaws.
+    knock(profile, l) {
+        this.set(profile, 'knock:' + l.source, 'off');
+        if (!this.isMimic(profile, l) || this.mimicState(profile, l.source)) return false;
+        this.set(profile, 'mimic:' + l.source, 'off');
+        return true;
+    },
+
+    // Opened by hand: the bite (the arms, the tier's spikes' dice) or null.
+    bite(profile, l, tier, ac) {
+        if (profile.containers[l.source] || !this.isMimic(profile, l) || this.mimicState(profile, l.source)) return null;
+        return Object.assign(this.blow(profile, 'mimic:' + l.source, tier, 'arms', this.params(tier).spikes, ac), { kind: 'mimic' });
     },
 
     // Can the hero make it safe from where he stands: the cell right ahead of him, the way to it free.

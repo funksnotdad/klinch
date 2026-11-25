@@ -681,16 +681,21 @@ const Explore = {
         const ev = [], before = s.pressure;
         this.addPressure(world, s, 1, 'bell', ev);
         this.afterAction(world, s, ev, before);
+        this.alarm(world, s, s.i, s.j, n, ev);
+        return ev;
+    },
+
+    // A sound at a cell: every walker with a way of n cells to it takes up the chase.
+    alarm(world, s, i, j, n, ev) {
         for (const pt of world.patrols) {
             const ps = s.patrols[pt.id];
             if (!ps || s.defeated[pt.id] || ps.flee || ps.mode === 'chase') continue;
-            const p = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, n, pt);
+            const p = this.pathTo(world, s, ps.i, ps.j, i, j, n, pt);
             if (!p || !p.length) continue;
             ps.mode = 'chase';
             ps.lost = 0;
             ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr', heard: true });
         }
-        return ev;
     },
 
     // The shortest way between two cells over floor a walker may pass (doors and seams as they are):
@@ -799,7 +804,11 @@ const Explore = {
                         continue;
                     }
                 }
-                if (d <= leash && toHero && toHero.length) { this.moveWalker(ps, toHero[0], pt.id, ev, world, s, pt); continue; }
+                if (d <= leash && toHero && toHero.length) {
+                    this.moveWalker(ps, toHero[0], pt.id, ev, world, s, pt);
+                    if (world.snare) world.snare(pt, ps, d, ev);      // in a hurry he does not look under his feet (Traps.snare)
+                    continue;
+                }
                 if (++ps.lost >= 2) ps.mode = 'home';
                 else continue;
             }
