@@ -148,9 +148,11 @@ const BRAWL_DND_STATS = {
     // two weapons more, the strongest kit (the two-handed sword) about 70% (BRAWL_DND_VS); a fight about
     // ten exchanges. The deep tiers keep the PT 2026-11-20 numbers: harder, the hero comes there better
     // equipped (armor to come). The masters of the tiers are tuned apart (not yet).
+    // 2026-11-25 the author: their hit points halved and less (it was 32 and 50), their blows harder in return: about
+    // five exchanges with bare fists (58% and 65%), seven with a sword (74% and 73%), a knife is a seventh of the hero.
     // The Shade in a sortie is the hero himself (his stats, the weapon he died with): Brawl.mirror.
-    shnyr: { ac: 13, hp: 32, atk: 4, dex: 2, save: 0, dmg: 1.1 },
-    rotter: { ac: 10, hp: 50, atk: 3, dex: -2, save: 1, dmg: 3 },
+    shnyr: { ac: 13, hp: 15, atk: 4, dex: 2, save: 0, dmg: 2.4 },
+    rotter: { ac: 10, hp: 20, atk: 5, dex: -2, save: 1, dmg: 4.2 },
     tibo: { ac: 10, hp: 60, atk: 4, dex: -2, save: 3, dmg: 3.8 },
     shade: { ac: 13, hp: 30, atk: 5, dex: 2, save: 5, dmg: 1 },
     warden: { ac: 15, hp: 34, atk: 4, dex: 0, save: 3, dmg: 1.5 },

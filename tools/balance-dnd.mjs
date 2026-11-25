@@ -5,10 +5,11 @@
 // takes the hero in two or three blows. The deep tiers are not touched (they stay harder: the hero comes
 // there better equipped, armor to come), nor are the kits' own factors (ItemsData dmul), which the deep
 // tiers share; the masters of the tiers are tuned apart.
-// Steps: 1) each enemy's hit points and damage factor so that fists win ~43% in about ten exchanges;
+// Steps: 1) (only --fit-enemies: 2026-11-25 the author set the hit points himself, 15 and 20) each enemy's hit points
+// and damage factor so that fists win their target in about ten exchanges;
 // 2) for each enemy and kit, how much of the kit's blows he takes (BRAWL_DND_VS) so that the kit wins
 // its share of the ladder; 3) the table: every enemy × every kit.
-//   node tools/balance-dnd.mjs [--write] [--n 200] [--fast] [--skip-enemies] [--skip-kits] [--enemies shnyr,rotter]
+//   node tools/balance-dnd.mjs [--write] [--n 200] [--fast] [--fit-enemies] [--skip-kits] [--enemies shnyr,rotter]
 //   --write   BrawlData.js (the enemies' stat lines and BRAWL_DND_VS), .gemdeff/research/balance-dnd.md
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,20 +29,20 @@ const FISTS = 'fists+fists';
 
 // The user's ladder: what each kit should win against each of them.
 const TARGET = (k) => {
-    if (k === FISTS) return 0.43;
-    // 2026-11-25 the author: swords and axes harder (dmul of their blows x1.25, with a shield x1.17)
-    if (k === 'swords2h') return 0.82;                                  // the strongest
-    if (k === 'axes2h') return 0.78;
-    if (k === 'swords+fists' || k === 'axes+fists') return 0.62;
-    if (k === 'swords+shields' || k === 'axes+shields') return 0.74;
-    if (['swords+swords', 'axes+axes', 'swords+axes', 'swords+knives', 'axes+knives'].includes(k)) return 0.75;
-    if (k === 'shields+fists') return 0.46;                             // a shield and a bare fist
-    if (k === 'shovel') return 0.52;                                    // an improvised two-hander
-    if (/\+fists$/.test(k)) return 0.475;                               // a one-handed weapon, the other hand free
-    if (/\+shields$/.test(k)) return 0.56;                              // a weapon and a shield
-    if (k === 'polearms') return 0.66;
-    if (k === 'mauls') return 0.64;
-    return 0.61;                                                        // two weapons
+    // 2026-11-25 the author: the Shnyr of 15 and the Rotter of 20 hit points with harder blows (it was 43% for the
+    // fists), swords and axes harder (dmul of their blows x1.25, with a shield x1.17)
+    if (k === FISTS) return 0.61;
+    if (k === 'swords2h') return 0.90;                                  // the strongest
+    if (k === 'axes2h') return 0.86;
+    if (k === 'swords+fists' || k === 'axes+fists') return 0.73;
+    if (k === 'swords+shields' || k === 'axes+shields') return 0.84;
+    if (['swords+swords', 'axes+axes', 'swords+axes', 'swords+knives', 'axes+knives'].includes(k)) return 0.80;
+    if (k === 'shields+fists') return 0.66;                             // a shield and a bare fist
+    if (k === 'shovel') return 0.69;                                    // an improvised two-hander
+    if (/\+fists$/.test(k)) return 0.63;                                // a one-handed weapon, the other hand free
+    if (/\+shields$/.test(k)) return 0.78;                              // a weapon and a shield
+    if (k === 'polearms' || k === 'mauls') return 0.78;
+    return 0.71;                                                        // two weapons
 };
 const win = (e, k, n) => simKit(B, e, k, n || N).win;
 const pct = (x) => Math.round(x * 100) + '%';
@@ -67,8 +68,8 @@ const fitPosture = (e) => {
     return x;
 };
 const posture = {};
-if (!process.argv.includes('--skip-enemies')) {
-    console.log('1) bare fists ~43%, about ' + EXCHANGES + ' exchanges; a turtle no more than ' + pct(TURTLE));
+if (process.argv.includes('--fit-enemies')) {
+    console.log('1) bare fists ~' + pct(TARGET(FISTS)) + ', about ' + EXCHANGES + ' exchanges; a turtle no more than ' + pct(TURTLE));
     for (const e of ENEMIES) {
         delete VS[e];
         const p0 = fitPosture(e);
@@ -140,7 +141,7 @@ const blows = (e) => {
     const p = B.params(), s = B.start(e, { dnd: true }), seen = new Map();
     for (let k = 0; k < 40; k++) {
         B.plan(s); const pl = s.foe.plan;
-        for (const x of pl.strikes) { const d = B.foeDice(x.dmg, S[e]); seen.set(d, Math.round(p.dndHeroHp / B.avgDice(d))); }
+        for (const x of pl.strikes) { const d = B.foeDice(x.dmg, S[e]); seen.set(d, Math.ceil(p.dndHeroHp / B.avgDice(d))); }
     }
     return [...seen].map(([d, n]) => d + ' (' + n + ' таких до смерти)').join(', ');
 };
@@ -165,8 +166,8 @@ if (WRITE) {
     const doc = path.join(ROOT, '.gemdeff/research/balance-dnd.md');
     fs.writeFileSync(doc, '# Баланс D&D, первый ярус, ' + new Date().toISOString().slice(0, 10) + '\n\n'
         + 'tools/balance-dnd.mjs: боты по связкам (лучшая стойка каждой), ' + N + ' боёв на стойку, правила D&D, герой 30 хитов, КД 13, без снадобий. '
-        + 'Мечи и топоры с 25.11 сильнее (просьба автора от 23.11): множитель удара +25%, со щитом +17%. '
-        + 'Цели автора от 22.11: кулаки 40..45% против Шныря и Гнильца, одноручное оружие 45..50%, и так далее по снаряжению, самая сильная связка около 70%. '
+        + 'С 25.11 по правкам автора от 23.11: Шнырь 15 хитов (было 32) и нож 1d6+1 (был 1d4), Гнилец 20 хитов (было 50), атака +5 (была +3), плевок 1d8+2 и размах 5d6+7 (были 1d6+1 и 3d8+4); мечи и топоры сильнее: множитель удара +25%, со щитом +17%. '
+        + 'До этого цели автора от 22.11 были: кулаки 40..45% против Шныря и Гнильца, одноручное оружие 45..50%, и так далее по снаряжению, самая сильная связка около 70%. '
         + 'Глубокие ярусы и боссы не трогали: там сложнее, герой придёт лучше снаряжённым (будет броня). В скобках: разменов в бою.\n\n'
         + md + '\n\nУдары врагов: ' + blowText + '.\n');
     console.log('\nwritten: BrawlData.js (' + ENEMIES.length + ' enemies, BRAWL_DND_VS), research/balance-dnd.md');

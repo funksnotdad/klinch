@@ -546,27 +546,32 @@ test('D&D: у каждого врага блок характеристик и �
   }
 });
 
-test('D&D баланс (22.11, мечи и топоры 25.11): первый ярус по целям автора (кулаки 40..45%, булава 45..50%, меч и топор около 62%, двуручный меч около 82%), оборона без ударов не выигрывает; глубокие ярусы как были', () => {
+test('D&D баланс (25.11, Шнырь 15 и Гнилец 20 хитов): кулаки около 60%, меч и топор около 73%, двуручный меч около 90%, бой кулаками 4..7 разменов, оборона без ударов не выигрывает; глубокие ярусы как были', () => {
   const { Brawl, KITS } = load({ dnd: true });
   const w = (e, k, n) => simKit(Brawl, e, k, n).win, p100 = (x) => (x * 100).toFixed(0) + '%';
   for (const e of ['shnyr', 'rotter']) {
     const fists = w(e, 'fists+fists', 300);
-    assert.ok(fists >= 0.37 && fists <= 0.5, e + ', кулаки: ' + p100(fists));
+    assert.ok(fists >= 0.5 && fists <= 0.72, e + ', кулаки: ' + p100(fists));
+    const long = simKit(Brawl, e, 'fists+fists', 200).rounds;
+    assert.ok(long >= 4 && long <= 7, e + ', разменов кулаками: ' + long.toFixed(1));
     const mace = w(e, 'maces+fists', 200);
-    assert.ok(mace >= 0.41 && mace <= 0.56, e + ', булава: ' + p100(mace));
+    assert.ok(mace >= 0.53 && mace <= 0.72, e + ', булава: ' + p100(mace));
     const one = ['swords+fists', 'axes+fists'].map(k => w(e, k, 200));
-    for (const x of one) assert.ok(x >= 0.52 && x <= 0.72, e + ', меч и топор: ' + one.map(p100));
+    for (const x of one) assert.ok(x >= 0.65 && x <= 0.82, e + ', меч и топор: ' + one.map(p100));
     const guard = w(e, 'swords+shields', 200), best = w(e, 'swords2h', 200);
-    assert.ok(best >= 0.74 && best <= 0.9, e + ', двуручный меч: ' + p100(best));
+    assert.ok(best >= 0.78 && best <= 0.97, e + ', двуручный меч: ' + p100(best));
     const avg = one.reduce((a, b) => a + b, 0) / one.length;
     assert.ok(fists < avg && mace < avg && avg < guard && guard < best, e + ': лесенка ' + [fists, mace, avg, guard, best].map(p100).join(' < '));
   }
   // a stance without blows (two guards) breaking his Стойкость alone must not win the fight for you
   const turtle = simKit(Brawl, 'shnyr', 'swords+fists', 200).all.filter(x => KITS['swords+fists'].stances.find(st => st.id === x.stance).a === 0);
   assert.ok(turtle.length && turtle.every(x => x.win <= 0.43), 'оборона без ударов против Шныря: ' + turtle.map(x => p100(x.win)));
-  // the user (22.11): the Shnyr took the hero in two or three blows; now a knife takes a sixth or less
+  // the user (22.11): the Shnyr took the hero in two or three blows; a knife takes a sixth or less (25.11: 4.5 of 30)
   const knife = Brawl.avgDice(Brawl.foeDice(Brawl.params().shnyrKnife, Brawl.statsOf('shnyr')));
   assert.ok(knife * 6 <= Brawl.params().dndHeroHp, 'нож Шныря в среднем ' + knife);
+  // (25.11) the Rotter's swing leaves a fresh hero alive on the average
+  const swing = Brawl.avgDice(Brawl.foeDice(Brawl.params().rotterSwing, Brawl.statsOf('rotter')));
+  assert.ok(swing < Brawl.params().dndHeroHp * 0.9, 'размах Гнильца в среднем ' + swing);
   // the deep tiers and the masters are not tuned yet (harder: the hero comes there better equipped)
   for (const e of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
     const best = Math.max(...['swords+shields', 'axes2h', 'knives+knives', 'polearms'].map(k => w(e, k, 40)));
