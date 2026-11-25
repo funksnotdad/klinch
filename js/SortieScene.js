@@ -25,6 +25,11 @@ class SortieScene extends ExploreScene {
         /** @type {{ id: string, acc: number, wait: number, crackle: number } | null} sitting by a campfire (Fires.js) */
         this.sitting = null;
         for (const f of level.fires || []) this.arches.setFire(f.id, Fires.high(this.profile, f.id));
+        // 2026-11-25 the traps of this Moon (Traps.js); what came of them already stays so
+        this.traps = new Traps3D(this.dungeon, this.arches, level.traps || []);
+        for (const t of level.traps || []) if (Traps.state(this.profile, t.id)) { this.traps.set(t.id, Traps.state(this.profile, t.id), true); if (t.kind === 'rot') this.openHole(t); }
+        /** @type {{ t: number, trap: any, r: any, ev: any[], dead: boolean } | null} a trap went off under him, not shown yet */
+        this.trapFx = null;
         this.over = false;                 // a death or an exit is written: the sortie no longer writes itself
         /** @type {any} the death applied at the fatal exchange (a reload under the reveal cannot undo it) */
         this.deathRec = null;
@@ -818,7 +823,7 @@ class SortieScene extends ExploreScene {
     // --- The campfire (2026-11-25, Fires.js): the hero sits, his HP come back second by second, the world goes on ---
 
     // (nor while he is getting up: the click that raised him must not walk him off too)
-    canAct() { return !this.sitting && !(this.hero.seatK > 0.02) && super.canAct(); }
+    canAct() { return !this.sitting && !this.trapFx && !(this.hero.seatK > 0.02) && super.canAct(); }
 
     // The button of a room with a fire: the same as a click on it.
     rest() {
@@ -899,6 +904,123 @@ class SortieScene extends ExploreScene {
         this.text('doorHint', 'У костра: ещё ' + Math.ceil(Fires.secondsLeft(this.profile, so, st.id, st)) + ' с, в огне ' + Fires.left(this.profile, st.id) + ' HP. Клик или пробел, чтобы встать');
     }
 
+    // --- Traps (2026-11-25, Traps.js): stepped on, they go off; seen from the cell before, they are made safe -----
+
+    // The hero's armor class of a place, out of a fight.
+    acOf(place) {
+        const P = Brawl.params(), p = this.profile, shield = place === 'body' && [p.hands.r, p.hands.l].some(x => Inventory.isShield(x));
+        return P.heroAc + (shield ? P.shieldAc : 0) + (Inventory.armorAc(p)[place] || 0);
+    }
+
+    openHole(t) {
+        Traps.collapse(this.world, t);
+        const d = this.dungeon;
+        d.stepTo(t.i, t.j, 0);             // (its links are made)
+        Object.assign(d.links, Traps.holeLinks(t));
+    }
+
+    trapUnder(px, py) {
+        if (!this.traps || this.trapFx) return '';
+        const id = this.traps.pick(px, py);
+        return id && Traps.canDisarm(this.profile, this.level.traps, this.world, this.s, id).ok ? id : '';
+    }
+
+    // What a click would do to the trap under the pointer.
+    setHover(kind) {
+        const was = this.hover;
+        super.setHover(kind);
+        const t = kind === 'trap' ? (this.level.traps || []).find(x => x.id === this.hoverTrap) : null;
+        if (t) this.text('doorHint', { spikes: 'Плита стоит выше соседних. Клик: вбить клин', bolt: 'Шнур поперёк хода, в стене щель. Клик: перерезать', bell: 'Шнур тянется к колокольчику. Клик: снять', rot: 'Доски гнилые. Клик: обрушить ногой' }[t.kind]);
+        else if (was === 'trap') super.refresh();
+    }
+
+    disarmTrap(id) {
+        if (!this.canAct()) return;
+        const can = Traps.canDisarm(this.profile, this.level.traps, this.world, this.s, id), t = can.trap;
+        if (!can.ok) { if (can.reason) this.seal('Нельзя: ' + can.reason + '.'); return; }
+        Traps.disarm(this.profile, t);
+        GameLog.event('ловушка снята', { id, kind: t.kind });
+        this.traps.set(id, 'off', t.kind !== 'rot');
+        if (t.kind === 'rot') this.openHole(t);
+        Sfx.play(t.kind === 'rot' ? 'crate' : t.kind === 'spikes' ? 'stick' : 'equipWood', { volume: 0.8 });
+        const ev = Explore.wait(this.world, this.s, false);
+        this.handle(ev);
+        this.seal({ spikes: 'Вы вбили клин под плиту. Шипы не выйдут.', bolt: 'Шнур перерезан, самострел молчит.', bell: 'Шнур снят, колокольчик молчит.', rot: 'Вы ткнули доски ногой, и они ушли вниз. Внизу нижний этаж.' }[t.kind]);
+        this.setHover('');
+        this.refresh();
+        this.encounterIn(ev);
+    }
+
+    // The hero has stepped onto a trap: what it does is done at once (a reload does not undo it), what it looks
+    // like waits for him to get there. true — one went off.
+    stepOnTrap() {
+        const so = this.sortie, p = this.profile, s = this.s;
+        if (!so || this.over || this.encounter || !this.traps) return false;
+        const t = Traps.at(p, this.level.traps, s.i, s.j);
+        if (!t) return false;
+        this.queue = [];
+        const r = Traps.spring(p, t, this.tier, (z) => this.acOf(z)), before = so.hp, dmg = Brawl.god ? 0 : r.dmg;
+        so.hp = Math.max(0, so.hp - dmg);
+        if (dmg > 0) BRAWL_HEAL.hurt(so);
+        GameLog.event('ловушка', { id: t.id, kind: t.kind, roll: r.roll, dmg, hp: so.hp, before });
+        /** @type {any[]} */
+        let ev = [];
+        if (t.kind === 'bell') ev = Explore.ring(this.world, s, Traps.params(this.tier).bell);
+        if (t.kind === 'rot') {
+            this.openHole(t);
+            s.j = t.nj;
+            ev = Explore.arrive(this.world, s);
+            this.hero.command('sink:' + t.i + ',' + t.nj);
+        }
+        const dead = so.hp <= 0;
+        if (dead) { this.locked = true; this.deathRec = this.game.applyDeath(); }
+        this.trapFx = { t: (this.hero.stepSec || 1) * 0.92, trap: t, r: Object.assign(r, { dmg }), ev, dead };
+        return true;
+    }
+
+    // He looks down at his feet for a moment.
+    lookDown(deg, sec) {
+        this.hero.setAdvance(0, deg);
+        setTimeout(() => { if (!this.fight.active) this.hero.setAdvance(0, 0); }, sec * 1000);
+    }
+
+    trapUpdate(dt) {
+        if (this.traps) this.traps.update(dt);
+        if (this.hurtT > 0 && (this.hurtT -= dt) <= 0) this.show('sHurt', false);
+        const f = this.trapFx;
+        if (!f || (f.t -= dt) > 0) return;
+        this.trapFx = null;
+        const { trap: t, r } = f, worn = r.place ? Inventory.armorOf(this.profile)[r.place] : '', hp = ': -' + r.dmg + ' HP.';
+        this.traps.set(t.id, 'sprung', false);
+        if (t.kind === 'spikes') { Sfx.play('dagger'); Sfx.play('thud', { volume: 0.7 }); this.lookDown(50, 1); }
+        if (t.kind === 'bolt') { Sfx.play('lever', { rate: 1.5 }); Sfx.play(r.hit ? 'meat' : worn ? 'clang' : 'miss'); }
+        if (t.kind === 'bell') for (const k of [0, 260, 520]) setTimeout(() => Sfx.play('clang', { rate: 2.1, volume: 0.55 - k / 1600 }), k);
+        if (t.kind === 'rot') { Sfx.play('crate'); Sfx.play('thud', { rate: 0.7 }); }
+        if (r.dmg > 0) {
+            Sfx.voice('hero', 'hurt');
+            this.hero.shake(12, 0.4);
+            this.show('sHurt', true);
+            this.hurtT = 0.3;
+        }
+        const roll = r.roll ? ' Бросок ' + r.roll.total + ' против КД ' + r.roll.ac + '.' : '';
+        this.handle(f.ev);
+        this.seal(t.kind === 'spikes' ? (r.hit ? 'Плита ушла вниз, из щелей ударили шипы' + hp : worn ? 'Шипы скрежетнули по броне, ноги целы.' : 'Шипы прошли мимо: ногу вы отдёрнули.') + roll
+            : t.kind === 'bolt' ? (r.hit ? 'Щёлкнул самострел, болт в корпус' + hp : worn ? 'Болт ударил в броню и отскочил.' : 'Болт свистнул мимо.') + roll
+            : t.kind === 'bell' ? 'Шнур дёрнул колокольчик. Звон по всему ходу, Чутьё ' + this.s.pressure + '.'
+            : 'Доски под ногами разошлись. Падение' + hp);
+        if (f.dead) {
+            Sfx.voice('hero', 'death');
+            this.text('sHpText', 'HP 0 / ' + this.sortie.hpMax);
+            const hb = UI.get('sHpBar');
+            if (hb) hb.setValue(0);
+            const cause = { spikes: 'шипы из плиты', bolt: 'болт самострела', rot: 'падение с гнилого пола' }[t.kind];
+            setTimeout(() => this.game.onDeath('', null, this.deathRec, cause), 1300);
+            return;
+        }
+        this.refresh();
+        this.encounterIn(f.ev);
+    }
+
     // M12: the bag rings on every step — louder the heavier it is.
     afterStep(ev) {
         super.afterStep(ev);
@@ -908,6 +1030,8 @@ class SortieScene extends ExploreScene {
         const noise = Inventory.armorSum(this.profile, 'noise');
         if (noise > 0) Sfx.play('chain', { volume: Math.min(0.3, 0.06 * noise) });
         this.followTurn();
+        // 2026-11-25 a trap under his foot (not in the step that began a fight)
+        if (!ev.some(x => x.type === 'encounter') && this.stepOnTrap()) return;
         // #82: a memory in the room just entered (no fight in it), else a quest's moment there
         const e = ev.find(x => x.type === 'enterRoom');
         if (e && !ev.some(x => x.type === 'encounter') && !this.talk.open) { if (!this.echoHere(e.room)) this.questHere(e.room); }
@@ -997,6 +1121,7 @@ class SortieScene extends ExploreScene {
     update(dt) {
         super.update(dt);
         this.sitUpdate(dt);
+        this.trapUpdate(dt);
         this.fight.update(dt);
         this.talk.update(dt);
         this.escapeUpdate(dt);

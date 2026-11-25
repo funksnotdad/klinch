@@ -138,6 +138,8 @@ const Sortie = {
             hp: null,
             /** @type {Record<string, number>} the campfires of this Moon the hero has sat by: HP left in each (Fires.js) */
             fires: {},
+            /** @type {Record<string, string>} the traps of this Moon that went off or were made safe: 'sprung' | 'off' (Traps.js) */
+            traps: {},
             /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
             bought: {},
             moon: 1, layout: 'A',
@@ -300,6 +302,7 @@ const Sortie = {
         profile.duels = {};
         profile.containers = {};
         profile.fires = {};
+        profile.traps = {};
     },
 
     // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).

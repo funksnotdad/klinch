@@ -56,7 +56,7 @@ const Explore = {
 
     // The world from a level record: never changes during a sortie (the pair lives in the state).
     build(level) {
-        const rows = level.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
+        const rows = level.map.slice(), h = rows.length, w = Math.max(...rows.map(r => r.length));
         /** @type {string[][]} room id per cell, '' — corridor or rock */
         const roomAt = [];
         for (let j = 0; j < h; j++) roomAt.push(new Array(w).fill(''));
@@ -672,6 +672,25 @@ const Explore = {
             flee: typeof EXPLORE_FLEE !== U ? EXPLORE_FLEE : 4,
             tether: typeof EXPLORE_BOSS_TETHER !== U ? EXPLORE_BOSS_TETHER : 2
         };
+    },
+
+    // A bell rang where the hero stands (2026-11-25, Traps.js): Чутьё +1, every walker within n cells comes to it; the
+    // Shade runs from the hero, never to him. A world action's end is the step's own.
+    ring(world, s, n) {
+        /** @type {Record<string, any>[]} */
+        const ev = [], before = s.pressure;
+        this.addPressure(world, s, 1, 'bell', ev);
+        this.afterAction(world, s, ev, before);
+        for (const pt of world.patrols) {
+            const ps = s.patrols[pt.id];
+            if (!ps || s.defeated[pt.id] || ps.flee || ps.mode === 'chase') continue;
+            const p = this.pathTo(world, s, ps.i, ps.j, s.i, s.j, n, pt);
+            if (!p || !p.length) continue;
+            ps.mode = 'chase';
+            ps.lost = 0;
+            ev.push({ type: 'chase', id: pt.id, kind: pt.kind || 'shnyr', heard: true });
+        }
+        return ev;
     },
 
     // The shortest way between two cells over floor a walker may pass (doors and seams as they are):

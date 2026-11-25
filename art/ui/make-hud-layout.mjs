@@ -178,6 +178,7 @@ const explore = [
 
 // The sortie (M05–M06) on top of exploration: the hero, the bag that rings (M12), the room action.
 const sortie = [
+  p('sHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
   p('sHero', '', 'bottom-left', 16, 16, 270, 76),
   bar('sHpBar', 'sHero', 12, 12, 150, HP),
   t('sHpText', 'sHero', 'top-left', 170, 9, 'HP 100 / 100', 12, { color: '#c9b89a' }),

@@ -398,6 +398,7 @@ const UI_LAYOUT = [
     { id: 'encSkip', kind: 'button', anchor: 'bottom-center', parent: 'encPanel', x: -110, y: 14, w: 200, h: 48, text: "Победить (гим)", fontSize: 15, color: '#f0dcb4', fill: '#2c2420', border: '#a8803f', radius: 6, alpha: 0.95, visible: 1 },
     { id: 'encBack', kind: 'button', anchor: 'bottom-center', parent: 'encPanel', x: 110, y: 14, w: 200, h: 48, text: "↩ Отступить", fontSize: 15, color: '#f0dcb4', fill: '#2c2420', border: '#a8803f', radius: 6, alpha: 0.95, visible: 1 },
     { id: 'sortieHud', kind: 'panel', anchor: 'top-left', x: 0, y: 0, w: 0, h: 0, stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 },
+    { id: 'sHurt', kind: 'panel', anchor: 'top-left', parent: 'sortieHud', x: 0, y: 0, w: 0, h: 0, stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 },
     { id: 'sHero', kind: 'panel', anchor: 'bottom-left', parent: 'sortieHud', x: 16, y: 16, w: 270, h: 76, fill: '#241f1c', border: '#a8803f', radius: 6, alpha: 0.88, visible: 1 },
     { id: 'sHpBar', kind: 'bar', anchor: 'top-left', parent: 'sHero', x: 12, y: 12, w: 150, h: 12, value: 1, color: '#c9ae84', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 1 },
     { id: 'sHpText', kind: 'text', anchor: 'top-left', parent: 'sHero', x: 170, y: 9, text: "HP 100 / 100", fontSize: 12, color: '#c9b89a', shadow: '#0c0a0b', alpha: 1, visible: 1 },

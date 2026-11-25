@@ -118,6 +118,15 @@ class FirstPerson {
     // one of them, in order: the eye must end where the rules put the hero.
     command(cmd) {
         if (this.move) { this.queued.push(cmd); return; }
+        if (cmd.startsWith('sink:')) {
+            // the floor gave way under him: straight down, onto the cell below (Traps.js)
+            const [i, j] = cmd.slice(5).split(',').map(Number), p = this.dungeon.cellCenter(i, j);
+            this.i = i;
+            this.j = j;
+            this.move = { kind: 'sink', t: 0, dur: this.c.dropSec * 0.7, x0: this.x, y0: this.y, x1: p.x, y1: p.y, yaw0: this.yaw, yaw1: this.yaw, h0: this.fy, h1: p.h };
+            this.publish();
+            return;
+        }
         if (cmd === 'left' || cmd === 'right') {
             const d = cmd === 'left' ? -1 : 1;
             this.facing = (this.facing + d + 4) % 4;
@@ -193,6 +202,7 @@ class FirstPerson {
             if (m.kind === 'step') this.stride(m);
             else if (m.kind === 'climb') this.climb(m);
             else if (m.kind === 'drop') this.fall(m);
+            else if (m.kind === 'sink') { this.x = m.x0 + (m.x1 - m.x0) * m.t; this.y = m.y0 + (m.y1 - m.y0) * m.t; this.fy = m.h0 + (m.h1 - m.h0) * m.t * m.t; this.slopeTarget = 0.35; }
             else {
                 const e = m.t * m.t * (3 - 2 * m.t);   // smoothstep
                 this.x = m.x0 + (m.x1 - m.x0) * e;
@@ -202,7 +212,7 @@ class FirstPerson {
             if (m.t >= 1) {
                 this.move = null;
                 if (m.kind !== 'turn') { this.x = m.x1; this.y = m.y1; this.fy = m.h1 || 0; this.slopeTarget = 0; }
-                if (m.kind === 'drop') { this.shake(14, 0.45); Sfx.step({ volume: 1 }); }
+                if (m.kind === 'drop' || m.kind === 'sink') { this.shake(14, 0.45); Sfx.step({ volume: 1 }); }
                 this.yaw = this.facing * Math.PI / 2;
                 this.bob = 0;
                 this.sway = 0;

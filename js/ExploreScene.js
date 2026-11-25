@@ -216,7 +216,7 @@ class ExploreScene {
                 this.seal('Шевеление: где-то сдвинулся камень.');
                 // GDD §8.4 invariant: every floor cell still leads to the entrance.
                 let floor = 0;
-                for (const row of this.level.map) for (const ch of row) if ('.,:;=/'.includes(ch)) floor++;
+                for (const row of w.rows) for (const ch of row) if ('.,:;=/'.includes(ch)) floor++;
                 const reach = Object.keys(Explore.reachableAll(w, this.s.gates)).length;
                 if (reach !== floor) console.error('Explore: после Шевеления ко входу ведут ' + reach + ' из ' + floor + ' клеток');
             }
@@ -339,11 +339,15 @@ class ExploreScene {
         this.arches.setLever(id, true);
         Sfx.play(g.kind === 'bridge' ? 'lever' : g.kind === 'bolt' ? 'door' : 'grate');
         if (g.kind === 'sluice') this.rumble(0.7);
-        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Загудела вода, где-то поползли вверх доски.' : g.kind === 'bolt' ? 'Засов снят. Теперь здесь можно ходить в обе стороны.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
+        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Загудела вода, где-то поползли вверх доски.' : g.kind === 'bolt' ? 'Засов снят. Теперь здесь можно ходить в обе стороны.' : g.far ? 'Рычаг пошёл вниз, под полом потянулась цепь. Далеко загремела решётка: ' + g.far + '.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
     }
+
+    // A trap seen and in reach under the pointer (the sortie: SortieScene): its id or ''.
+    trapUnder(px, py) { void px; void py; return ''; }
+    disarmTrap(id) { void id; }
 
     // A campfire clicked (the sortie: SortieScene sits the hero down).
     sitBy(id) { void id; }
@@ -398,6 +402,7 @@ class ExploreScene {
             else if (this.hover === 'exit') this.exitGate(this.hoverExit);
             else if (this.hover === 'lever') this.pullLever(this.hoverLever);
             else if (this.hover === 'fire') this.sitBy(this.hoverFire);
+            else if (this.hover === 'trap') this.disarmTrap(this.hoverTrap);
             else if (this.hover === 'shut') this.shutDoor(this.hoverDoor);
             else if (this.hover === 'left' || this.hover === 'right') this.turn(this.hover === 'left' ? -1 : 1);
             else if (this.hover === 'back') this.back();
@@ -427,6 +432,8 @@ class ExploreScene {
         if (lever && !s.gates[lever]) { this.hoverLever = lever; this.setHover('lever'); return; }
         const fire = this.arches.pickFire(px, py);
         if (fire) { this.hoverFire = fire; this.setHover('fire'); return; }
+        const trap = this.trapUnder(px, py);
+        if (trap) { this.hoverTrap = trap; this.setHover('trap'); return; }
         const picked = this.arches.pickDoor(px, py), door = Explore.doorAhead(this.world, s);
         if (picked && !(door && picked === door.id) && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
         const z = this.zoneAt(px, py);
@@ -495,7 +502,7 @@ class ExploreScene {
             : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : g.kind === 'bolt' ? (lv ? 'Дверь на засове: клик по засову' : 'Дверь на засове с той стороны') : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
             : door ? 'Дверь — клик, чтобы открыть'
             : way && way.kind === 'ladder' ? (way.up ? 'Скобы наверх: клик, чтобы подняться' : 'Скобы вниз: клик, чтобы спуститься')
-            : way && way.kind === 'drop' ? 'Парапет сломан. Прыжок вниз: ' + way.hurt + ' HP, обратно не залезть'
+            : way && way.kind === 'drop' ? (way.hole ? 'Провал в полу' : 'Парапет сломан') + '. Прыжок вниз: ' + way.hurt + ' HP, обратно не залезть'
             : way && way.kind === 'stair' ? (way.up ? 'Ступени наверх' : 'Ступени вниз') : '');
         // Чутьё and the Шевеление warning.
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;

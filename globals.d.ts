@@ -84,6 +84,8 @@ interface LevelDef {
     shift?: { warnAt: number; countdown: number; pair: string[] } | null;
     /** 2026-11-25 the campfires of this Moon (Fires.js): the room's, offsets in cells from the cell's middle */
     fires?: { id: string; room: string; i: number; j: number; dx: number; dy: number }[];
+    /** the traps of this Moon (Traps.lay) */
+    traps?: { id: string; kind: string; i: number; j: number; axis: string; side: number; nj?: number }[];
     /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join
      *  them (a stair, rungs, a jump down), `flood` is the standing water a sluice holds back, by gate id. */
     storeys?: { rows: number; height: number; down?: boolean };

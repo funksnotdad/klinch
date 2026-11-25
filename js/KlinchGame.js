@@ -161,7 +161,8 @@ class KlinchGame {
     // them (A ↔ B on a death); #82 — any tier of the Vault, its corridors re-dug the same way.
     sortieLevel(tier) {
         const T = LEVEL_TIERS[tier || 1] || LEVEL_TIERS[1];
-        return Fires.light(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1);      // the campfires of this Moon
+        // the campfires and the traps of this Moon
+        return Traps.lay(this.profile, Fires.light(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1), tier || 1);
     }
 
     // #82 the stairs within a sortie: the same sortie (HP, bag, belt) goes on a tier deeper or higher;
@@ -403,8 +404,8 @@ class KlinchGame {
     }
 
     // Death: one atomic result, shown before the return (GDD §9.3). applied — the death already
-    // applied at the fatal exchange.
-    onDeath(room, bs, applied) {
+    // applied at the fatal exchange; cause — what killed him, when it was no enemy (a trap).
+    onDeath(room, bs, applied, cause) {
         GameLog.event('гибель', { room, enemy: bs && bs.enemyId, tier: this.sortie && this.sortie.tier });
         const { d, carried } = applied || this.applyDeath();
         const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
@@ -412,7 +413,7 @@ class KlinchGame {
         Sfx.play('seal');
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
         const account = () => this.report('Гибель', [
-            'Причина: ' + name + ' — последний размен',
+            'Причина: ' + (cause || name + ' — последний размен'),
             'Долг Печати: ' + d.debt + ' / ' + Sortie.params().debtMax + (d.debt ? ', срок: ' + d.cycle + ' из ' + d.cycleMax : ', закрыт'),
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')

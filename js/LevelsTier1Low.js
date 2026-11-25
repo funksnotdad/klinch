@@ -123,8 +123,36 @@ const LEVEL_TIER1_LOW = {
     }
 };
 
-// The tier with its lower floor (before the hand edits are laid over: LevelEdits.js).
+// The far levers of the upper floor (2026-11-25, the author's list 11): two grates and two levers crosswise, each
+// lever in the other's district; behind a grate its chest and a rich one.
+/** @type {Record<string, { gates: any[], spots: any[] }>} */
+const LEVEL_TIER1_FAR = {
+    A: {
+        gates: [
+            { id: 't1farN', kind: 'grate', i: 41, j: 10, ni: 41, nj: 9, open: false, rooms: [], far: 'над обрывом', lever: { i: 38, j: 23, dir: 1, u: 230, hidden: false } },
+            { id: 't1farS', kind: 'grate', i: 36, j: 26, ni: 35, nj: 26, open: false, rooms: [], far: 'у южного ларя', lever: { i: 38, j: 12, dir: 1, u: -230, hidden: false } }
+        ],
+        spots: [
+            { source: 't1far_rich_n', type: 'rich_chest', look: 'chest', i: 41, j: 9, dx: -0.3, dy: -0.3, facing: 2, sure: true },
+            { source: 't1far_rich_s', type: 'rich_chest', look: 'chest', i: 35, j: 26, dx: -0.3, dy: 0.28, facing: 1, sure: true }
+        ]
+    },
+    B: {
+        gates: [
+            { id: 't1farN', kind: 'grate', i: 24, j: 5, ni: 23, nj: 5, open: false, rooms: [], far: 'у северного сундука', lever: { i: 17, j: 24, dir: 1, hidden: false } },
+            { id: 't1farS', kind: 'grate', i: 14, j: 27, ni: 13, nj: 27, open: false, rooms: [], far: 'у западного ларя', lever: { i: 17, j: 11, dir: 3, u: -300, hidden: false } }
+        ],
+        spots: [
+            { source: 't1far_rich_n', type: 'rich_chest', look: 'chest', i: 22, j: 5, dx: -0.3, dy: -0.3, facing: 1, sure: true },
+            { source: 't1far_rich_s', type: 'rich_chest', look: 'chest', i: 13, j: 27, dx: -0.3, dy: 0.28, facing: 1, sure: true }
+        ]
+    }
+};
+
+// The tier with its lower floor and its far levers (before the hand edits are laid over: LevelEdits.js).
 if (typeof LEVEL_TIERS !== 'undefined' && typeof Storeys !== 'undefined') {
-    LEVEL_TIERS[1].A = Storeys.attach(LEVEL_TIERS[1].A, LEVEL_TIER1_LOW);
-    LEVEL_TIERS[1].B = Storeys.attach(LEVEL_TIERS[1].B, LEVEL_TIER1_LOW);
+    for (const v of ['A', 'B']) {
+        const t = LEVEL_TIERS[1][v], far = LEVEL_TIER1_FAR[v];
+        LEVEL_TIERS[1][v] = Storeys.attach(Object.assign({}, t, { gates: (t.gates || []).concat(far.gates), spots: (t.spots || []).concat(far.spots) }), LEVEL_TIER1_LOW);
+    }
 }

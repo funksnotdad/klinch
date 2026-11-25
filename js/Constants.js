@@ -180,6 +180,7 @@ const SORTIE_STASH_TABS = 3;
 const SORTIE_SELL_RATE = 0.5;           // a merchant buys at this share of the price (#65, Dark and Darker pays little)
 const SORTIE_BUYBACK = 6;
 const SORTIE_RARE_CHANCE = 0.05;        // a chest holds a weapon or a shield of the base set (#56: «крайне мал»), rolled once a Moon
+const TRAP_JUMP_HURT = 3;               // HP a jump into the hole of a rotten floor costs (2026-11-25, never the last one)
 const SORTIE_ARMOR_CHANCE = 0.03;       // a chest holds a piece of armour (2026-11-25: only the Vault has it, and rarely), rolled once a Moon
 const SORTIE_BOSS_CHANCE = 0.35;        // a boss's stash holds the boss's own item (#56: «с повышенным шансом»)               // the last sold things a merchant keeps to sell back at the same price            // its tabs; nothing in it is lost to death
 const SORTIE_ZHDAN_BANDAGES = 2;        // bandages Ждан gives at the first talk, with his shovel (#58)
