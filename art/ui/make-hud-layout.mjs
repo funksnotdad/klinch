@@ -136,24 +136,28 @@ const explore = [
   t('miniHero', 'miniPanel', 'top-left', 88, 84, '▲', 16, { color: SEAL, shadow: '' }),
   // a click on the minimap opens the map (#62: no button of its own; M too)
   b('miniClick', 'miniPanel', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
-  // The parchment: a window of the level (mapArea — 40 × 30 cells of 14 px; #81: tier 1 is 80 × 50,
-  // the window follows the hero, WASD moves it); a click on an inked cell plans a route.
+  // The parchment: a window of the level (mapArea, 40 x 30 cells of 14 px before the wheel changes their size; it
+  // opens on the hero, a drag and WASD move it); a click on an inked cell plans a route.
   // The dim and the parchment are siblings: an element's alpha is its opacity, children included.
   p('mapDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.6, visible: 0 }),
   p('mapPanel', '', 'middle-center', 0, 0, 640, 600, { fill: PARCH, border: BRASS, alpha: 1, visible: 0 }),
   t('mapTitle', 'mapPanel', 'top-center', 0, 14, 'Карта яруса · тушью — где вы были', 17, { color: INK, shadow: '' }),
   p('mapArea', 'mapPanel', 'top-left', 40, 46, 560, 420, { fill: '#d8ccb2', border: '', radius: 0, alpha: 1 }),
-  cellBtn('mapRoom', 'mapPanel', 40, 46, 14, INK),
-  cellBtn('mapCorr', 'mapPanel', 40, 46, 14, CORR),
-  p('mapDoor', 'mapPanel', 'top-left', 40, 46, 9, 4, { fill: BRASS, border: '', radius: 1, alpha: 1, visible: 0 }),
-  p('mapDoorOpen', 'mapPanel', 'top-left', 40, 46, 9, 4, { fill: PARCH, border: BRASS, radius: 1, alpha: 1, visible: 0 }),
-  t('mapOmen', 'mapPanel', 'top-left', 40, 46, '⚔', 11, { color: '#8a4a1c', shadow: '', visible: 0 }),
-  t('mapDot', 'mapPanel', 'top-left', 40, 46, '•', 14, { color: CRIMSON, shadow: '', visible: 0 }),
-  t('mapSeam', 'mapPanel', 'top-left', 40, 46, '∞', 11, { color: '#8a5a12', shadow: '', visible: 0 }),
-  t('mapHatch', 'mapPanel', 'top-left', 40, 46, '░', 13, { color: INK, shadow: '', visible: 0 }),
-  t('mapMark', 'mapPanel', 'top-left', 40, 46, '◉ мешок', 11, { color: CRIMSON, shadow: '', visible: 0 }),
-  t('mapHero', 'mapPanel', 'top-left', 40, 46, '▲', 13, { color: SEAL, shadow: '' }),
-  t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Тяните мышью, колесо или W A S D — сдвинуть карту', 12, { color: '#6e5f4a', shadow: '' }),
+  // the inked sheet under the window (mapArea cuts it): it slides as the map is dragged, its cells grow with the wheel
+  p('mapSheet', 'mapArea', 'top-left', 0, 0, 560, 420, { fill: '', border: '', radius: 0, alpha: 1 }),
+  cellBtn('mapRoom', 'mapSheet', 0, 0, 14, INK),
+  cellBtn('mapCorr', 'mapSheet', 0, 0, 14, CORR),
+  // over the cells, sliding with them: the doors, the notes, the route, the hero
+  p('mapMarks', 'mapArea', 'top-left', 0, 0, 560, 420, { fill: '', border: '', radius: 0, alpha: 1 }),
+  p('mapDoor', 'mapMarks', 'top-left', 0, 0, 9, 4, { fill: BRASS, border: '', radius: 1, alpha: 1, visible: 0 }),
+  p('mapDoorOpen', 'mapMarks', 'top-left', 0, 0, 9, 4, { fill: PARCH, border: BRASS, radius: 1, alpha: 1, visible: 0 }),
+  t('mapOmen', 'mapMarks', 'top-left', 0, 0, '⚔', 11, { color: '#8a4a1c', shadow: '', visible: 0 }),
+  t('mapDot', 'mapMarks', 'top-left', 0, 0, '•', 14, { color: CRIMSON, shadow: '', visible: 0 }),
+  t('mapSeam', 'mapMarks', 'top-left', 0, 0, '∞', 11, { color: '#8a5a12', shadow: '', visible: 0 }),
+  t('mapHatch', 'mapMarks', 'top-left', 0, 0, '░', 13, { color: INK, shadow: '', visible: 0 }),
+  t('mapMark', 'mapMarks', 'top-left', 0, 0, '◉ мешок', 11, { color: CRIMSON, shadow: '', visible: 0 }),
+  t('mapHero', 'mapMarks', 'top-left', 0, 0, '▲', 13, { color: SEAL, shadow: '' }),
+  t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Колесо: крупнее или мельче. Тяните мышью или W A S D', 12, { color: '#6e5f4a', shadow: '' }),
   t('mapHint', 'mapPanel', 'bottom-center', 0, 74, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
   b('mapGo', 'mapPanel', 'bottom-center', -215, 16, 170, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
   // PT 2026-11-20: the way out simulated — the steps and the risk of meeting a living enemy on it
