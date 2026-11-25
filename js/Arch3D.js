@@ -48,6 +48,8 @@ class Arch3D {
         this.doors = {};
         /** @type {BABYLON.Mesh[]} */
         this.meshes = [];
+        /** the path before assets/ of a model prop (the level editor's page stands elsewhere) */
+        this.assetBase = '';
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
         /** @type {Record<string, { kind: string, open: boolean, t: number, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
@@ -300,7 +302,17 @@ class Arch3D {
     // cauldron, candlesticks, the block. Built in the prop's own frame (x along the wall, +z into it),
     // then merged per material: a few draw calls for the whole level. They only stand there.
     addLevelProps(list) {
-        if (!list || !list.length) return;
+        this.buildProps(list);
+    }
+
+    // A list of props (the level's, or a part of it: the level editor). opts.separate — every prop stays
+    // its own root with its meshes (the one being dragged), else they are merged per material; opts.bare —
+    // separate and not in the world's lists (to test a ray against its triangles, then dispose). Returns
+    // { meshes, roots, boxes }: the merged meshes, the separate roots, the world box of each prop
+    // ({ p, min, max }) by which the editor picks them.
+    buildProps(list, opts) {
+        const o = opts || {}, out = { meshes: [], roots: [], boxes: [] };
+        if (!list || !list.length) return out;
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell, P = Math.PI;
         const mat = (name, hex, spec, glow) => {
             const key = 'prop-' + name;
@@ -378,24 +390,59 @@ class Arch3D {
         };
         Object.assign(T, Props3D.kit({ box, cyl, ball, torus, mt }));
         for (const p of list) {
-            const build = T[p.t];
-            if (!build) continue;
+            const build = T[p.t], model = p.t === 'model';
+            if (!build && !model) continue;
             const c = this.dungeon.cellCenter(p.i, p.j), [wx, wy] = Explore.DIRS[p.r || 0];
             root = new BABYLON.TransformNode('prop-' + p.t, s);
-            root.position.set(c.x + (p.dx || 0) * cell, 0, c.y + (p.dy || 0) * cell);
-            root.rotation.y = Math.atan2(wx, wy);          // local +Z toward the wall
+            root.position.set(c.x + (p.dx || 0) * cell, p.y || 0, c.y + (p.dy || 0) * cell);
+            root.rotation.y = Math.atan2(wx, wy) + (p.a || 0) * P / 180;          // local +Z toward the wall
+            if (p.s) root.scaling.setAll(p.s);
+            if (model) { this.addModelProp(p, root, out); continue; }
             roots.push(root);
             build(p);
             root.computeWorldMatrix(true);
+            if (o.boxes) out.boxes.push(this.propBox(p, root));
+        }
+        if (o.separate || o.bare) {
+            for (const r of roots) for (const m of r.getChildMeshes()) out.meshes.push(o.bare ? m : this.register(m));
+            out.roots.push(...roots);
+            return out;
         }
         for (const [m, meshes] of byMat) {
             const merged = BABYLON.Mesh.MergeMeshes(meshes, true, true);
             if (!merged) continue;
             merged.name = 'props-' + m.name;
             merged.material = m;
-            this.register(merged);
+            out.meshes.push(this.register(merged));
         }
         for (const r of roots) r.dispose();
+        return out;
+    }
+
+    // The world box of a built prop (the editor's picking): { p, min, max }.
+    propBox(p, root) {
+        const min = new BABYLON.Vector3(Infinity, Infinity, Infinity), max = new BABYLON.Vector3(-Infinity, -Infinity, -Infinity);
+        for (const m of root.getChildMeshes()) {
+            m.computeWorldMatrix(true);
+            const b = m.getBoundingInfo().boundingBox;
+            min.minimizeInPlace(b.minimumWorld);
+            max.maximizeInPlace(b.maximumWorld);
+        }
+        return { p, min, max };
+    }
+
+    // A prop that is a model of assets (kind 'model', src — its path): loaded apart, never merged.
+    addModelProp(p, root, out) {
+        Model3D.load((this.assetBase || '') + p.src, this.scene).then((model) => {
+            if (root.isDisposed()) return;
+            const mesh = Model3D.build(model, this.scene, { name: 'prop-model' });
+            mesh.parent = root;
+            World3D.addObject(this.view, mesh, 'prop', { castShadow: false, ink: false, outline: false });
+            this.meshes.push(mesh);
+            out.meshes.push(mesh);
+            if (out.onModel) out.onModel(p, root);
+        }).catch((e) => console.warn('Arch3D: модель не загрузилась', p.src, e));
+        out.roots.push(root);
     }
 
     // Dust from under the vault on one face of a seam arch (off until the countdown).

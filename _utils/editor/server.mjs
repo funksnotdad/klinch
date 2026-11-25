@@ -23,6 +23,10 @@
 //   - POST /api/save-items — js/ItemsData.js from a checked { categories, items, kits }
 //     (_utils/items/save-items.mjs); --open=/_utils/items/ opens that page instead.
 //
+//  The level edits (Клинч, the level editor /_utils/levels/, levels.bat):
+//   - POST /api/save-levels — js/LevelEditsData.js from a checked { edits } (_utils/levels/save-levels.mjs);
+//   - GET /api/models — the model files of assets/models a level can be dressed with.
+//
 //  The world bible (../Lore — the Obsidian vault; the wiki and quest tabs of /_utils/items/,
 //  _utils/wiki/lore-store.mjs): GET /api/lore/list, /api/lore/read?path=, /api/lore/images;
 //  POST /api/lore/save { path, text, mtime } (409 on a file changed since it was read),
@@ -37,16 +41,18 @@ import url from 'node:url';
 import { execFile } from 'node:child_process';
 import { failure, isModelPath, isSoundPath, saveConstants, saveObjects, saveUI } from './save.mjs';
 import { saveItems } from '../items/save-items.mjs';
+import { saveLevels } from '../levels/save-levels.mjs';
 import { listLore, readLore, saveLore, createLore, listImages, vaultImage, uploadImage } from '../wiki/lore-store.mjs';
 
 // Server contract version. Bump on EVERY change of the endpoints or the
 // response format — the client checks it against EDITOR_API_VERSION in schema.js.
-const EDITOR_API_VERSION = 23;
+const EDITOR_API_VERSION = 24;
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..', '..');
 const MODELS_DIR = path.join(ROOT, 'assets', 'models');
 const EDITOR_URL_PATH = '/_utils/editor/';
 const ITEMS_URL_PATH = '/_utils/items/';
+const LEVELS_URL_PATH = '/_utils/levels/';
 
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : 8090;
@@ -240,6 +246,20 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 500, { ok: false, error: e.message });
     }
   }
+  // The level editor's save (_utils/levels) and the models its catalog offers.
+  if (pathname === '/api/save-levels') {
+    if (req.method !== 'POST') return send(res, 405, { 'Content-Type': 'text/plain' }, 'Method Not Allowed');
+    try {
+      const result = await saveLevels(ROOT, JSON.parse((await readRaw(req, 8 * 1024 * 1024)).toString('utf8') || '{}').edits);
+      if (result.ok) console.log('levels saved' + (result.same ? ' (unchanged)' : '') + ': tiers ' + (result.tiers.join(', ') || 'none') + (result.backup ? ', backup ' + result.backup : ''));
+      else console.log('levels rejected: ' + (result.where ? result.where + ': ' : '') + result.error);
+      return sendJson(res, 200, result);
+    } catch (e) { return sendJson(res, 500, { ok: false, error: String(e && e.message || e) }); }
+  }
+  if (pathname === '/api/models') {
+    const names = await fsp.readdir(path.join(ROOT, 'assets', 'models')).catch(() => []);
+    return sendJson(res, 200, { ok: true, models: names.map(n => 'assets/models/' + n).filter(isModelPath).sort() });
+  }
   // The sound files an object can play: assets/sounds/*.wav|mp3|ogg (the folder may be absent).
   if (pathname === '/api/sounds') {
     const names = await fsp.readdir(path.join(ROOT, 'assets', 'sounds')).catch(() => []);
@@ -308,6 +328,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === ITEMS_URL_PATH || pathname === ITEMS_URL_PATH.slice(0, -1)) {
     pathname = ITEMS_URL_PATH + 'index.html';
+  }
+  if (pathname === LEVELS_URL_PATH || pathname === LEVELS_URL_PATH.slice(0, -1)) {
+    pathname = LEVELS_URL_PATH + 'index.html';
   }
 
   const filePath = path.join(ROOT, pathname);

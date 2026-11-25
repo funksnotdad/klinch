@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Клинч: редактор уровней</title>
+<link rel="stylesheet" href="levels.css">
+</head>
+<body>
+<!-- The level editor (Клинч): a tier of the Vault opened with the game's own code (Dungeon3D, Arch3D,
+     Props3D); its props and lights are placed, moved, turned, scaled, copied and removed by hand. The
+     edits are kept apart from the generated levels (js/LevelEdits.js) and written to
+     js/LevelEditsData.js through the editor server (POST /api/save-levels); start it with levels.bat.
+     Step 1: props and lights. Walls, ceilings and rooms come next. -->
+<header>
+  <div class="brand">Клинч: уровни</div>
+  <label>Ярус <select id="tier"></select></label>
+  <span class="seg" id="variant"><button data-v="A">План A</button><button data-v="B">План B</button></span>
+  <span class="seg" id="modes">
+    <button data-mode="move" title="Двигать (1)">Двигать</button><button data-mode="rotate" title="Крутить (2)">Крутить</button><button data-mode="scale" title="Размер (3)">Размер</button>
+  </span>
+  <label class="chk" title="Шаг 10 см и 15 градусов (G)"><input type="checkbox" id="snap" checked> привязка</label>
+  <label class="chk" title="Убрать потолок, чтобы смотреть сверху (C)"><input type="checkbox" id="ceiling" checked> потолок</label>
+  <label class="chk" title="Туман игры"><input type="checkbox" id="fog"> туман</label>
+  <label class="chk" title="Ровный свет редактора поверх света уровня"><input type="checkbox" id="bright" checked> подсветка</label>
+  <button id="top" title="Вид сверху (T)">Сверху</button>
+  <div id="status"></div>
+  <button id="undo" title="Ctrl+Z">Отменить</button>
+  <button id="redo" title="Ctrl+Y">Вернуть</button>
+  <button id="save" class="primary" title="Ctrl+S">Сохранить</button>
+</header>
+<main>
+  <aside id="left">
+    <input id="search" type="search" placeholder="Найти предмет">
+    <div id="catalog"></div>
+  </aside>
+  <section id="view"><canvas id="canvas"></canvas><div id="hint"></div><div id="busy">Собираю ярус…</div></section>
+  <aside id="right"><div id="panel"></div></aside>
+</main>
+<div id="toast"></div>
+<script>window.LEVELS_EDITOR = true;</script>
+<script src="/libs/babylon.js"></script>
+<script src="/libs/babylonjs.loaders.min.js"></script>
+<script src="/js/Constants.js"></script>
+<script src="/js/Levels.js"></script>
+<script src="/js/LevelsTier1.js"></script>
+<script src="/js/LevelsDeep.js"></script>
+<script src="/js/LevelEditsData.js"></script>
+<script src="/js/LevelEdits.js"></script>
+<script src="/js/World3D.js"></script>
+<script src="/js/Model3D.js"></script>
+<script src="/js/Gltf3D.js"></script>
+<script src="/js/Instances3D.js"></script>
+<script src="/js/StandIn3D.js"></script>
+<script src="/js/Dungeon3D.js"></script>
+<script src="/js/Explore.js"></script>
+<script src="/js/Props3D.js"></script>
+<script src="/js/Arch3D.js"></script>
+<script src="/_utils/editor/history.js"></script>
+<script src="catalog.js"></script>
+<script src="levels.js"></script>
+</body>
+</html>
