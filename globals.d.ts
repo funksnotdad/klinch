@@ -84,11 +84,11 @@ interface LevelDef {
     shift?: { warnAt: number; countdown: number; pair: string[] } | null;
     /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join
      *  them (a stair, rungs, a jump down), `flood` is the standing water a sluice holds back, by gate id. */
-    storeys?: { rows: number; height: number };
+    storeys?: { rows: number; height: number; down?: boolean };
     ways?: { kind: string; i: number; j: number; dir: number; ni: number; nj: number; hurt?: number }[];
     flood?: Record<string, { y: number; cells: number[][] }>;
     /** a street grate in the vault of the top floor: the cell, half its side, where its light falls to (px) */
-    oculus?: { i: number; j: number; r?: number; to?: number }[];
+    oculus?: { i: number; j: number; r?: number; to?: number; top?: number; bare?: boolean }[];
     /** px: this level's ceiling instead of DUNGEON_CEILING (PT-07: the sortie vaults higher). */
     ceiling?: number;
     /** #82 the deep tiers: the tier's number and name, where the hero stands coming back up from

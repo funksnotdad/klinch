@@ -87,3 +87,52 @@ test('заслонка: колесо наверху спускает воду в
   Object.assign(s, { i: 7, j: 9 });
   assert.equal(Explore.canStep(w, s, false).ok, true);
 });
+
+// The lower drains under tier 1 (LevelsTier1Low.js): the tier above keeps its cells (the hand edits hold on to
+// them), both layouts get the same floor below, all of it reached without the jump.
+test('нижние стоки: верх на месте, всё внизу достижимо без прыжка в обеих планировках, имена и тайники свои', () => {
+  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/Inventory.js', 'js/ItemsData.js', 'js/Sortie.js']);
+  // (the edits apart: LevelEdits lays them over the registry as it loads)
+  const e = loadScripts(['js/Storeys.js', 'js/LevelEditsData.js', 'js/LevelEdits.js']);
+  const St = g.get('Storeys'), Ex = g.get('Explore'), Ed = e.get('LevelEdits'), T = g.get('LEVEL_TIERS'), SRC = g.get('SORTIE_SOURCES'), EDITS = e.get('LEVEL_EDITS');
+  const kinds = new Set(g.get('ITEM_DB').containers.map(c => c.id));
+  for (const [v, name] of [['A', 'LEVEL_TIER1_A'], ['B', 'LEVEL_TIER1_B']]) {
+    const base = g.get(name), l = T[1][v];
+    assert.deepEqual([...St.check(l)], [], v);
+    // above: the same cells but two, the same rooms, every prop that stays keeps its key
+    const changed = [];
+    base.map.forEach((row, j) => [...row].forEach((c, i) => { if (l.map[j][i] !== c) changed.push(i + ',' + j); }));
+    assert.deepEqual(changed, ['26,16', '23,18']);
+    const was = new Set(Ed.keysOf(base.props, Ed.key)), now = Ed.keysOf(l.props.filter(p => p.j < base.map.length), Ed.key);
+    assert.ok([...now].every(k => was.has(k)), v + ': ключи предметов прежние');
+    const edits = EDITS[1];
+    for (const k of Object.keys(edits.mod).concat(edits.del)) if (was.has(k)) assert.ok([...now].includes(k), v + ': правка автора нашла свой предмет ' + k);
+    const w = Ex.build(l), gates = Object.fromEntries(w.gates.map(x => [x.id, !!x.open]));
+    let floor = 0;
+    for (let j = 0; j < w.h; j++) for (let i = 0; i < w.w; i++) if (Ex.isFloor(w, i, j)) floor++;
+    for (const flip of [false, true]) {
+      const open = Object.assign({}, gates);
+      if (flip) for (const id of l.shift.pair) open[id] = !open[id];
+      assert.equal(Object.keys(Ex.reachableAll(w, open)).length, floor, v + ': дойти можно всюду');
+    }
+    assert.deepEqual([...Ed.check(Ed.apply(l, EDITS[1]))], [], v + ': с правками автора всё достижимо');
+    for (const x of l.loot) assert.ok(SRC[x.source] && Ex.isFloor(w, x.i, x.j), x.source);
+    for (const x of l.spots) assert.ok(kinds.has(x.type) && Ex.isFloor(w, x.i, x.j), x.source);
+    assert.equal(l.spots.filter(x => x.sure).length, w.gates.filter(x => x.kind === 'grate').length);
+    for (const p of l.props) assert.ok(Ed.isFloor(l, p.i, p.j) || ['beam', 'timber_arch', 'skyhole', 'vines', 'lantern_hang', 'post'].includes(p.t), p.t + ' ' + p.i + ',' + p.j);
+    for (const d of l.doorsAt.concat(l.secretAt)) assert.ok(w.arches.some(a => a.i + ',' + a.j + '>' + a.ci + ',' + a.cj === d), 'дверь на арке ' + d);
+    for (const p of w.patrols) { assert.ok(p.route.length > 1 || p.guard, p.id); for (const [i, j] of p.route) assert.ok(Ex.isFloor(w, i, j), p.id); }
+    // the barred door opens from the west side only
+    const s = Ex.start(w, l);
+    for (const p of w.patrols) s.defeated[p.id] = true;
+    Object.assign(s, { i: 22, j: 48, facing: 3 });
+    assert.equal(Ex.canStep(w, s, false).reason, 'дверь на засове с той стороны');
+    assert.equal(Ex.canPull(w, s, 't1lowB').ok, false);
+    Object.assign(s, { i: 21, j: 48 });
+    Ex.pull(w, s, 't1lowB');
+    Object.assign(s, { i: 22, j: 48 });
+    assert.equal(Ex.canStep(w, s, false).ok, true);
+  }
+  const ids = Object.values(T).flatMap(x => x.A.rooms.map(r => r.id));
+  assert.equal(new Set(ids).size, ids.length, 'имена комнат не совпадают');
+});

@@ -126,6 +126,12 @@ class BrawlView {
         this.cy = c.y;
         this.dx = f[0];
         this.dy = f[1];
+        this.at = { i: at.i, j: at.j };
+    }
+
+    // The ground under a point of the fight's axis (a floor of the level; a ramp rises under it).
+    ground(p) {
+        return this.at ? this.dungeon.groundAt(this.at.i, this.at.j, p.x, p.y) : 0;
     }
 
     // What is in the hands (BRAWL_ITEMS ids) and the order marked: the hands show both (M22).
@@ -179,6 +185,7 @@ class BrawlView {
         // A taller enemy stands a little further back, so its raised arms stay under the top HUD.
         const tall = StandIn3D.scaleOf(e.kind, e.look), p = this.point(c.advance + c.dist * (1 + (tall - 1) * 0.6));
         this.figure = new StandIn3D(this.dungeon.view, e.kind, p.x, p.y, Math.atan2(-this.dy, -this.dx), e.look);
+        this.figure.root.position.y = this.ground(p);
         this.figure.setPose(e.pose, 0);
         this.guardT = 0;
         this.guard.setEnabled(false);
@@ -187,8 +194,12 @@ class BrawlView {
     }
 
     eye() {
-        const c = BrawlView.cfg();
-        this.hero.setAdvance(c.advance + this.lunge, c.pitch, c.drop, c.fov);
+        const c = BrawlView.cfg(), f = this.figure;
+        // on a stair the enemy stands higher or lower: the eye goes up or down after him
+        const h0 = this.ground(this.point(0)), p = f ? { x: f.root.position.x, y: f.root.position.z } : null;
+        const rise = p ? this.ground(p) - h0 : 0, far = p ? Math.max(60, Math.hypot(p.x - this.cx, p.y - this.cy) - c.advance) : 1;
+        const tilt = Math.atan2(rise, far) * 180 / Math.PI;
+        this.hero.setAdvance(c.advance + this.lunge, c.pitch - tilt * (tilt > 0 ? 0.95 : 1.05), c.drop, c.fov);
     }
 
     // The world position of a zone mark as the figure stands now, `toward` px closer to the eye.

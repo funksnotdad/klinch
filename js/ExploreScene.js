@@ -336,9 +336,9 @@ class ExploreScene {
         if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
         const g = Explore.lever(this.world, id), ev = Explore.pull(this.world, this.s, id);
         this.arches.setLever(id, true);
-        Sfx.play(g.kind === 'bridge' ? 'lever' : 'grate');
+        Sfx.play(g.kind === 'bridge' ? 'lever' : g.kind === 'bolt' ? 'door' : 'grate');
         if (g.kind === 'sluice') this.rumble(0.7);
-        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Внизу загудела вода, доски поползли вверх.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
+        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Загудела вода, где-то поползли вверх доски.' : g.kind === 'bolt' ? 'Засов снят. Теперь здесь можно ходить в обе стороны.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
@@ -484,7 +484,7 @@ class ExploreScene {
         const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
         const lv = g && g.lever && g.lever.i === s.i && g.lever.j === s.j;
         this.text('doorHint', g && !s.gates[g.id] ? (g.kind === 'bridge' ? (lv ? 'Мостки подняты. Рычаг в стене рядом' : 'Мостки подняты, через яму не перейти')
-            : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
+            : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : g.kind === 'bolt' ? (lv ? 'Дверь на засове: клик по засову' : 'Дверь на засове с той стороны') : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
             : door ? 'Дверь — клик, чтобы открыть'
             : way && way.kind === 'ladder' ? (way.up ? 'Скобы наверх: клик, чтобы подняться' : 'Скобы вниз: клик, чтобы спуститься')
             : way && way.kind === 'drop' ? 'Парапет сломан. Прыжок вниз: ' + way.hurt + ' HP, обратно не залезть'
@@ -539,6 +539,7 @@ class ExploreScene {
             const wk = this.walkers[id];
             if (wk.t >= 1 && wk.next && wk.next.length) this.walk(wk.next.shift());
             if (wk.t >= 1) continue;
+            if (wk.f1 == null) wk.f0 = wk.f1 = wk.fig.root.position.y;
             const dur = (this.hero.stepSec || 0.5) * (wk.fast ? 0.6 : 1);
             wk.t = Math.min(1, wk.t + dt / dur);
             const e = wk.t * wk.t * (3 - 2 * wk.t);

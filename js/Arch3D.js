@@ -52,7 +52,7 @@ class Arch3D {
         this.assetBase = '';
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
-        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
+        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, leaf?: BABYLON.TransformNode, bar?: BABYLON.Mesh, leaf0?: number, side?: number, button?: BABYLON.Mesh, push?: number[], lift?: number, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
         this.mechs = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
@@ -82,16 +82,18 @@ class Arch3D {
 
     // The doorway's height on this arch: under the room's own vault when that is low (#81 cellars).
     ohOf(a) {
-        const r = this.world.rooms[a.room];
+        const r = this.world.rooms[a.room], st = this.dungeon.level.storeys;
+        if (st && st.down && a.j >= st.rows) return Math.min(this.OH, st.height - 110);
         return r && r.vault ? Math.min(this.OH, r.vault - 40) : this.OH;
     }
 
     // Stone around every doorway, merged into one mesh with the dungeon's wall material.
     buildWalls() {
-        const cell = this.dungeon.c.cell, ceil = this.dungeon.c.ceiling, T = this.T, OW = this.OW;
+        const cell = this.dungeon.c.cell, T = this.T, OW = this.OW, st = this.dungeon.level.storeys;
         const side = (cell - OW) / 2, parts = [];
         for (const a of this.world.arches) {
-            const f = this.frame(a), OH = this.ohOf(a);
+            // a floor dug under the level is lower than the level's own halls
+            const f = this.frame(a), OH = this.ohOf(a), ceil = st && st.down && a.j >= st.rows ? st.height - 4 : this.dungeon.c.ceiling;
             parts.push(this.boxAt(f, 'arch-stone', side, ceil, T, -(OW / 2 + side / 2), 0, ceil / 2));
             parts.push(this.boxAt(f, 'arch-stone', side, ceil, T, OW / 2 + side / 2, 0, ceil / 2));
             parts.push(this.boxAt(f, 'arch-stone', OW, ceil - OH, T, 0, 0, OH + (ceil - OH) / 2));
@@ -201,7 +203,7 @@ class Arch3D {
         glow.diffuseColor = this.mats.iron.diffuseColor.clone();
         glow.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
         glow.maxSimultaneousLights = 6;
-        /** @type {{ kind: string, open: boolean, t: number, y0: number, dur: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
+        /** @type {{ kind: string, open: boolean, t: number, y0: number, dur: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, leaf?: BABYLON.TransformNode, bar?: BABYLON.Mesh, leaf0?: number, side?: number, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
         const mech = { kind: g.kind, open, t: 1, mat: glow, y0: f.y0, dur: g.kind === 'sluice' ? 3.2 : 0.9 };
         this.mechs[g.id] = mech;
         const node = (name, u, v, y) => {
@@ -225,6 +227,25 @@ class Arch3D {
             }
             mech.plank = hinge;
             hinge.rotation.x = open ? 0 : 1.35;
+        } else if (g.kind === 'bolt') {
+            // a door barred from the far side: planks and iron, the bar on the lever's side (it is what is pulled)
+            const leaf = node('bolt-hinge', -w / 2 + 6, 0, 0), h = Math.min(vault - 24, 290), W = w - 12, far = g.lever.i === g.ni && g.lever.j === g.nj ? -1 : 1;
+            for (let k = 0; k < 6; k++) put(M.CreateBox('bolt-plank', { width: W / 6 - 2, height: h, depth: 12 }, s), k % 2 ? this.mats.wood : this.mats.darkWood, leaf, (k + 0.5) * W / 6, h / 2, 0);
+            for (const y of [h * 0.16, h * 0.84]) put(M.CreateBox('bolt-band', { width: W, height: 14, depth: 17 }, s), this.mats.iron, leaf, W / 2, y, 0);
+            const bar = put(M.CreateBox('bolt-bar', { width: W * 0.94, height: 20, depth: 18 }, s), glow, leaf, W / 2, 112, far * 16);
+            bar.metadata = { lever: g.id };
+            glow.diffuseColor = World3D.hexColor3(0x6b5138);
+            for (const x of [W * 0.2, W * 0.8]) put(M.CreateBox('bolt-hook', { width: 10, height: 40, depth: 26 }, s), this.mats.iron, leaf, x, 108, far * 12);
+            for (const x of [-w / 2, w / 2]) this.register(Object.assign(this.boxAt(f, 'bolt-jamb', 18, h + 16, 40, x, 0, (h + 16) / 2), { material: this.mats.darkWood }));
+            this.register(Object.assign(this.boxAt(f, 'bolt-lintel', w + 10, 24, 40, 0, 0, h + 18), { material: this.mats.darkWood }));
+            mech.leaf = leaf;
+            mech.bar = bar;
+            mech.leaf0 = leaf.rotation.y;
+            mech.side = far;
+            leaf.rotation.y = mech.leaf0 + (open ? far * 1.75 : 0);
+            bar.setEnabled(!open);
+            mech.base = leaf;
+            return;
         } else if (g.kind === 'sluice') {
             // the sluice: boards in iron guides that hold the water behind them; they rise as it is let out
             const bars = node('sluice', 0, 0, 0), h = Math.min(vault - 30, 250), n = 7;
@@ -326,6 +347,11 @@ class Arch3D {
             if (m.plank) m.plank.rotation.x = 1.35 * (1 - k);
             if (m.bars) m.bars.position.y = m.y0 + m.lift * k;
             if (m.wheel) m.wheel.rotation.z = 9 * k;
+            if (m.leaf) {
+                // the bar up and off, then the leaf swings
+                if (m.bar) { m.bar.position.y = 112 + 60 * Math.min(1, k * 2.5); m.bar.setEnabled(k < 0.6); }
+                m.leaf.rotation.y = m.leaf0 + m.side * 1.75 * Math.max(0, (k - 0.35) / 0.65);
+            }
             if (m.kind === 'sluice' && this.dungeon.level.storeys) Storeys3D.setWater(this.dungeon, id, k);
             if (m.handle) m.handle.rotation.x = -0.3 - 2.2 * Math.min(1, k * 2.5);
             if (m.button) m.button.position.z = m.push[0] + (m.push[1] - m.push[0]) * Math.min(1, k * 3);

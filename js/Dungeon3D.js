@@ -42,7 +42,7 @@ class Dungeon3D {
         /** @type {StandIn3D[]} */
         this.dummies = [];
         this.time = 0;
-        /** @type {Record<string, { mesh: BABYLON.Mesh, y0: number, y1: number }[]>} standing water by gate id (Storeys3D) */
+        /** @type {Record<string, { mesh: BABYLON.Mesh, y0: number, y1: number, dry: boolean }[]>} standing water by gate id (Storeys3D) */
         this.waters = {};
         this.applyLight();
         this.buildGeometry();
@@ -106,6 +106,24 @@ class Dungeon3D {
         return this.level.storeys ? Storeys.baseY(this.level, j) : 0;
     }
 
+    // The height of the ground at a point of the hero's cell (a ramp rises under it).
+    groundAt(i, j, x, y) {
+        const level = this.level;
+        if (!level.storeys) return 0;
+        const base = this.baseY(j), w = Storeys.isRamp(level, i, j) ? (level.ways || []).find(q => q.kind === 'stair' && q.i === i && q.j === j) : null;
+        if (!w) return base;
+        const p = this.cellCenter(i, j), [dx, dy] = Storeys.DIRS[w.dir], k = ((x - p.x) * dx + (y - p.y) * dy) / this.c.cell + 0.5;
+        return base + Math.max(0, Math.min(1, k)) * level.storeys.height;
+    }
+
+    // The cell a point of the scene stands in: by its height too, on a level of floors.
+    cellAt(x, z, y) {
+        const c = this.c.cell, i = Math.floor(x / c), k = Math.floor(z / c), st = this.level.storeys;
+        if (!st) return { i, j: k };
+        const n = Storeys.count(this.level), L = Math.max(0, Math.min(n - 1, Math.floor((y + 60) / st.height) * (st.down ? -1 : 1)));
+        return { i, j: L * st.rows + k };
+    }
+
     // Where a step from a cell leads (Storeys.links, or the next cell); null — rock or the void.
     stepTo(i, j, dir) {
         if (!this.links) this.links = this.level.ways && typeof Storeys !== 'undefined' ? Storeys.links(this.level) : {};
@@ -137,16 +155,30 @@ class Dungeon3D {
     // the covered rows); walls — a box per rock cell that touches the floor, merged into one mesh
     // (one draw call); the collectors' brick and gutters — two more.
     buildGeometry() {
-        const c = this.c, s = this.scene, W = this.w * c.cell, H = this.h * c.cell;
         /** @type {Record<string, { ni: number, nj: number, kind: string }> | null} the ways between floors, made once (stepTo) */
         this.links = null;
-        if (this.level.storeys) {
+        const st = this.level.storeys;
+        if (!st) { this.buildFloor(); return; }
+        if (!st.down) {
             this.sky = new Set();
             this.vaultAt = {};
             this.holes = [];
             Storeys3D.build(this);
             return;
         }
+        // a floor dug under the level: the level itself as ever (its rows alone), then what is under it
+        const rows = this.rows, h = this.h;
+        this.rows = rows.slice(0, st.rows);
+        this.h = st.rows;
+        this.buildFloor();
+        this.rows = rows;
+        this.h = h;
+        Storeys3D.build(this);
+    }
+
+    // One floor: the whole of a plain level, the top one of a level with floors under it.
+    buildFloor() {
+        const c = this.c, s = this.scene, W = this.w * c.cell, H = this.h * c.cell;
         /** @type {Set<string>} cells open to the sky (#81) */
         this.sky = new Set(this.level.noCeiling ? [] : (this.level.sky || []).map(([i, j]) => i + ',' + j));
         /** @type {Record<string, number>} a room cell's own vault (#81: a house cellar is low) */
@@ -165,9 +197,11 @@ class Dungeon3D {
         }
         const ceilMat = this.stoneMaterial('dungeon-ceiling', 'blocks', c.ceilingColor, 512, 512, this.w * k, this.h * k, 37);
 
-        const floor = this.level.floorCuts && this.level.floorCuts.length ? this.cutFloor(W, H, this.level.floorCuts)
-            : BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
-        if (!this.level.floorCuts || !this.level.floorCuts.length) floor.position.set(W / 2, 0, H / 2);
+        // the cuts of the floor: the channels', the void's between the floors
+        const cuts = (this.level.floorCuts || []).slice();
+        this.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'o') cuts.push([i * c.cell, j * c.cell, (i + 1) * c.cell, (j + 1) * c.cell]); });
+        const floor = cuts.length ? this.cutFloor(W, H, cuts) : BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
+        if (!cuts.length) floor.position.set(W / 2, 0, H / 2);
         floor.material = floorMat;
         let ceil;
         // 2026-11-25 the holes over the stairs into the houses (HouseWays3D, level.props)
@@ -277,6 +311,8 @@ class Dungeon3D {
 
     // The vault height over a covered floor cell: a room's own (a low cellar) or the level's.
     vaultOf(i, j) {
+        const st = this.level.storeys;
+        if (st && st.down && j >= st.rows) return st.height - 40;
         return this.vaultAt[i + ',' + j] || this.c.ceiling;
     }
 
@@ -434,8 +470,8 @@ class Dungeon3D {
 
     // A tunnel inside its cell: pillars in the four corners (the way out of it stays in the
     // middle), the walls pulled in where the cell meets rock, a lower vault over all of it.
-    narrowBoxes(i, j) {
-        const c = this.c, s = this.scene, p = this.cellCenter(i, j), half = c.cell / 2, t = this.tunnelAt(i, j);
+    narrowBoxes(i, j, top) {
+        const c = Object.assign({}, this.c, top ? { ceiling: top } : {}), s = this.scene, p = this.cellCenter(i, j), half = c.cell / 2, t = this.tunnelAt(i, j);
         const inset = Math.max(0, (c.cell - t.w) / 2), list = [];
         if (inset <= 0) return list;
         const box = (w, d, x, y, h, y0) => {

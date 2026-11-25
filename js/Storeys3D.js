@@ -17,8 +17,10 @@ const Storeys3D = {
         const level = d.level, st = level.storeys, c = d.c, s = d.scene, M = BABYLON.MeshBuilder, cell = c.cell, H = st.height, SL = this.SLAB;
         const floors = Storeys.count(level), links = Storeys.links(level), ch = (i, j) => Storeys.char(level, i, j), DIRS = Storeys.DIRS;
         const walk = (q) => '.,:;=/'.includes(q), isFloorCell = (q) => '.,:;'.includes(q);
+        // dug under a level (storeys.down): its own floor is built already, only its edges over the void are here
+        const under = !!st.down;
         Dungeon3D.tileK = c.wallTile || 1;
-        const wallMat = d.stoneMaterial('dungeon-wall', c.wallPattern, c.wallColor, 512, 448, 1, 1, 11);
+        const wallMat = under ? d.wallMat : d.stoneMaterial('dungeon-wall', c.wallPattern, c.wallColor, 512, 448, 1, 1, 11);
         const floorMat = d.stoneMaterial('dungeon-floor', c.floorPattern, c.floorColor, 512, 512, 1, 1, 23);
         const brickMat = d.stoneMaterial('dungeon-brick', c.brickPattern, c.brickColor, 512, 448, 1, 1, 53);
         const plain = (name, hex, spec, power) => {
@@ -49,21 +51,25 @@ const Storeys3D = {
         };
 
         for (let L = 0; L < floors; L++) for (let k = 0; k < st.rows; k++) for (let i = 0; i < d.w; i++) {
-            const j = L * st.rows + k, q = ch(i, j), y0 = L * H, p = d.cellCenter(i, j), above = L + 1 < floors ? ch(i, j + st.rows) : '#';
+            const j = L * st.rows + k, q = ch(i, j), y0 = Storeys.elevation(level, L), p = d.cellCenter(i, j), up = Storeys.over(level, j), above = level.map[up] ? ch(i, up) : '#';
+            const built = under && L === 0, lowest = under ? L === floors - 1 : L === 0;
             if (q === '#') {
-                if (d.touchesFloor(i, j)) box(lists.stone, cell, H, cell, p.x, y0 + H / 2, p.y);
+                if (!built && d.touchesFloor(i, j)) box(lists.stone, cell, H, cell, p.x, y0 + H / 2, p.y);
                 continue;
             }
             // the floor and the vault (the slab of the floor above is the vault; over rock — a slab of its own)
-            if (walk(q) && q !== '=') box(lists.floor, cell, SL, cell, p.x, y0 - SL / 2, p.y);
-            if (above === '#') box(lists.stone, cell, 8, cell, p.x, y0 + H + 4, p.y);
-            if (d.tunnelAt(i, j)) for (const b of d.narrowBoxes(i, j)) { b.position.y += y0; (d.tunnelAt(i, j).brick ? lists.brick : lists.stone).push(b); }
+            if (!built) {
+                if (walk(q) && q !== '=') box(lists.floor, cell, SL, cell, p.x, y0 - SL / 2, p.y);
+                if (under ? above !== 'o' : above === '#') box(lists.stone, cell, under ? SL - 2 : 8, cell, p.x, under ? y0 + H - SL / 2 - 1 : y0 + H + 4, p.y);
+                if (d.tunnelAt(i, j)) for (const b of d.narrowBoxes(i, j, under ? H - 2 : 0)) { b.position.y += y0; (d.tunnelAt(i, j).brick ? lists.brick : lists.stone).push(b); }
+            }
             if (isFloorCell(q)) {
                 for (let dir = 0; dir < 4; dir++) {
                     const ni = i + DIRS[dir][0], nj = j + DIRS[dir][1], n = ch(ni, nj);
                     if (n !== 'o') continue;
                     const way = links[i + ',' + j + ':' + dir];
                     if (way && way.kind === 'stair') { this.mouth(edge, lists, p, dir, y0, cell); continue; }
+                    if (built) { this.rail(edge, lists, p, dir, y0, cell, !!(way && way.kind === 'drop')); continue; }
                     if (way && way.kind === 'drop') { this.broken(box, edge, lists, p, dir, y0, cell); continue; }
                     edge(lists.stone, p, dir, cell, 92, 30, 0, 15, y0 + 46);
                     edge(lists.floor, p, dir, cell, 12, 42, 0, 15, y0 + 98);
@@ -72,20 +78,20 @@ const Storeys3D = {
             }
             // the columns at the corners of the void: a floor cell with the void at its corner and floor on both sides
             for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-                if (q === 'o' || ch(i + sx, j + sy) !== 'o' || ch(i + sx, j) === 'o' || ch(i, j + sy) === 'o') continue;
+                if (built || q === 'o' || ch(i + sx, j + sy) !== 'o' || ch(i + sx, j) === 'o' || ch(i, j + sy) === 'o') continue;
                 const x = p.x + sx * (cell / 2 - 26), z = p.y + sy * (cell / 2 - 26);
                 box(lists.stone, 74, H - SL, 74, x, y0 + (H - SL) / 2, z);
                 box(lists.floor, 98, 20, 98, x, y0 + 10, z);
                 box(lists.floor, 98, 26, 98, x, y0 + H - SL - 13, z);
             }
             if (q === '=') this.planks(level, box, lists, d, i, j, y0);
-            if (q === 'o' && L === 0) this.pool(box, edge, lists, d, i, j, ch);
+            if (q === 'o' && lowest) this.pool(box, edge, lists, d, i, j, ch, y0);
             if (q === '/') {
                 const w = (level.ways || []).find(x => x.kind === 'stair' && x.i === i && x.j === j);
                 if (w) this.flight(d, box, lists, p, w.dir, y0, H, cell);
             }
         }
-        for (const o of level.oculus || []) this.oculus(d, box, lists, o, floors * H);
+        for (const o of level.oculus || []) this.oculus(d, box, lists, o, o.top != null ? o.top : floors * H);
         for (const w of level.ways || []) if (w.kind === 'ladder') this.rungs(d, box, lists, w, H, cell);
 
         const merge = (list, name, mat) => {
@@ -97,14 +103,14 @@ const Storeys3D = {
             m.receiveShadows = false;
             return m;
         };
-        d.walls = merge(lists.stone, 'dungeon-walls', wallMat);
-        d.floor = merge(lists.floor, 'dungeon-floor', floorMat);
+        const walls = merge(lists.stone, 'dungeon-walls', wallMat), floor = merge(lists.floor, 'dungeon-floor-low', floorMat);
+        if (!under) { d.walls = walls; d.floor = floor; }
         const brick = merge(lists.brick, 'dungeon-brick', brickMat);
         merge(lists.wood, 'storey-wood', wood);
         merge(lists.dark, 'storey-dark', dark);
         merge(lists.iron, 'storey-iron', iron);
         d.wallMat = wallMat;
-        for (const m of [d.walls, d.floor, brick]) if (m) d.stoneFinish(/** @type {BABYLON.StandardMaterial} */ (m.material));
+        for (const m of [walls, floor, brick]) if (m) d.stoneFinish(/** @type {BABYLON.StandardMaterial} */ (m.material));
         if (c.floorSpecular) { floorMat.specularColor = new BABYLON.Color3(c.floorSpecular, c.floorSpecular, c.floorSpecular); floorMat.specularPower = 64; }
         this.water(d, level, cell);
     },
@@ -116,6 +122,23 @@ const Storeys3D = {
             edge(lists.stone, p, dir, w, 92, 30, s * (cell / 2 - w / 2), 15, y0 + 46);
             edge(lists.floor, p, dir, w + 10, 12, 42, s * (cell / 2 - w / 2), 15, y0 + 98);
         }
+    },
+
+    // An iron rail over a narrow void (a parapet would hide what is below): a curb, posts, two bars; broken — the
+    // bars are gone in the middle, the stumps bent out.
+    rail(edge, lists, p, dir, y0, cell, gone) {
+        const part = (w, u) => {
+            edge(lists.iron, p, dir, w, 6, 6, u, 14, y0 + 96);
+            edge(lists.iron, p, dir, w, 5, 5, u, 14, y0 + 54);
+        };
+        edge(lists.floor, p, dir, cell, 14, 34, 0, 17, y0 + 7);
+        if (gone) { part(180, -cell / 2 + 90); part(180, cell / 2 - 90); } else part(cell, 0);
+        for (let k = 0; k <= 8; k++) {
+            const u = -cell / 2 + 6 + k * (cell - 12) / 8;
+            if (!gone || Math.abs(u) > cell / 2 - 200) edge(lists.iron, p, dir, 9, 100, 9, u, 14, y0 + 50);
+            else { const b = edge(lists.iron, p, dir, 9, 26 + (k % 3) * 10, 9, u, 10, y0 + 22); b.rotation.z = (k % 2 ? 0.5 : -0.4); }
+        }
+        edge(lists.stone, p, dir, cell, 26, 18, 0, -9, y0 - Storeys3D.SLAB - 6);
     },
 
     // A broken parapet: stubs at the sides, a low jagged rest, rubble.
@@ -150,13 +173,13 @@ const Storeys3D = {
     },
 
     // The pool at the bottom of the void: its floor and the walls of its edge.
-    pool(box, edge, lists, d, i, j, ch) {
+    pool(box, edge, lists, d, i, j, ch, y0) {
         const cell = d.c.cell, p = d.cellCenter(i, j), D = this.POOL;
-        box(lists.floor, cell, 20, cell, p.x, -D - 10, p.y);
+        box(lists.floor, cell, 20, cell, p.x, y0 - D - 10, p.y);
         for (let dir = 0; dir < 4; dir++) {
             const [dx, dy] = Storeys.DIRS[dir];
-            if (ch(i + dx, j + dy) === 'o') continue;
-            edge(lists.stone, p, dir, cell, D, 40, 0, -20, -D / 2);
+            if ('o='.includes(ch(i + dx, j + dy))) continue;
+            edge(lists.stone, p, dir, cell, D, 40, 0, -20, y0 - D / 2);
         }
     },
 
@@ -208,20 +231,25 @@ const Storeys3D = {
     // (o.to — the floor it falls to, px).
     oculus(d, box, lists, o, top) {
         const s = d.scene, p = d.cellCenter(o.i, o.j), R = o.r || 150;
+        const ray = () => {
+            const h = top - (o.to || 0), cone = BABYLON.MeshBuilder.CreateCylinder('storey-ray', { height: h, diameterTop: R * 1.7, diameterBottom: o.bare ? R * 2 : R * 3.4, tessellation: 24, cap: BABYLON.Mesh.NO_CAP }, s);
+            cone.position.set(p.x, (o.to || 0) + h / 2, p.y);
+            const m = glow('storey-ray', 0x9db4c4, 0.05);
+            m.alphaMode = BABYLON.Engine.ALPHA_ADD;
+            m.disableDepthWrite = true;
+            cone.material = m;
+            cone.isPickable = false;
+        };
         const glow = (name, hex, a) => { const m = new BABYLON.StandardMaterial(name, s); m.disableLighting = true; m.emissiveColor = World3D.hexColor3(hex); m.alpha = a; m.backFaceCulling = false; return m; };
+        // bare: only the light going on down, the grate is the level's own
+        if (o.bare) { ray(); return; }
         const pane = BABYLON.MeshBuilder.CreateBox('storey-oculus', { width: R * 2, height: 4, depth: R * 2 }, s);
         pane.position.set(p.x, top - 2, p.y);
         pane.material = glow('storey-oculus', 0x9db4c4, 1);
         pane.isPickable = false;
         for (let k = -3; k <= 3; k++) { box(lists.iron, 12, 14, R * 2, p.x + k * R * 0.28, top - 14, p.y); box(lists.iron, R * 2, 8, 10, p.x, top - 22, p.y + k * R * 0.28); }
         for (const q of [-1, 1]) { box(lists.stone, R * 2 + 120, 60, 60, p.x, top - 30, p.y + q * (R + 30)); box(lists.stone, 60, 60, R * 2, p.x + q * (R + 30), top - 30, p.y); }
-        const h = top - (o.to || 0), cone = BABYLON.MeshBuilder.CreateCylinder('storey-ray', { height: h, diameterTop: R * 1.7, diameterBottom: R * 3.4, tessellation: 24, cap: BABYLON.Mesh.NO_CAP }, s);
-        cone.position.set(p.x, (o.to || 0) + h / 2, p.y);
-        const m = glow('storey-ray', 0x9db4c4, 0.05);
-        m.alphaMode = BABYLON.Engine.ALPHA_ADD;
-        m.disableDepthWrite = true;
-        cone.material = m;
-        cone.isPickable = false;
+        ray();
     },
 
     // The standing water: the pool's, sinking with the sluice, and what the sluice holds back (level.flood).
@@ -232,7 +260,7 @@ const Storeys3D = {
         m.specularPower = 90;
         m.alpha = 0.86;
         m.maxSimultaneousLights = 6;
-        /** @type {Record<string, { mesh: BABYLON.Mesh, y0: number, y1: number }[]>} */
+        /** @type {Record<string, { mesh: BABYLON.Mesh, y0: number, y1: number, dry: boolean }[]>} */
         d.waters = {};
         const sheet = (cells, y) => {
             const parts = cells.map(([i, j]) => { const g = BABYLON.MeshBuilder.CreateGround('storey-water', { width: cell, height: cell }, s), p = d.cellCenter(i, j); g.position.set(p.x, y, p.y); return g; });
@@ -243,18 +271,23 @@ const Storeys3D = {
             return w;
         };
         const pool = [];
-        for (let j = 0; j < level.storeys.rows; j++) for (let i = 0; i < d.w; i++) if (Storeys.char(level, i, j) === 'o') pool.push([i, j]);
+        // the pool is the void of the lowest floor; under the planks over it the water goes on
+        const st = level.storeys, last = st.down ? level.map.length - st.rows : 0, base = Storeys.baseY(level, last);
+        for (let j = last; j < last + st.rows; j++) for (let i = 0; i < d.w; i++) {
+            const q = Storeys.char(level, i, j);
+            if (q === 'o' || (q === '=' && Storeys.DIRS.some(([dx, dy]) => Storeys.char(level, i + dx, j + dy) === 'o'))) pool.push([i, j]);
+        }
         const ids = Object.keys(level.flood || {});
         for (const id of ids) {
             const f = level.flood[id];
-            d.waters[id] = [{ mesh: sheet(f.cells, 0), y0: f.y, y1: -30 }];
+            d.waters[id] = [{ mesh: sheet(f.cells, 0), y0: Storeys.baseY(level, f.cells[0][1]) + f.y, y1: Storeys.baseY(level, f.cells[0][1]) - 30, dry: true }];
         }
-        if (pool.length) (d.waters[ids[0] || ''] = d.waters[ids[0] || ''] || []).push({ mesh: sheet(pool, 0), y0: -46, y1: -this.POOL + 26 });
+        if (pool.length) (d.waters[ids[0] || ''] = d.waters[ids[0] || ''] || []).push({ mesh: sheet(pool, 0), y0: base - 46, y1: base - this.POOL + 26, dry: false });
         for (const id in d.waters) this.setWater(d, id, 0);
     },
 
     // k — 0 full, 1 let out.
     setWater(d, id, k) {
-        for (const w of (d.waters || {})[id] || []) { w.mesh.position.y = w.y0 + (w.y1 - w.y0) * k; w.mesh.setEnabled(k < 1 || w.y1 > -Storeys3D.POOL); }
+        for (const w of (d.waters || {})[id] || []) { w.mesh.position.y = w.y0 + (w.y1 - w.y0) * k; w.mesh.setEnabled(k < 1 || !w.dry); }
     }
 };

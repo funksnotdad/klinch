@@ -102,7 +102,7 @@ class InkMap {
     showFloor(d, s) {
         const st = this.world.storeys;
         if (!st) return;
-        const n = Math.round(this.world.h / st.rows), f = Math.max(0, Math.min(n - 1, this.floor + d));
+        const n = Math.round(this.world.h / st.rows), f = Math.max(0, Math.min(n - 1, this.floor + (st.down ? -d : d)));
         if (f === this.floor) return;
         this.oy += (f - this.floor) * st.rows;
         this.floor = f;
@@ -113,7 +113,9 @@ class InkMap {
 
     floorLine() {
         const st = this.world.storeys;
-        return st ? 'Этаж ' + (this.floor + 1) + ' из ' + Math.round(this.world.h / st.rows) + '. PageUp и PageDown: другой этаж' : '';
+        if (!st) return '';
+        const n = Math.round(this.world.h / st.rows);
+        return 'Этаж ' + (st.down ? n - this.floor : this.floor + 1) + ' из ' + n + '. PageUp и PageDown: другой этаж';
     }
 
     // Centered on a cell.

@@ -43,7 +43,7 @@ const LevelEdits = {
 
     isFloor(level, i, j) {
         const row = level.map[j];
-        return !!row && row[i] != null && row[i] !== '#' && row[i] !== ' ';
+        return !!row && row[i] != null && row[i] !== '#' && row[i] !== ' ' && row[i] !== 'o';      // 'o' — the void between floors
     },
 
     // Walls, rooms, chests, levers, doors, guards: a copy of the level with them (none — the level itself).
@@ -100,7 +100,7 @@ const LevelEdits = {
     // every lever can be reached, and what stands in a cell stands on a floor. Words, [] — all right.
     check(level) {
         const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]], key = (i, j) => i + ',' + j, bad = [];
-        const floor = (i, j) => this.isFloor(level, i, j);
+        const floor = (i, j) => this.isFloor(level, i, j), links = level.ways && typeof Storeys !== 'undefined' ? Storeys.links(level) : {};
         if (!level.start || !floor(level.start.i, level.start.j)) return ['вход в ярус стоит в стене'];
         const gates = (level.gates || []).filter(g => g.ni != null), levers = gates.filter(g => g.lever), seams = gates.filter(g => !g.lever && !g.kind);
         let least = Infinity;
@@ -116,8 +116,10 @@ const LevelEdits = {
                 const q = [[level.start.i, level.start.j]];
                 while (q.length) {
                     const [i, j] = q.shift();
-                    for (const [dx, dy] of DIRS) {
-                        const ni = i + dx, nj = j + dy, k = key(ni, nj);
+                    for (let dir = 0; dir < 4; dir++) {
+                        const way = links[i + ',' + j + ':' + dir];
+                        if (way && way.oneWay) continue;
+                        const ni = way ? way.ni : i + DIRS[dir][0], nj = way ? way.nj : j + DIRS[dir][1], k = key(ni, nj);
                         if (seen.has(k) || !floor(ni, nj) || shut.has(key(i, j) + '>' + k)) continue;
                         seen.add(k);
                         q.push([ni, nj]);

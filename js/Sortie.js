@@ -44,7 +44,13 @@ const SORTIE_SOURCES = {
     // behind secret masonry (#81): worth the look at a wall
     chest_p: { room: 'SN1', name: 'Тайник контрабандиста', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 18 }, { id: 'draught' }] },
     chest_q: { room: 'SN2', name: 'Замурованный сундук', look: 'chest', w: 6, h: 4, boss: 'old_sword2h', items: [{ id: 'silver_pouch', coins: 14 }] },
-    chest_r: { room: 'SN3', name: 'Ящик обходчика', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 10 }, { id: 'bandage' }, { id: 'bandage' }] }
+    chest_r: { room: 'SN3', name: 'Ящик обходчика', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 10 }, { id: 'bandage' }, { id: 'bandage' }] },
+    // the lower drains (2026-11-25, LevelsTier1Low.js)
+    low_seen: { room: 'QH', name: 'Сундук у воды', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 14 }, { id: 'bandage' }] },
+    low_island: { room: 'QH', name: 'Сундук на островке', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 22 }, { id: 'draught' }] },
+    low_flood: { room: 'QV', name: 'Сундук из воды', look: 'chest', w: 6, h: 4, boss: 'mace', items: [{ id: 'silver_pouch', coins: 16 }] },
+    low_crypt: { room: 'QK', name: 'Ларь костницы', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 18 }, { id: 'bandage' }] },
+    low_den: { room: 'QD', name: 'Мешок беглых', look: 'sack', w: 4, h: 3, items: [{ id: 'silver_pouch', coins: 9 }, { id: 'bandage' }] }
 };
 
 // #82 the deep tiers' containers (generated with their levels, LevelsDeep.js)
@@ -137,7 +143,7 @@ const Sortie = {
             trust: {},
             /** @type {Record<string, boolean>} enemies beaten this Moon */
             defeated: {},
-            /** @type {Record<string, { x: number, y: number, h: number }>} where each of them fell (map px, heading) — the body stays there this Moon */
+            /** @type {Record<string, { x: number, y: number, h: number, f?: number }>} where each of them fell (map px, heading, the floor's height) — the body stays there this Moon */
             fallen: {},
             /** @type {Record<string, any>} fights left by a step back this Moon, by room (Brawl state) */
             duels: {},

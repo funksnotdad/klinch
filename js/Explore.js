@@ -466,7 +466,7 @@ const Explore = {
 
     // Where the nearest way up is from the hero's eyes: «впереди», «сзади слева»…
     exitDirection(world, s) {
-        const st = world.storeys, row = (j) => (st ? j % st.rows : j), lay = (j) => (st ? Math.floor(j / st.rows) : 0);
+        const st = world.storeys, row = (j) => (st ? j % st.rows : j), lay = (j) => (st ? Math.floor(j / st.rows) * (st.down ? -1 : 1) : 0);
         const dist = (x) => Math.abs(x.i + x.w / 2 - s.i - 0.5) + Math.abs(row(x.j) + x.h / 2 - row(s.j) - 0.5) + 20 * Math.abs(lay(x.j) - lay(s.j));
         const r = (world.exits || []).slice().sort((a, b) => dist(a) - dist(b))[0] || world.exit;
         if (!r) return '';
@@ -486,7 +486,7 @@ const Explore = {
         if (!this.isFloor(world, ni, nj)) return { ok: false, reason: (world.rows[nj] || '')[ni] === 'o' ? 'обрыв' : 'стена', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
         const g = this.gate(world, s.i, s.j, ni, nj);
-        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : 'проход замурован', ni, nj, arch };
+        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : g.kind === 'bolt' ? 'дверь на засове с той стороны' : 'проход замурован', ni, nj, arch };
         if (arch && arch.door && !s.open[arch.id]) return { ok: false, reason: 'дверь закрыта', ni, nj, arch };
         return { ok: true, reason: '', ni, nj, arch, link };
     },
@@ -601,7 +601,7 @@ const Explore = {
     canPull(world, s, id) {
         const g = this.lever(world, id);
         if (!g) return { ok: false, reason: '' };
-        if (s.gates[id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки уже опущены' : g.kind === 'sluice' ? 'вода уже спущена' : 'решётка уже поднята' };
+        if (s.gates[id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки уже опущены' : g.kind === 'sluice' ? 'вода уже спущена' : g.kind === 'bolt' ? 'засов уже снят' : 'решётка уже поднята' };
         if (s.i !== g.lever.i || s.j !== g.lever.j) return { ok: false, reason: 'не дотянуться, подойдите ближе' };
         return { ok: true, reason: '' };
     },

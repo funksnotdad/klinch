@@ -18,7 +18,7 @@ class SortieScene extends ExploreScene {
      */
     // run — a sortie written mid-way (#79): its whole exploration state, the hero's cell, the fight.
     constructor(app, level, game, run, way) {
-        super(app, level, { gym: false, restore: (s) => (run ? Object.assign(s, JSON.parse(JSON.stringify(run.explore))) : game.restoreMap(s)) });
+        super(app, level, { gym: false, restore: (s) => (run ? SortieScene.resume(s, run.explore) : game.restoreMap(s)) });
         this.game = game;
         this.profile = game.profile;
         this.sortie = game.sortie;
@@ -52,9 +52,10 @@ class SortieScene extends ExploreScene {
                 // he lies where he fell, not at his post (PT, 2026-11-19)
                 f.root.position.x = at.x;
                 f.root.position.z = at.y;
+                if (at.f != null) f.root.position.y = at.f;
                 f.root.rotation.y = -at.h;
                 const wk = this.walkers[room];
-                if (wk) Object.assign(wk, { x0: at.x, y0: at.y, x1: at.x, y1: at.y, h0: at.h, h1: at.h, t: 1 });
+                if (wk) Object.assign(wk, { x0: at.x, y0: at.y, x1: at.x, y1: at.y, h0: at.h, h1: at.h, t: 1, f0: f.root.position.y, f1: f.root.position.y });
             }
         }
         // PT 2026-11-20: the Shade is always on the first tier, wherever the hero fell
@@ -65,6 +66,7 @@ class SortieScene extends ExploreScene {
             const p = this.dungeon.cellCenter(d.i, d.j);
             const m = new StandIn3D(this.dungeon.view, 'shnyr', p.x, p.y, Dungeon3D.headingOf(d.facing), 'shade');
             m.setPose(d.pose || 'overhead', 0);
+            m.root.position.y = p.h;
             this.dungeon.dummies.push(m);
             this.enemies[G] = m;
             if (this.walkers[G]) this.walkers[G].fig = m;          // he walks — and runs (#68)
@@ -204,8 +206,7 @@ class SortieScene extends ExploreScene {
                 for (let c = key(ti, tj); c; c = from[c]) out.unshift(c.split(',').map(Number));
                 return out;
             }
-            for (const [dx, dy] of Explore.DIRS) {
-                const ni = i + dx, nj = j + dy;
+            for (const [ni, nj] of Explore.near(w, i, j, true)) {
                 if (key(ni, nj) in from || !Explore.isFloor(w, ni, nj)) continue;
                 from[key(ni, nj)] = key(i, j);
                 q.push([ni, nj]);
@@ -216,7 +217,7 @@ class SortieScene extends ExploreScene {
 
     moveFollower(cell) {
         const f = this.s.follow;
-        f.facing = Explore.dirTo(f.i, f.j, cell[0], cell[1]);
+        f.facing = Explore.dirTo(f.i, f.j, cell[0], cell[1], this.world);
         if (f.facing < 0 || f.facing === undefined) f.facing = 0;
         f.i = cell[0];
         f.j = cell[1];
@@ -331,8 +332,7 @@ class SortieScene extends ExploreScene {
                 for (let c = key(i, j); c; c = from[c]) out.unshift(c.split(',').map(Number));
                 return out;
             }
-            for (const [dx, dy] of Explore.DIRS) {
-                const ni = i + dx, nj = j + dy;
+            for (const [ni, nj] of Explore.near(w, i, j, false)) {
                 if (!Explore.isFloor(w, ni, nj)) continue;
                 const g = Explore.gate(w, i, j, ni, nj);
                 if (g && !s.gates[g.id]) continue;
@@ -410,7 +410,7 @@ class SortieScene extends ExploreScene {
         this.show('prolText', false);
         this.show('prolSub', false);
         const put = (c, facing) => { Object.assign(s, { i: c[0], j: c[1], facing }); this.hero.place(s.i, s.j, s.facing); };
-        const dirTo = (a, b) => Explore.dirTo(a[0], a[1], b[0], b[1]);
+        const dirTo = (a, b) => Explore.dirTo(a[0], a[1], b[0], b[1], w);
         if (!r.hit) {
             const end = path[path.length - 1];
             put(end, dirTo(path[path.length - 2], end));
@@ -444,9 +444,8 @@ class SortieScene extends ExploreScene {
         const wk = this.walkers[r.hit.id];
         if (wk) {
             const c = this.dungeon.cellCenter(ahead[0], ahead[1]), h = Dungeon3D.headingOf(ps.facing);
-            Object.assign(wk, { x0: c.x, y0: c.y, x1: c.x, y1: c.y, h0: h, h1: h, t: 1 });
-            wk.fig.root.position.x = c.x;
-            wk.fig.root.position.z = c.y;
+            Object.assign(wk, { x0: c.x, y0: c.y, x1: c.x, y1: c.y, h0: h, h1: h, t: 1, f0: c.h, f1: c.h });
+            wk.fig.root.position.set(c.x, c.h, c.y);
             wk.fig.root.rotation.y = -h;
         }
         this.refresh();
@@ -500,7 +499,7 @@ class SortieScene extends ExploreScene {
             this.s.defeated[id] = true;
             p.defeated[id] = true;
             const f = this.enemies[id];
-            if (f) { f.setPose('dead', 0.4); p.fallen[id] = { x: f.root.position.x, y: f.root.position.z, h: -f.root.rotation.y }; }
+            if (f) { f.setPose('dead', 0.4); p.fallen[id] = { x: f.root.position.x, y: f.root.position.z, h: -f.root.rotation.y, f: f.root.position.y }; }
             if (id === this.lair && p.shade && (p.shade.tier || 1) === this.tier) { Sortie.dropBag(p); this.map.marks = []; this.makeBody(id, f, 'shade_sack'); }
             n++;
         }
@@ -624,7 +623,7 @@ class SortieScene extends ExploreScene {
     makeBody(room, fig, source) {
         const box = this.profile.containers[source];
         if (!fig || !box) return;
-        const cell = this.dungeon.c.cell, i = Math.floor(fig.root.position.x / cell), j = Math.floor(fig.root.position.z / cell);
+        const { i, j } = this.dungeon.cellAt(fig.root.position.x, fig.root.position.z, fig.root.position.y);
         const at = (this.world.roomAt[j] && this.world.roomAt[j][i]) || '';
         this.world.loot = this.world.loot.filter(l => l.source !== source);
         this.world.loot.push({ source, look: 'body', i, j, dx: 0, dy: 0, facing: 0, room: at });
@@ -647,9 +646,10 @@ class SortieScene extends ExploreScene {
         // A patrol (M17): the hero turns to it — or, in his own cell, toward where it came from.
         let [dx, dy] = Explore.DIRS[s.facing];
         const ps = s.patrols[room];
-        const near = ps && (ps.i === s.i && ps.j === s.j || Math.abs(ps.i - s.i) + Math.abs(ps.j - s.j) === 1);
+        // (beside him — up or down a stair too)
+        const near = ps && (ps.i === s.i && ps.j === s.j || Explore.dirTo(s.i, s.j, ps.i, ps.j, w) >= 0);
         if (near) {
-            const want = ps.i === s.i && ps.j === s.j ? (ps.facing + 2) % 4 : Explore.dirTo(s.i, s.j, ps.i, ps.j);
+            const want = ps.i === s.i && ps.j === s.j ? (ps.facing + 2) % 4 : Explore.dirTo(s.i, s.j, ps.i, ps.j, w);
             const d = (want - s.facing + 4) % 4;
             if (d) { Explore.turn(s, d); this.hero.command(d === 3 ? 'left' : 'right'); if (d === 2) this.hero.command('right'); }
         } else if (!(w.roomAt[s.j + dy] && w.roomAt[s.j + dy][s.i + dx] === room)) {
@@ -693,7 +693,7 @@ class SortieScene extends ExploreScene {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
             const body = this.fight.view.figure;           // where he fell: he lies there this Moon
-            if (body) this.profile.fallen[room] = { x: body.root.position.x, y: body.root.position.z, h: -body.root.rotation.y };
+            if (body) this.profile.fallen[room] = { x: body.root.position.x, y: body.root.position.z, h: -body.root.rotation.y, f: body.root.position.y };
             delete this.profile.duels[room];
             this.fight.view.detach();
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
@@ -747,10 +747,26 @@ class SortieScene extends ExploreScene {
         if (!wk || !ps) return;
         const p = this.dungeon.cellCenter(ps.i, ps.j), hc = this.dungeon.cellCenter(this.s.i, this.s.j);
         const h = Math.atan2(hc.y - p.y, hc.x - p.x), a = from || p;
-        Object.assign(wk, { x0: a.x, y0: a.y, x1: p.x, y1: p.y, h0: h, h1: h, t: from ? 0 : 1 });
-        wk.fig.root.position.x = a.x;
-        wk.fig.root.position.z = a.y;
+        Object.assign(wk, { x0: a.x, y0: a.y, x1: p.x, y1: p.y, h0: h, h1: h, t: from ? 0 : 1, f0: p.h, f1: p.h });
+        wk.fig.root.position.set(a.x, p.h, a.y);
         wk.fig.root.rotation.y = -h;
+    }
+
+    // A sortie written mid-way laid over a fresh state: what the level has got since then (a walker, a gate)
+    // keeps its fresh place.
+    static resume(s, saved) {
+        const patrols = s.patrols, gates = s.gates, was = JSON.parse(JSON.stringify(saved));
+        Object.assign(s, was, { patrols: Object.assign({}, patrols, was.patrols), gates: Object.assign({}, gates, was.gates) });
+    }
+
+    // Jumped down over a broken parapet: it costs HP, never the last one.
+    landed(e) {
+        const so = this.sortie, before = so.hp;
+        so.hp = Math.max(1, so.hp - (e.hurt || 0));
+        GameLog.event('прыжок вниз', { cell: [this.s.i, this.s.j], hp: so.hp });
+        this.seal('Прыжок вниз. Колени гудят: HP ' + before + ', теперь ' + so.hp + '.');
+        this.refresh();
+        this.checkpoint();
     }
 
     // --- Room actions: the stairs, the exit, Привал; loot is clicked in the world (#59) ----------

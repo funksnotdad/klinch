@@ -1,8 +1,9 @@
 // Storeys.js — a level of several floors, pure JS (the rules): no Babylon, no DOM. The floors lie one after
 // another in the same grid of cells: level.storeys = { rows, height } — the cell (i, j) is on the floor
 // floor(j / rows), at the row j % rows of the plan, `height` px above the floor below it; the first rows are
-// the lowest floor. The rules of Explore stay two-dimensional; cells of different floors meet only by
-// level.ways (the border rows of every floor are rock):
+// the lowest floor — or, with storeys.down, the highest (a floor dug under a level that was there: its cells
+// keep their numbers; see attach). The rules of Explore stay two-dimensional; cells of different floors meet
+// only by level.ways (the border rows of every floor are rock):
 //   stair  — (i, j) is the ramp cell '/', on the lower floor, up toward dir; (ni, nj) — the cell it comes out at
 //            on the upper floor (the next one over that way); both ways, the hero keeps walking forward;
 //   ladder — iron rungs in the wall dir of (i, j) up to (ni, nj), the cell right over it; the hero faces that
@@ -24,6 +25,14 @@ const Storeys = {
         return st ? Math.round(level.map.length / st.rows) : 1;
     },
 
+    // The height of a floor; the row over a row (the same place one floor up).
+    elevation(level, layer) {
+        const st = level.storeys;
+        return st ? layer * st.height * (st.down ? -1 : 1) : 0;
+    },
+
+    over(level, j) { return j + (level.storeys.down ? -1 : 1) * level.storeys.rows; },
+
     // The row of the plan (one floor under another share it).
     fold(level, j) {
         const st = level.storeys;
@@ -39,7 +48,7 @@ const Storeys = {
 
     // The height of the floor a cell belongs to, and of the middle of the cell itself (a ramp: half a floor up).
     baseY(level, j) {
-        return level.storeys ? this.layer(level, j) * level.storeys.height : 0;
+        return level.storeys ? this.elevation(level, this.layer(level, j)) : 0;
     },
 
     floorY(level, i, j) {
@@ -67,6 +76,38 @@ const Storeys = {
         return ramp1 ? h0 + (h1 - h0) * Math.max(0, t * 2 - 1) : h0 + (h1 - h0) * Math.min(1, t * 2);
     },
 
+    // A floor dug under a level (js/LevelsTier1Low.js): the level with the floor's rows after its own, so that its
+    // own cells, its props' keys and the hand edits of them stay as they were. `low` is written in the plan's own
+    // rows: carve — [ch, i0, j0, i1, j1] rects of floor; rooms, gates, dummies, patrols, loot, spots, lights, props,
+    // flood, doorsAt, secretAt; ways — a and b as [i, j, floor] (0 — the level, 1 — the floor under it); top — what
+    // changes above: cells, rooms, and the functions prop, light, place (a record in, a record or null out).
+    attach(level, low) {
+        const rows = level.map.length, W = level.map[0].length, grid = Array.from({ length: rows }, () => new Array(W).fill('#'));
+        for (const [ch, i0, j0, i1, j1] of low.carve) for (let j = j0; j <= (j1 == null ? j0 : j1); j++) for (let i = i0; i <= (i1 == null ? i0 : i1); i++) grid[j][i] = ch;
+        const top = low.top || {}, upper = level.map.map(r => r.split(''));
+        for (const k of Object.keys(top.cells || {})) { const [i, j] = k.split(',').map(Number); upper[j][i] = top.cells[k]; }
+        const down = (o) => Object.assign({}, o, { j: o.j + rows }), both = (s) => s.split('>').map(c => { const [i, j] = c.split(',').map(Number); return i + ',' + (j + rows); }).join('>');
+        const kept = (list, fn) => (fn ? (list || []).map(fn).filter(Boolean) : list || []);
+        const route = (r) => r.map(([i, j]) => [i, j + rows]);
+        return Object.assign({}, level, {
+            map: upper.concat(grid).map(r => r.join('')),
+            storeys: { rows, height: low.height, down: true },
+            ways: low.ways.map(w => ({ kind: w.kind, i: w.a[0], j: w.a[1] + w.a[2] * rows, dir: w.dir, ni: w.b[0], nj: w.b[1] + w.b[2] * rows, hurt: w.hurt })),
+            flood: Object.fromEntries(Object.entries(low.flood || {}).map(([id, f]) => [id, { y: f.y, cells: route(f.cells) }])),
+            oculus: low.oculus || [],
+            rooms: (level.rooms || []).map(r => (top.rooms && top.rooms[r.id] ? Object.assign({}, r, top.rooms[r.id]) : r)).concat((low.rooms || []).map(down)),
+            doorsAt: (level.doorsAt || []).concat((low.doorsAt || []).map(both)),
+            secretAt: (level.secretAt || []).concat((low.secretAt || []).map(both)),
+            gates: (level.gates || []).concat((low.gates || []).map(g => Object.assign(down(g), { nj: g.nj + rows, lever: down(g.lever) }))),
+            dummies: (level.dummies || []).concat((low.dummies || []).map(down)),
+            patrols: (level.patrols || []).concat((low.patrols || []).map(p => Object.assign({}, p, { via: route(p.via), route: route(p.via.slice(0, 1)) }))),
+            loot: kept(level.loot, top.place).concat((low.loot || []).map(down)),
+            spots: kept(level.spots, top.place).concat((low.spots || []).map(down)),
+            lights: kept(level.lights, top.light).concat((top.lights || []), (low.lights || []).map(down)),
+            props: kept(level.props, top.prop).concat((low.props || []).map(down))
+        });
+    },
+
     // What is wrong with a level of floors; [] — all right.
     check(level) {
         const bad = [], st = level.storeys, ch = (i, j) => this.char(level, i, j), walk = (c) => '.,:;=/'.includes(c);
@@ -77,24 +118,24 @@ const Storeys = {
             if ((k === 0 || k === st.rows - 1) && /[^#]/.test(row)) bad.push('край этажа не сплошной: строка ' + j);
             if (row.length !== level.map[0].length) bad.push('строка ' + j + ': длина ' + row.length);
             for (let i = 0; i < row.length; i++) {
-                const above = ch(i, j + st.rows);
-                if (row[i] === '/' && above !== 'o') bad.push('над ступенями ' + i + ',' + j + ' нет пустоты');
-                if (row[i] === 'o' && j >= st.rows && '#'.includes(ch(i, j - st.rows))) bad.push('пустота ' + i + ',' + j + ' над камнем');
+                const up = this.over(level, j), under = 2 * j - up;
+                if (row[i] === '/' && ch(i, up) !== 'o') bad.push('над ступенями ' + i + ',' + j + ' нет пустоты');
+                if (row[i] === 'o' && level.map[under] && ch(i, under) === '#') bad.push('пустота ' + i + ',' + j + ' над камнем');
             }
         });
         for (const w of level.ways || []) {
             const at = w.kind + ' ' + w.i + ',' + w.j, [dx, dy] = this.DIRS[w.dir];
             if (!walk(ch(w.i, w.j)) || !walk(ch(w.ni, w.nj))) bad.push(at + ': концы не на полу');
             if (walk(ch(w.i + dx, w.j + dy))) bad.push(at + ': дорога и так есть');
-            const up = this.layer(level, w.nj) - this.layer(level, w.j);
+            const up = Math.round((this.baseY(level, w.nj) - this.baseY(level, w.j)) / st.height);
             if (w.kind === 'drop' ? up >= 0 : up !== 1) bad.push(at + ': не на соседний этаж');
             if (w.kind === 'stair') {
                 if (ch(w.i, w.j) !== '/') bad.push(at + ': клетка не ступени');
-                if (w.ni !== w.i + dx || w.nj - st.rows !== w.j + dy) bad.push(at + ': выход не над следующей клеткой');
+                if (w.ni !== w.i + dx || w.nj !== this.over(level, w.j + dy)) bad.push(at + ': выход не над следующей клеткой');
                 if (!walk(ch(w.i - dx, w.j - dy))) bad.push(at + ': к ступеням нет подхода');
                 for (const s of [1, 3]) { const [sx, sy] = this.DIRS[(w.dir + s) % 4]; if (walk(ch(w.i + sx, w.j + sy))) bad.push(at + ': сбоку пол'); }
             }
-            if (w.kind === 'ladder' && (w.ni !== w.i || w.nj !== w.j + st.rows)) bad.push(at + ': не прямо вверх');
+            if (w.kind === 'ladder' && (w.ni !== w.i || w.nj !== this.over(level, w.j))) bad.push(at + ': не прямо вверх');
         }
         return bad;
     }
