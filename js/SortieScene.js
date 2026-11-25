@@ -925,10 +925,40 @@ class SortieScene extends ExploreScene {
         return id && Traps.canDisarm(this.profile, this.level.traps, this.world, this.s, id).ok ? id : '';
     }
 
+    // The name of what is under the cursor, next to it (2026-11-25).
+    hoverAt(px, py) {
+        super.hoverAt(px, py);
+        this.game.worldTip(this.tipOf(), px, py);
+    }
+
+    tipOf() {
+        const p = this.profile, w = this.world, s = this.s, many = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? ' вещь' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? ' вещи' : ' вещей');
+        if (this.hover === 'loot') {
+            const l = w.loot.find(x => x.source === this.hoverLoot), src = SORTIE_SOURCES[this.hoverLoot] || {}, box = p.containers[this.hoverLoot], type = src.type ? Sortie.containerType(src.type) : null;
+            if (!l) return null;
+            const reach = Explore.lootReach(w, s, l), look = l.look || (box && box.look) || '';
+            return { name: (box && box.name) || src.name || (type && type.name) || { chest: 'Сундук', crate: 'Ящик', box: 'Ящик', sack: 'Мешок', barrel: 'Бочка', body: 'Тело' }[look] || 'Находка',
+                sub: !reach.ok ? reach.reason.replace(' — ', ', ') : box ? (box.items.length ? 'внутри ' + many(box.items.length) : 'пусто') : 'не открывали',
+                color: src.type === 'rich_chest' || /rich/.test(l.source) ? '#f0c35e' : look === 'chest' ? '#e6d5b8' : look === 'body' ? '#c98f7a' : '#bfae90' };
+        }
+        if (this.hover === 'fire') { const n = Fires.left(p, this.hoverFire); return { name: 'Костёр', sub: n > 0 ? 'в нём ' + n + ' HP' : 'догорел до новой Луны', color: n > 0 ? '#f0a35a' : '#8a7c6a' }; }
+        if (this.hover === 'lever') {
+            const g = Explore.lever(w, this.hoverLever);
+            if (!g || g.lever.hidden) return null;          // a hidden button gives itself away to the eye only
+            const can = Explore.canPull(w, s, g.id);
+            return { name: g.kind === 'sluice' ? 'Колесо' : g.kind === 'bolt' ? 'Засов' : 'Рычаг', sub: can.ok ? '' : can.reason };
+        }
+        if (this.hover === 'exit') return { name: 'Выход', sub: w.rooms[this.hoverExit] ? w.rooms[this.hoverExit].name : '', color: '#f0c35e' };
+        if (this.hover === 'trap') { const t = (this.level.traps || []).find(x => x.id === this.hoverTrap); return t ? { name: Traps.KINDS[t.kind], sub: 'клик: ' + { spikes: 'вбить клин', bolt: 'перерезать шнур', bell: 'снять шнур', rot: 'обрушить ногой' }[t.kind], color: '#e2796a' } : null; }
+        if (this.hover === 'shut') return { name: 'Дверь', sub: 'клик: закрыть' };
+        return null;
+    }
+
     // What a click would do to the trap under the pointer.
     setHover(kind) {
         const was = this.hover;
         super.setHover(kind);
+        if (!kind && this.game) this.game.worldTip(null);
         const t = kind === 'trap' ? (this.level.traps || []).find(x => x.id === this.hoverTrap) : null;
         if (t) this.text('doorHint', { spikes: 'Плита стоит выше соседних. Клик: вбить клин', bolt: 'Шнур поперёк хода, в стене щель. Клик: перерезать', bell: 'Шнур тянется к колокольчику. Клик: снять', rot: 'Доски гнилые. Клик: обрушить ногой' }[t.kind]);
         else if (was === 'trap') super.refresh();
@@ -1053,6 +1083,7 @@ class SortieScene extends ExploreScene {
         super.refresh();
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
         this.hearArmor();
+        if (this.encounter || this.map.isOpen || (this.talk && this.talk.open)) this.game.worldTip(null);
         // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
         if (this.regenAt == null) this.regenAt = this.s.actions || 0;
         while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }

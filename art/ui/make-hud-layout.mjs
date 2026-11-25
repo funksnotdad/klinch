@@ -573,6 +573,12 @@ const diaryRow = (k) => [
   p('hwD' + k + 'On', 'hwPageDiary', 'top-left', 22, 104 + k * 30, 364, 30, { fill: '', border: GOLD, radius: 6, visible: 0 }),
   b('hwD' + k, 'hwPageDiary', 'top-left', 24, 106 + k * 30, 360, 26, '', { fill: '#1a1512', border: '#4e3e2a', radius: 5, fontSize: 13, visible: 0 }),
 ];
+// 2026-11-25 the name of what is under the cursor in the world, next to it
+const worldTip = [
+  p('wTip', '', 'top-left', 0, 0, 160, 30, { fill: '#1a1512', border: '#6b5434', radius: 5, alpha: 0.9, visible: 0 }),
+  t('wTipName', 'wTip', 'top-left', 10, 6, '', 13, { color: '#e6d5b8' }),
+  t('wTipSub', 'wTip', 'top-left', 10, 24, '', 11, { color: '#8a7c6a' }),
+];
 const heroWin = [
   p('hwDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('hwShade', 'hwDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.78 }),
@@ -609,8 +615,9 @@ const heroWin = [
     b('hwStashTab' + k, 'hwPageHero', 'top-left', 560 + k * 52, 70, 46, 32, ['I', 'II', 'III'][k], { fontSize: 14, visible: 0 }),
   ]),
   b('hwTakeAll', 'hwPageHero', 'top-left', 552, 70, 160, 32, 'Взять всё · F', { fontSize: 14, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 6, visible: 0 }),
+  b('hwSortBox', 'hwPageHero', 'top-left', 552, 488, 120, 24, 'Упорядочить', { fontSize: 12, visible: 0 }),
   p('hwBoxGrid', 'hwPageHero', 'top-left', 348, 108, 324, 216, { fill: '#15110e', border: '#8a6a3a', radius: 2, visible: 0 }),
-  t('hwBoxNote', 'hwPageHero', 'top-left', 348, 512, 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nПКМ по вещи здесь — забрать · F — взять всё · Esc — закрыть', 11, { color: '#8a7c6a', visible: 0 }),
+  t('hwBoxNote', 'hwPageHero', 'top-left', 348, 512, 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nПКМ по вещи здесь: забрать. F: взять всё. Esc: закрыть', 11, { color: '#8a7c6a', visible: 0 }),
   t('hwBagHead', 'hwPageHero', 'top-left', 736, 64, 'МЕШОК', 11, { color: '#8a7c6a' }),
   b('hwSortBag', 'hwPageHero', 'top-left', 1048, 70, 120, 30, 'Упорядочить', { fontSize: 13 }),
   t('hwBagInfo', 'hwPageHero', 'top-left', 736, 80, '', 15, { color: '#e6d5b8' }),
@@ -623,7 +630,7 @@ const heroWin = [
   t('hwItemCount', 'hwItem', 'bottom-right', 4, 2, '', 12, { color: '#f0dcb4' }),
   p('hwSlotOk', 'hwPageHero', 'top-left', 0, 0, 10, 10, { fill: '', border: '#8fd06a', radius: 6, visible: 0 }),
   p('hwSlotBad', 'hwPageHero', 'top-left', 0, 0, 10, 10, { fill: '', border: '#e0604a', radius: 6, visible: 0 }),
-  t('hwBagNote', 'hwPageHero', 'top-left', 736, 386, 'ЛКМ — взять и положить (или перетащить) · R — повернуть · Esc — вернуть\nПКМ — надеть или применить · Shift+ЛКМ — на пояс, в руку, в мешок', 11, { color: '#8a7c6a' }),
+  t('hwBagNote', 'hwPageHero', 'top-left', 736, 386, 'ЛКМ: взять и положить, или перетащить. R: повернуть. Esc: вернуть\nПКМ: надеть или применить. T: разложить по видам\nДвойной клик или Shift+ЛКМ: надеть, на пояс, в мешок', 11, { color: '#8a7c6a' }),
   // Quests page
   p('hwPageQuests', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   ...[0, 1, 2, 3, 4, 5].flatMap(questRow),
@@ -662,7 +669,7 @@ const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'bot
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud'), ...inScene(dev, 'gameHud')];
+  scene('gameHud', 1), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(worldTip, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud'), ...inScene(dev, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {

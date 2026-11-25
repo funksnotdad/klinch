@@ -93,7 +93,20 @@ test('контейнер (#61): перенос в обе стороны, «вз�
   Inv.add(q, 'axe2h', null, { x: 7, y: 0, rot: 0 });
   Inv.add(q, 'knife', null, { x: 0, y: 4, rot: 1 });
   assert.equal(Inv.sort(Inv.bagGrid(q)), true);
-  assert.deepEqual(q.bag.map(x => x.id + '@' + x.x + ',' + x.y + (x.rot ? 'r' : '')).join(' '), 'axe2h@0,0 shield@1,0 knife@3,0');
+  // 2026-11-25 by kinds: the weapons, the shields, the armour, the remedies; where that does not fit — just tight
+  assert.deepEqual(q.bag.map(x => x.id + '@' + x.x + ',' + x.y + (x.rot ? 'r' : '')).join(' '), 'axe2h@0,0 knife@1,0 shield@2,0');
+  const tight = { w: 2, h: 4, items: [] }, G = Inv.boxGrid(tight);
+  for (const id of ['bandage', 'shield', 'knife']) assert.ok(Inv.addIn(q, G, id), id);
+  Inv.addIn(q, G, 'bandage');
+  const ids = tight.items.map(x => x.id).sort().join(' ');
+  assert.equal(Inv.sort(G), true);
+  assert.equal(tight.items.map(x => x.id).sort().join(' '), ids, 'ничего не пропало');
+  const full = { w: 2, h: 2, items: [] }, F = Inv.boxGrid(full);
+  Inv.addIn(q, F, 'knife', null, { x: 1, y: 0, rot: 0 });
+  Inv.addIn(q, F, 'bandage');
+  Inv.addIn(q, F, 'bandage');
+  assert.equal(Inv.sort(F), true);
+  assert.equal(full.items.length, 3);
 });
 
 test('стопки (#62): кошели складываются в один — при добыче, переносе и если положить на кошель; два бинта — нет', () => {

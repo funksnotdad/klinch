@@ -435,7 +435,7 @@ class TownScene {
         const canvas = this.scene.getEngine().getRenderingCanvas();
         if (!canvas) return;
         this.canvas = canvas;
-        this.onMove = (e) => { if (!this.dead) this.hoverAt(this.busy() ? null : this.pickAt(e.offsetX, e.offsetY)); };
+        this.onMove = (e) => { if (!this.dead) { this.hoverAt(this.busy() ? null : this.pickAt(e.offsetX, e.offsetY)); this.game.worldTip(this.tipOf(this.hoverKey), e.offsetX, e.offsetY); } };
         this.onDown = (e) => {
             if (e.button !== 0 || this.busy()) return;
             const k = this.pickAt(e.offsetX, e.offsetY);
@@ -465,8 +465,18 @@ class TownScene {
             : k && k.startsWith('door:') ? 'Дверь — ' + TOWN_PLACES[k.slice(5)].short.toLowerCase() : this.hintLine());
     }
 
+    // Its name next to the cursor.
+    tipOf(k) {
+        const p = TALK_PEOPLE[this.npcId], price = Sortie.params().bedPrice;
+        return !k ? null : k === 'npc' ? (p ? { name: p.name, sub: 'поговорить', color: '#f0c35e' } : null)
+            : k === 'stash' ? { name: 'Кладовая', sub: 'вещи здесь не пропадают' } : k === 'descend' ? { name: 'Спуск в Хранилище', color: '#c98f7a' }
+            : k === 'road' ? { name: 'Западная дорога' } : k === 'bed' ? { name: 'Кровать', sub: 'ночь за ' + price + ' серебра' }
+            : k.startsWith('door:') ? { name: TOWN_PLACES[k.slice(5)].name || TOWN_PLACES[k.slice(5)].short } : null;
+    }
+
     act(k) {
         this.hoverAt('');
+        this.game.worldTip(null);
         if (k === 'npc') this.talkTo();
         else if (k === 'stash') this.game.heroWin.openStash();
         else if (k === 'descend') this.game.descend(1);

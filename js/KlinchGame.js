@@ -293,6 +293,7 @@ class KlinchGame {
     // The window opened or closed (box — the container it showed): the sortie stands still under it;
     // the HUD below catches up after.
     onWindow(open, box) {
+        this.worldTip(null);
         const sc = this.scene;
         if (sc instanceof SortieScene) {
             sc.locked = open;
@@ -401,6 +402,19 @@ class KlinchGame {
         Diary.think(this.profile, 'death');
         this.save('town');
         return { d, carried };
+    }
+
+    // The name of what is under the cursor in the world (2026-11-25): { name, sub, color } at a canvas point; null — none.
+    worldTip(tip, px, py) {
+        const e = UI.get('wTip'), n = UI.get('wTipName'), b = UI.get('wTipSub');
+        if (!e || !n || !b) return;
+        if (!tip || !tip.name || this.heroWin.isOpen || this.afterReport || this.inMenu) { e.show(false); return; }
+        const k = UI.scale(), S = UI.size(), w = 22 + Math.max(tip.name.length * 7.4, (tip.sub || '').length * 6.2), h = tip.sub ? 44 : 30;
+        n.def.color = tip.color || '#e6d5b8';
+        n.setText(tip.name);
+        b.setText(tip.sub || '');
+        Object.assign(e.def, { w, h, x: Math.min(S.w - w - 6, px / k + 18), y: Math.min(S.h - h - 6, py / k + 16) });
+        e.show(true);
     }
 
     // Death: one atomic result, shown before the return (GDD §9.3). applied — the death already

@@ -192,11 +192,22 @@ const Inventory = {
         return { moved, left: from.list.length };
     },
 
-    // Lay a grid out tight: the biggest first, rows from the top left; nothing changes if it would not fit.
+    // The order of kinds in a sorted grid (ItemsData categories).
+    KINDS: ['weapon', 'shield', 'armor', 'consumable', 'valuable', 'ingredient', 'material'],
+
+    // Lay a grid out (2026-11-25): by kinds, the biggest of a kind first, rows from the top left; if it does not fit so,
+    // just tight — the biggest first; nothing changes if that does not fit either.
     sort(g) {
         const area = (it) => { const s = this.size(it.id); return s.w * s.h; };
+        const kind = (it) => { const k = this.KINDS.indexOf((this.item(it.id) || {}).category); return k < 0 ? 9 : k; };
+        const tight = (a, b) => area(b) - area(a) || a.id.localeCompare(b.id);
+        return this.layOut(g, (a, b) => kind(a) - kind(b) || tight(a, b)) || this.layOut(g, tight);
+    },
+
+    // Every thing of a grid laid anew in this order; false — it does not fit, nothing changed.
+    layOut(g, order0) {
         const was = g.list.map(it => ({ it, x: it.x, y: it.y, rot: it.rot }));
-        const order = g.list.slice().sort((a, b) => area(b) - area(a) || a.id.localeCompare(b.id));
+        const order = g.list.slice().sort(order0);
         g.list.length = 0;
         for (const it of order) {
             const at = this.spotIn(g, it.id);

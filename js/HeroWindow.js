@@ -146,6 +146,7 @@ class HeroWindow {
         on('hubStashBtn', () => { if (this.isOpen && this.box && this.box.stash) this.close(); else this.openStash(); });
         for (let k = 0; k < 3; k++) on('hwStashTab' + k, () => this.stashTab(k));
         on('hwSortBag', () => this.sortBag());
+        on('hwSortBox', () => this.sortBox());
         for (let k = 0; k < 6; k++) on('hwQ' + k, () => { const q = this.questList()[k]; if (q) { this.quest = q.q.id; this.render(); } });
         for (const id of ['hubHeroBtn', 'sHeroBtn']) on(id, () => this.toggle('hero'));
         for (const id of ['hubQuestBtn', 'sQuestBtn']) on(id, () => this.toggle('quests'));
@@ -183,6 +184,7 @@ class HeroWindow {
         else if (e.code === 'Escape') { if (this.held) this.cancelHeld(); else this.close(); }
         else if (e.code === 'KeyR' && this.held) { this.held.rot = this.held.rot ? 0 : 1; this.drawHeld(); this.updateTarget(); }
         else if (e.code === 'KeyF' && this.box && !this.held) this.takeAll();
+        else if (e.code === 'KeyT' && this.tab === 'hero' && !this.held) this.sortBag();
         else return;
         e.preventDefault();
         e.stopPropagation();
@@ -246,6 +248,7 @@ class HeroWindow {
         const boxOn = !!this.box;
         for (const id of ['hwCombosHead', 'hwKitName']) this.show(id, !boxOn);
         for (const id of ['hwBoxHead', 'hwBoxName', 'hwTakeAll', 'hwBoxNote']) this.show(id, boxOn);
+        if (!boxOn) this.show('hwSortBox', false);
         if (!boxOn) for (let k = 0; k < 3; k++) { this.show('hwStashTab' + k, false); this.show('hwStashTab' + k + 'On', false); }
         if (boxOn) { for (let k = 0; k < 4; k++) this.show('hwCombo' + k, false); this.renderBox(); } else this.renderCombos();
         // the bag
@@ -289,14 +292,15 @@ class HeroWindow {
         this.text('hwBoxHead', stash ? 'КЛАДОВАЯ · вещи здесь не пропадают' : b.look === 'chest' ? 'СУНДУК' : b.look === 'crate' ? 'ЯЩИК' : 'МЕШОК');
         this.text('hwBoxName', (stash ? 'Вкладка ' + ['I', 'II', 'III'][this.profile.stash.tab] : b.name) + (b.items.length ? ' · вещей: ' + b.items.length : ' · пусто'));
         this.show('hwTakeAll', !stash && !shop);
+        this.show('hwSortBox', stash);
         if (shop) {
             this.text('hwBoxHead', 'ЛАВКА · ' + (shop.open(this.profile) ? 'покупает: ' + shop.buys.map(c => (ITEM_DB.categories.find(x => x.id === c) || {}).name).join(', ').toLowerCase() : 'закрыто'));
             const shelf = shop.pool && shop.open(this.profile) ? Sortie.stock(this.profile, this.box.shop).length : -1;
             this.text('hwBoxName', shop.name + (shop.open(this.profile) ? shelf < 0 ? '' : shelf ? ', на эту Луну: ' + shelf : ', до новой Луны пусто' : ' — ' + shop.closed));
         }
         this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс — или ПКМ / Shift+ЛКМ\nПродать: бросьте свою вещь сюда или Shift+ЛКМ по ней — за полцены; ↺ — выкуп проданного'
-            : stash ? 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nперетащите на I, II, III — в ту вкладку · K или Esc — закрыть'
-            : 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nПКМ по вещи здесь — забрать · F — взять всё · Esc — закрыть');
+            : stash ? 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nНа I, II, III: в ту вкладку. K или Esc: закрыть'
+            : 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nПКМ по вещи здесь: забрать. F: взять всё. Esc: закрыть');
         for (let k = 0; k < 3; k++) { this.show('hwStashTab' + k, stash); this.show('hwStashTab' + k + 'On', stash && this.profile.stash.tab === k); }
         if (!this.add('hwBoxGrid', 'hwBoxNow', { w: b.w * C, h: b.h * C })) return;
         for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) this.add('hwCell', 'hwBc_' + x + '_' + y, { parent: 'hwBoxNow', x: x * C, y: y * C });
@@ -312,7 +316,14 @@ class HeroWindow {
         this.changed();
     }
 
-    // «Упорядочить»: the bag laid out tight, the biggest first.
+    // The stash's page (a chest, a crate) laid out the same way.
+    sortBox() {
+        if (this.held || !this.box || this.box.shop) return;
+        this.seal(Inventory.sort(Inventory.boxGrid(this.box.data)) ? '' : 'Плотнее не уложить.');
+        this.changed();
+    }
+
+    // «Упорядочить»: the bag laid out by kinds, the biggest first (T).
     sortBag() {
         if (this.held) return;
         this.seal(Inventory.sort(Inventory.bagGrid(this.profile)) ? '' : 'Плотнее не уложить.');
@@ -547,7 +558,7 @@ class HeroWindow {
         }
         if (ev.button !== 0) return;
         const it = ref.from === 'bag' ? Inventory.find(this.profile, ref.uid) : ref.from === 'box' ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null;
-        this.held = Object.assign({}, ref, { id, rot: it ? it.rot : 0, sx: ev.clientX, sy: ev.clientY, drag: false });
+        this.held = Object.assign({}, ref, { id, rot: it ? it.rot : 0, sx: ev.clientX, sy: ev.clientY, drag: false, at: performance.now(), ref });
         this.mouse = { x: ev.clientX, y: ev.clientY };
         this.hideTip();
         this.seal('');
@@ -565,10 +576,22 @@ class HeroWindow {
         } else if (this.tipOn) this.placeTip();
     }
 
-    // A second click puts the held item down (or says why not).
+    // A second click puts the held item down (or says why not); a quick second click in the same place — a double
+    // click (2026-11-25): on, off, onto the belt, to the other side, as Shift and a click does.
     pointerDown(ev) {
         if (!this.isOpen || !this.held) return;
         if (ev.button === 2) { this.cancelHeld(); return; }
+        const h = this.held;
+        if (ev.button === 0 && !h.drag && performance.now() - h.at < 350 && Math.abs(ev.clientX - h.sx) + Math.abs(ev.clientY - h.sy) < 10) {
+            this.held = null;
+            this.seal('');
+            const r = this.quickMove(h.ref, false);
+            if (r.ok) Sfx.play(Inventory.hands(h.id) || Inventory.slotOf(h.id) ? HeroWindow.equipSound(h.id) : 'item');
+            else this.seal('Нельзя: ' + r.reason + '.');
+            this.hideTip();
+            this.changed();
+            return;
+        }
         if (ev.button === 0 && !this.held.drag) this.drop(false);
     }
 
@@ -758,7 +781,10 @@ class HeroWindow {
         const inst = ref.from === 'bag' ? Inventory.find(this.profile, ref.uid) : ref.from === 'box' && this.box ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null;
         const cat = (ITEM_DB.categories.find(c => c.id === it.category) || {}).name || '', s = Inventory.size(id), n = Inventory.hands(id);
         const lines = [cat + ' · ' + s.w + '×' + s.h + (n === 2 ? ' · двуручное' : n ? ' · одноручное' : '')];
-        if (n && it.dmg) lines.push('Урон ' + it.dmg + (it.cleave ? ' · сквозь блок ' + it.cleave + '%' : '') + (it.critMul && it.critMul !== 2 ? ' · крит ×' + it.critMul : ''));
+        const dnd = !!Brawl.params().dnd;
+        if (n && it.dice && dnd) lines.push('Урон ' + it.dice + (it.dtype ? ' ' + it.dtype : '') + (it.vers ? ', свободной второй рукой ' + it.vers : ''));
+        if (n && dnd) lines.push(...this.compareHands(id, ref));
+        if (n && it.dmg && !dnd) lines.push('Урон ' + it.dmg + (it.cleave ? ' · сквозь блок ' + it.cleave + '%' : '') + (it.critMul && it.critMul !== 2 ? ' · крит ×' + it.critMul : ''));
         if (it.slot) {
             const was = Inventory.armorOf(this.profile)[it.slot], now = ((Inventory.item(was) || {}).ac || 0), d = (it.ac || 0) - now;
             lines.push('Надевается: ' + { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' }[it.slot] + ', КД там +' + (it.ac || 0) + (ref.from !== 'armor' && was ? ' (сейчас +' + now + ', станет ' + (d >= 0 ? 'больше на ' + d : 'меньше на ' + -d) + ')' : ''));
@@ -784,6 +810,20 @@ class HeroWindow {
             : ref.from === 'belt' ? 'ПКМ — применить · Shift+ЛКМ — в мешок' : 'ПКМ — в мешок';
         if (act) lines.push(act + ' · ЛКМ — взять');
         return { name: it.name, body: lines.join('\n') };
+    }
+
+    // What this weapon (shield) changes: the die of what it takes the place of, the stances of the new kit, the armor
+    // class. (The kits are levelled by their wins: the damage of an exchange says nothing of which is better.)
+    compareHands(id, ref) {
+        const h = this.profile.hands, stances = (r, l) => { const k = BRAWL_KITS[Brawl.kitKey(r, l)]; return { name: k.name, list: k.stances.map(x => x.label.toLowerCase()).join('; ') }; };
+        if (ref.from === 'hand') { const k = stances(h.r, h.l); return ['Связка "' + k.name + '": ' + k.list]; }
+        const two = Inventory.hands(id) === 2, shield = Inventory.isShield(id), one = (x) => (Inventory.hands(x) === 2 ? 'fist' : x);
+        const r = two ? id : shield ? one(h.r) : id, l = two ? id : shield ? id : one(h.l);
+        if (r === h.r && l === h.l) return ['Такое уже в руке'];
+        const was = shield ? h.l : h.r, it = BRAWL_ITEM_DB[was] || {}, k = stances(r, l), ac = (a) => a.some(x => Inventory.isShield(x));
+        const out = ['Сейчас там: ' + (was === 'fist' ? 'пусто' : it.name + (it.dice ? ', ' + it.dice : '')), 'Связка станет "' + k.name + '": ' + k.list];
+        if (ac([h.r, h.l]) !== ac([r, l])) out.push(ac([r, l]) ? 'КД вырастет на ' + Brawl.params().shieldAc : 'КД упадёт на ' + Brawl.params().shieldAc + ', щит уйдёт из руки');
+        return out;
     }
 
     comboTip(k) {
