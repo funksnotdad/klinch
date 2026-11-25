@@ -53,11 +53,16 @@ class SortieScene extends ExploreScene {
         game.ambience(this.tier);
         this.setupFollower();
         // Beaten enemies of this Moon lie where they fell; the Shade carries your bag in his lair (M14).
+        /** @type {StandIn3D[]} the bodies of the tier */
+        this.bodies = [];
+        this.fight.view.lie = (fig) => this.lieAt(fig);
         for (const room of Object.keys(this.enemies)) {
             if (!this.profile.defeated[room]) continue;
             const f = this.enemies[room], at = this.profile.fallen && this.profile.fallen[room];
             f.setPose('dead', 0);
+            this.bodies.push(f);
             if (at) {
+                Object.assign(at, this.lieAt(f, at));      // bodies that lay one on another in an older save come apart (M17)
                 // he lies where he fell, not at his post (PT, 2026-11-19)
                 f.root.position.x = at.x;
                 f.root.position.z = at.y;
@@ -632,7 +637,7 @@ class SortieScene extends ExploreScene {
     makeBody(room, fig, source) {
         const box = this.profile.containers[source];
         if (!fig || !box) return;
-        const { i, j } = this.dungeon.cellAt(fig.root.position.x, fig.root.position.z, fig.root.position.y);
+        const r = fig.restAt(), { i, j } = this.dungeon.cellAt(r.x, r.y, r.f);
         const at = (this.world.roomAt[j] && this.world.roomAt[j][i]) || '';
         this.world.loot = this.world.loot.filter(l => l.source !== source);
         this.world.loot.push({ source, look: 'body', i, j, dx: 0, dy: 0, facing: 0, room: at });
@@ -641,6 +646,16 @@ class SortieScene extends ExploreScene {
         if (!this.dungeon.dummies.includes(fig)) this.dungeon.dummies.push(fig);
         this.arches.addBody(source, fig);
         if (!box.items.length) { this.arches.hideLoot(source); if (source === 'shade_sack') fig.dropBag(); }
+    }
+
+    // Where a body comes to lie: where he fell (rec, or where the figure stands), or beside the bodies there (M17).
+    lieAt(fig, rec) {
+        const d = this.dungeon, of = (g) => Object.assign({ h: -g.root.rotation.y, s: g.baseScale }, g.restAt());
+        const at = rec ? Object.assign(of(fig), { x: rec.x, y: rec.y, h: rec.h }, rec.f != null ? { f: rec.f } : {}) : of(fig);
+        const others = this.bodies.filter(o => o !== fig).map(of).filter(o => Math.abs(o.f - at.f) < 150);
+        const { i, j } = d.cellAt(at.x, at.y, at.f), half = (typeof SORTIE_BODY_HALF !== 'undefined' ? SORTIE_BODY_HALF : 45) * at.s;
+        const spot = Sortie.layBody(at, others, (x, y) => d.hasFloor(i, j, x, y, half, this.world.roomAt));
+        return { x: spot.x, y: spot.y, f: spot === at ? at.f : d.groundAt(i, j, spot.x, spot.y) };
     }
 
     // --- The fight in the room -------------------------------------------------------
@@ -709,7 +724,10 @@ class SortieScene extends ExploreScene {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
             const body = this.fight.view.figure;           // where he fell: he lies there this Moon
-            if (body) this.profile.fallen[room] = { x: body.root.position.x, y: body.root.position.z, h: -body.root.rotation.y, f: body.root.position.y };
+            if (body) {
+                this.profile.fallen[room] = Object.assign({ h: -body.root.rotation.y }, body.restAt());
+                this.bodies.push(body);
+            }
             delete this.profile.duels[room];
             this.fight.view.detach();
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';

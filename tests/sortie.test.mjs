@@ -3,7 +3,7 @@
 // result, the Shade's bag, the forge, what a chest holds and keeps.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadScripts } from './browser-scripts.mjs';
+import { loadScripts, stub } from './browser-scripts.mjs';
 
 const load = () => {
   const s = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js']);
@@ -397,4 +397,30 @@ test('возврат снизу: первый ярус, герой у той л�
   // a tier of one stair: the same landing whatever is remembered
   const so = { stairs: { 1: 'H2', 2: '2H' } };
   assert.deepEqual({ ...Sortie.landing(TIERS[2].A, so, 2) }, { ...TIERS[2].A.landing });
+});
+
+// M17, 2026-11-25: bodies lay one on another and only the upper one could be searched.
+test('тела ложатся рядом: в зале, в коллекторе и в лазу, на полу; разложенные больше не двигаются', () => {
+  const g = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Dungeon3D.js', 'js/Sortie.js'], { BABYLON: stub(), World3D: stub() });
+  const Sortie = g.get('Sortie'), Dungeon3D = g.get('Dungeon3D'), GAP = g.get('SORTIE_BODY_GAP'), LEN = g.get('SORTIE_BODY_LEN'), HALF = g.get('SORTIE_BODY_HALF');
+  const c = { cell: 800, narrow: 400, crawl: 240, wide: 600, narrowCeiling: 300, crawlCeiling: 240, wideCeiling: 400 };
+  for (const [ch, n] of [['.', 6], [',', 4], [';', 3]]) {
+    const rows = ['#####', '#' + ch.repeat(3) + '#', '#####'];
+    const d = Object.assign(Object.create(Dungeon3D.prototype), { c, rows, w: 5, h: 3, level: { map: rows, rooms: [] } });
+    const fits = (x, y) => d.hasFloor(2, 1, x, y, HALF, []);
+    const mid = (b) => [b.x - Math.cos(b.h) * LEN / 2, b.y - Math.sin(b.h) * LEN / 2];
+    const lie = (list, at) => Sortie.layBody(at, list, fits);
+    // every one beaten on the same spot, the hero looking east down the passage
+    const bodies = [];
+    for (let k = 0; k < n; k++) bodies.push(lie(bodies, { x: 2000 + 275, y: 1200, h: Math.PI, s: 1 }));
+    assert.deepEqual([bodies[0].x, bodies[0].y], [2275, 1200], 'первый лежит, где упал');
+    bodies.forEach((a, k) => {
+      const [x, y] = mid(a);
+      assert.ok(Math.abs(a.x - 2000) <= 800 && Math.abs(a.y - 1200) <= (ch === '.' ? 400 : ch === ',' ? 200 : 120) - HALF + 1, ch + ': тело ' + k + ' на полу, до него достать с той же клетки');
+      bodies.slice(0, k).forEach(b => { const [u, v] = mid(b); assert.ok(Math.hypot(x - u, y - v) >= GAP - 1, ch + ': тело ' + k + ' рядом, а не поверх'); });
+    });
+    const again = [];
+    for (const b of bodies) again.push(lie(again, b));
+    assert.deepEqual(again.map(b => [b.x, b.y]), bodies.map(b => [b.x, b.y]), ch + ': при новом спуске лежат там же');
+  }
 });

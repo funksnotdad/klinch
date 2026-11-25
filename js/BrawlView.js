@@ -79,6 +79,8 @@ class BrawlView {
         /** @type {StandIn3D | null} */
         this.figure = null;
         this.enemyId = '';
+        /** @type {((fig: StandIn3D) => { x: number, y: number, f: number }) | null} where a beaten enemy comes to lie */
+        this.lie = null;
         this.exposure = 0;
         this.lunge = 0;               // px the eye leans on the hero's blow (decays)
         /** @type {Record<string, number>} 0..1 per zone: its ring flares when the blow lands */
@@ -141,6 +143,15 @@ class BrawlView {
 
     order(atk, block) {
         this.hands.pose(atk, block);
+    }
+
+    // He falls: where he stood, or beside a body lying there (the sortie says where: lie).
+    fall(sec) {
+        const f = this.figure;
+        if (!f) return;
+        f.setPose('dead', sec);
+        const at = this.lie ? this.lie(f) : null;
+        if (at) f.slide(at.x, at.y, at.f, sec);
     }
 
     // A beaten enemy stays where he fell (the sortie); the next spawn makes a new figure.

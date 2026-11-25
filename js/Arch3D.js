@@ -835,7 +835,11 @@ class Arch3D {
         const x = this.loot[id];
         if (!x || x.gone) return;
         x.gone = true;
-        if (x.fig) { x.fig.hot = false; return; }        // a searched body still lies there
+        if (x.fig) {        // a searched body still lies there, but a click goes through it to what lies behind
+            x.fig.hot = false;
+            for (const m of x.fig.root.getChildMeshes()) m.isPickable = false;
+            return;
+        }
         if (x.look === 'box' || x.look === 'barrel') { for (const m of x.mats) m.emissiveColor = new BABYLON.Color3(0, 0, 0); return; }   // it stays, lid open
         for (const m of x.mats) m.emissiveColor = new BABYLON.Color3(0, 0, 0);
         x.root.setEnabled(false);

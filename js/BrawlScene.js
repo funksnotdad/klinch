@@ -162,7 +162,7 @@ class BrawlScene {
         this.timeline = [];
         this.s.foe.hp = 0;
         this.s.phase = 'won';
-        if (this.view.figure) this.view.figure.setPose('dead', 0.4);
+        this.view.fall(0.4);
         this.endEmbedded('won');
     }
 
@@ -446,7 +446,7 @@ class BrawlScene {
             this.refreshNumbers();
         });
         if (x.dead) {
-            this.later(0.9 * k, () => { if (v.figure) v.figure.setPose('dead', 0.8); v.impact(0.4, 6, ''); Sfx.voice(s.enemyId, 'death'); });
+            this.later(0.9 * k, () => { v.fall(0.8); v.impact(0.4, 6, ''); Sfx.voice(s.enemyId, 'death'); });
             this.later(1.6 * k, () => Sfx.play('win'));
             this.later(1.0 * k, () => this.seal(BRAWL_SEAL_LINES.finish));
             this.later(2.2 * k + 0.2, () => this.finishFight());
@@ -576,7 +576,7 @@ class BrawlScene {
         });
         const end = ev.find(x => x.type === 'end');
         if (end) {
-            if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('dead', 0.5); Sfx.voice(s.enemyId, 'death'); });
+            if (end.phase === 'won' || (end.phase === 'lost' && end.mutual)) this.later(lastHit + 0.4 * k, () => { v.fall(0.5); Sfx.voice(s.enemyId, 'death'); });
             if (end.phase === 'won') this.later(lastHit + 1.0 * k, () => Sfx.play('win'));
             if (end.phase === 'lost') this.later(lastHit + 0.35 * k, () => { v.impact(1, 14, ''); Sfx.voice('hero', 'death'); Sfx.play('death'); });
             if (end.phase === 'fled') this.later(lastHit + 0.4 * k, () => { if (v.figure) v.figure.setPose('stagger', 0.3); });

@@ -324,6 +324,32 @@ const Sortie = {
         return (room && level.landings && level.landings[room]) || level.landing || null;
     },
 
+    // Where a body comes to lie (M17, 2026-11-25): where it fell, or, with another body there, beside it: the nearest
+    // spot a gap away from every one, to its sides first, then past it, toward the hero last. A body is { x, y, h, s }:
+    // its feet, the heading it faced (it lies the other way), its scale. fits(x, y): is there floor for a part of it.
+    // No such spot (a crawl full of them): the one farthest from the rest.
+    layBody(at, others, fits) {
+        const U = 'undefined', len = typeof SORTIE_BODY_LEN !== U ? SORTIE_BODY_LEN : 107, gap = typeof SORTIE_BODY_GAP !== U ? SORTIE_BODY_GAP : 125;
+        const along = (b, k) => [b.x - Math.cos(b.h) * len * k * b.s, b.y - Math.sin(b.h) * len * k * b.s];
+        // how much closer than the gap the nearest body is (0 and less: far enough)
+        const close = (b) => {
+            const [x, y] = along(b, 0.5);
+            return Math.max(-1e9, ...others.map(o => { const [u, v] = along(o, 0.5); return gap * (b.s + o.s) / 2 - Math.hypot(x - u, y - v); }));
+        };
+        let best = at, worst = close(at);
+        if (worst <= 0.01) return at;
+        for (const far of [1, 1.3, 1.7, 2.2, 2.8, 3.5]) {
+            for (const deg of [90, -90, 115, -115, 140, -140, 180, 65, -65, 40, -40, 0]) {
+                const a = at.h + deg * Math.PI / 180, b = Object.assign({}, at, { x: at.x + Math.cos(a) * gap * at.s * far, y: at.y + Math.sin(a) * gap * at.s * far });
+                if (![0, 0.5, 1].every(k => fits(...along(b, k)))) continue;
+                const c = close(b);
+                if (c <= 0.01) return b;
+                if (c < worst) { worst = c; best = b; }
+            }
+        }
+        return best;
+    },
+
     // --- Silver (#63): purses in the bag and the stash ------------------------------------------
 
     stashCoins(profile) {

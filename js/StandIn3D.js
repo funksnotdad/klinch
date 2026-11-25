@@ -160,6 +160,8 @@ class StandIn3D {
         this.flash = 0;
         this.punch = 0;
         this.hot = false;                 // PT 2026-11-20: a body under the cursor, to be searched
+        /** @type {Record<string, number> | null} falling aside (M17) */
+        this.move = null;
         this.apply();
         World3D.addObject(view, this.root, 'actor', { castShadow: false, ink: false, outline: false });
         // a figure is never what a click is for: a body must not hide the loot behind it (PT 2026-11-20)
@@ -291,7 +293,26 @@ class StandIn3D {
         this.step = null;
     }
 
+    // M17: falling, he comes to lie at a spot of the floor (beside another body): x, y on the map, f its height.
+    slide(x, y, f, sec) {
+        const p = this.root.position;
+        this.move = { x0: p.x, y0: p.z, f0: p.y, x, y, f, dur: Math.max(0.001, sec), t: 0 };
+    }
+
+    // Where he lies, or will once he has fallen.
+    restAt() {
+        const p = this.root.position, m = this.move;
+        return m ? { x: m.x, y: m.y, f: m.f } : { x: p.x, y: p.z, f: p.y };
+    }
+
     update(dt) {
+        if (this.move) {
+            const m = this.move;
+            m.t = Math.min(1, m.t + dt / m.dur);
+            const e = 1 - (1 - m.t) * (1 - m.t);
+            this.root.position.set(m.x0 + (m.x - m.x0) * e, m.f0 + (m.f - m.f0) * e, m.y0 + (m.y - m.y0) * e);
+            if (m.t >= 1) this.move = null;
+        }
         if (!this.step && this.track.length) {
             const k = this.track.shift();
             this.step = { from: Object.assign({}, this.j), to: k.to, dur: Math.max(0.001, k.dur), t: 0 };

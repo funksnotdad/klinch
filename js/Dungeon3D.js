@@ -124,6 +124,20 @@ class Dungeon3D {
         return { i, j: L * st.rows + k };
     }
 
+    // Is there floor at a point by the cell (i, j), margin px off its walls? A point over the cell's edge: only where the
+    // way goes on and it is the same room, or a corridor on both sides (not through a doorway).
+    hasFloor(i, j, x, y, margin, roomAt) {
+        const p = this.cellCenter(i, j), half = this.c.cell / 2, dx = x - p.x, dy = y - p.y, off = [-dy, dx, dy, -dx];
+        for (let dir = 0; dir < 4; dir++) { const w = this.wallAt(i, j, dir); if (w != null && off[dir] > w - margin) return false; }
+        const t = this.tunnelAt(i, j);
+        if (t && Math.abs(dx) > t.w / 2 - margin && Math.abs(dy) > t.w / 2 - margin) return false;      // the pillars of a turn
+        const ni = i + (dx > half ? 1 : dx < -half ? -1 : 0), nj = j + (dy > half ? 1 : dy < -half ? -1 : 0);
+        if (ni === i && nj === j) return true;
+        if ((ni !== i && nj !== j) || this.isWall(ni, nj) || this.rows[nj][ni] === 'o') return false;
+        const of = (a, b) => (roomAt[b] && roomAt[b][a]) || '';
+        return of(ni, nj) === of(i, j) && !!this.tunnelAt(ni, nj) === !!t && this.hasFloor(ni, nj, x, y, margin, roomAt);
+    }
+
     // Where a step from a cell leads (Storeys.links, or the next cell); null — rock or the void.
     stepTo(i, j, dir) {
         if (!this.links) this.links = this.level.ways && typeof Storeys !== 'undefined' ? Storeys.links(this.level) : {};
