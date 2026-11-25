@@ -27,7 +27,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
-import { dressLevel, checkDressed } from './level-kit.mjs';
+import { dressLevel, checkDressed } from './level-kit.mjs';
+import { handEdits, houseWays, mirrorRooms } from './house-ways.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'js', 'LevelsTier1.js');
@@ -564,6 +565,12 @@ if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 // spots of loot containers (tools/level-kit.mjs); every cell still leads to the entrance
 dressLevel(variants.A, { seed: seedA * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5, dense: true });
 dressLevel(variants.B, { seed: seedB * 31 + 5, tier: 1, spurs: 9, bridges: 3, grates: 2, rich: 5, dense: true });
+// 2026-11-25: every house cellar leads up into its house (tools/house-ways.mjs), clear of the hand edits
+const edits = handEdits()[1] || handEdits()['1'];
+const waysA = houseWays(variants.A, { edits });
+// layout B takes A's rooms (a tier is dressed by hand once), then its own ways up where A's do not fit
+const mirrored = mirrorRooms(variants.A, variants.B);
+const waysB = houseWays(variants.B, { edits, prefer: waysA.placed });
 const dressed = checkDressed(variants.A).concat(checkDressed(variants.B));
 if (dressed.length) { console.error(dressed.join('\n')); process.exit(1); }
 
@@ -597,6 +604,8 @@ const text = [
 ].join('\n');
 fs.writeFileSync(OUT, text);
 const floor = (l) => l.map.join('').replace(/#/g, '').length;
+console.log('комнаты B взяли обстановку A: ' + mirrored.rooms + ' комнат, предметов ' + mirrored.kept + ', не взято ' + mirrored.left);
+console.log('выходы в дома: A ' + waysA.ways + ', B ' + waysB.ways + '; ' + waysA.report.join(' | '));
 console.log('LevelsTier1.js: A ' + floor(variants.A) + ' клеток пола, B ' + floor(variants.B) + '; комнат ' + ROOMS.length + ', стражей '
   + variants.A.dummies.length + ', ходоков ' + PATROLS.length + ', тайников ' + variants.A.loot.length + ' (за кладкой ' + variants.A.secretAt.length + '), огней ' + variants.A.lights.length);
 for (const v of ['A', 'B']) {

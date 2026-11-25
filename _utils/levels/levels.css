@@ -46,3 +46,13 @@ aside { background: var(--panel); overflow: auto; padding: 10px; min-height: 0; 
 #toast.on { opacity: 1; }
 #toast.bad { border-color: var(--bad); }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+#brushes { display: none; flex-direction: column; gap: 4px; }
+#brushes button { text-align: left; display: flex; align-items: center; gap: 8px; }
+#brushes button.placing { background: var(--accent); color: #1a1310; }
+#brushes i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid #0006; }
+#left.walls #search, #left.walls #catalog { display: none; }
+#left.walls #brushes { display: flex; }
+#status.bad { color: var(--bad); }
+.chk.line { margin: 8px 0; }
+.row select { width: 100%; }

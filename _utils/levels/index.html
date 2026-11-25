@@ -11,11 +11,12 @@
      Props3D); its props and lights are placed, moved, turned, scaled, copied and removed by hand. The
      edits are kept apart from the generated levels (js/LevelEdits.js) and written to
      js/LevelEditsData.js through the editor server (POST /api/save-levels); start it with levels.bat.
-     Step 1: props and lights. Walls, ceilings and rooms come next. -->
+     Things: props, lights, chests, levers, doors, guards; Walls: floors and walls, ceilings, rooms. -->
 <header>
   <div class="brand">Клинч: уровни</div>
   <label>Ярус <select id="tier"></select></label>
   <span class="seg" id="variant"><button data-v="A">План A</button><button data-v="B">План B</button></span>
+  <span class="seg" id="work"><button data-work="things">Вещи</button><button data-work="walls">Стены</button></span>
   <span class="seg" id="modes">
     <button data-mode="move" title="Двигать (1)">Двигать</button><button data-mode="rotate" title="Крутить (2)">Крутить</button><button data-mode="scale" title="Размер (3)">Размер</button>
   </span>
@@ -33,6 +34,7 @@
   <aside id="left">
     <input id="search" type="search" placeholder="Найти предмет">
     <div id="catalog"></div>
+    <div id="brushes"></div>
   </aside>
   <section id="view"><canvas id="canvas"></canvas><div id="hint"></div><div id="busy">Собираю ярус…</div></section>
   <aside id="right"><div id="panel"></div></aside>
@@ -55,6 +57,7 @@
 <script src="/js/Dungeon3D.js"></script>
 <script src="/js/Explore.js"></script>
 <script src="/js/Props3D.js"></script>
+<script src="/js/HouseWays3D.js"></script>
 <script src="/js/Arch3D.js"></script>
 <script src="/_utils/editor/history.js"></script>
 <script src="catalog.js"></script>

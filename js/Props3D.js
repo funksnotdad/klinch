@@ -86,14 +86,14 @@ const Props3D = {
             brick: mat('brick', 0x7a4b3a, 0.08), stone: mat('stone', 0x55564f, 0.12), earth: mat('earth', 0x7a6248, 0.03), root: mat('root', 0x2e2219, 0.04),
             moss: mat('moss', 0x3b4a2a, 0.04), leaf: mat('leaf', 0x8a4f22, 0.03), rope: mat('rope', 0x7a6644, 0.03), tin: mat('tin', 0x7d7b74, 0.5),
             rag: mat('rag', 0x9a8e74, 0.03), flour: mat('flour', 0xd9d2c0, 0.02), bread: mat('bread', 0x8c5a2e, 0.06), herb: mat('herb', 0x4c5a32, 0.03),
-            coal: mat('coal', 0x161412, 0.2), chalk: mat('chalk', 0xd8d4c8, 0.02, 0x202020),
+            coal: mat('coal', 0x161412, 0.2), chalk: mat('chalk', 0xd8d4c8, 0.02, 0x202020), plaster: mat('plaster', 0xb59c76, 0.03, 0x2e2415), warm: mat('warm', 0xffb868, 0, 0xd98a3a, 0.13),
             water, puddle, mud, glass: mat('glass', 0xe0a35a, 0.3, 0xd9883a), sky: mat('skyhole', 0x8fa6b8, 0, 0x8fa6b8),
             shaft: mat('shaft', 0xb8c8d6, 0, 0x8aa0b4, 0.16), spill: mat('spill', 0x5a6f78, 0, 0x2a3a44, 0.45)
         });
         const T = (m, kind, seed) => this.textured(scene, m, kind, seed);
         out.dark = out.darkWood;
         T(out.wood, 'wood', 3); T(out.darkWood, 'wood', 5); T(out.brick, 'brick', 7); T(out.stone, 'stone', 11);
-        out.canvas = mat('canvas', 0x6b5a42, 0.05); T(out.canvas, 'cloth', 13); T(out.earth, 'earth', 17); T(out.straw, 'wood', 19); T(out.clay, 'earth', 23); T(out.rag, 'cloth', 29);
+        out.canvas = mat('canvas', 0x6b5a42, 0.05); T(out.canvas, 'cloth', 13); T(out.earth, 'earth', 17); T(out.plaster, 'earth', 29); T(out.straw, 'wood', 19); T(out.clay, 'earth', 23); T(out.rag, 'cloth', 29);
         return out;
     },
 

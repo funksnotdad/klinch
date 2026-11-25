@@ -1,6 +1,7 @@
 // levels-format.mjs — the hand edits of the levels (js/LevelEditsData.js, LEVEL_EDITS): checked and
 // written by the level editor (/_utils/levels/). Shared by the server (save-levels.mjs) and the tests.
-// A tier's edits: { del, mod, add, lightDel, lightMod, lightAdd } — see js/LevelEdits.js.
+// A tier's edits: { del, mod, add, lightDel, lightMod, lightAdd } (the dressing) and { cells, rooms, loot, spots,
+// gates, doors, dummies } (the structure) — see js/LevelEdits.js.
 
 export const TIERS = ['1', '2', '3', '4', '5'];
 const MODEL_PATH = /^assets\/models\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:glb|fbx)$/i;
@@ -50,6 +51,63 @@ export function cleanLight(l) {
     return { ok: true, rec };
 }
 
+const CELL_CHARS = '#.,:;';
+const ID = /^[A-Za-z][A-Za-z0-9_]{0,59}$/;
+const CELL_KEY = /^\d{1,3},\d{1,3}$/, DOOR_KEY = /^\d{1,3},\d{1,3}>\d{1,3},\d{1,3}$/;
+
+/** The structure of a tier's edits, cleaned: { ok, value } or { ok: false, error }. */
+export function cleanStruct(ed) {
+    const fail = (error) => ({ ok: false, error }), o = {};
+    const eachOf = (name, re, fn) => {
+        const m = ed[name];
+        if (m == null) return null;
+        if (typeof m !== 'object' || Array.isArray(m)) return name + ': нужен объект';
+        const out = {};
+        for (const k of Object.keys(m)) {
+            if (!re.test(k)) return name + ': неверный ключ ' + k;
+            const r = fn(m[k], k);
+            if (typeof r === 'string') return name + ' ' + k + ': ' + r;
+            if (r !== null) out[k] = r.value;
+        }
+        if (Object.keys(out).length) o[name] = out;
+        return null;
+    };
+    const cell = (v) => (typeof v === 'string' && v.length === 1 && CELL_CHARS.includes(v) ? { value: v } : 'клетка: # . , : ;');
+    const room = (v) => {
+        const r = {};
+        if (!v || typeof v !== 'object') return 'комната';
+        if (v.vault != null) { if (!num(v.vault, 200, 600)) return 'потолок 200..600'; r.vault = round(v.vault, 0); }
+        if (v.inset != null) {
+            const n = {};
+            for (const k of ['n', 'e', 's', 'w']) { if (v.inset[k] == null) continue; if (!num(v.inset[k], 0, 320)) return 'стена внутрь 0..320'; if (round(v.inset[k], 0)) n[k] = round(v.inset[k], 0); }
+            if (Object.keys(n).length) r.inset = n;
+        }
+        return Object.keys(r).length ? { value: r } : null;
+    };
+    const standing = (v) => {
+        if (!v || !int(v.i, 0, 999) || !int(v.j, 0, 999)) return 'клетка вне карты';
+        const r = { i: v.i, j: v.j, dx: round(v.dx || 0, 3), dy: round(v.dy || 0, 3) };
+        if (!num(r.dx, -1, 1) || !num(r.dy, -1, 1)) return 'сдвиг больше клетки';
+        if (v.facing != null) { if (!int(v.facing, 0, 3)) return 'поворот 0..3'; r.facing = v.facing; }
+        return { value: r };
+    };
+    const gate = (v) => {
+        const l = v && v.lever;
+        if (!l || !int(l.i, 0, 999) || !int(l.j, 0, 999) || !int(l.dir, 0, 3)) return 'рычаг: клетка и стена 0..3';
+        return { value: { lever: { i: l.i, j: l.j, dir: l.dir, hidden: !!l.hidden } } };
+    };
+    const door = (v) => (['door', 'secret', 'none'].includes(v) ? { value: v } : 'door, secret или none');
+    const guard = (v) => {
+        if (!v || !int(v.i, 0, 999) || !int(v.j, 0, 999) || !int(v.facing, 0, 3)) return 'клетка и поворот 0..3';
+        return { value: { i: v.i, j: v.j, facing: v.facing } };
+    };
+    for (const [name, re, fn] of [['cells', CELL_KEY, cell], ['rooms', ID, room], ['loot', ID, standing], ['spots', ID, standing], ['gates', ID, gate], ['doors', DOOR_KEY, door], ['dummies', ID, guard]]) {
+        const err = eachOf(name, re, fn);
+        if (err) return fail(err);
+    }
+    return { ok: true, value: o };
+}
+
 const list = (v, what) => {
     if (v == null) return { ok: true, v: [] };
     return Array.isArray(v) && v.length <= 20000 ? { ok: true, v } : { ok: false, error: what + ': нужен список' };
@@ -85,7 +143,10 @@ export function cleanEdits(edits) {
                 o[k][key] = c.rec;
             }
         }
-        const empty = !o.add.length && !o.lightAdd.length && !o.del.length && !o.lightDel.length && !Object.keys(o.mod).length && !Object.keys(o.lightMod).length;
+        const st = cleanStruct(ed);
+        if (!st.ok) return fail(st.error);
+        Object.assign(o, st.value);
+        const empty = !o.add.length && !o.lightAdd.length && !o.del.length && !o.lightDel.length && !Object.keys(o.mod).length && !Object.keys(o.lightMod).length && !Object.keys(st.value).length;
         if (!empty) out[tier] = o;
     }
     return { ok: true, value: out };
@@ -110,6 +171,7 @@ export function formatEdits(edits) {
         arr('lightAdd', o.lightAdd, x => JSON.stringify(x));
         obj('lightMod', o.lightMod);
         arr('lightDel', o.lightDel, x => JSON.stringify(x));
+        for (const k of ['cells', 'rooms', 'loot', 'spots', 'gates', 'doors', 'dummies']) if (o[k]) obj(k, o[k]);
         lines.push('    ' + tier + ': {\n' + ls.join(',\n') + '\n    }');
     }
     return HEADER + 'const LEVEL_EDITS = {\n' + (lines.length ? lines.join(',\n') + '\n' : '') + '};\n';

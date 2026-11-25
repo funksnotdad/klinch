@@ -45,6 +45,8 @@ class Dungeon3D {
         this.applyLight();
         this.buildGeometry();
         for (const l of level.lights || []) { if (l.color != null) this.addGlow(l); else this.addCandle(l); }
+        // the warm light of the houses over the stairs (HouseWays3D)
+        if (typeof HouseWays3D !== 'undefined') for (const l of HouseWays3D.lightsOf(level.props, c.cell)) this.addGlow(l);
         this.clusterCandles();
         for (const d of level.dummies || []) this.addDummy(d);
         this.sunLast();
@@ -141,7 +143,9 @@ class Dungeon3D {
         if (!this.level.floorCuts || !this.level.floorCuts.length) floor.position.set(W / 2, 0, H / 2);
         floor.material = floorMat;
         let ceil;
-        if (!this.sky.size && !Object.keys(this.vaultAt).length) {
+        // 2026-11-25 the holes over the stairs into the houses (HouseWays3D, level.props)
+        this.holes = typeof HouseWays3D !== 'undefined' ? HouseWays3D.holesOf(this.level.props, c.cell) : [];
+        if (!this.sky.size && !Object.keys(this.vaultAt).length && !this.holes.length) {
             ceil = BABYLON.MeshBuilder.CreateGround('dungeon-ceiling', { width: W, height: H }, s);
             ceil.rotation.x = Math.PI;
             ceil.position.set(W / 2, c.ceiling, H / 2);
@@ -162,6 +166,7 @@ class Dungeon3D {
             }
         }
         boxes.push(...this.skyFascia());
+        boxes.push(...this.insetBoxes());
         // the tunnels: collectors in brick with a gutter; crawls in the stone of the walls
         const bricks = [], gutters = [];
         for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
@@ -260,9 +265,13 @@ class Dungeon3D {
                 let n = 0;
                 while (i + n < this.w && !this.isWall(i + n, j) && !this.isSky(i + n, j) && this.vaultOf(i + n, j) === v) n++;
                 const w = n * c.cell;
-                const b = BABYLON.MeshBuilder.CreateBox('dungeon-vault', { width: w, height: 6, depth: c.cell, faceUV: Dungeon3D.boxUV(w, 6, c.cell), wrap: true }, s);
-                b.position.set(i * c.cell + w / 2, v + 3, (j + 0.5) * c.cell);
-                parts.push(b);
+                // the run's slab with the holes of the stairs left out
+                for (const [x0, y0, x1, y1] of Dungeon3D.subtract([i * c.cell, j * c.cell, i * c.cell + w, (j + 1) * c.cell], this.holes)) {
+                    const bw = x1 - x0, bd = y1 - y0;
+                    const b = BABYLON.MeshBuilder.CreateBox('dungeon-vault', { width: bw, height: 6, depth: bd, faceUV: Dungeon3D.boxUV(bw, 6, bd), wrap: true }, s);
+                    b.position.set((x0 + x1) / 2, v + 3, (y0 + y1) / 2);
+                    parts.push(b);
+                }
                 i += n;
             }
         }
@@ -270,6 +279,23 @@ class Dungeon3D {
         ceil.name = 'dungeon-ceiling';
         ceil.material = this.stoneMaterial('dungeon-ceiling-runs', 'blocks', c.ceilingColor, 512, 512, 1, 1, 37);
         return ceil;
+    }
+
+    // A rect [x0, y0, x1, y1] without the parts of the rects in `cuts`: the rects that are left.
+    static subtract(rect, cuts) {
+        let left = [rect];
+        for (const [a, b, c, d] of cuts || []) {
+            const next = [];
+            for (const [x0, y0, x1, y1] of left) {
+                if (a >= x1 || c <= x0 || b >= y1 || d <= y0) { next.push([x0, y0, x1, y1]); continue; }
+                if (a > x0) next.push([x0, y0, a, y1]);
+                if (c < x1) next.push([c, y0, x1, y1]);
+                if (b > y0) next.push([Math.max(x0, a), y0, Math.min(x1, c), b]);
+                if (d < y1) next.push([Math.max(x0, a), d, Math.min(x1, c), y1]);
+            }
+            left = next;
+        }
+        return left.filter(([x0, y0, x1, y1]) => x1 - x0 > 1 && y1 - y0 > 1);
     }
 
     // Where a covered floor cell meets a sky cell: stone from the vault up to the sky (no slab edge
@@ -309,6 +335,31 @@ class Dungeon3D {
         lid.material = m;
         lid.isPickable = false;
         return lid;
+    }
+
+    // 2026-11-25 walls pulled in by hand (the level editor, level.rooms[].inset { n, e, s, w } in cm): stone along the
+    // sides of the room's cells that face rock, as deep as the inset, up to the room's vault. The rules do not
+    // see it (the cell is still the cell).
+    insetBoxes() {
+        const c = this.c, s = this.scene, list = [];
+        for (const r of this.level.rooms || []) {
+            const n = r.inset;
+            if (!n) continue;
+            const v = r.vault || c.ceiling;
+            for (let j = r.j; j < r.j + r.h; j++) for (let i = r.i; i < r.i + r.w; i++) {
+                const p = this.cellCenter(i, j);
+                for (const [k, dx, dy] of /** @type {[('n'|'e'|'s'|'w'), number, number][]} */ ([['n', 0, -1], ['e', 1, 0], ['s', 0, 1], ['w', -1, 0]])) {
+                    const t = Number(n[k]) || 0;
+                    const edge = (dx > 0 && i === r.i + r.w - 1) || (dx < 0 && i === r.i) || (dy > 0 && j === r.j + r.h - 1) || (dy < 0 && j === r.j);
+                    if (t < 4 || !edge || !this.isWall(i + dx, j + dy)) continue;
+                    const w = dx ? t : c.cell, d = dx ? c.cell : t;
+                    const b = BABYLON.MeshBuilder.CreateBox('dungeon-inset', { width: w, height: v, depth: d, faceUV: Dungeon3D.boxUV(w, v, d), wrap: true }, s);
+                    b.position.set(p.x + dx * (c.cell - t) / 2, v / 2, p.y + dy * (c.cell - t) / 2);
+                    list.push(b);
+                }
+            }
+        }
+        return list;
     }
 
     // A collector's gutter (#81): a dark wet strip down the middle of a tunnel cell along its way

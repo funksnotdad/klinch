@@ -83,14 +83,77 @@ test('файл правок игры читается и пустой, и с п�
   assert.ok(r.ok, r.where + ': ' + r.error);
 });
 
+test('правки строения: клетки, потолок, стены внутрь, сундуки, рычаги, двери, враги ложатся на уровень; исходный не тронут', () => {
+  const l = Object.assign(level(['#####', '#...#', '#####']), {
+    rooms: [{ id: 'R', i: 1, j: 1, w: 3, h: 1 }], loot: [{ source: 'c1', i: 1, j: 1, dx: 0.3, dy: 0, facing: 2 }], spots: [{ source: 's1', i: 2, j: 1, dx: 0, dy: 0, facing: 0 }],
+    gates: [{ id: 'g1', kind: 'grate', i: 1, j: 1, ni: 2, nj: 1, lever: { i: 1, j: 1, dir: 0, hidden: true } }], doorsAt: ['1,1>1,0'], secretAt: [], dummies: [{ room: 'R', i: 3, j: 1, facing: 0, kind: 'shnyr' }],
+    start: { i: 1, j: 1 }
+  });
+  const out = LevelEdits.applyStruct(l, {
+    cells: { '2,0': '.', '4,1': '.' }, rooms: { R: { vault: 300, inset: { n: 50 } } }, loot: { c1: { i: 3, j: 1, dx: 0, dy: 0, facing: 1 } }, spots: { s1: { i: 1, j: 1, dx: 0.1, dy: 0, facing: 3 } },
+    gates: { g1: { lever: { i: 2, j: 1, dir: 2, hidden: false } } }, doors: { '1,1>1,0': 'none', '2,1>2,0': 'secret' }, dummies: { R: { i: 2, j: 1, facing: 1 } }
+  });
+  assert.equal(out.map[0], '##.##');
+  assert.deepEqual(JSON.parse(JSON.stringify(out.rooms[0])), { id: 'R', i: 1, j: 1, w: 3, h: 1, vault: 300, inset: { n: 50 } });
+  assert.deepEqual([out.loot[0].i, out.loot[0].facing, out.spots[0].dx, out.gates[0].lever.dir, out.gates[0].lever.hidden, out.dummies[0].i], [3, 1, 0.1, 2, false, 2]);
+  assert.deepEqual([[...out.doorsAt], [...out.secretAt]], [[], ['2,1>2,0']]);
+  assert.equal(l.map[0], '#####');
+  assert.deepEqual([l.loot[0].i, l.gates[0].lever.dir, [...l.doorsAt]], [1, 0, ['1,1>1,0']], 'исходный уровень не тронут');
+});
+
+test('проверка правки: стена посреди пути, рычаг без дороги, вещь в стене', () => {
+  const l = Object.assign(level(['.....', '.###.', '.....']), { start: { i: 0, j: 0 }, loot: [{ source: 'c', i: 2, j: 2 }], gates: [], dummies: [] });
+  assert.deepEqual([...LevelEdits.check(l)], []);
+  const cut = LevelEdits.applyStruct(l, { cells: { '0,1': '#', '4,1': '#' } });
+  assert.match([...LevelEdits.check(cut)].join(), /не дойти до/);
+  assert.match([...LevelEdits.check(LevelEdits.applyStruct(l, { loot: { c: { i: 1, j: 1, dx: 0, dy: 0 } } }))].join(), /вещь c стоит в стене/);
+  const lever = Object.assign({}, l, { map: ['..#', '..#', '..#'], gates: [{ id: 'g', kind: 'grate', i: 1, j: 1, ni: 2, nj: 1, lever: { i: 2, j: 2, dir: 0 } }] });
+  assert.match([...LevelEdits.check(lever)].join(), /рычаг или кнопку g не достать/);
+});
+
+test('формат строения: диапазоны и круговая запись', () => {
+  const src = { 1: { cells: { '2,0': '.', '3,4': ':' }, rooms: { R: { vault: 300.4, inset: { n: 60.2, e: 0 } }, Q: {} }, loot: { c1: { i: 1, j: 1, dx: 0.12345, dy: 0, facing: 2 } }, gates: { g1: { lever: { i: 1, j: 2, dir: 3, hidden: true } } }, doors: { '1,1>1,0': 'secret' }, dummies: { R: { i: 2, j: 1, facing: 0 } } } };
+  const c = cleanEdits(src);
+  assert.ok(c.ok, c.error);
+  assert.deepEqual(c.value[1].rooms, { R: { vault: 300, inset: { n: 60 } } });
+  const ctx = vm.createContext({});
+  vm.runInContext(formatEdits(c.value).replace('const LEVEL_EDITS', 'globalThis.LEVEL_EDITS'), ctx);
+  assert.deepEqual(cleanEdits(JSON.parse(JSON.stringify(ctx.LEVEL_EDITS))).value, c.value);
+  for (const bad of [{ cells: { '2,0': 'x' } }, { cells: { a: '#' } }, { rooms: { R: { vault: 2000 } } }, { rooms: { R: { inset: { n: 999 } } } }, { loot: { c: { i: -1, j: 0 } } }, { gates: { g: {} } }, { doors: { '1,1>1,0': 'glass' } }, { dummies: { R: { i: 1, j: 1 } } }]) assert.equal(cleanEdits({ 1: bad }).ok, false, JSON.stringify(bad));
+});
+
 // A kind of prop the catalog does not name cannot be placed; a name without a builder would place nothing.
 test('каталог редактора: каждый вид предмета из Arch3D и Props3D назван, лишних нет', () => {
   const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const arch = read('js/Arch3D.js'), props = read('js/Props3D.js'), cat = read('_utils/levels/catalog.js');
+  const arch = read('js/Arch3D.js'), props = read('js/Props3D.js'), cat = read('_utils/levels/catalog.js'), house = read('js/HouseWays3D.js');
   const kinds = (s) => [...s.matchAll(/^ {12}(\w+): \(/gm)].map(m => m[1]);
-  const built = new Set([...kinds(arch.slice(arch.indexOf('const T = {'), arch.indexOf('Object.assign(T'))), ...kinds(props.slice(props.indexOf('    kit(k) {')))]);
+  const built = new Set([...kinds(arch.slice(arch.indexOf('const T = {'), arch.indexOf('Object.assign(T'))), ...kinds(props.slice(props.indexOf('    kit(k) {'))), ...kinds(house.slice(house.indexOf('    kit(k) {')))]);
   const named = new Set([...cat.slice(cat.indexOf('LEVEL_CATALOG'), cat.indexOf('LEVEL_PARAMS')).matchAll(/(\w+): '/g)].map(m => m[1]));
   assert.ok(built.size > 80, 'видов ' + built.size);
   assert.deepEqual([...built].filter(k => !named.has(k)), [], 'вид без имени в каталоге');
   assert.deepEqual([...named].filter(k => !built.has(k)), [], 'имя без вида');
+});
+
+// 2026-11-25 every house cellar of tier 1 leads up into its house (tools/house-ways.mjs): against a solid wall, the hole
+// and the room of the house over it inside the cell, the two layouts furnished alike.
+test('ходы наверх из погребов: у стены, дыра и комната дома в своей клетке; планы A и B обставлены одинаково', () => {
+  const h = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/HouseWays3D.js']);
+  const H = h.get('HouseWays3D'), T = h.get('LEVEL_TIERS')[1], D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  for (const l of [T.A, T.B]) {
+    const ways = l.props.filter(p => p.t.startsWith('house_'));
+    assert.ok(ways.length >= 24, l.name + ': ходов ' + ways.length);
+    assert.equal(new Set(ways.map(w => w.i + ',' + w.j + ',' + w.t)).size, ways.length, 'ход стоит дважды');
+    for (const w of ways) {
+      const [dx, dy] = D[w.r];
+      assert.equal(l.map[w.j + dy][w.i + dx], '#', w.t + ' ' + w.i + ',' + w.j + ': стена за ним не сплошная');
+      for (const r of [H.hole(w), H.room(w)]) {
+        if (!r) continue;
+        const [x0, y0, x1, y1] = H.toMap(w, r, 800);
+        assert.ok(x0 >= w.i * 800 - 1 && x1 <= (w.i + 1) * 800 + 1 && y0 >= w.j * 800 - 1 && y1 <= (w.j + 1) * 800 + 1, w.t + ' ' + w.i + ',' + w.j + ': выходит за клетку');
+      }
+    }
+  }
+  // the same furniture in both layouts: a cellar is dressed by hand once (the keys the edits hold on to)
+  const keys = (l) => new Set(LevelEdits.keysOf(l.props, LevelEdits.key)), a = keys(T.A), b = keys(T.B);
+  assert.ok([...a].filter(k => b.has(k)).length / a.size > 0.6, 'общих предметов ' + [...a].filter(k => b.has(k)).length + ' из ' + a.size);
 });

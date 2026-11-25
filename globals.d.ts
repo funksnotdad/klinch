@@ -55,7 +55,7 @@ interface LevelDef {
         /** whose cellar (tier 1, #81): the dressing and the candle */
         own?: string;
         /** px: this room's vault (a house cellar is low) instead of the level's ceiling */
-        vault?: number;
+        vault?: number; inset?: { n?: number; e?: number; s?: number; w?: number };
         /** an exit's own label of the way up (a second exit: «Подняться в склеп») */
         out?: string; echo?: string; boss?: boolean; lair?: boolean;
         /** an exit: the place of Кромка (TOWN_PLACES) the hero comes out at */

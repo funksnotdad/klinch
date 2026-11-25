@@ -52,7 +52,7 @@ class Arch3D {
         this.assetBase = '';
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
-        /** @type {Record<string, { kind: string, open: boolean, t: number, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
+        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
         this.mechs = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
@@ -201,7 +201,7 @@ class Arch3D {
         glow.diffuseColor = this.mats.iron.diffuseColor.clone();
         glow.specularColor = new BABYLON.Color3(0.4, 0.4, 0.4);
         glow.maxSimultaneousLights = 6;
-        /** @type {{ kind: string, open: boolean, t: number, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
+        /** @type {{ kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, button?: BABYLON.Mesh, push?: number[], lift?: number, mat: BABYLON.StandardMaterial }} */
         const mech = { kind: g.kind, open, t: 1, mat: glow };
         this.mechs[g.id] = mech;
         const node = (name, u, v, y) => {
@@ -239,6 +239,7 @@ class Arch3D {
         const wall = new BABYLON.TransformNode('lever-base', s);
         wall.position.set(p.x + lx * half, 0, p.y + ly * half);
         wall.rotation.y = Math.atan2(lx, ly);        // local +Z into the wall
+        mech.base = wall;
         if (L.hidden) {
             const stone = this.dungeon.wallMat;
             const btn = put(M.CreateBox('lever-button', { width: 34, height: 30, depth: 16, faceUV: Dungeon3D.boxUV(34, 30, 16), wrap: true }, s), glow, wall, 0, 104, -6);
@@ -388,7 +389,9 @@ class Arch3D {
             block: () => { cyl(72, 76, 62, 0, 31, 10, mt.dark); box(70, 8, 6, 0, 62, 10, mt.iron); box(26, 4, 30, 50, 2, -20, mt.wood, 0, 0.4, 0); },
             urn: () => { cyl(30, 44, 60, 0, 30, 20, mt.clay); cyl(24, 30, 14, 0, 67, 20, mt.clay); }
         };
-        Object.assign(T, Props3D.kit({ box, cyl, ball, torus, mt }));
+        Object.assign(T, Props3D.kit({ box, cyl, ball, torus, mt }), HouseWays3D.kit({ box, cyl, ball, torus, mt }));
+        // 2026-11-25 the holes a way up into a house breaks in the vault: no board ceiling and no beam in them
+        const holes = HouseWays3D.holesOf(this.dungeon.level.props, cell);
         for (const p of list) {
             const build = T[p.t], model = p.t === 'model';
             if (!build && !model) continue;
@@ -398,8 +401,9 @@ class Arch3D {
             root.rotation.y = Math.atan2(wx, wy) + (p.a || 0) * P / 180;          // local +Z toward the wall
             if (p.s) root.scaling.setAll(p.s);
             if (model) { this.addModelProp(p, root, out); continue; }
+            if (p.t === 'beam' || p.t === 'timber_arch') { if (this.crossesHole(p, holes, cell)) { root.dispose(); continue; } }
             roots.push(root);
-            build(p);
+            if (p.t === 'boards' && holes.length) this.boardsAround(p, holes, cell, box, mt); else build(p);
             root.computeWorldMatrix(true);
             if (o.boxes) out.boxes.push(this.propBox(p, root));
         }
@@ -417,6 +421,32 @@ class Arch3D {
         }
         for (const r of roots) r.dispose();
         return out;
+    }
+
+    // A beam or an arch across the room runs through a hole in the vault: it is left out.
+    crossesHole(p, holes, cell) {
+        if (!holes.length) return false;
+        const b = HouseWays3D.toMap(p, [-(p.l || 760) / 2, -20, (p.l || 760) / 2, 20], cell);
+        return holes.some(h => b[0] < h[2] && b[2] > h[0] && b[1] < h[3] && b[3] > h[1]);
+    }
+
+    // The board ceiling of a low cellar, in strips along its planks, with the holes over the stairs left
+    // out (the prop's own frame: its x across the planks, z along them).
+    boardsAround(p, holes, cell, box, mt) {
+        const w = p.w || 780, l = p.l || 780, h = p.h || 360, [wx, wy] = Explore.DIRS[p.r || 0], th = Math.atan2(wx, wy), c = Math.cos(th), sn = Math.sin(th);
+        const ox = (p.i + 0.5 + (p.dx || 0)) * cell, oy = (p.j + 0.5 + (p.dy || 0)) * cell;
+        const local = holes.map(([x0, y0, x1, y1]) => {
+            const xs = [], zs = [];
+            for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const dx = x - ox, dz = y - oy; xs.push(dx * c - dz * sn); zs.push(dx * sn + dz * c); }
+            return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+        }).filter(r => r[0] < w / 2 && r[2] > -w / 2 && r[1] < l / 2 && r[3] > -l / 2);
+        // strips of planks 34 wide along z; each strip's z is cut where a hole crosses it
+        for (let z = -l / 2; z < l / 2; z += 34) {
+            const zc = z + 17;
+            let cuts = [[-w / 2, w / 2]];
+            for (const r of local) if (zc > r[1] - 2 && zc < r[3] + 2) cuts = cuts.flatMap(([a, b]) => (r[0] >= b || r[2] <= a ? [[a, b]] : [[a, Math.max(a, r[0])], [Math.min(b, r[2]), b]]).filter(([x, y]) => y - x > 4));
+            for (const [a, b] of cuts) { box(b - a, 4, 33, (a + b) / 2, h - 4, zc, mt.wood); box(b - a, 2, 3, (a + b) / 2, h - 7, z + 1, mt.darkWood); }
+        }
     }
 
     // The world box of a built prop (the editor's picking): { p, min, max }.
