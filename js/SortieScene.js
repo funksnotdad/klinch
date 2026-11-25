@@ -22,6 +22,9 @@ class SortieScene extends ExploreScene {
         this.game = game;
         this.profile = game.profile;
         this.sortie = game.sortie;
+        /** @type {{ id: string, acc: number, wait: number, crackle: number } | null} sitting by a campfire (Fires.js) */
+        this.sitting = null;
+        for (const f of level.fires || []) this.arches.setFire(f.id, Math.min(1, Fires.left(this.profile, f.id) / Fires.params().sec));
         this.over = false;                 // a death or an exit is written: the sortie no longer writes itself
         /** @type {any} the death applied at the fatal exchange (a reload under the reveal cannot undo it) */
         this.deathRec = null;
@@ -805,15 +808,79 @@ class SortieScene extends ExploreScene {
         if (Sortie.carried(this.profile) && source === 'contract_f') this.seal('Пакет железа для Радима — в мешке, привязан: смерть его не отнимет.');
     }
 
-    // Привал heals too: HP and Стойкость to the maximum, once a Moon (Sortie) and +1 Чутьё (Explore).
+    // --- The campfire (2026-11-25, Fires.js): the hero sits, his HP come back second by second, the world goes on ---
+
+    // (nor while he is getting up: the click that raised him must not walk him off too)
+    canAct() { return !this.sitting && !(this.hero.seatK > 0.02) && super.canAct(); }
+
+    // The button of a room with a fire: the same as a click on it.
     rest() {
-        const before = this.s.rested;
-        super.rest();
-        if (!before && this.s.rested) {
-            Sortie.rest(this.profile, this.sortie);
-            this.seal('Привал: HP полны. Чутьё растёт. Кострище этой Луны погасло.');
-            this.refresh();
+        const f = Fires.near(this.level, this.world, this.s);
+        if (f) this.sitBy(f.id);
+    }
+
+    sitBy(id) {
+        if (!this.canAct()) return;
+        const f = (this.level.fires || []).find(x => x.id === id), can = Fires.canSit(this.profile, this.sortie, this.level, this.world, this.s, id);
+        if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.'); return; }
+        const c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell, first = !(id in (this.profile.fires || {}));
+        GameLog.event('костёр: сел', { id, hp: this.sortie.hp, left: Fires.left(this.profile, id) });
+        this.queue = [];
+        this.sitting = { id, acc: 0, wait: 0, crackle: 0 };
+        this.hero.sit({ x: c.x + f.dx * cell, y: c.y + f.dy * cell });
+        this.setHover('');
+        this.stats.rests++;
+        const ev = Explore.sitDown(this.world, this.s, first);
+        this.handle(ev);
+        Sfx.play('fire', { volume: 0.5 });
+        this.seal('Вы садитесь к огню.' + (first ? ' Треск слышно по ходам: Чутьё ' + this.s.pressure + '.' : ''));
+        this.refresh();
+        if (ev.some(e => e.type === 'encounter')) { this.standFromFire(''); this.encounterIn(ev); }
+    }
+
+    // Gets up: of his own will, the fire over, or somebody came.
+    standFromFire(line) {
+        const st = this.sitting;
+        if (!st) return;
+        this.sitting = null;
+        this.hero.sit(null);
+        GameLog.event('костёр: встал', { id: st.id, hp: this.sortie.hp, left: Fires.left(this.profile, st.id) });
+        if (line) this.seal(line);
+        this.checkpoint();
+        this.refresh();
+    }
+
+    sitUpdate(dt) {
+        const st = this.sitting;
+        if (!st || this.dead) return;
+        // he sits down first
+        if (this.hero.seatK < 0.95) return;
+        const so = this.sortie, P = Fires.params(), r = Fires.sit(this.profile, so, st.id, st, dt);
+        this.arches.setFire(st.id, r.out ? 0 : Math.min(1, Fires.left(this.profile, st.id) / P.sec));
+        if ((st.crackle += dt) > 7) { st.crackle = 0; Sfx.play('fire', { volume: 0.35 }); }
+        if (r.out) {
+            Sfx.play('heal');
+            this.standFromFire(r.full ? 'Раны затянулись, HP полны. Костёр догорел.' : 'Дрова кончились, костёр погас. HP ' + so.hp + ' / ' + so.hpMax + '.');
+            return;
         }
+        st.wait += dt;
+        if (st.wait >= P.step) {
+            st.wait -= P.step;
+            const ev = Explore.wait(this.world, this.s);
+            this.handle(ev);
+            this.refresh();
+            if (ev.some(e => e.type === 'encounter')) { this.standFromFire('На огонь кто-то вышел.'); this.encounterIn(ev); return; }
+        }
+        this.sitText();
+    }
+
+    sitText() {
+        const st = this.sitting, so = this.sortie;
+        if (!st) return;
+        this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
+        const hb = UI.get('sHpBar');
+        if (hb) hb.setValue(so.hp / so.hpMax);
+        this.text('doorHint', 'У костра: ещё ' + Math.ceil(Fires.secondsLeft(this.profile, so, st.id, st)) + ' с. Клик или пробел, чтобы встать');
     }
 
     // M12: the bag rings on every step — louder the heavier it is.
@@ -839,6 +906,11 @@ class SortieScene extends ExploreScene {
         while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }
         this.checkpoint();
         const so = this.sortie, p = this.profile;
+        // a room with a fire: the button sits him down by it
+        const fire = this.encounter ? null : Fires.near(this.level, this.world, this.s), wood = fire ? Fires.left(p, fire.id) : 0;
+        this.show('restBtn', !!fire && !this.sitting);
+        if (fire) this.text('restBtn', wood <= 0 ? 'Костёр догорел' : so.hp >= so.hpMax ? 'Костёр: HP полны' : 'Сесть к огню, ' + Math.ceil(Fires.secondsLeft(p, so, fire.id, null)) + ' с');
+        if (this.sitting) this.sitText();
         const more = BRAWL_HEAL.left(so);
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax + (more ? ', лечится +' + more : ''));
         const hb = UI.get('sHpBar');
@@ -878,6 +950,13 @@ class SortieScene extends ExploreScene {
 
     bindUI() {
         super.bindUI();
+        // sitting by a fire: a click or a key of movement gets him up
+        const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire('Вы встаёте от огня. Костёр ещё горит.'); };
+        const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
+        if (canvas) canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && !this.dead) up(); });
+        window.addEventListener('keydown', (e) => {
+            if (!this.dead && this.sitting && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); up(); }
+        });
         for (let k = 0; k < 3; k++) { const b = UI.get('sBelt' + k); if (b) b.onClick(() => this.useBelt(k)); }
         window.addEventListener('keydown', (e) => {
             const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
@@ -889,6 +968,7 @@ class SortieScene extends ExploreScene {
 
     update(dt) {
         super.update(dt);
+        this.sitUpdate(dt);
         this.fight.update(dt);
         this.talk.update(dt);
         this.escapeUpdate(dt);

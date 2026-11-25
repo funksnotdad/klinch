@@ -207,7 +207,7 @@ test('снадобья вне боя (2026-11-25): первая часть се�
 });
 
 // 2026-11-25 (the author's list, 23): nothing heals by itself — HP outlive the sortie; a bed for the night heals,
-// turns the Moon and rebuilds the Vault, the Seal's cycle stays as it was.
+// turns the Moon and rebuilds the Vault; with a debt it is a step of the Seal's cycle.
 test('лечение не само: HP остаются после вылазки; ночь в таверне лечит и сменяет Луну; гибель возвращает целым', () => {
   const Sortie = load();
   const p = Sortie.newProfile(), max = Sortie.params().heroHp;
@@ -228,7 +228,22 @@ test('лечение не само: HP остаются после вылазк�
   const r = Sortie.sleep(p);
   assert.deepEqual([r.ok, r.healed, Sortie.wallet(p), p.hp, p.moon, p.layout], [true, max - 10, 5, null, 2, 'B']);
   assert.deepEqual([Object.keys(p.defeated).length, Object.keys(p.containers).length, Object.keys(p.maps).length, Sortie.canRest(p).ok], [0, 0, 0, true], 'Хранилище перестроено, кострище заново');
-  assert.deepEqual([p.debt, p.cycle, p.deaths], [40, 2, 0], 'долг и срок Печати на месте');
+  assert.deepEqual([p.debt, p.cycle, p.deaths, r.seal.last, r.seal.over], [40, 3, 0, false, false], 'ночь с долгом приближает срок');
+  // the last step: the Seal takes it out of the stash; not enough — the end
+  const rich = JSON.parse(JSON.stringify(p)), page = (q, n) => { q.stash.pages[0].items = [{ uid: 900, id: 'silver_pouch', x: 0, y: 0, rot: 0, coins: n }]; };
+  page(rich, 60);
+  Sortie.earn(rich, price, 'test');
+  const ok = Sortie.sleep(rich);
+  assert.deepEqual([ok.seal.last, ok.seal.sealPaid, rich.debt, rich.cycle, ok.seal.over, rich.ending || ''], [true, 40, 0, 0, false, '']);
+  const poor = JSON.parse(JSON.stringify(p));
+  Sortie.earn(poor, price, 'test');
+  poor.bag = poor.bag.filter(x => x.coins);
+  const bad = Sortie.sleep(poor);
+  assert.deepEqual([bad.seal.over, poor.ending, bad.seal.sealPaid], [true, 'debt', 0], 'срок вышел, платить нечем');
+  // no debt — the nights cost no time
+  const free = Sortie.newProfile();
+  Sortie.earn(free, price, 'test');
+  assert.deepEqual([Sortie.sleep(free).seal, free.cycle], [null, 0]);
   p.hp = 3;
   Sortie.die(p, Sortie.begin(p));
   assert.equal(Sortie.hpOf(p), max, 'после гибели HP полные');
@@ -336,4 +351,26 @@ test('дневник: встреча пишет мысль один раз, Ор
   Diary.read(p);
   assert.equal(Diary.unread(p), 0);
   assert.equal(JSON.parse(JSON.stringify(p)).diary.seen, 4, 'едет в сохранении');
+});
+
+// 2026-11-25 Radim's shelf: two weapons a Moon by its dice, one of each; bought — gone till the next Moon.
+test('полка Радима: два разных оружия на Луну, купленное до новой Луны не вернётся, другая Луна даёт другое', () => {
+  const Sortie = load(), seen = new Set();
+  const p = Sortie.newProfile();
+  p.forgeLit = true;
+  for (let moon = 1; moon <= 60; moon++) {
+    p.moon = moon;
+    const st = Sortie.stock(p, 'radim');
+    assert.equal(new Set(st).size, 2, 'Луна ' + moon);
+    assert.deepEqual([...Sortie.stock(p, 'radim')], [...st], 'та же Луна, тот же товар');
+    for (const id of st) { seen.add(id); assert.ok(Sortie.Inventory.item(id).price > 0 && id !== 'fist'); }
+  }
+  assert.ok(seen.size >= 18, 'за 60 Лун видно ' + seen.size + ' разных вещей');
+  const [a, b] = Sortie.stock(p, 'radim');
+  Sortie.tookFromShelf(p, 'radim', a);
+  assert.deepEqual([...Sortie.stock(p, 'radim')], [b]);
+  assert.deepEqual(Array.from(Sortie.shopGoods(p, 'radim'), x => x.id), [b]);
+  p.moon++;
+  assert.equal(Sortie.stock(p, 'radim').length, 2, 'новая Луна, новая полка');
+  assert.ok(Sortie.stock(p, 'zhdan').includes('bandage'), 'у Ждана всё как было');
 });

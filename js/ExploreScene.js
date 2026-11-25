@@ -69,6 +69,7 @@ class ExploreScene {
         this.hover = '';                // 'floor' | 'door' | 'shut' | 'loot' | ''
         this.hoverDoor = '';            // an open door under the cursor (#61: a click shuts it)
         this.hoverLoot = '';            // the loot source under the cursor
+        this.hoverFire = '';            // the campfire under the cursor (Fires.js)
         this.hoverLever = '';           // PT 2026-11-20: the lever (or hidden button) under the cursor
         this.encounter = '';            // the room whose enemy stopped the hero
         this.stats = { steps: 0, doors: 0, autopaths: 0, maps: 0, rests: 0, shifts: 0 };
@@ -344,6 +345,9 @@ class ExploreScene {
         this.encounterIn(ev);
     }
 
+    // A campfire clicked (the sortie: SortieScene sits the hero down).
+    sitBy(id) { void id; }
+
     // The exit gate clicked (the sortie: up and settled; the gym says where it is).
     exitGate(roomId) { this.seal('Ворота выхода: ' + (this.world.rooms[roomId] ? this.world.rooms[roomId].name : roomId) + '.'); }
 
@@ -393,6 +397,7 @@ class ExploreScene {
             if (this.hover === 'loot') this.lootClick(this.hoverLoot);
             else if (this.hover === 'exit') this.exitGate(this.hoverExit);
             else if (this.hover === 'lever') this.pullLever(this.hoverLever);
+            else if (this.hover === 'fire') this.sitBy(this.hoverFire);
             else if (this.hover === 'shut') this.shutDoor(this.hoverDoor);
             else if (this.hover === 'left' || this.hover === 'right') this.turn(this.hover === 'left' ? -1 : 1);
             else if (this.hover === 'back') this.back();
@@ -420,6 +425,8 @@ class ExploreScene {
         if (gate) { this.hoverExit = gate; this.setHover('exit'); return; }
         const lever = this.arches.pickLever(px, py);
         if (lever && !s.gates[lever]) { this.hoverLever = lever; this.setHover('lever'); return; }
+        const fire = this.arches.pickFire(px, py);
+        if (fire) { this.hoverFire = fire; this.setHover('fire'); return; }
         const picked = this.arches.pickDoor(px, py), door = Explore.doorAhead(this.world, s);
         if (picked && !(door && picked === door.id) && Explore.canCloseDoor(this.world, s, picked)) { this.hoverDoor = picked; this.setHover('shut'); return; }
         const z = this.zoneAt(px, py);
@@ -434,6 +441,7 @@ class ExploreScene {
         const l = kind === 'loot' ? this.world.loot.find(x => x.source === this.hoverLoot) : null;
         this.arches.glowLoot(l && Explore.lootReach(this.world, this.s, l).ok ? l.source : '');
         this.arches.glowExit(kind === 'exit' && this.s.room === this.hoverExit ? this.hoverExit : '');
+        this.arches.glowFire(kind === 'fire' ? this.hoverFire : '');
         this.arches.glowLever(kind === 'lever' && Explore.canPull(this.world, this.s, this.hoverLever).ok ? this.hoverLever : '');
         this.placeMarker();
     }
@@ -494,7 +502,7 @@ class ExploreScene {
         this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);
         // PT 2026-11-20: what Чутьё means now — how far the enemies hear the hero
         const hear = Explore.hearing(s);
-        this.text('pressureNote', hear === Infinity ? 'все враги яруса идут к вам' : hear ? 'враги слышат вас за ' + hear + ' клеток' : 'бой +1, Привал +1, шаги бесплатны');
+        this.text('pressureNote', hear === Infinity ? 'все враги яруса идут к вам' : hear ? 'враги слышат вас за ' + hear + ' клеток' : 'бой +1, костёр +1, шаги бесплатны');
         const bar = UI.get('pressureBar');
         if (bar) bar.setValue(s.pressure / max);
         const sh = w.shift;

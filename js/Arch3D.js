@@ -63,6 +63,89 @@ class Arch3D {
         for (const id of Object.keys(world.rooms)) this.addProps(world.rooms[id]);
         for (const l of world.loot || []) this.addLoot(l);
         this.addLevelProps(world.props || []);
+        /** @type {Record<string, { flames: BABYLON.Mesh[], coal: BABYLON.StandardMaterial, parts: BABYLON.Mesh[], smoke: BABYLON.Mesh, k: number, t: number, mats: BABYLON.StandardMaterial[] }>} the campfires (Fires.js) by id */
+        this.fires = {};
+        for (const f of dungeon.level.fires || []) this.addCampfire(f);
+    }
+
+    // A campfire: a ring of stones, logs leaning together, coals, tongues of flame; out — black coals, a thread of
+    // smoke. Every part answers a pick (metadata.fire).
+    addCampfire(f) {
+        const s = this.scene, M = BABYLON.MeshBuilder, c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell, y0 = this.dungeon.baseY(f.j);
+        const x = c.x + f.dx * cell, z = c.y + f.dy * cell, parts = [];
+        const stone = new BABYLON.StandardMaterial('campfire-stone-' + f.id, s), wood = this.mats.wood.clone('campfire-wood-' + f.id), coal = this.mats.ember.clone('campfire-coal-' + f.id);
+        stone.diffuseColor = World3D.hexColor3(0x4a423a);
+        stone.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+        for (const m of [stone, wood, coal]) m.maxSimultaneousLights = 6;
+        const put = (mesh, m, px, py, pz) => { mesh.material = m; mesh.position.set(x + px, y0 + py, z + pz); mesh.metadata = { fire: f.id }; parts.push(mesh); return this.register(mesh); };
+        for (let k = 0; k < 9; k++) { const a = k * Math.PI * 2 / 9; put(M.CreateSphere('campfire-stone', { diameter: 22 + (k * 7) % 6, segments: 6 }, s), stone, Math.cos(a) * 54, 7, Math.sin(a) * 54).scaling.y = 0.75; }
+        for (let k = 0; k < 6; k++) {
+            const a = k * Math.PI / 3, log = put(M.CreateCylinder('campfire-log', { height: 74, diameter: 11, tessellation: 8 }, s), wood, Math.cos(a) * 22, 15, Math.sin(a) * 22);
+            log.rotation.z = Math.PI / 2 - 0.4;
+            log.rotation.y = -a;
+        }
+        put(M.CreateCylinder('campfire-coals', { height: 16, diameterTop: 14, diameterBottom: 52, tessellation: 14 }, s), coal, 0, 8, 0);
+        const flames = [];
+        [[0, 0, 84, 40, 0xe8781c, 0.6], [11, 6, 58, 28, 0xd9601a, 0.55], [-12, 5, 64, 28, 0xe06a1c, 0.55], [2, -11, 52, 26, 0xd05414, 0.55], [0, 0, 52, 22, 0xffc860, 0.8], [5, -3, 30, 12, 0xffeeb0, 0.85]].forEach(([dx, dz, h, w, hex, a], n) => {
+            const m = new BABYLON.StandardMaterial('campfire-flame', s);
+            m.disableLighting = true;
+            m.emissiveColor = World3D.hexColor3(hex);
+            m.alpha = a;
+            m.alphaMode = BABYLON.Engine.ALPHA_ADD;
+            m.backFaceCulling = false;
+            m.disableDepthWrite = true;
+            const b = M.CreateCylinder('campfire-flame', { height: h, diameterTop: 0, diameterBottom: w, tessellation: 9 }, s);
+            b.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, h / 2, 0));      // it grows from its foot
+            b.material = m;
+            b.position.set(x + dx, y0 + 10 + n, z + dz);
+            b.metadata = { fire: f.id };
+            flames.push(b);
+        });
+        const sm = new BABYLON.StandardMaterial('campfire-smoke', s);
+        sm.disableLighting = true;
+        sm.emissiveColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+        sm.alpha = 0.14;
+        sm.disableDepthWrite = true;
+        const smoke = M.CreateCylinder('campfire-smoke', { height: 160, diameterTop: 34, diameterBottom: 8, tessellation: 10 }, s);
+        smoke.material = sm;
+        smoke.position.set(x, y0 + 96, z);
+        smoke.isPickable = false;
+        this.fires[f.id] = { flames, coal, parts, smoke, k: 1, t: Math.abs(x * 7 + z) % 10, mats: [stone, wood] };
+        this.setFire(f.id, 1);
+    }
+
+    // k — 1 burning high, 0 out (the flames lower as the wood burns down).
+    setFire(id, k) {
+        const f = this.fires[id];
+        if (!f) return;
+        f.k = k;
+        for (const b of f.flames) b.setEnabled(k > 0);
+        f.smoke.setEnabled(k <= 0);
+        f.coal.emissiveColor = k > 0 ? World3D.hexColor3(0xd9662a).scale(0.5 + 0.5 * k) : new BABYLON.Color3(0.05, 0.02, 0.01);
+        this.dungeon.setFire(id, k);
+    }
+
+    // The campfire under the canvas point: its id or ''.
+    pickFire(px, py) {
+        const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));
+        return r && r.hit && r.pickedMesh && r.pickedMesh.metadata && r.pickedMesh.metadata.fire || '';
+    }
+
+    glowFire(id) {
+        for (const k in this.fires) for (const m of this.fires[k].mats) m.emissiveColor = k === id ? new BABYLON.Color3(0.28, 0.17, 0.07) : new BABYLON.Color3(0, 0, 0);
+    }
+
+    stepFires(dt) {
+        for (const id in this.fires) {
+            const f = this.fires[id];
+            f.t += dt;
+            if (f.k > 0) f.flames.forEach((b, n) => {
+                const w = Math.sin(f.t * (7 + n * 1.7) + n) * 0.16 + Math.sin(f.t * (15 + n) + n * 2) * 0.08;
+                b.scaling.set((0.8 + 0.25 * f.k) * (1 - w * 0.5), (0.45 + 0.6 * f.k) * (1 + w), (0.8 + 0.25 * f.k) * (1 - w * 0.5));
+                b.rotation.y += dt * (0.8 + n * 0.3);
+            });
+            else f.smoke.scaling.x = f.smoke.scaling.z = 1 + 0.15 * Math.sin(f.t * 1.3);
+        }
     }
 
     // The arch frame: n, t, the boundary center c (map px).
@@ -778,6 +861,7 @@ class Arch3D {
             x.lid.rotation.x = ARCH_LID_OPEN * e;
         }
         this.stepMechs(dt);
+        this.stepFires(dt);
         for (const id in this.seams) {
             const sm = this.seams[id];
             if (sm.t >= 1) continue;
@@ -807,7 +891,7 @@ class Arch3D {
         const list = this.roomProps[r.id] = [];
         const put = (mesh, material, x, y, z) => { mesh.material = material; mesh.position.set(x, y + y0, z); list.push(mesh); return this.register(mesh); };
         const kinds = [r.kind].concat(r.extra ? [r.extra] : []);
-        if (kinds.includes('rest')) {
+        if (kinds.includes('rest') && !this.dungeon.level.fires) {
             for (let k = 0; k < 6; k++) {
                 const a = k * Math.PI / 3;
                 const log = put(M.CreateCylinder('fire-log', { height: 70, diameter: 11, tessellation: 8 }, s), this.mats.wood, cx + Math.cos(a) * 22, 14, cy + Math.sin(a) * 22);

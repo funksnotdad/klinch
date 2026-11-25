@@ -14,6 +14,8 @@ EXTERNAL take_task(quest)       // the task goes to the journal: "down" | "fire"
 EXTERNAL can_pay_debt()         // there is debt and silver to pay it
 EXTERNAL bed_price()            // 2026-11-25 silver for a bed at the tavern
 EXTERNAL can_bed()              // the hero has that much
+EXTERNAL in_debt()              // a debt on him: the night is a step of the Seal's cycle
+EXTERNAL last_night()           // and the last one
 EXTERNAL take_bed()             // after the talk: the night, full HP, a new Moon
 EXTERNAL can_light_forge()      // the iron pack and 60 silver
 EXTERNAL task_taken(quest)      // the task is already in the journal
@@ -293,6 +295,8 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 {not can_bed(): -> poor}
 Кровать за печью, {bed_price()} серебра, деньги вперёд. Отлежишься, раны затянет.
 Только Луна за ночь повернётся. Внизу всё перероют: ходы, сундуки, кто там шастает.
+{last_night(): На тебе долг, и срок на исходе. Ляжешь, утром Печать придёт за своим. Сперва расплатись.}
+{in_debt() && not last_night(): И долг на тебе. Печать ночи считает, как смерти: срок подойдёт ближе.}
 + [Беру. Разбуди утром.]
     ~ take_bed()
     -> END

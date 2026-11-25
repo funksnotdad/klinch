@@ -20,7 +20,8 @@
 // debt off it (2026-11-22; what it cannot cover stays debt, the Moon's cycle counts the deaths). A bandage or a
 // draught may be used outside a fight too (useItem). 2026-11-25 (the author's list, 23): nothing heals by
 // itself — the hero's HP outlives the sortie (profile.hp), the town does not heal for free: a remedy, or a bed
-// for the night at the tavern (sleep: full HP, a new Moon and the other layout, the Seal's cycle as it was).
+// for the night at the tavern (sleep: full HP, a new Moon and the other layout; with a debt on him — one more step
+// of the Seal's cycle, as a death is). In the Vault — a campfire (Fires.js).
 
 /** Containers (Материалы/04; #81 tier 1 — the district's cellars): what lies in each and its grid
  *  (w × h cells); room — where it stands on tier 1 (LevelsTier1.js). */
@@ -62,9 +63,10 @@ if (typeof SORTIE_DEEP_SOURCES !== 'undefined') Object.assign(SORTIE_SOURCES, SO
 const TIER_EATEN = { 1: 'здесь съедены вещи', 2: 'здесь съедены тела', 3: 'здесь съедена память', 4: 'здесь съедены имена', 5: 'здесь не едят: остаётся вина' };
 
 /** Merchants of the town (#65): what each sells (ItemsData ids, any number) and which categories he buys;
- *  open(p) — the shop works now (Radim's — once the forge is lit). */
+ *  open(p) — the shop works now (Radim's — once the forge is lit). 2026-11-25 pool — a shelf instead of the whole
+ *  stock: every Moon SORTIE_SHOP_PICKS things out of those categories, by the Moon's dice, one of each (stock). */
 const SORTIE_SHOPS = {
-    radim: { name: 'Кузня Радима', sells: ['iron_sword', 'knife', 'axe', 'shield', 'old_sword2h', 'axe2h', 'mace', 'shortsword'], buys: ['weapon', 'shield'],
+    radim: { name: 'Кузня Радима', sells: [], pool: ['weapon', 'shield'], buys: ['weapon', 'shield'],
         open: (p) => p.forgeLit, closed: 'горн холодный — кузня не работает' },
     zhdan: { name: 'Лавка Ждана', sells: ['bandage', 'draught'], buys: ['consumable'], open: () => true, closed: '' }
 };
@@ -128,9 +130,13 @@ const Sortie = {
     newProfile() {
         return {
             debt: 0, deaths: 0,
-            cycle: 0,                          // deaths in a row the debt outlived (2026-11-22; the cycle's end — the game's)
+            cycle: 0,                          // the Moons in a row the debt outlived: deaths and nights (the cycle's end — the game's)
             /** @type {number | null} HP between the sorties; null — full (a death returns him whole) */
             hp: null,
+            /** @type {Record<string, number>} the campfires of this Moon the hero has sat by: seconds of wood left (Fires.js) */
+            fires: {},
+            /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
+            bought: {},
             moon: 1, layout: 'A',
             /** @type {Record<string, Record<string, any>>} the ink map of this Moon, by tier (#82; Explore memory) */
             maps: {},
@@ -245,7 +251,7 @@ const Sortie = {
     },
 
     // A bed for the night at the tavern: full HP, a new Moon — the Vault rebuilt, the chests shut, the enemies
-    // back, the campfire lit. The debt and the Seal's cycle of deaths stay as they are.
+    // back, the campfires lit. The debt stays; a night with a debt is a step of the Seal's cycle (nightOfDebt).
     canSleep(profile) {
         const price = this.params().bedPrice;
         return this.wallet(profile) >= price ? { ok: true, reason: '', price } : { ok: false, reason: 'за кровать просят ' + price + ' серебра', price };
@@ -257,8 +263,25 @@ const Sortie = {
         const healed = this.params().heroHp - this.hpOf(profile);
         profile.hp = null;
         this.newMoon(profile);
-        profile.log.push('Ночь в таверне: ' + can.price + ' серебра, HP +' + healed + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.');
-        return { ok: true, reason: '', price: can.price, healed, moon: profile.moon, layout: profile.layout };
+        const seal = this.nightOfDebt(profile);
+        profile.log.push('Ночь в таверне: ' + can.price + ' серебра, HP +' + healed + ', Луна ' + profile.moon + ', планировка ' + profile.layout
+            + (seal ? ', долг ' + profile.debt + (profile.debt ? ' (срок ' + profile.cycle + ' из ' + seal.cycleMax + ')' : '') : '') + '.' + (seal && seal.over ? ' Срок вышел: носитель снят с учёта.' : ''));
+        return { ok: true, reason: '', price: can.price, healed, moon: profile.moon, layout: profile.layout, seal };
+    },
+
+    // A night with a debt on him is a step of the Seal's cycle (2026-11-25). On the last one the Seal takes what it is
+    // owed out of the stash, as after a death; what is left then ends the game. null — no debt.
+    nightOfDebt(profile) {
+        const p = this.params();
+        if (!(profile.debt > 0)) { profile.cycle = 0; return null; }
+        const due = profile.debt, stash = this.stashCoins(profile);
+        profile.cycle = (profile.cycle || 0) + 1;
+        const last = profile.cycle >= p.sealCycle, sealPaid = last ? this.payFromStash(profile, due) : 0;
+        profile.debt -= sealPaid;
+        const over = last && profile.debt > 0, cycle = profile.cycle;
+        if (!profile.debt) profile.cycle = 0;
+        if (over) profile.ending = 'debt';
+        return { night: true, due, debtAdded: 0, stash, sealPaid, debt: profile.debt, cycle, cycleMax: p.sealCycle, last, over };
     },
 
     // A new Moon: the other layout with its map hidden, fresh encounters, the chests closed and refilled, what lay
@@ -271,6 +294,7 @@ const Sortie = {
         profile.fallen = {};
         profile.duels = {};
         profile.containers = {};
+        profile.fires = {};
     },
 
     // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).
@@ -489,7 +513,7 @@ const Sortie = {
         const over = profile.debt > 0 && profile.cycle >= p.sealCycle;
         if (over) profile.ending = 'debt';
         profile.log.push('Гибель: долг ' + debtBefore + ' + ' + debtAdded + ', Печать списала из Кладовой ' + sealPaid + ', осталось ' + profile.debt
-            + (profile.debt ? ' (смерть ' + profile.cycle + ' из ' + p.sealCycle + ')' : '') + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.'
+            + (profile.debt ? ' (срок ' + profile.cycle + ' из ' + p.sealCycle + ')' : '') + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.'
             + (over ? ' Срок вышел: носитель снят с учёта.' : ''));
         return { debtAdded, due, stash, sealPaid, debt: profile.debt, cycle: profile.cycle, cycleMax: p.sealCycle, over,
             moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length };
@@ -592,11 +616,39 @@ const Sortie = {
         return n;
     },
 
-    // What the merchant's grid shows: his goods (any number of each), then what he can sell back.
+    // How often a thing comes onto a shelf, against the others (every one alike for now; the finer ones rarer later).
+    shelfWeight(id) {
+        return id ? 1 : 0;
+    },
+
+    // A merchant's shelf this Moon: what the dice brought, without what the hero has bought already.
+    stock(profile, shopId) {
+        const shop = SORTIE_SHOPS[shopId], n = typeof SORTIE_SHOP_PICKS !== 'undefined' ? SORTIE_SHOP_PICKS : 2;
+        if (!shop || !shop.pool) return shop ? shop.sells : [];
+        const left = ITEM_DB.items.filter(x => shop.pool.includes(x.category) && x.price > 0).map(x => x.id), out = [];
+        for (let k = 0; k < n && left.length; k++) {
+            const total = left.reduce((a, id) => a + this.shelfWeight(id), 0);
+            let r = this.roll(profile, 'shop_' + shopId, 50 + k) * total, at = 0;
+            while (at < left.length - 1 && (r -= this.shelfWeight(left[at])) >= 0) at++;
+            out.push(left.splice(at, 1)[0]);
+        }
+        const b = (profile.bought || {})[shopId];
+        return b && b.moon === profile.moon ? out.filter(id => !b.ids.includes(id)) : out;
+    },
+
+    // Bought off the shelf: it is gone till the next Moon.
+    tookFromShelf(profile, shopId, id) {
+        if (!SORTIE_SHOPS[shopId] || !SORTIE_SHOPS[shopId].pool) return;
+        profile.bought = profile.bought || {};
+        const b = profile.bought[shopId];
+        if (b && b.moon === profile.moon) b.ids.push(id); else profile.bought[shopId] = { moon: profile.moon, ids: [id] };
+    },
+
+    // What the merchant's grid shows: his goods (any number of each, or this Moon's shelf), then what he can sell back.
     shopGoods(profile, shopId) {
         const shop = SORTIE_SHOPS[shopId];
         if (!shop) return [];
-        return shop.sells.map(id => ({ id, price: (Inventory.item(id) || {}).price || 0, back: -1 }))
+        return this.stock(profile, shopId).map(id => ({ id, price: (Inventory.item(id) || {}).price || 0, back: -1 }))
             .concat((profile.buyback[shopId] || []).map((x, k) => ({ id: x.id, price: x.price, back: k })));
     },
 

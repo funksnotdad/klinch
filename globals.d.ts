@@ -41,7 +41,7 @@ interface LevelDef {
     start: { i: number; j: number; facing: number };
     /** Warm point lights (candles): offset dx/dy px from the cell center, h px above the floor;
      *  color — another light than the candle's (hex: the cold sky over a ravine). */
-    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number; color?: number }[];
+    lights?: { i: number; j: number; dx?: number; dy?: number; h?: number; off?: boolean; scale?: number; color?: number; fire?: string }[];
     /** Own stone and air of a level (hex colors, fog density, cold fill) instead of DUNGEON_*. */
     wallColor?: number;
     floorColor?: number;
@@ -82,6 +82,8 @@ interface LevelDef {
     spots?: { source: string; type: string; look: string; i: number; j: number; dx: number; dy: number; facing: number; sure?: boolean }[];
     /** M04 Шевеление: at Чутьё warnAt a warning, `countdown` world actions later the pair flips. */
     shift?: { warnAt: number; countdown: number; pair: string[] } | null;
+    /** 2026-11-25 the campfires of this Moon (Fires.js): the room's, offsets in cells from the cell's middle */
+    fires?: { id: string; room: string; i: number; j: number; dx: number; dy: number }[];
     /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join
      *  them (a stair, rungs, a jump down), `flood` is the standing water a sluice holds back, by gate id. */
     storeys?: { rows: number; height: number; down?: boolean };

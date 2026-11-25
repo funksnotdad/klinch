@@ -46,7 +46,7 @@ class Dungeon3D {
         this.waters = {};
         this.applyLight();
         this.buildGeometry();
-        for (const l of level.lights || []) { if (l.color != null) this.addGlow(l); else this.addCandle(l); }
+        for (const l of level.lights || []) { if (l.fire) this.addFire(l); else if (l.color != null) this.addGlow(l); else this.addCandle(l); }
         // the warm light of the houses over the stairs (HouseWays3D)
         if (typeof HouseWays3D !== 'undefined') for (const l of HouseWays3D.lightsOf(level.props, c.cell)) this.addGlow(l);
         this.clusterCandles();
@@ -718,6 +718,27 @@ class Dungeon3D {
         if (l.off) flame.setEnabled(false);
     }
 
+    // A campfire's light (Fires.js): warm, low, flickering; the fire itself is Arch3D's. setFire turns it down and off.
+    addFire(l) {
+        const c = this.c, p = this.cellCenter(l.i, l.j);
+        const light = new BABYLON.PointLight('fire', new BABYLON.Vector3(p.x + (l.dx || 0), (l.h || 70) + this.baseY(l.j), p.y + (l.dy || 0)), this.scene);
+        light.diffuse = World3D.hexColor3(0xff9a4a);
+        light.specular = light.diffuse.scale(0.5);
+        light.intensity = c.torchIntensity;
+        light.range = c.torchRange * 1.2;
+        const k = { light, flame: null, phase: this.candles.length * 1.7, scale: l.off ? 0 : l.scale || 1, full: l.scale || 1 };
+        this.candles.push(k);
+        /** @type {Record<string, { light: BABYLON.PointLight, flame: BABYLON.Mesh | null, phase: number, scale: number, full: number }>} the campfires' lights by id */
+        this.fires = this.fires || {};
+        this.fires[l.fire] = k;
+    }
+
+    // k — 1 burning high, 0 out.
+    setFire(id, k) {
+        const f = this.fires && this.fires[id];
+        if (f) f.scale = k > 0 ? f.full * (0.45 + 0.55 * k) : 0;
+    }
+
     // A light that is not a candle (#81: the cold sky over a ravine): no wax, no flame, no flicker.
     addGlow(l) {
         const p = this.cellCenter(l.i, l.j);
@@ -768,7 +789,7 @@ class Dungeon3D {
             if (k.steady) continue;
             const w = 1 + f * (0.6 * Math.sin(9.1 * t + k.phase) + 0.4 * Math.sin(23.7 * t + 2 * k.phase));
             k.light.intensity = this.c.torchIntensity * w * k.scale;
-            k.flame.scaling.y = 2.2 * (0.9 + 0.1 * w);
+            if (k.flame) k.flame.scaling.y = 2.2 * (0.9 + 0.1 * w);
         }
         for (const d of this.dummies) d.update(dt);
     }

@@ -342,6 +342,8 @@ class TownScene {
         if (c === 'canRepay') return Sortie.canRepay(p, Math.min(10, p.debt, Sortie.wallet(p))).ok;
         if (c === 'canForge') return Sortie.canBuildForge(p).ok;
         if (c === 'canBed') return Sortie.canSleep(p).ok;
+        if (c === 'inDebt') return p.debt > 0;
+        if (c === 'lastNight') return p.debt > 0 && (p.cycle || 0) >= Sortie.params().sealCycle - 1;
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
         if (c.startsWith('stage:')) return this.stage === c.slice(6);   // M24: the prologue's stage
         if (c === 'roadTried') return !!p.roadTried;
@@ -611,7 +613,7 @@ class TownScene {
         const hp = Sortie.hpOf(p);
         this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
-        this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: смерть ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
+        this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
         const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;
         this.text('hubIron', 'Железо: ' + p.iron + ' · глубина: ярус ' + Klinch.roman(p.depth) + ' · Эхо ' + p.echo + (p.silence ? ' · Silence ' + p.silence : '') + (keys ? ' · Ключей ' + keys + '/3' : ''));
         const a = this.placeAct();
@@ -660,7 +662,13 @@ class TownScene {
             this.showChrome(true);
             this.refresh();
             Sfx.play('heal');
-            this.seal(r.ok ? 'Ночь учтена. Луна ' + Klinch.roman(r.moon) + ', внизу всё заново.' : 'Не вышло: ' + r.reason + '.');
+            const d = r.seal;
+            this.seal(!r.ok ? 'Не вышло: ' + r.reason + '.' : 'Ночь учтена. Луна ' + Klinch.roman(r.moon) + (d && d.debt ? ', долг ' + d.debt + ', срок ' + d.cycle + ' из ' + d.cycleMax + '.' : ', внизу всё заново.'));
+            // the last night of the Seal's cycle: what it took out of the stash, and whether that was enough
+            if (d && d.last) {
+                this.game.save('town');
+                this.game.sealWindow(d, () => { if (d.over) this.game.debtEnd(d); else this.refresh(); });
+            }
         }, 1700);
     }
 

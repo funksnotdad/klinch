@@ -273,7 +273,8 @@ class HeroWindow {
         this.show('hwTakeAll', !stash && !shop);
         if (shop) {
             this.text('hwBoxHead', 'ЛАВКА · ' + (shop.open(this.profile) ? 'покупает: ' + shop.buys.map(c => (ITEM_DB.categories.find(x => x.id === c) || {}).name).join(', ').toLowerCase() : 'закрыто'));
-            this.text('hwBoxName', shop.name + (shop.open(this.profile) ? '' : ' — ' + shop.closed));
+            const shelf = shop.pool && shop.open(this.profile) ? Sortie.stock(this.profile, this.box.shop).length : -1;
+            this.text('hwBoxName', shop.name + (shop.open(this.profile) ? shelf < 0 ? '' : shelf ? ', на эту Луну: ' + shelf : ', до новой Луны пусто' : ' — ' + shop.closed));
         }
         this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс — или ПКМ / Shift+ЛКМ\nПродать: бросьте свою вещь сюда или Shift+ЛКМ по ней — за полцены; ↺ — выкуп проданного'
             : stash ? 'Shift или Ctrl + ЛКМ — на другую сторону · Ctrl+Shift — все такие же\nперетащите на I, II, III — в ту вкладку · K или Esc — закрыть'
@@ -618,7 +619,7 @@ class HeroWindow {
                 if (r.ok && !dry) {
                     Sfx.play('buy');
                     Sortie.pay(real, good.price);
-                    if (good.back >= 0) real.buyback[shopId].splice(good.back, 1);
+                    if (good.back >= 0) real.buyback[shopId].splice(good.back, 1); else Sortie.tookFromShelf(real, shopId, good.id);
                     this.seal('Куплено: ' + Inventory.name(good.id) + ' за ' + good.price + '.');
                 }
                 return r;

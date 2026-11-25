@@ -30,6 +30,10 @@ class FirstPerson {
          *  the second of two — the eye drifted off the hero's cell and facing) */
         this.queued = [];
         this.stats = { steps: 0, turns: 0, bumps: 0 };
+        /** @type {{ x: number, y: number, yaw: number } | null} by a fire: where the hero sits and looks */
+        this.seat = null;
+        this.seatK = 0;            // 0 — on his feet, 1 — sat down
+        this.seatT = 0;
         this.advance = 0;          // px the eye leans toward the facing (a duel: half a cell)
         this.advanceTarget = 0;
         this.pitch = 0;            // rad, look down (a duel: toward the enemy's chest)
@@ -138,7 +142,7 @@ class FirstPerson {
     // The eye on a cell at once, facing that way (a sortie resumed from a save, #79).
     place(i, j, facing) {
         const p = this.dungeon.cellCenter(i, j);
-        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, fy: p.h, slopeTarget: 0, move: null, queued: [] });
+        Object.assign(this, { i, j, facing: ((facing % 4) + 4) % 4, x: p.x, y: p.y, fy: p.h, slopeTarget: 0, seat: null, seatK: 0, move: null, queued: [] });
         this.yaw = this.facing * Math.PI / 2;
         this.apply();
         this.publish();
@@ -154,6 +158,15 @@ class FirstPerson {
         this.fovTarget = fovDeg || this.c.fov;
     }
 
+    // Sits down by a point of the map (a fire), facing it; null — gets up. He squats where he is closest to it.
+    sit(at) {
+        if (!at) { this.seat = null; return; }
+        const dx = at.x - this.x, dy = at.y - this.y, d = Math.hypot(dx, dy) || 1, near = 130, k = Math.max(0, d - near) / d;
+        this.seat = { x: this.x + dx * k, y: this.y + dy * k, yaw: Math.atan2(dx, -dy) };
+        this.seatAt = this.seat;
+        this.seatT = 0;
+    }
+
     // A camera reaction to a hit: amplitude in px, decays to zero over `sec`.
     shake(amp, sec) {
         this.shakeAmp = amp;
@@ -167,6 +180,8 @@ class FirstPerson {
         this.drop += (this.dropTarget - this.drop) * (1 - Math.exp(-dt * 8));
         this.slope += (this.slopeTarget - this.slope) * (1 - Math.exp(-dt * 5));
         this.fov += (this.fovTarget - this.fov) * (1 - Math.exp(-dt * 8));
+        this.seatK = Math.max(0, Math.min(1, this.seatK + (this.seat ? dt / 1.6 : -dt / 1.1)));
+        this.seatT += dt;
         this.camera.fov = this.fov * Math.PI / 180;
         if (this.shakeAmp > 0) {
             this.shakeT += dt;
@@ -265,14 +280,29 @@ class FirstPerson {
     }
 
     apply() {
-        const sx = Math.sin(this.yaw), sy = -Math.cos(this.yaw);
+        // sitting by a fire: over to it, turned to it, down on the haunches; then the breath and a lazy look about
+        const q = this.seatK > 0 ? this.seatAt : null, e = this.seatK * this.seatK * (3 - 2 * this.seatK);
+        let yaw = this.yaw, down = 0, look = 0;
+        let bx = this.x, by = this.y;
+        if (q) {
+            let dy = q.yaw - this.yaw;
+            while (dy > Math.PI) dy -= 2 * Math.PI;
+            while (dy < -Math.PI) dy += 2 * Math.PI;
+            const go = Math.min(1, this.seatK * 1.5), g = go * go * (3 - 2 * go), low = Math.max(0, (this.seatK - 0.35) / 0.65), l = low * low * (3 - 2 * low);
+            yaw += dy * g + 0.05 * e * Math.sin(this.seatT * 0.5);
+            bx += (q.x - this.x) * g;
+            by += (q.y - this.y) * g;
+            down = 88 * l + 6 * Math.sin(Math.PI * l) - 1.2 * e * Math.sin(this.seatT * 1.7);
+            look = 0.3 * l + 0.02 * e * Math.sin(this.seatT * 0.8);
+        }
+        const sx = Math.sin(yaw), sy = -Math.cos(yaw);
         // Shake: a decaying sine pair, no randomness (frames stay repeatable).
         const k = this.shakeAmp > 0 ? this.shakeAmp * (1 - this.shakeT / this.shakeDur) : 0;
         const jx = k * Math.sin(this.shakeT * 90) + this.sway, jy = k * Math.sin(this.shakeT * 67 + 1.3);
-        const h = this.fy + this.c.eye - this.drop + this.bob + jy;
-        const ex = this.x + sx * this.advance - sy * jx, ey = this.y + sy * this.advance + sx * jx;
+        const h = this.fy + this.c.eye - this.drop - down + this.bob + jy;
+        const ex = bx + sx * this.advance - sy * jx, ey = by + sy * this.advance + sx * jx;
         this.camera.position.set(ex, h, ey);
-        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch + this.nod + this.slope) * 100, ey + sy * 100));
+        this.camera.setTarget(new BABYLON.Vector3(ex + sx * 100, h - Math.tan(this.pitch + this.nod + this.slope + look) * 100, ey + sy * 100));
         // the head's tilt with the sway: the up vector leans toward the planted foot
         this.camera.upVector.set(-sy * Math.sin(this.roll), Math.cos(this.roll), sx * Math.sin(this.roll));
         // The Seal glows at the left wrist: a little below and to the left of the eye.

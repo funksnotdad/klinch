@@ -116,7 +116,7 @@ class KlinchGame {
         else if (d) {
             const p = KlinchGame.profileFrom(d.profile);
             this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt
-                + (p.debt > 0 && p.cycle ? ' (срок: смерть ' + p.cycle + ' из ' + Sortie.params().sealCycle + ')' : '') + ' · смертей ' + p.deaths
+                + (p.debt > 0 && p.cycle ? ' (срок: ' + p.cycle + ' из ' + Sortie.params().sealCycle + ')' : '') + ' · смертей ' + p.deaths
                 + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? (d.run ? '\nВылазка не закончена — продолжите с того места, где прервались.' : '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.') : '')
                 + (read.from === 'bak' ? '\nПоследняя запись повреждена — восстановлена предыдущая.' : '')
                 + (this.saveError ? '\nПоследняя запись не удалась — место в браузере могло кончиться.' : ''));
@@ -161,7 +161,7 @@ class KlinchGame {
     // them (A ↔ B on a death); #82 — any tier of the Vault, its corridors re-dug the same way.
     sortieLevel(tier) {
         const T = LEVEL_TIERS[tier || 1] || LEVEL_TIERS[1];
-        return this.profile.layout === 'A' ? T.A : T.B;
+        return Fires.light(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1);      // the campfires of this Moon
     }
 
     // #82 the stairs within a sortie: the same sortie (HP, bag, belt) goes on a tier deeper or higher;
@@ -413,7 +413,7 @@ class KlinchGame {
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
         const account = () => this.report('Гибель', [
             'Причина: ' + name + ' — последний размен',
-            'Долг Печати: ' + d.debt + ' / ' + Sortie.params().debtMax + (d.debt ? ', срок: смерть ' + d.cycle + ' из ' + d.cycleMax : ', закрыт'),
+            'Долг Печати: ' + d.debt + ' / ' + Sortie.params().debtMax + (d.debt ? ', срок: ' + d.cycle + ' из ' + d.cycleMax : ', закрыт'),
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')
                 : 'Мешок пуст — Тени нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
@@ -430,12 +430,12 @@ class KlinchGame {
         const left = d.due - d.sealPaid;
         GameLog.event('печать: списание', { due: d.due, stash: d.stash, paid: d.sealPaid, left, cycle: d.cycle, over: d.over });
         this.report('Печать', [
-            'Долг Печати: ' + d.due + ' серебра, из них за этот возврат ' + d.debtAdded + '.',
+            'Долг Печати: ' + d.due + ' серебра' + (d.night ? '.' : ', из них за этот возврат ' + d.debtAdded + '.'),
             'В Кладовой: ' + d.stash + ' серебра.',
             !left ? 'Печать списывает весь долг: ' + d.sealPaid + '.' : d.sealPaid ? 'Печать списывает сколько есть: ' + d.sealPaid + '. Остаток ' + left + ' остаётся долгом.' : 'Списывать нечего. Долг ' + left + ' остаётся за носителем.',
-            !left ? 'Долг закрыт. Луна начинает счёт заново.' : d.over ? 'Это ' + d.cycle + '-я смерть с долгом из ' + d.cycleMax + ': срок вышел.' : 'Закрыть остаток до конца Луны: смерть ' + d.cycle + ' из ' + d.cycleMax + '.',
-            left && !d.over && d.cycle === d.cycleMax - 1 ? 'Следующая смерть с долгом станет последней.' : ''
-        ], d.over ? 'Взыскание по сроку.' : 'Расходы на возврат взыскиваются из Кладовой.', then, 'Списать');
+            !left ? 'Долг закрыт. Луна начинает счёт заново.' : d.over ? 'Это ' + d.cycle + '-я Луна с долгом из ' + d.cycleMax + ': срок вышел.' : 'Закрыть остаток до конца срока: ' + d.cycle + ' из ' + d.cycleMax + '.',
+            left && !d.over && d.cycle === d.cycleMax - 1 ? 'Следующая смерть или ночь с долгом станет последней.' : ''
+        ], d.over ? 'Взыскание по сроку.' : d.night ? 'Срок вышел. Взыскивается из Кладовой.' : 'Расходы на возврат взыскиваются из Кладовой.', then, 'Списать');
     }
 
     // 2026-11-22 the Moon's cycle ran out with the debt still there: the game is over (profile.ending

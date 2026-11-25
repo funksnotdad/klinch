@@ -71,6 +71,8 @@ class Talk {
         // 2026-11-25 a bed at the tavern
         story.BindExternalFunction('bed_price', () => Sortie.params().bedPrice, true);
         story.BindExternalFunction('can_bed', () => when('canBed'), true);
+        story.BindExternalFunction('in_debt', () => when('inDebt'), true);
+        story.BindExternalFunction('last_night', () => when('lastNight'), true);
         story.BindExternalFunction('take_bed', () => deed('bed'), false);
         story.BindExternalFunction('can_light_forge', () => when('canForge'), true);
         story.BindExternalFunction('task_taken', (q) => !when('new:' + q), true);
