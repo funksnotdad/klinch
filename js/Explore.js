@@ -112,6 +112,8 @@ const Explore = {
             a.secret = secretAt.has(k);
             a.door = (world.rooms[a.room].doors || []).includes(a.far) || doorsAt.has(k) || a.secret;
         }
+        // 2026-11-26 a locked door (Locks.js): shut to everybody, the Shade too, till its lock is open
+        for (const L of level.locks || []) if (L.kind === 'door' && world.archAt[L.arch]) Object.assign(world.archAt[L.arch], { door: true, lock: L.id });
         // PT 2026-11-20 waypoints: a walker with `via` patrols through those cells — the shortest floor
         // between them, there and back; a master of a tier keeps near his hall (tether)
         for (const p of world.patrols) {
@@ -141,7 +143,7 @@ const Explore = {
         const key = (i, j) => i + ',' + j, ok = (i, j, ni, nj) => {
             if (!this.isFloor(world, ni, nj) || this.offLimits(world, world.roomAt[nj][ni])) return false;
             const a = world.archAt[key(i, j) + '>' + key(ni, nj)];
-            return !(a && a.door && !doors) && !world.gateAt[key(i, j) + '>' + key(ni, nj)];
+            return !(a && a.door && (!doors || this.isLocked(world, a))) && !world.gateAt[key(i, j) + '>' + key(ni, nj)];
         };
         const path = (a, b) => {
             const from = { [key(a[0], a[1])]: '' }, q = [a];
@@ -568,9 +570,14 @@ const Explore = {
         return a && a.door && !s.open[a.id] ? a : null;
     },
 
+    // Is the arch's lock still shut? world.locked(id) — the scene's answer (the profile's); none — it is.
+    isLocked(world, a) {
+        return !!(a && a.lock && (!world.locked || world.locked(a.lock)));
+    },
+
     openDoor(world, s) {
         const a = this.doorAhead(world, s);
-        if (!a) return [];
+        if (!a || this.isLocked(world, a)) return [];
         const before = s.pressure;
         s.open[a.id] = true;
         s.seen[a.id] = true;
@@ -645,7 +652,7 @@ const Explore = {
     // pt — the walker: one with `doors` (the Shade, PT 2026-11-20) opens a shut door.
     passable(world, s, i, j, ni, nj, pt) {
         const a = this.arch(world, i, j, ni, nj);
-        if (a && a.door && !s.open[a.id] && !(pt && pt.doors)) return false;
+        if (a && a.door && !s.open[a.id] && (!(pt && pt.doors) || this.isLocked(world, a))) return false;
         const g = this.gate(world, i, j, ni, nj);
         return !(g && !s.gates[g.id]);
     },

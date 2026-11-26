@@ -48,6 +48,8 @@ const Icons = {
         if (id === 'silver_pouch') return 'pouch';
         if (id === 'iron_pack') return 'pack';
         if (id === 'ribbon') return 'ribbon';
+        if (id === 'key') return 'key';
+        if (id === 'lockpick') return 'lockpick';
         return 'thing';
     },
 
@@ -279,6 +281,28 @@ const Icons = {
         this.shape(ctx, C.red, () => ctx.arc(cx, cy, r * 0.8, 0.1 * Math.PI, 0.9 * Math.PI), 0);
         ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0.05 * Math.PI, 0.95 * Math.PI); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(cx - r * 0.5, cy - r * 0.55, 4, r * 0.4);
+    },
+
+    // 2026-11-26 a key: a ring, a shank, the bit (Locks.js)
+    d_key(ctx, W, H) {
+        const C = this.C, cy = H * 0.5, r = Math.min(W, H) * 0.16;
+        this.rect(ctx, C.iron, W * 0.38, cy - H * 0.04, W * 0.48, H * 0.08, 2);
+        this.rect(ctx, C.iron, W * 0.7, cy, W * 0.07, H * 0.17, 1);
+        this.rect(ctx, C.iron, W * 0.8, cy, W * 0.06, H * 0.12, 1);
+        this.shape(ctx, C.brass, () => ctx.arc(W * 0.28, cy, r, 0, Math.PI * 2));
+        ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(W * 0.28, cy, r * 0.45, 0, Math.PI * 2); ctx.fill();
+    },
+
+    // a lockpick: a bent wire and a hook, crossed
+    d_lockpick(ctx, W, H) {
+        const C = this.C;
+        ctx.lineCap = 'round';
+        for (const [w, col] of [[7, C.ink], [4, C.iron]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.moveTo(W * 0.18, H * 0.8); ctx.lineTo(W * 0.72, H * 0.26); ctx.lineTo(W * 0.8, H * 0.3); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(W * 0.24, H * 0.24); ctx.lineTo(W * 0.78, H * 0.74); ctx.quadraticCurveTo(W * 0.86, H * 0.8, W * 0.82, H * 0.66); ctx.stroke();
+        }
+        this.rect(ctx, C.wood, W * 0.12, H * 0.72, W * 0.16, H * 0.12, 3);
     },
 
     d_pouch(ctx, W, H) {

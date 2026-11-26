@@ -793,6 +793,7 @@ class HeroWindow {
         if (it.heal) lines.push('+' + (it.healPct || 50) + '% хитов ' + ((it.healTurns || 1) > 1 ? 'за ' + it.healTurns + ' хода' : 'сразу') + ', без штрафа, в любой момент; в бою с пояса (Q/W/E)');
         if (inst && inst.coins) lines.push('Серебро: ' + inst.coins + ' — в доход при живом выходе');
         if (inst && inst.bound) lines.push('Привязан: смерть его не отнимет');
+        if (inst && inst.label) lines.push(inst.label);
         if (it.desc) lines.push(Talk.wrap(it.desc, 50));
         if (this.box && this.box.shop) {
             if (ref.from === 'box') {

@@ -267,7 +267,7 @@ test('лавки (#65): Радим торгует, когда горит гор�
   assert.equal(Sortie.canBuyFrom(p, 'radim', 'knife', 18).reason, 'горн холодный — кузня не работает');
   p.forgeLit = true;
   assert.equal(Sortie.canBuyFrom(p, 'radim', 'knife', 18).reason, 'нужно 18 серебра');
-  assert.deepEqual([Sortie.sellPrice('radim', 'axe'), Sortie.sellPrice('radim', 'bandage'), Sortie.sellPrice('zhdan', 'bandage'), Sortie.sellPrice('radim', 'iron_pack')], [17, 0, 1, 0]);
+  assert.deepEqual([Sortie.sellPrice('radim', 'axe'), Sortie.sellPrice('radim', 'bandage'), Sortie.sellPrice('veda', 'bandage'), Sortie.sellPrice('radim', 'iron_pack'), Sortie.sellPrice('zhdan', 'bandage')], [17, 0, 1, 0, 0]);
   assert.equal(Sortie.sold(p, 'radim', 'axe'), 17);
   assert.deepEqual([Sortie.wallet(p), p.bag[0].coins], [17, 17], 'плата — кошелём в мешок');
   const goods = Sortie.shopGoods(p, 'radim');
@@ -372,7 +372,7 @@ test('полка Радима: два разных оружия на Луну, �
   assert.deepEqual(Array.from(Sortie.shopGoods(p, 'radim'), x => x.id), [b]);
   p.moon++;
   assert.equal(Sortie.stock(p, 'radim').length, 2, 'новая Луна, новая полка');
-  assert.ok(Sortie.stock(p, 'zhdan').includes('bandage'), 'у Ждана всё как было');
+  assert.equal(Sortie.stock(p, 'zhdan').join() + ' / ' + Sortie.stock(p, 'veda').join(), 'lockpick / bandage,draught', '2026-11-26: у Ждана отмычки, у Веды бинты и настои');
 });
 
 // M27, 2026-11-25: back from the tier below the hero stood at the entrance of the first one.

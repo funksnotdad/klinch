@@ -68,7 +68,9 @@ const TIER_EATEN = { 1: 'здесь съедены вещи', 2: 'здесь с�
 const SORTIE_SHOPS = {
     radim: { name: 'Кузня Радима', sells: [], pool: ['weapon', 'shield'], buys: ['weapon', 'shield'],
         open: (p) => p.forgeLit, closed: 'горн холодный — кузня не работает' },
-    zhdan: { name: 'Лавка Ждана', sells: ['bandage', 'draught'], buys: ['consumable'], open: () => true, closed: '' }
+    // 2026-11-26 the author: Ждан sells the lockpicks; the bandages and draughts are Веда's (Ждан gives some at the first talk only)
+    zhdan: { name: 'Лавка Ждана', sells: ['lockpick'], buys: ['tool'], open: () => true, closed: '' },
+    veda: { name: 'Склянки Веды', sells: ['bandage', 'draught'], buys: ['consumable', 'ingredient'], open: () => true, closed: '' }
 };
 
 /** What a chest may rarely hold (#56): the base weapons and shields. */
@@ -306,6 +308,9 @@ const Sortie = {
         profile.fires = {};
         profile.traps = {};
         profile.wounds = {};
+        // 2026-11-26 the keys of the Moon's locks go with it (Locks.js)
+        if (profile.bag) profile.bag = profile.bag.filter(x => x.id !== 'key');
+        for (const pg of (profile.stash && profile.stash.pages) || []) pg.items = pg.items.filter(x => x.id !== 'key');
     },
 
     // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).

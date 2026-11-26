@@ -164,7 +164,9 @@ class KlinchGame {
     sortieLevel(tier) {
         const T = LEVEL_TIERS[tier || 1] || LEVEL_TIERS[1];
         // the campfires and the traps of this Moon
-        return Traps.lay(this.profile, Devices.lay(this.profile, Fires.light(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1)), tier || 1);
+        // 2026-11-26 the locks and their keys (Locks.js)
+        const lv = Devices.lay(this.profile, Fires.light(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1));
+        return Traps.lay(this.profile, Locks.lay(this.profile, lv, tier || 1), tier || 1);
     }
 
     // #82 the stairs within a sortie: the same sortie (HP, bag, belt) goes on a tier deeper or higher;

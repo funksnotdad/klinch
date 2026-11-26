@@ -90,6 +90,10 @@ interface LevelDef {
     shrine?: { id: string; niche: string; room: string; i: number; j: number; dir: number; u: number };
     /** 2026-11-26 the bowl in the wall that takes a gift (Devices.lay, list 17) */
     altar?: { id: string; tier: number; room: string; i: number; j: number; dir: number; u: number };
+    /** 2026-11-26 the locks of this Moon (Locks.lay, list 16): every chest, one door; key: where its key lies */
+    locks?: { id: string; kind: string; source?: string; arch?: string; room: string; behind?: string[]; name: string; dc: number; key?: { at: string; id: string; kind?: string; room?: string } }[];
+    /** the loose stones a key lies behind (Locks.lay) */
+    caches?: { id: string; lock: string; room: string; i: number; j: number; dir: number; u: number }[];
     /** the traps of this Moon (Traps.lay) */
     traps?: { id: string; kind: string; i: number; j: number; axis: string; side: number; nj?: number }[];
     /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join

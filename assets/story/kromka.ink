@@ -7,7 +7,7 @@
 // values. The lines are placeholders until the story (Lore/) gives the real ones.
 
 EXTERNAL zhdan_gift()           // Ждан's shovel and two bandages, once
-EXTERNAL open_shop(who)         // the shop opens when the talk ends: "zhdan" | "radim"
+EXTERNAL open_shop(who)         // the shop opens when the talk ends: "zhdan" | "radim" | "veda"
 EXTERNAL pay_debt()             // 10 silver off the Seal's debt
 EXTERNAL light_forge()          // the iron and 60 silver: the forge burns, Радим's sword
 EXTERNAL take_task(quest)       // the task goes to the journal: "down" | "fire"
@@ -215,7 +215,7 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 
 === zhdan ===
 Живой. Уже хорошо. Чего тебе?
-+ [Покажи товар — бинты, настои]
++ [Покажи товар, отмычки]
     ~ open_shop("zhdan")
     -> END
 + {not task_taken("down")} [Есть для меня дело?] -> job
@@ -560,7 +560,10 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 + [Пойду.] -> END
 
 = cures
-Для города. Больных сорок один, а я одна. Бинты и настои для спуска у Ждана, он взял с запасом.
+Для города. Больных сорок один, а я одна. Тебе продам, что для спуска: бинты, настои. За серебро. Бесплатно лечат только тех, кто не вернётся.
++ [Покажи.]
+    ~ open_shop("veda")
+    -> END
 + [Посмотри мою Печать.] -> mark
 + [Пойду.] -> END
 

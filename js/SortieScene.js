@@ -41,6 +41,10 @@ class SortieScene extends ExploreScene {
             if (Devices.opened(this.profile, sh)) this.addNiche(Devices.niche(sh));
         }
         this.devices.setFed(Devices.fed(this.profile, level.altar));
+        // 2026-11-26 the locks of this Moon (Locks.js, list 16): every chest, one door; their keys on walkers and behind stones
+        this.world.locked = (id) => Traps.state(this.profile, id) !== 'off';
+        this.locks = new Locks3D(this.dungeon, this.arches, level);
+        for (const c of level.caches || []) if (Traps.state(this.profile, c.id) === 'off') this.locks.emptyCache(c.id, true);
         this.world.hush = () => Devices.hush(this.sortie);
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
@@ -129,6 +133,7 @@ class SortieScene extends ExploreScene {
             this.arches.openLoot(id, true);
             if (box.look !== 'chest' && box.look !== 'plate' && !box.items.length) this.arches.hideLoot(id);
         }
+        for (const l of this.world.loot) if (Locks.chestLocked(this.profile, level, l)) this.locks.padlock(l.source);
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
         const here = mar && this.tier === 1, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
@@ -148,7 +153,8 @@ class SortieScene extends ExploreScene {
         if (!pt || !ps) return;
         const lair = w.rooms[G], at = (r) => [r.i + Math.floor((r.w - 1) / 2), r.j + Math.floor((r.h - 1) / 2)], home = at(lair);
         const dist = (r) => Math.abs(at(r)[0] - home[0]) + Math.abs(at(r)[1] - home[1]);
-        const rooms = Object.values(w.rooms).filter(r => r.id !== G && !r.secret && !Explore.offLimits(w, r.id)).sort((a, b) => dist(a) - dist(b));
+        const shut = new Set((this.level.locks || []).filter(L => L.kind === 'door').map(L => L.room));      // she has no key either
+        const rooms = Object.values(w.rooms).filter(r => r.id !== G && !r.secret && !shut.has(r.id) && !Explore.offLimits(w, r.id)).sort((a, b) => dist(a) - dist(b));
         const pick = [1, 4, 8, 12].map(k => rooms[Math.min(k, rooms.length - 1)]).filter(Boolean);
         pt.doors = true;
         pt.via = [home, ...pick.map(at)];
@@ -773,7 +779,8 @@ class SortieScene extends ExploreScene {
                 line = 'Тень повержена. Ваш мешок — на ней: кликните по телу.';
                 this.jingle(1);
             } else if (body && BRAWL_ENEMIES[bs.enemyId]) {
-                Sortie.bodyBox(this.profile, room, bs.enemyId, BRAWL_ENEMIES[bs.enemyId].name);
+                const box = Sortie.bodyBox(this.profile, room, bs.enemyId, BRAWL_ENEMIES[bs.enemyId].name);
+                if (Locks.toBody(this.profile, this.level, room, box)) line += ' Звякнуло железо: при нём ключ.';
                 this.makeBody(room, body, 'body_' + room);
                 line += ' Тело можно обыскать.';
             }
@@ -854,6 +861,7 @@ class SortieScene extends ExploreScene {
 
     // A click on a container in reach (#61): it opens — its grid next to the bag in the hero window.
     takeLoot(l) {
+        if (Locks.chestLocked(this.profile, this.level, l)) { this.unlock(Locks.ofChest(this.level, l.source), l); return; }
         if (this.bitten(l)) return;
         if (!this.game.heroWin.openBox(l.source)) return;
         if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
@@ -901,6 +909,7 @@ class SortieScene extends ExploreScene {
         if (id.startsWith('candle:')) { this.snuff(Number(id.split('#')[1])); return; }
         if (id.startsWith('scrawl:')) { this.touchScrawl(); return; }
         if (id.startsWith('altar:')) { this.toBowl(); return; }
+        if (id.startsWith('cache:')) { this.takeCache(id); return; }
         if (!Devices.parse(id)) { super.pullLever(id); return; }
         const can = Devices.canPull(this.world, this.s, id);
         if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
@@ -955,6 +964,7 @@ class SortieScene extends ExploreScene {
         if (this.world.loot.some(x => x.source === l.source)) return;
         this.world.loot.push(l);
         this.arches.addLoot(l);
+        if (Locks.chestLocked(this.profile, this.level, l)) this.locks.padlock(l.source);
     }
 
     // The bowl: what to give it, in the talk window; one gift a Moon.
@@ -992,6 +1002,72 @@ class SortieScene extends ExploreScene {
         ev.push(...Explore.wait(this.world, this.s, false));
         this.handle(ev);
         this.seal(found ? 'Крышка щёлкнула зубами. Вы вбили клин ей в пасть, теперь можно брать.' : 'Глухой стук дерева. Сундук как сундук.');
+        this.refresh();
+        this.encounterIn(ev);
+    }
+
+    // --- Locks (2026-11-26, Locks.js, list 16): a key opens quietly, a pick by the dice and loudly when it slips ---------
+
+    lockOfArch(a) { return a && a.lock ? (this.level.locks || []).find(L => L.id === a.lock) || null : null; }
+
+    // What the hero can do with a lock, in words.
+    lockWay(L) {
+        if (!L) return '';
+        if (Locks.keyFor(this.profile, L)) return 'ключ в мешке, клик';
+        if (Locks.pick(this.profile)) return 'клик: отмычка, ' + Locks.chanceWords(L);
+        return 'нужен ключ или отмычка';
+    }
+
+    openDoor() {
+        const a = Explore.doorAhead(this.world, this.s);
+        if (Explore.isLocked(this.world, a)) { this.unlock(this.lockOfArch(a), null); return; }
+        super.openDoor();
+    }
+
+    // Try a lock: the key, else a pick. l — the chest (null: the door ahead). A world action either way.
+    unlock(L, l) {
+        if (!L || !this.canAct()) return;
+        const r = Locks.open(this.profile, L);
+        if (!r.how) { this.seal(r.reason[0].toUpperCase() + r.reason.slice(1) + '. Отмычки продаёт Ждан.'); return; }
+        GameLog.event('замок', { id: L.id, how: r.how, roll: r.roll, dc: L.dc, ok: r.ok, broke: r.broke });
+        /** @type {any[]} */
+        const ev = [];
+        if (r.ok) {
+            Sfx.play(r.how === 'key' ? 'key' : 'lever', { volume: 0.7, rate: 1.4 });
+            if (L.source) this.locks.unlockChest(L.source);
+        } else {
+            Sfx.play('clang', { volume: 0.6 });
+            if (r.broke) Sfx.play('stick', { volume: 0.7 });
+            this.hero.shake(2, 0.15);
+            Explore.alarm(this.world, this.s, this.s.i, this.s.j, r.heard, ev);
+        }
+        ev.push(...Explore.wait(this.world, this.s, false));
+        this.handle(ev);
+        const what = L.kind === 'door' ? 'Дверь' : 'Сундук';
+        this.seal(r.how === 'key' ? 'Ключ провернулся. ' + what + ' открыт' + (L.kind === 'door' ? 'а' : '') + ', ключ остался в замке.'
+            : r.ok ? 'Щелчок. Отмычка взяла замок (' + (r.roll + Locks.bonus()) + ' против ' + L.dc + ').'
+            : 'Отмычка сорвалась (' + (r.roll + Locks.bonus()) + ' против ' + L.dc + ')' + (r.broke ? ' и сломалась' : '') + '. Скрежет слышно за ' + r.heard + ' клеток.');
+        this.setHover('');
+        this.refresh();
+        if (ev.some(e => e.type === 'encounter')) { this.encounterIn(ev); return; }
+        if (r.ok && l) this.takeLoot(l);
+        else if (r.ok) super.openDoor();
+    }
+
+    // The loose stone: the key behind it goes into the bag.
+    takeCache(id) {
+        const c = (this.level.caches || []).find(x => x.id === id), can = Devices.canUse(this.world, this.s, c);
+        if (!c) return;
+        if (!can.ok) { this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
+        const r = Locks.takeCache(this.profile, this.level, c);
+        if (!r.ok) { if (r.reason) this.seal('Не взять: ' + r.reason + '.'); return; }
+        GameLog.event('тайник с ключом', { id });
+        this.locks.emptyCache(id);
+        Sfx.play('key', { volume: 0.6 });
+        const ev = Explore.wait(this.world, this.s, false), key = this.profile.bag.find(x => x.id === 'key' && x.lock === c.lock);
+        this.handle(ev);
+        this.seal('Камень вынулся из кладки. За ним ключ. ' + (key ? key.label + '.' : ''));
+        this.setHover('');
         this.refresh();
         this.encounterIn(ev);
     }
@@ -1129,6 +1205,11 @@ class SortieScene extends ExploreScene {
             if (!l) return null;
             if (l.look === 'plate') { const can = Explore.lootReach(w, s, l); return { name: 'Плита', sub: can.ok ? 'груз ' + Devices.load(p, l.source) + ' из ' + Devices.need() + ' клеток' : can.reason }; }
             const reach = Explore.lootReach(w, s, l), look = l.look || (box && box.look) || '';
+            if (Locks.chestLocked(p, this.level, l)) {
+                const L = Locks.ofChest(this.level, l.source);
+                return { name: (src.name || (type && type.name) || 'Сундук') + ', заперт', sub: reach.ok ? this.lockWay(L) + (Traps.canKnock(p, l) ? '; правая кнопка: постучать' : '') : reach.reason.replace(' — ', ', '),
+                    color: src.type === 'rich_chest' || /rich/.test(l.source) ? '#f0c35e' : '#e6d5b8' };
+            }
             return { name: (box && box.name) || src.name || (type && type.name) || { chest: 'Сундук', crate: 'Ящик', box: 'Ящик', sack: 'Мешок', barrel: 'Бочка', body: 'Тело' }[look] || 'Находка',
                 sub: !reach.ok ? reach.reason.replace(' — ', ', ') : box ? (box.items.length ? 'внутри ' + many(box.items.length) : 'пусто') : Traps.mimicState(p, l.source) ? 'с зубами, в пасти клин' : 'не открывали' + (Traps.canKnock(p, l) ? ', правая кнопка: постучать' : ''),
                 color: src.type === 'rich_chest' || /rich/.test(l.source) ? '#f0c35e' : look === 'chest' ? '#e6d5b8' : look === 'body' ? '#c98f7a' : '#bfae90' };
@@ -1139,6 +1220,14 @@ class SortieScene extends ExploreScene {
         if (this.hover === 'lever' && this.hoverLever.startsWith('altar:')) {
             const a = this.level.altar;
             return { name: 'Чаша в стене', sub: Devices.fed(p, a) ? 'сыта до новой Луны' : 'клик: что-нибудь отдать', color: '#c98f7a' };
+        }
+        if (this.hover === 'lever' && this.hoverLever.startsWith('cache:')) {
+            const c = (this.level.caches || []).find(x => x.id === this.hoverLever), gone = Traps.state(p, this.hoverLever) === 'off', can = Devices.canUse(w, s, c);
+            return { name: 'Камень в кладке', sub: gone ? 'пусто' : can.ok ? 'сидит неплотно, клик: вынуть' : 'сидит неплотно; ' + can.reason, color: '#d9c07a' };
+        }
+        if (this.hover === 'door') {
+            const a = Explore.doorAhead(w, s);
+            return Explore.isLocked(w, a) ? { name: 'Запертая дверь', sub: this.lockWay(this.lockOfArch(a)), color: '#d9c07a' } : null;
         }
         if (this.hover === 'lever' && this.hoverLever.startsWith('note:')) return { name: 'Рисунок мелом', sub: Traps.state(p, this.hoverLever) ? Devices.hint(this.noteOf(this.hoverLever).order) : 'клик: рассмотреть' };
         if (this.hover === 'lever' && Devices.parse(this.hoverLever)) {
@@ -1339,6 +1428,8 @@ class SortieScene extends ExploreScene {
         const [gx, gy] = Explore.DIRS[this.s.facing], gate = Explore.gate(this.world, this.s.i, this.s.j, this.s.i + gx, this.s.j + gy);
         if (gate && !this.s.gates[gate.id] && gate.plate) this.text('doorHint', 'Решётка опущена, цепь уходит под плиту. Положите на неё груз из мешка');
         if (gate && !this.s.gates[gate.id] && gate.levers) this.text('doorHint', 'Решётка опущена, от неё три цепи. Рычаги где-то рядом');
+        const door = Explore.doorAhead(this.world, this.s);
+        if (Explore.isLocked(this.world, door)) this.text('doorHint', 'Дверь заперта: ' + this.lockWay(this.lockOfArch(door)));
         const boons = (this.sortie && this.sortie.boons) || {};
         if (boons.hush > 0) this.text('pressureNote', 'чаша держит Чутьё: ещё ' + boons.hush);
         if (this.encounter || this.map.isOpen || (this.talk && this.talk.open)) this.game.worldTip(null);
