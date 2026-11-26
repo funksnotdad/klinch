@@ -58,9 +58,10 @@ const Storeys = {
 
     // 'i,j:dir' -> where a step that way leads: { ni, nj, kind, oneWay, hurt }.
     links(level) {
-        /** @type {Record<string, { ni: number, nj: number, kind: string, oneWay: boolean, hurt: number, up: boolean }>} */
+        /** @type {Record<string, { ni: number, nj: number, kind: string, oneWay: boolean, hurt: number, up: boolean, need?: string }>} */
         const out = {};
-        const put = (i, j, dir, ni, nj, w, up) => { out[i + ',' + j + ':' + dir] = { ni, nj, kind: w.kind, oneWay: w.kind === 'drop', hurt: w.hurt || 0, up }; };
+        // need: the gate (Shortcuts.js, a ladder to set up) that keeps the way shut till it is open
+        const put = (i, j, dir, ni, nj, w, up) => { out[i + ',' + j + ':' + dir] = Object.assign({ ni, nj, kind: w.kind, oneWay: w.kind === 'drop', hurt: w.hurt || 0, up }, w.need ? { need: w.need } : {}); };
         for (const w of level.ways || []) {
             put(w.i, w.j, w.dir, w.ni, w.nj, w, w.kind !== 'drop');
             if (w.kind === 'stair') put(w.ni, w.nj, (w.dir + 2) % 4, w.i, w.j, w, false);

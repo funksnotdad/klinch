@@ -52,7 +52,7 @@ class Arch3D {
         this.assetBase = '';
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
-        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, leaf?: BABYLON.TransformNode, bar?: BABYLON.Mesh, leaf0?: number, side?: number, button?: BABYLON.Mesh, push?: number[], lift?: number, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
+        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, leaf?: BABYLON.TransformNode, bar?: BABYLON.Mesh, leaf0?: number, side?: number, button?: BABYLON.Mesh, push?: number[], lift?: number, anim?: (k: number) => void, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
         this.mechs = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
@@ -264,6 +264,7 @@ class Arch3D {
     // side wall: a stone a little out of the wall. Lever and button answer a pick (metadata.lever).
     addMech(g, open) {
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
+        if (g.kind === 'ladder') { this.addLadder(g, open); return; }
         const dir = Explore.DIRS.findIndex(([dx, dy]) => g.i + dx === g.ni && g.j + dy === g.nj);
         if (dir < 0) return;
         const f = this.frame({ i: g.i, j: g.j, dir }), a = this.wayAt(g.i, g.j), b = this.wayAt(g.ni, g.nj);
@@ -380,6 +381,30 @@ class Arch3D {
         }
     }
 
+    // 2026-11-26 a wooden ladder at the foot of a hatch (Shortcuts.js, list 5): it leans on the wall aside, askew, till
+    // it is set up under the hatch; set up, it is the way to the floor above. The ladder answers a pick.
+    addLadder(g, open) {
+        const s = this.scene, M = BABYLON.MeshBuilder, d = this.dungeon, L = g.lever, [nx, ny] = Explore.DIRS[L.dir];
+        const p = d.cellCenter(L.i, L.j), at = d.wallAt(L.i, L.j, L.dir), far = (at == null ? d.c.cell / 2 : at) - 16, y0 = d.baseY(L.j);
+        const H = (d.level.storeys ? d.level.storeys.height : 480) + 60;
+        const glow = new BABYLON.StandardMaterial('lever-' + g.id, s);
+        glow.diffuseColor = World3D.hexColor3(0x5a4030);
+        glow.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+        glow.maxSimultaneousLights = 6;
+        const foot = new BABYLON.TransformNode('ladder-foot', s);
+        foot.position.set(p.x + nx * (far - 40), y0 + 6, p.y + ny * (far - 40));
+        foot.rotation.y = Math.atan2(nx, ny);
+        const pivot = new BABYLON.TransformNode('ladder-pivot', s);
+        pivot.parent = foot;
+        const put = (mesh, x, y, z) => { mesh.material = glow; mesh.parent = pivot; mesh.position.set(x, y, z); mesh.metadata = { lever: g.id }; return this.register(mesh); };
+        for (const x of [-30, 30]) put(M.CreateBox('ladder-rail', { width: 9, height: H, depth: 11 }, s), x, H / 2, 0);
+        for (let y = 34; y < H - 10; y += 36) put(M.CreateBox('ladder-rung', { width: 62, height: 6, depth: 7 }, s), 0, y, 0);
+        // aside: leant on the wall slantwise, under the vault, its foot off to one side; set up: straight under the hatch
+        const pose = (k) => { pivot.position.x = -150 * (1 - k); pivot.rotation.z = 1.05 * (1 - k); pivot.rotation.x = 0.06 + 0.04 * k; };
+        pose(open ? 1 : 0);
+        this.mechs[g.id] = { kind: 'ladder', open, t: 1, mat: glow, y0, dur: 1.1, anim: pose };
+    }
+
     // Hangs a lever (a button) on the wall `dir` of its cell: u — px along the wall off its middle, y — px
     // higher or lower than a hand's height (both by the level editor); local +Z looks into the wall.
     placeLever(node, L) {
@@ -415,6 +440,7 @@ class Arch3D {
             m.t = Math.min(1, m.t + dt / (m.dur || 0.9));
             const e = m.t * m.t * (3 - 2 * m.t), k = m.open ? e : 1 - e;
             if (m.plank) m.plank.rotation.x = 1.35 * (1 - k);
+            if (m.anim) m.anim(k);
             if (m.bars) m.bars.position.y = m.y0 + m.lift * k;
             if (m.wheel) m.wheel.rotation.z = 9 * k;
             if (m.leaf) {

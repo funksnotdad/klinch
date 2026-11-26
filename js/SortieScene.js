@@ -46,6 +46,10 @@ class SortieScene extends ExploreScene {
         this.locks = new Locks3D(this.dungeon, this.arches, level);
         for (const c of level.caches || []) if (Traps.state(this.profile, c.id) === 'off') this.locks.emptyCache(c.id, true);
         this.world.hush = () => Devices.hush(this.sortie);
+        // 2026-11-26 the windows, the landmark and its sound (Vistas.js, list 2 and 3)
+        this.vistas = new Vistas3D(this.dungeon, this.arches, level);
+        this.beaconT = 2;
+        this.vistaMark();
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
@@ -108,7 +112,7 @@ class SortieScene extends ExploreScene {
             this.shadeWanders(G);
             Diary.think(this.profile, 'shade');
             const r = this.world.rooms[G];
-            this.map.marks = [{ i: r.i, j: r.j, text: '◉ мешок' }];
+            this.map.marks = this.map.marks.concat([{ i: r.i, j: r.j, text: '◉ мешок' }]);
         }
         // PT 2026-11-20 loot spots (tools/level-kit.mjs): crates, barrels and rich chests. Whether one
         // stands there this Moon is its kind's spawn chance (the Moon's dice); a spot of a crate or a
@@ -537,7 +541,7 @@ class SortieScene extends ExploreScene {
             p.defeated[id] = true;
             const f = this.enemies[id];
             if (f) { f.setPose('dead', 0.4); p.fallen[id] = { x: f.root.position.x, y: f.root.position.z, h: -f.root.rotation.y, f: f.root.position.y }; }
-            if (id === this.lair && p.shade && (p.shade.tier || 1) === this.tier) { Sortie.dropBag(p); this.map.marks = []; this.makeBody(id, f, 'shade_sack'); }
+            if (id === this.lair && p.shade && (p.shade.tier || 1) === this.tier) { Sortie.dropBag(p); this.map.marks = this.map.marks.filter(x => x.text !== '◉ мешок'); this.makeBody(id, f, 'shade_sack'); }
             n++;
         }
         this.refresh();
@@ -774,7 +778,7 @@ class SortieScene extends ExploreScene {
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
             if (room === this.lair && this.profile.shade && (this.profile.shade.tier || 1) === this.tier) {
                 Sortie.dropBag(this.profile);
-                this.map.marks = [];
+                this.map.marks = this.map.marks.filter(x => x.text !== '◉ мешок');
                 this.makeBody(room, body, 'shade_sack');
                 line = 'Тень повержена. Ваш мешок — на ней: кликните по телу.';
                 this.jingle(1);
@@ -1238,7 +1242,7 @@ class SortieScene extends ExploreScene {
             const g = Explore.lever(w, this.hoverLever);
             if (!g || g.lever.hidden) return null;          // a hidden button gives itself away to the eye only
             const can = Explore.canPull(w, s, g.id);
-            return { name: g.kind === 'sluice' ? 'Колесо' : g.kind === 'bolt' ? 'Засов' : 'Рычаг', sub: can.ok ? '' : can.reason };
+            return { name: g.kind === 'sluice' ? 'Колесо' : g.kind === 'bolt' ? 'Засов' : g.kind === 'ladder' ? 'Лестница' : 'Рычаг', sub: can.ok ? (g.kind === 'ladder' ? 'клик: поставить к люку' : g.kind === 'bolt' ? 'клик: снять, путь будет открыт до новой Луны' : '') : can.reason };
         }
         if (this.hover === 'exit') return { name: 'Выход', sub: w.rooms[this.hoverExit] ? w.rooms[this.hoverExit].name : '', color: '#f0c35e' };
         if (this.hover === 'trap') { const t = (this.level.traps || []).find(x => x.id === this.hoverTrap); return t ? { name: Traps.KINDS[t.kind], sub: 'клик: ' + { spikes: 'вбить клин', bolt: 'перерезать шнур', bell: 'снять шнур', rot: 'обрушить ногой' }[t.kind], color: '#e2796a' } : null; }
@@ -1402,11 +1406,39 @@ class SortieScene extends ExploreScene {
         const noise = Inventory.armorSum(this.profile, 'noise');
         if (noise > 0) Sfx.play('chain', { volume: Math.min(0.3, 0.06 * noise) });
         this.followTurn();
+        this.lookOut();
         // 2026-11-25 a trap under his foot (not in the step that began a fight)
         if (!ev.some(x => x.type === 'encounter') && this.stepOnTrap()) return;
         // #82: a memory in the room just entered (no fight in it), else a quest's moment there
         const e = ev.find(x => x.type === 'enterRoom');
         if (e && !ev.some(x => x.type === 'encounter') && !this.talk.open) { if (!this.echoHere(e.room)) this.questHere(e.room); }
+    }
+
+    // 2026-11-26 the landmark seen (in its hall, or along open cells near it): on the map from now on, this Moon.
+    lookOut() {
+        const L = this.level.landmark, s = this.s;
+        if (!L || s.seen['vista:' + L.room] || !Vistas.sees(this.world, this.level, s)) return;
+        s.seen['vista:' + L.room] = true;
+        this.vistaMark();
+        this.seal('Впереди виден ориентир: ' + L.name + '. Он отмечен на карте.');
+    }
+
+    vistaMark() {
+        const L = this.level.landmark, m = L && Vistas.mark(this.level, this.s);
+        if (!m) return;
+        this.map.marks = this.map.marks.filter(x => x.text !== m.text).concat([m]);
+    }
+
+    // The landmark's sound: now and then, louder the nearer (Vistas.loud); heard through the rock too.
+    beacon(dt) {
+        const L = this.level.landmark;
+        if (!L || this.over || (this.beaconT -= dt) > 0) return;
+        const k = typeof VISTA_BEACON_SEC !== 'undefined' ? VISTA_BEACON_SEC : 6;
+        this.beaconT = k * (0.8 + Math.random() * 0.5);
+        const v = Vistas.loud(this.world, this.level, this.s);
+        if (v <= 0.02) return;
+        const cue = { well: ['splash', 1.25], shaft: ['chain', 0.8], candles: ['splash', 0.6], scales: ['lever', 0.55], door: ['rumble', 0.8] }[L.kind];
+        if (cue) Sfx.play(cue[0], { volume: (typeof VISTA_BEACON_VOLUME !== 'undefined' ? VISTA_BEACON_VOLUME : 0.5) * v, rate: cue[1] });
     }
 
     // How much farther the worn armour is heard, for the walkers (Explore.hearing).
@@ -1511,6 +1543,7 @@ class SortieScene extends ExploreScene {
         this.trapUpdate(dt);
         this.snareUpdate(dt);
         this.devices.update(dt);
+        this.beacon(dt);
         this.fight.update(dt);
         this.talk.update(dt);
         this.escapeUpdate(dt);

@@ -288,7 +288,7 @@ class InkMap {
         // knows only what he saw, a change elsewhere is found by walking into it.
         for (const g of w.gates) {
             for (const id of ['mapS_' + g.id, 'mapSB_' + g.id, 'mapH_' + g.id]) UI.remove(id);
-            if (s.gateSaw[g.id] !== false || !this.onFloor(g.j)) continue;
+            if (s.gateSaw[g.id] !== false || !this.onFloor(g.j) || g.kind === 'ladder') continue;
             const di = g.ni - g.i, dj = g.nj - g.j, vertical = di !== 0;
             const t = UI.def('mapDoor');
             if (!t) continue;

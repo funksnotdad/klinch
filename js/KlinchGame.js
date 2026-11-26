@@ -165,7 +165,9 @@ class KlinchGame {
         const T = LEVEL_TIERS[tier || 1] || LEVEL_TIERS[1];
         // the campfires and the traps of this Moon
         // 2026-11-26 the locks and their keys (Locks.js)
-        const lv = Devices.lay(this.profile, Fires.light(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1));
+        // 2026-11-26 the crawls barred from the far side, the windows, the landmark (Shortcuts.js, Vistas.js: list 2, 3, 5)
+        const dug = Vistas.lay(this.profile, Shortcuts.lay(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1), tier || 1);
+        const lv = Devices.lay(this.profile, Fires.light(this.profile, dug, tier || 1));
         return Traps.lay(this.profile, Locks.lay(this.profile, lv, tier || 1), tier || 1);
     }
 

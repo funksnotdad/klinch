@@ -337,9 +337,9 @@ class ExploreScene {
         if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
         const g = Explore.lever(this.world, id), ev = Explore.pull(this.world, this.s, id);
         this.arches.setLever(id, true);
-        Sfx.play(g.kind === 'bridge' ? 'lever' : g.kind === 'bolt' ? 'door' : 'grate');
+        Sfx.play(g.kind === 'bridge' ? 'lever' : g.kind === 'bolt' || g.kind === 'ladder' ? 'door' : 'grate');
         if (g.kind === 'sluice') this.rumble(0.7);
-        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Загудела вода, где-то поползли вверх доски.' : g.kind === 'bolt' ? 'Засов снят. Теперь здесь можно ходить в обе стороны.' : g.far ? 'Рычаг пошёл вниз, под полом потянулась цепь. Далеко загремела решётка: ' + g.far + '.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
+        this.seal(g.kind === 'bridge' ? 'Рычаг подался, цепь пошла. Мостки легли через яму.' : g.kind === 'sluice' ? 'Колесо пошло туго. Загудела вода, где-то поползли вверх доски.' : g.kind === 'bolt' ? 'Засов снят. Теперь здесь можно ходить в обе стороны, до новой Луны.' : g.kind === 'ladder' ? 'Лестница встала под люк. Наверх и обратно теперь можно без обхода, до новой Луны.' : g.far ? 'Рычаг пошёл вниз, под полом потянулась цепь. Далеко загремела решётка: ' + g.far + '.' : 'Камень ушёл в стену. Где-то рядом заскрипела решётка.');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
@@ -494,14 +494,17 @@ class ExploreScene {
         // #59: no omens — what lies ahead is seen, not read.
         const [dx, dy] = Explore.DIRS[s.facing];
         const way = Explore.link(w, s.i, s.j, s.facing);
-        this.text('roomOmens', '');
+        // 2026-11-26 the landmark (Vistas.js): where it is, once seen and while heard
+        this.text('roomOmens', Vistas.line(w, this.level, s));
         const door = Explore.doorAhead(w, s);
-        const g = Explore.gate(w, s.i, s.j, s.i + dx, s.j + dy);
+        const ahead = Explore.next(w, s.i, s.j, s.facing), g = Explore.gate(w, s.i, s.j, ahead[0], ahead[1]);
         const lv = g && g.lever && g.lever.i === s.i && g.lever.j === s.j;
         this.text('doorHint', g && !s.gates[g.id] ? (g.kind === 'bridge' ? (lv ? 'Мостки подняты. Рычаг в стене рядом' : 'Мостки подняты, через яму не перейти')
-            : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : g.kind === 'bolt' ? (lv ? 'Дверь на засове: клик по засову' : 'Дверь на засове с той стороны') : 'Проход завален камнем') : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
+            : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : g.kind === 'bolt' ? (lv ? 'Дверь на засове: клик по засову' : 'Дверь на засове с той стороны. Её можно открыть оттуда')
+            : g.kind === 'ladder' ? (lv ? 'Лестница лежит у стены: клик, поставить к люку' : 'Люк в полу, лестницы под ним нет') : 'Проход завален камнем')
+            : Vistas.isWindow(w, s.i + dx, s.j + dy) ? 'Решётка вмурована в камень. Туда ведёт другой путь' : door && door.secret ? 'Кладка здесь свежее остальной — толкнуть?'
             : door ? 'Дверь — клик, чтобы открыть'
-            : way && way.kind === 'ladder' ? (way.up ? 'Скобы наверх: клик, чтобы подняться' : 'Скобы вниз: клик, чтобы спуститься')
+            : way && way.kind === 'ladder' ? (way.need ? (way.up ? 'Лестница наверх: клик, чтобы подняться' : 'Лестница вниз: клик, чтобы спуститься') : way.up ? 'Скобы наверх: клик, чтобы подняться' : 'Скобы вниз: клик, чтобы спуститься')
             : way && way.kind === 'drop' ? (way.hole ? 'Провал в полу' : 'Парапет сломан') + '. Прыжок вниз: ' + way.hurt + ' HP, обратно не залезть'
             : way && way.kind === 'stair' ? (way.up ? 'Ступени наверх' : 'Ступени вниз') : '');
         // Чутьё and the Шевеление warning.

@@ -478,7 +478,7 @@ class Dungeon3D {
         const c = this.c, ch = this.rows[j][i];
         if (ch === ',') return { w: c.narrow, v: c.narrowCeiling, brick: true, gutter: 56 };
         if (ch === ':') return { w: c.wide, v: c.wideCeiling, brick: true, gutter: 90 };
-        if (ch === ';') return { w: c.crawl, v: c.crawlCeiling, brick: false, gutter: 0 };
+        if (ch === ';' || ch === '!') return { w: c.crawl, v: c.crawlCeiling, brick: false, gutter: 0 };      // '!' a window (Vistas.js)
         return null;
     }
 

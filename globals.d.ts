@@ -94,6 +94,14 @@ interface LevelDef {
     locks?: { id: string; kind: string; source?: string; arch?: string; room: string; behind?: string[]; name: string; dc: number; key?: { at: string; id: string; kind?: string; room?: string } }[];
     /** the loose stones a key lies behind (Locks.lay) */
     caches?: { id: string; lock: string; room: string; i: number; j: number; dir: number; u: number }[];
+    /** 2026-11-26 windows dug through the rock, barred on both ends (Vistas.lay, list 2 and 3) */
+    windows?: { kind: string; i: number; j: number; dir: number; cells: number[][]; ai: number; aj: number }[];
+    /** the tier's landmark hall (Vistas.lay) */
+    landmark?: { room: string; i: number; j: number; ri: number; rj: number; w: number; h: number; kind: string; name: string; tier: number };
+    /** chests seen behind bars, far on foot (Vistas.lay) */
+    glimpses?: { source: string; i: number; j: number; ai: number; aj: number; walk: number; room: string }[];
+    /** old crawls barred from the far side (Shortcuts.lay, list 5) */
+    shortcuts?: { id: string; near: number[]; far: number[]; cells: number[][]; gain: number }[];
     /** the traps of this Moon (Traps.lay) */
     traps?: { id: string; kind: string; i: number; j: number; axis: string; side: number; nj?: number }[];
     /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join

@@ -59,7 +59,7 @@ const Storeys3D = {
             }
             // the floor and the vault (the slab of the floor above is the vault; over rock — a slab of its own)
             if (!built) {
-                if (walk(q) && q !== '=') box(lists.floor, cell, SL, cell, p.x, y0 - SL / 2, p.y);
+                if ((walk(q) || q === '!') && q !== '=') box(lists.floor, cell, SL, cell, p.x, y0 - SL / 2, p.y);
                 if (under ? above !== 'o' : above === '#') box(lists.stone, cell, under ? SL - 2 : 8, cell, p.x, under ? y0 + H - SL / 2 - 1 : y0 + H + 4, p.y);
                 if (d.tunnelAt(i, j)) for (const b of d.narrowBoxes(i, j, under ? H - 2 : 0)) { b.position.y += y0; (d.tunnelAt(i, j).brick ? lists.brick : lists.stone).push(b); }
             }
@@ -210,8 +210,9 @@ const Storeys3D = {
     rungs(d, box, lists, w, H, cell) {
         const p = d.cellCenter(w.i, w.j), [nx, ny] = Storeys.DIRS[w.dir], at = d.wallAt(w.i, w.j, w.dir), far = (at == null ? cell / 2 : at) - 16, y0 = Storeys.baseY(d.level, w.j);
         const x = p.x + nx * far, z = p.y + ny * far;
-        for (const s of [-1, 1]) box(lists.iron, 8, H + 100, 8, x - ny * s * 30, y0 + (H + 100) / 2, z + nx * s * 30);
-        for (let k = 0; k < Math.floor((H + 80) / 30); k++) box(lists.iron, nx ? 6 : 60, 6, nx ? 60 : 6, x, y0 + 26 + k * 30, z);
+        // a ladder that is set up (w.need, Shortcuts.js): no rungs, the ladder is Arch3D's (it moves)
+        if (!w.need) for (const s of [-1, 1]) box(lists.iron, 8, H + 100, 8, x - ny * s * 30, y0 + (H + 100) / 2, z + nx * s * 30);
+        if (!w.need) for (let k = 0; k < Math.floor((H + 80) / 30); k++) box(lists.iron, nx ? 6 : 60, 6, nx ? 60 : 6, x, y0 + 26 + k * 30, z);
         const hx = p.x + nx * (far - 60), hz = p.y + ny * (far - 60);
         // below: a dark square in the vault; above: a wooden frame and the lid leaning on the wall
         const hole = BABYLON.MeshBuilder.CreateBox('storey-hatch', { width: 130, height: 4, depth: 130 }, d.scene);
