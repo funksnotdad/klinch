@@ -14,7 +14,7 @@ const TALK_ANSWERS = 5;
 
 class Talk {
     /**
-     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number }} hooks
+     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number, mendPrice?: () => number }} hooks
      */
     constructor(hooks) {
         this.hooks = hooks || {};
@@ -74,6 +74,15 @@ class Talk {
         story.BindExternalFunction('in_debt', () => when('inDebt'), true);
         story.BindExternalFunction('last_night', () => when('lastNight'), true);
         story.BindExternalFunction('take_bed', () => deed('bed'), false);
+        // 2026-11-26 a meal at Карма's, Веда sews up the wounds (list 27, 26)
+        story.BindExternalFunction('food_price', () => (typeof Sortie !== 'undefined' ? Sortie.careParams().foodPrice : 4), true);
+        story.BindExternalFunction('is_fed', () => when('fed'), true);
+        story.BindExternalFunction('can_eat', () => when('canEat'), true);
+        story.BindExternalFunction('eat', () => deed('eat'), false);
+        story.BindExternalFunction('is_hurt', () => when('hurt'), true);
+        story.BindExternalFunction('mend_price', () => (Talk.current && Talk.current.hooks.mendPrice ? Talk.current.hooks.mendPrice() : 0), true);
+        story.BindExternalFunction('can_mend', () => when('canMend'), true);
+        story.BindExternalFunction('mend', () => deed('mend'), false);
         story.BindExternalFunction('can_light_forge', () => when('canForge'), true);
         story.BindExternalFunction('task_taken', (q) => !when('new:' + q), true);
         // M24 the prologue

@@ -14,7 +14,7 @@ const INK = path.join(ROOT, 'assets/story/kromka.ink');
 const VAULT = path.join(ROOT, 'assets/story/vault.ink');
 const source = () => fs.readFileSync(INK, 'utf8') + '\n' + fs.readFileSync(VAULT, 'utf8');
 // the knots TownScene starts (talkTo) and the deeds TownScene.deed does
-const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma',
+const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma', 'karma_food',
   // M24 the prologue
   'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning',
   // 2026-11-25 the rest of the author's map
@@ -28,7 +28,7 @@ const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'shop:veda', 'repay', 'f
   'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
   'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open',
   'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek',
-  'altar:blood', 'altar:silver', 'altar:remedy'];
+  'altar:blood', 'altar:silver', 'altar:remedy', 'eat', 'mend'];
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);
@@ -90,7 +90,8 @@ test('бот проходит каждый ответ каждого разго�
   for (const on of [true, false]) {
     const conds = { canRepay: on, canForge: on, 'new:down': on, 'new:fire': on, roadTried: on,
       'stage:road': on, 'stage:night': !on, 'stage:morning': on, 'echo:6': on, 'end:break': on, 'end:open': on,
-      'flag:janek_home': on, 'flag:janek_lost': !on, 'flag:karma_thanked': false, 'flag:karma_chalk': false, 'flag:senna_home': on };
+      'flag:janek_home': on, 'flag:janek_lost': !on, 'flag:karma_thanked': false, 'flag:karma_chalk': false, 'flag:senna_home': on,
+      fed: !on, canEat: on, hurt: on, canMend: on };
     for (const k of KNOTS) {
       const r = walk(Talk, story, k, conds);
       assert.ok(r.ends > 0, k + ': разговор можно закончить (' + JSON.stringify(conds) + ')');

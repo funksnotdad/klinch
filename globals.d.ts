@@ -100,6 +100,8 @@ interface LevelDef {
     landmark?: { room: string; i: number; j: number; ri: number; rj: number; w: number; h: number; kind: string; name: string; tier: number };
     /** chests seen behind bars, far on foot (Vistas.lay) */
     glimpses?: { source: string; i: number; j: number; ai: number; aj: number; walk: number; room: string }[];
+    /** 2026-11-26 stretches of gas, etching water, burning oil this Moon (Hazards.lay, list 21) */
+    hazards?: { id: string; kind: string; cells: number[][]; axis: string }[];
     /** old crawls barred from the far side (Shortcuts.lay, list 5) */
     shortcuts?: { id: string; near: number[]; far: number[]; cells: number[][]; gain: number }[];
     /** the traps of this Moon (Traps.lay) */

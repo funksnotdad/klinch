@@ -883,6 +883,15 @@ const Explore = {
     // leave it). [] — already there; null — no known way.
     route(world, s, ti, tj) {
         if (!s.inked[this.key(ti, tj)]) return null;
+        // 2026-11-26 the cells that hurt (Hazards.js): round them when there is a way round, else through
+        if (world.avoid && world.avoid.size && !world.avoid.has(this.key(ti, tj))) {
+            const round = this.routeBy(world, s, ti, tj, world.avoid);
+            if (round) return round;
+        }
+        return this.routeBy(world, s, ti, tj, null);
+    },
+
+    routeBy(world, s, ti, tj, avoid) {
         const start = this.key(s.i, s.j), goal = this.key(ti, tj);
         if (start === goal) return [];
         /** @type {Record<string, string>} */
@@ -892,7 +901,7 @@ const Explore = {
             const [i, j] = queue.shift();
             for (const [ni, nj] of this.near(world, i, j, false)) {
                 const k = this.key(ni, nj);
-                if (k in from || !s.inked[k] || !this.isFloor(world, ni, nj)) continue;
+                if (k in from || !s.inked[k] || !this.isFloor(world, ni, nj) || (avoid && avoid.has(k))) continue;
                 const a = this.arch(world, i, j, ni, nj);
                 if (a && a.door && !s.open[a.id]) continue;
                 const g = this.gate(world, i, j, ni, nj);

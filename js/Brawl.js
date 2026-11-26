@@ -138,7 +138,8 @@ const Brawl = {
     start(enemyId, opts) {
         const o = opts || {}, p = this.params(), e = BRAWL_ENEMIES[enemyId];
         if (!e) throw new Error('Brawl: unknown enemy ' + enemyId);
-        const c = o.hero || null, dnd = o.dnd != null ? !!o.dnd : !!p.dnd, heroMax = dnd ? p.dndHeroHp : p.heroHp;
+        // 2026-11-26 a fed hero comes down with more (Sortie.eat): the sortie's own maximum
+        const c = o.hero || null, dnd = o.dnd != null ? !!o.dnd : !!p.dnd, heroMax = c && c.hpMax > 0 ? c.hpMax : dnd ? p.dndHeroHp : p.heroHp;
         // PT 2026-11-20: the Shade of a sortie is the hero himself (opts.mirror — the hands he died with)
         const mirror = dnd && o.mirror ? this.mirrorOf(o.mirror) : null;
         const stats = dnd ? mirror || this.statsOf(enemyId) : null;
@@ -182,9 +183,51 @@ const Brawl = {
         };
         const kit = BRAWL_KITS[s.hero.kit];
         s.hero.items = o.hands && o.hands.length ? o.hands.filter(Boolean).slice(0, 2) : kit ? kit.hands.map(r => (BRAWL_ITEMS[r] ? r : BRAWL_GROUP_BASE[r] || r)) : [];
+        this.hurtOn(s.hero, o.hurt);
         this.ensure(s);
         this.plan(s);
         return s;
+    },
+
+    // --- Wounds (2026-11-26, the author's list 26) ---------------------------------------------------
+    // A blow that crits, or a heavy one that takes WOUND_HEAVY_PCT of his HP at once, leaves a wound where it
+    // landed, one a zone: the head and the body keep WOUND_AC less armor class, a wounded arm strikes
+    // WOUND_DMG weaker, a wounded leg is WOUND_SLOW slower to the initiative. It stays after the fight and the
+    // sortie (profile.hurt) till Веда sews it up (Sortie.mend); a bed does not heal it, the Seal does at a death.
+    WOUNDS: {
+        head: { name: 'рана головы', short: 'голова', what: 'КД головы' },
+        body: { name: 'рана в боку', short: 'бок', what: 'КД корпуса' },
+        arms: { name: 'рана руки', short: 'рука', what: 'удары слабее' },
+        legs: { name: 'рана ноги', short: 'нога', what: 'медленнее в размене' }
+    },
+
+    woundParams() {
+        const U = 'undefined';
+        return {
+            ac: typeof WOUND_AC !== U ? WOUND_AC : 2,
+            dmg: typeof WOUND_DMG !== U ? WOUND_DMG : 1,
+            slow: typeof WOUND_SLOW !== U ? WOUND_SLOW : 2,
+            heavyPct: typeof WOUND_HEAVY_PCT !== U ? WOUND_HEAVY_PCT : 25
+        };
+    },
+
+    // The wounds into the hero's record of a fight: what they take off him (on top of his armour).
+    hurtOn(h, hurt) {
+        h.hurt = {};
+        h.weak = 0;
+        for (const z of Object.keys(hurt || {})) if (hurt[z] && this.WOUNDS[z]) this.wound(h, z);
+    },
+
+    // One wound more (none twice in a zone): false if the zone has one already.
+    wound(h, zone) {
+        const W = this.woundParams();
+        if (!h.hurt) h.hurt = {};
+        if (h.hurt[zone] || !this.WOUNDS[zone]) return false;
+        h.hurt[zone] = 1;
+        if (zone === 'head' || zone === 'body') h.armor = Object.assign({}, h.armor, { [zone]: ((h.armor || {})[zone] || 0) - W.ac });
+        if (zone === 'arms') h.weak = (h.weak || 0) + W.dmg;
+        if (zone === 'legs') h.slow = (h.slow || 0) + W.slow;
+        return true;
     },
 
     // Fields a fight saved before PT 2026-11-20 lacks (a sortie written mid-fight): Стойкость full,
@@ -1135,7 +1178,7 @@ const Brawl = {
         return res.map(x => {
             const pct = this.zonePct(s, x.zone);
             let raw = 0;
-            if (x.landed || x.blocked) raw = Math.max(1, this.rollDice(s, x.wpn.dice, x.crit) + x.wpn.mod) * x.mul * vs * (all ? st.all : 1);
+            if (x.landed || x.blocked) raw = Math.max(1, this.rollDice(s, x.wpn.dice, x.crit) + x.wpn.mod - (h.weak || 0)) * x.mul * vs * (all ? st.all : 1);
             // against an enemy with his own share of the kit's blows (BRAWL_DND_VS) the fraction is rolled
             // (1.4 strikes as 1 or 2, 1.4 on average): blows of one or two hit points rounded the plain
             // way made the balance jump (2026-11-22); the deep tiers keep the plain rounding
@@ -1177,6 +1220,8 @@ const Brawl = {
                 const sv = this.save(s, p.prof + this.mod(p.str), 8 + stats.atk);
                 if (!sv.ok) ev.push({ type: 'gain', who: 'hero', cond: 'prone', n: 1, save: sv });
             }
+            // 2026-11-26 a crit, or a heavy blow that takes a quarter of him at once, leaves a wound in its zone
+            if (landed && (crit || (k.heavy && raw * 100 >= h.hpMax * this.woundParams().heavyPct)) && this.wound(h, k.zone)) ev.push({ type: 'wound', zone: k.zone });
             if (landed && pl.act === 'spit') {
                 const sv = this.save(s, p.prof + this.mod(p.con), 8 + stats.atk);
                 if (!sv.ok) ev.push({ type: 'gain', who: 'hero', cond: 'poisoned', n: 2, save: sv });

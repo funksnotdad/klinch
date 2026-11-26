@@ -40,7 +40,7 @@ class TownScene {
         this.build();
         this.show('hubHud', true);
         this.show('tmDim', false);
-        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), mendPrice: () => Sortie.mendPrice(this.profile) });
         game.ambience('town:' + this.place);
         this.bindUI();
         this.bindPointer();
@@ -651,6 +651,10 @@ class TownScene {
         if (c === 'canRepay') return Sortie.canRepay(p, Math.min(10, p.debt, Sortie.wallet(p))).ok;
         if (c === 'canForge') return Sortie.canBuildForge(p).ok;
         if (c === 'canBed') return Sortie.canSleep(p).ok;
+        if (c === 'fed') return (p.fed || 0) > 0;
+        if (c === 'canEat') return Sortie.canEat(p).ok;
+        if (c === 'hurt') return Sortie.hurtZones(p).length > 0;
+        if (c === 'canMend') return Sortie.canMend(p).ok;
         if (c === 'inDebt') return p.debt > 0;
         if (c === 'lastNight') return p.debt > 0 && (p.cycle || 0) >= Sortie.params().sealCycle - 1;
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
@@ -702,6 +706,22 @@ class TownScene {
         if (d.startsWith('stage:')) { p.prologue = d.slice(6); this.refresh(); return ''; }
         if (d === 'road') { this.after = () => this.game.prologueRoad(); return ''; }
         if (d === 'bed') { this.after = () => this.bedNight(); return ''; }
+        if (d === 'eat') {
+            const r = Sortie.eat(p);
+            if (!r.ok) return '';
+            Sfx.play('coins');
+            this.game.save('town');
+            this.refresh();
+            return 'сыт: +' + r.hp + ' HP сверх полного на следующий спуск';
+        }
+        if (d === 'mend') {
+            const r = Sortie.mend(p);
+            if (!r.ok) return '';
+            Sfx.play('bandage');
+            this.game.save('town');
+            this.refresh();
+            return 'раны зашиты (' + r.zones.map(z => Brawl.WOUNDS[z].short).join(', ') + '), −' + r.price + ' серебра';
+        }
         if (d === 'sleep') { this.after = () => this.night(); return ''; }
         if (d === 'wake') { this.after = () => this.morning(); return ''; }
         if (d === 'repay') {
@@ -797,6 +817,8 @@ class TownScene {
         const p = this.people.length;
         const hp = Sortie.hpOf(this.profile), max = Sortie.params().heroHp;
         if (this.place === 'descent' && hp < max / 2) return 'Вы ранены: HP ' + hp + ' / ' + max + '. Снадобье (I) или кровать в таверне';
+        // 2026-11-26 the wounds a heavy blow left: a bed does not close them (list 26)
+        if (Sortie.hurtWords(this.profile) && (this.place === 'descent' || this.place === 'veda')) return 'Раны: ' + Sortie.hurtWords(this.profile) + '. Сами не заживут, шьёт Веда (' + Sortie.mendPrice(this.profile) + ' серебра)';
         if (this.info.hint) return this.info.hint;
         return p ? 'Щёлкните по человеку, чтобы поговорить. "Выйти в Кромку" открывает карту города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
     }
@@ -939,7 +961,7 @@ class TownScene {
         this.text('hubTitle', info.name);
         if (this.game.heroWin) this.game.heroWin.badge();
         const hp = Sortie.hpOf(p);
-        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : ''));
+        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : '') + (Sortie.hurtWords(p) ? ', раны: ' + Sortie.hurtWords(p) : '') + (p.fed > 0 ? ', сыт' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
         const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;

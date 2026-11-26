@@ -144,6 +144,9 @@ const Sortie = {
             traps: {},
             /** @type {Record<string, number>} HP the walkers of this Moon have lost to traps before a fight (Traps.snare) */
             wounds: {},
+            /** @type {Record<string, number>} 2026-11-26 the hero's own wounds by zone (Brawl.wound): till Веда sews them up */
+            hurt: {},
+            fed: 0,                            // 2026-11-26 HP over the maximum the next sortie, for a meal at Карма's (eat)
             /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
             bought: {},
             moon: 1, layout: 'A',
@@ -316,8 +319,56 @@ const Sortie = {
     // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).
     // The silver the hero takes down is not income when he brings it back (#63).
     begin(profile, tier) {
-        const p = this.params();
-        return { hp: this.hpOf(profile), hpMax: p.heroHp, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
+        const p = this.params(), fed = profile.fed || 0;
+        profile.fed = 0;                   // the meal goes down with him: this sortie's, not the next one's
+        return { hp: this.hpOf(profile) + fed, hpMax: p.heroHp + fed, fed, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
+    },
+
+    // --- A meal and a healer (2026-11-26, the author's list 27 and 26) ---------------------------------
+    // Карма feeds him for FOOD_PRICE: FOOD_HP over his maximum, and as much more HP, the next sortie (one meal till
+    // then). Веда sews up his wounds (Brawl.wound) for MEND_PRICE each; a bed does not heal them.
+    careParams() {
+        const U = 'undefined';
+        return {
+            foodPrice: typeof FOOD_PRICE !== U ? FOOD_PRICE : 4,
+            foodHp: typeof FOOD_HP !== U ? FOOD_HP : 6,
+            mendPrice: typeof MEND_PRICE !== U ? MEND_PRICE : 12
+        };
+    },
+
+    canEat(profile) {
+        const c = this.careParams();
+        if (profile.fed > 0) return { ok: false, reason: 'уже сыт до следующего спуска', price: c.foodPrice };
+        return this.wallet(profile) >= c.foodPrice ? { ok: true, reason: '', price: c.foodPrice } : { ok: false, reason: 'миска стоит ' + c.foodPrice + ' серебра', price: c.foodPrice };
+    },
+
+    eat(profile) {
+        const can = this.canEat(profile);
+        if (!can.ok || !this.pay(profile, can.price)) return Object.assign({ hp: 0 }, can, { ok: false });
+        profile.fed = this.careParams().foodHp;
+        profile.log.push('Обед у Кармы: ' + can.price + ' серебра, +' + profile.fed + ' HP на спуск.');
+        return { ok: true, reason: '', price: can.price, hp: profile.fed };
+    },
+
+    hurtZones(profile) { return Object.keys(profile.hurt || {}).filter(z => profile.hurt[z] && Brawl.WOUNDS[z]); },
+
+    // His wounds in short words ('рука, бок'), '' when whole.
+    hurtWords(profile) { return this.hurtZones(profile).map(z => Brawl.WOUNDS[z].short).join(', '); },
+
+    mendPrice(profile) { return this.hurtZones(profile).length * this.careParams().mendPrice; },
+
+    canMend(profile) {
+        const price = this.mendPrice(profile);
+        if (!price) return { ok: false, reason: 'ран нет', price };
+        return this.wallet(profile) >= price ? { ok: true, reason: '', price } : { ok: false, reason: 'за все раны ' + price + ' серебра', price };
+    },
+
+    mend(profile) {
+        const can = this.canMend(profile), zones = this.hurtZones(profile);
+        if (!can.ok || !this.pay(profile, can.price)) return Object.assign({ zones: [] }, can, { ok: false });
+        profile.hurt = {};
+        profile.log.push('Веда зашила раны (' + zones.map(z => Brawl.WOUNDS[z].short).join(', ') + '): ' + can.price + ' серебра.');
+        return { ok: true, reason: '', price: can.price, zones };
     },
 
     // The stairs the hero goes down by are remembered by the sortie (M27, 2026-11-25): a tier may have several.
@@ -573,6 +624,7 @@ const Sortie = {
         const debtAdded = profile.debt - debtBefore, due = profile.debt, stash = this.stashCoins(profile);
         profile.deaths++;
         profile.hp = null;                 // the Seal returns him whole
+        profile.hurt = {};                 // 2026-11-26 his wounds too
         this.newMoon(profile);
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;

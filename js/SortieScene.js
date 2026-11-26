@@ -50,6 +50,9 @@ class SortieScene extends ExploreScene {
         this.vistas = new Vistas3D(this.dungeon, this.arches, level);
         this.beaconT = 2;
         this.vistaMark();
+        // 2026-11-26 gas, an etching water, burning oil (Hazards.js, list 21); the autopath goes round them
+        this.hazards = new Hazards3D(this.dungeon, level);
+        this.world.avoid = Hazards.avoid(level);
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
@@ -729,7 +732,8 @@ class SortieScene extends ExploreScene {
         this.show('exploreHud', false);
         this.show('sortieHud', false);
         this.fight.engage(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
-            { hero: { hp: so.hp, belt: this.profile.belt, regen: so.regen || null }, hands: this.profile.hands, armor: Inventory.armorAc(this.profile), slow: Inventory.armorSum(this.profile, 'slow'), resume: this.profile.duels[room] || null,
+            { hero: { hp: so.hp, hpMax: so.hpMax, belt: this.profile.belt, regen: so.regen || null }, hands: this.profile.hands, armor: Inventory.armorAc(this.profile), slow: Inventory.armorSum(this.profile, 'slow'), resume: this.profile.duels[room] || null,
+                hurt: this.profile.hurt || {},
                 // PT 2026-11-20: the Shade fights as the hero did, with the weapons he died with
                 // (2026-11-25 and in the armour he died in)
                 mirror: shade ? this.shadeGear() : null });
@@ -758,6 +762,8 @@ class SortieScene extends ExploreScene {
         const room = this.encounter, so = this.sortie, h = bs.hero, wasBoss = !!(this.world.rooms[room] && this.world.rooms[room].boss);
         so.hp = h.hp;
         so.regen = h.regen && h.regen.length ? h.regen.map(BRAWL_HEAL.copy) : [];     // a bandage goes on working
+        // 2026-11-26 the wounds the fight left stay on him (list 26)
+        if (h.hurt && Object.keys(h.hurt).length) this.profile.hurt = Object.assign({}, this.profile.hurt, h.hurt);
         this.profile.belt = this.fight.beltSlots.slice();
         this.show('exploreHud', true);
         this.show('sortieHud', true);
@@ -1365,7 +1371,7 @@ class SortieScene extends ExploreScene {
         if (!f || (f.t -= dt) > 0) return;
         this.trapFx = null;
         const { trap: t, r } = f, worn = r.place ? Inventory.armorOf(this.profile)[r.place] : '', hp = ': -' + r.dmg + ' HP.';
-        this.traps.set(t.id, 'sprung', false);
+        if (t.kind !== 'hazard') this.traps.set(t.id, 'sprung', false);
         if (t.kind === 'mimic') { Sfx.play('crate'); Sfx.play(r.hit ? 'meat' : worn ? 'clang' : 'miss'); }
         if (t.kind === 'spikes') { Sfx.play('dagger'); Sfx.play('thud', { volume: 0.7 }); this.lookDown(50, 1); }
         if (t.kind === 'bolt') { Sfx.play('lever', { rate: 1.5 }); Sfx.play(r.hit ? 'meat' : worn ? 'clang' : 'miss'); }
@@ -1383,6 +1389,7 @@ class SortieScene extends ExploreScene {
             : t.kind === 'bolt' ? (r.hit ? 'Щёлкнул самострел, болт в корпус' + hp : worn ? 'Болт ударил в броню и отскочил.' : 'Болт свистнул мимо.') + roll
             : t.kind === 'mimic' ? (r.hit ? 'Крышка сомкнулась на руке' + hp : worn ? 'Зубы скрежетнули по наручу.' : 'Зубы щёлкнули, руку вы отдёрнули.') + roll + ' Клин в пасть, теперь можно брать.'
             : t.kind === 'bell' ? 'Шнур дёрнул колокольчик. Звон по всему ходу, Чутьё ' + this.s.pressure + '.'
+            : t.kind === 'hazard' ? (HAZARD_KINDS[t.hz] || HAZARD_KINDS.gas).hurt + hp
             : 'Доски под ногами разошлись. Падение' + hp);
         if (f.dead) {
             Sfx.voice('hero', 'death');
@@ -1441,6 +1448,30 @@ class SortieScene extends ExploreScene {
         if (cue) Sfx.play(cue[0], { volume: (typeof VISTA_BEACON_VOLUME !== 'undefined' ? VISTA_BEACON_VOLUME : 0.5) * v, rate: cue[1] });
     }
 
+    // 2026-11-26 the world actions taken since the last look, each in a stretch that hurts, cost its HP (Hazards.js);
+    // the last of them may kill him, as a trap does.
+    hazardTick() {
+        const s = this.s, so = this.sortie, n = (s.actions || 0) - (this.hazAt == null ? (s.actions || 0) : this.hazAt);
+        this.hazAt = s.actions || 0;
+        const h = n > 0 && !this.over && !this.encounter ? Hazards.at(this.level, s.i, s.j) : null;
+        if (!h || this.trapFx) return;
+        const dmg = Brawl.god ? 0 : Hazards.cost(h, n), K = Hazards.kind(h);
+        so.hp = Math.max(0, so.hp - dmg);
+        if (dmg > 0) BRAWL_HEAL.hurt(so);
+        GameLog.event('опасная клетка', { id: h.id, kind: h.kind, dmg, hp: so.hp });
+        if (so.hp <= 0) {
+            this.queue = [];
+            this.locked = true;
+            this.deathRec = this.game.applyDeath();
+            this.trapFx = { t: 0.25, trap: { kind: 'hazard', id: h.id, hz: h.kind }, r: { dmg }, ev: [], dead: true };
+            return;
+        }
+        Sfx.play(h.kind === 'fire' ? 'fire' : 'poison', { volume: 0.7 });
+        if (h.kind === 'acid') Sfx.play('splash', { volume: 0.5 });
+        if (dmg > 0) { Sfx.voice('hero', 'hurt'); this.hero.shake(5, 0.25); this.show('sHurt', true); this.hurtT = 0.25; }
+        this.seal(K.hurt + ': -' + dmg + ' HP.');
+    }
+
     // How much farther the worn armour is heard, for the walkers (Explore.hearing).
     hearArmor() {
         const n = Inventory.noiseCells(this.profile);
@@ -1462,12 +1493,17 @@ class SortieScene extends ExploreScene {
         if (gate && !this.s.gates[gate.id] && gate.levers) this.text('doorHint', 'Решётка опущена, от неё три цепи. Рычаги где-то рядом');
         const door = Explore.doorAhead(this.world, this.s);
         if (Explore.isLocked(this.world, door)) this.text('doorHint', 'Дверь заперта: ' + this.lockWay(this.lockOfArch(door)));
+        // 2026-11-26 a stretch that hurts: ahead, or under him
+        const hzHere = Hazards.at(this.level, this.s.i, this.s.j), [hx, hy] = Explore.next(this.world, this.s.i, this.s.j, this.s.facing), hzNext = Hazards.at(this.level, hx, hy);
+        if (hzHere) this.text('doorHint', Hazards.kind(hzHere).inside + ': -' + Hazards.kind(hzHere).dmg + ' HP за каждое действие. Выходите');
+        else if (hzNext) this.text('doorHint', Hazards.kind(hzNext).near + ': -' + Hazards.kind(hzNext).dmg + ' HP за каждое действие там');
         const boons = (this.sortie && this.sortie.boons) || {};
         if (boons.hush > 0) this.text('pressureNote', 'чаша держит Чутьё: ещё ' + boons.hush);
         if (this.encounter || this.map.isOpen || (this.talk && this.talk.open)) this.game.worldTip(null);
         // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
         if (this.regenAt == null) this.regenAt = this.s.actions || 0;
         while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }
+        this.hazardTick();
         this.checkpoint();
         const so = this.sortie, p = this.profile;
         // a room with a fire: the button sits him down by it
@@ -1476,7 +1512,8 @@ class SortieScene extends ExploreScene {
         if (fire) this.text('restBtn', wood <= 0 ? 'Костёр догорел' : so.hp >= so.hpMax ? 'Костёр: HP полны' : 'К огню, в нём ' + wood + ' HP');
         if (this.sitting) this.sitText();
         const more = BRAWL_HEAL.left(so);
-        this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax + (more ? ', лечится +' + more : ''));
+        const hurt = Sortie.hurtWords(p);
+        this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax + (more ? ', лечится +' + more : '') + (hurt ? ', раны: ' + hurt : ''));
         const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
         // the belt: three slots — a click or 1/2/3 uses one out of a fight (#62)
@@ -1543,6 +1580,7 @@ class SortieScene extends ExploreScene {
         this.trapUpdate(dt);
         this.snareUpdate(dt);
         this.devices.update(dt);
+        this.hazards.update(dt);
         this.beacon(dt);
         this.fight.update(dt);
         this.talk.update(dt);

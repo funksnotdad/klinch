@@ -168,7 +168,8 @@ class KlinchGame {
         // 2026-11-26 the crawls barred from the far side, the windows, the landmark (Shortcuts.js, Vistas.js: list 2, 3, 5)
         const dug = Vistas.lay(this.profile, Shortcuts.lay(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1), tier || 1);
         const lv = Devices.lay(this.profile, Fires.light(this.profile, dug, tier || 1));
-        return Traps.lay(this.profile, Locks.lay(this.profile, lv, tier || 1), tier || 1);
+        // 2026-11-26 gas, an etching water, burning oil (Hazards.js, list 21): after the traps, off them
+        return Hazards.lay(this.profile, Traps.lay(this.profile, Locks.lay(this.profile, lv, tier || 1), tier || 1), tier || 1);
     }
 
     // #82 the stairs within a sortie: the same sortie (HP, bag, belt) goes on a tier deeper or higher;
@@ -397,7 +398,8 @@ class KlinchGame {
             'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
             (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами',
             home === 'janek' ? 'Янек дома: Карма молча ставит на стол вторую миску' : home === 'senna' ? 'Сенна в Кромке: Карма даст ей угол и работу'
-                : 'HP ' + Sortie.hpOf(p) + ' / ' + Sortie.params().heroHp + (p.hp == null ? '' : ': сами раны не заживут. Снадобье или кровать в таверне')
+                : 'HP ' + Sortie.hpOf(p) + ' / ' + Sortie.params().heroHp + (p.hp == null ? '' : ': сами не восстановятся. Снадобье или кровать в таверне')
+                    + (Sortie.hurtWords(p) ? '. Раны: ' + Sortie.hurtWords(p) + ', их шьёт Веда' : '')
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.',
             () => this.toTown(place, r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.'));
     }

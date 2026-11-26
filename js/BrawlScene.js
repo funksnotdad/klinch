@@ -128,6 +128,8 @@ class BrawlScene {
         /** @type {Record<string, number>} the worn armour by zone, what it takes from the initiative (2026-11-25) */
         this.armor = o.armor || {};
         this.slow = o.slow || 0;
+        /** @type {Record<string, number>} 2026-11-26 the wounds he comes with (profile.hurt) */
+        this.hurt = o.hurt || {};
         this.beltSlots = (o.hero.belt || []).slice();     // the hero's belt slots (M20), spent here
         this.active = true;
         this.leaving = false;
@@ -141,6 +143,7 @@ class BrawlScene {
             h.items = this.handItems(this.hands.r, this.hands.l);
             h.armor = Object.assign({}, this.armor);
             h.slow = this.slow;
+            Brawl.hurtOn(h, Object.assign({}, this.hurt, h.hurt));       // 2026-11-26 the wounds: the old ones and this fight's
             h.skip = 0;
             const cornered = s.phase === 'fled';      // the Shade run down: he fights it out (fleeing stays set)
             if (s.phase === 'retreated' || cornered) { s.phase = 'choose'; if (s.limit) { s.limit = false; s.round = 1; } }
@@ -213,8 +216,8 @@ class BrawlScene {
     start(enemyId, carry, mirror) {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
-        const hero = { hp: carry ? carry.hp : Infinity, belt: Inventory.beltCounts(this.beltSlots), regen: carry && carry.regen ? carry.regen : null };
-        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), armor: this.armor || {}, slow: this.slow || 0, mirror: mirror || null });
+        const hero = { hp: carry ? carry.hp : Infinity, hpMax: carry && carry.hpMax ? carry.hpMax : 0, belt: Inventory.beltCounts(this.beltSlots), regen: carry && carry.regen ? carry.regen : null };
+        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), armor: this.armor || {}, slow: this.slow || 0, mirror: mirror || null, hurt: this.hurt || {} });
         this.view.setHands(this.hands.r, this.hands.l);
         this.timeline = [];
         this.entries = [];
@@ -486,6 +489,8 @@ class BrawlScene {
         this.refreshLog();
         if (timeout) this.seal(timeout.n >= 2 ? BRAWL_SEAL_LINES.timeout2 : BRAWL_SEAL_LINES.timeout);
         if (ev.some(x => x.type === 'skip')) this.seal('Пропуск хода: отдышались после удара всем весом.');
+        const wd = ev.find(x => x.type === 'wound');
+        if (wd) this.later(0.6 * k, () => { const W = Brawl.WOUNDS[wd.zone]; this.seal('Тяжёлый удар оставил рану: ' + W.name + ', ' + W.what + '. Сама не заживёт, шьёт Веда.'); });
         const heal = ev.find(x => x.type === 'heal');
         if (heal) {
             this.later(0.12 * k, () => {

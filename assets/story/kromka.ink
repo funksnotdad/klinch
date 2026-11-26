@@ -17,6 +17,14 @@ EXTERNAL can_bed()              // the hero has that much
 EXTERNAL in_debt()              // a debt on him: the night is a step of the Seal's cycle
 EXTERNAL last_night()           // and the last one
 EXTERNAL take_bed()             // after the talk: the night, full HP, a new Moon
+EXTERNAL food_price()           // 2026-11-26 silver for a meal at Карма's (list 27)
+EXTERNAL is_fed()               // he has eaten and not gone down since
+EXTERNAL can_eat()              // not fed, and the silver for it
+EXTERNAL eat()                  // the meal: more HP over full, the next sortie
+EXTERNAL is_hurt()              // 2026-11-26 a wound on him (list 26)
+EXTERNAL mend_price()           // silver for all his wounds
+EXTERNAL can_mend()             // he has that much
+EXTERNAL mend()                 // Веда sews them up
 EXTERNAL can_light_forge()      // the iron pack and 60 silver
 EXTERNAL task_taken(quest)      // the task is already in the journal
 EXTERNAL set_stage(stage)       // M24 the prologue's stage: "road" | "night" | "done"
@@ -296,7 +304,7 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 // 2026-11-25 a bed for the night: it heals, the Moon turns, the Vault is dug anew.
 === karma_bed ===
 {not can_bed(): -> poor}
-Кровать за печью, {bed_price()} серебра, деньги вперёд. Отлежишься, раны затянет.
+Кровать за печью, {bed_price()} серебра, деньги вперёд. Отлежишься, синяки сойдут. {is_hurt(): А рваное я не лечу, это к Веде.}
 Только Луна за ночь повернётся. Внизу всё перероют: ходы, сундуки, кто там шастает.
 {last_night(): На тебе долг, и срок на исходе. Ляжешь, утром Печать придёт за своим. Сперва расплатись.}
 {in_debt() && not last_night(): И долг на тебе. Печать ночи считает, как смерти: срок подойдёт ближе.}
@@ -309,6 +317,20 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 За кровать {bed_price()} серебра. У тебя столько не звенит. Грейся у печи, а спать тут негде.
 + [Зайду с деньгами.] -> END
 
+// 2026-11-26 a meal before the descent (list 27): she feeds, not asks
+=== karma_food ===
+{not can_eat(): -> poor}
+Садись. Похлёбка с утра, хлеб вчерашний. {food_price()} серебра. Внизу никто не покормит.
++ [Наливай.]
+    ~ eat()
+    Ешь. Не для тебя варила, а остыло бы.
+    -> END
++ [Потом.] -> END
+
+= poor
+Миска {food_price()} серебра. Нету? (Ставит перед ним кружку кипятка.) Пей. Это даром.
++ [Спасибо.] -> END
+
 === karma ===
 {flag_is("janek_home") && not flag_is("karma_thanked"): -> son_home}
 {flag_is("janek_lost") && not flag_is("karma_chalk"): -> son_lost}
@@ -316,6 +338,7 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 + [Что слышно в городе?] -> news
 + [Что за Тень?] -> shade
 + [Кровать на ночь.] -> karma_bed
++ {not is_fed()} [Поесть бы.] -> karma_food
 + [Тишину. Погреюсь.] -> END
 
 = news
@@ -547,7 +570,22 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 + [Каких последствий?] -> after
 + [Посмотри мою Печать.] -> mark
 + [Есть снадобья?] -> cures
++ {is_hurt()} [Зашей рану.] -> stitch
 + [Пойду.] -> END
+
+// 2026-11-26 the wounds a heavy blow left (list 26): a bed does not close them, she does
+= stitch
+{not can_mend(): -> stitch_poor}
+Покажи. (Смотрит дольше, чем нужно.) Края рваные, грязь из стоков. Промыть, шов, мазь, повязка. {mend_price()} серебра. Последствия, правда, останутся. Как всегда.
++ [Шей.]
+    ~ mend()
+    Готово. Не мочи и не дерись хотя бы до вечера. Ладно, это я зря.
+    -> END
++ [Не сейчас.] -> END
+
+= stitch_poor
+{mend_price()} серебра. Это не цена, это расход: нитки, спирт, мазь. Принесёшь, зашью. Не принесёшь, загноится. Тоже последствие.
++ [Понял.] -> END
 
 = after
 Разных. Тусклая хворь, бессонница, ожоги. Доза зависит... (Переставляет склянку и ставит обратно.) Чужие ошибки долго лечатся. Свои дольше.
