@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Brawl.js', 'js/Sortie.js']);
+const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Brawl.js', 'js/Sortie.js', 'js/Trade.js']);
 const Inv = g.get('Inventory'), Brawl = g.get('Brawl'), Sortie = g.get('Sortie'), Explore = g.get('Explore'), DB = g.get('ITEM_DB'), SOURCES = g.get('SORTIE_SOURCES'), SHOPS = g.get('SORTIE_SHOPS');
 const ARMOR = DB.items.filter(x => x.category === 'armor');
 const same = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m);

@@ -166,10 +166,12 @@ class KlinchGame {
         // the campfires and the traps of this Moon
         // 2026-11-26 the locks and their keys (Locks.js)
         // 2026-11-26 the crawls barred from the far side, the windows, the landmark (Shortcuts.js, Vistas.js: list 2, 3, 5)
-        const dug = Vistas.lay(this.profile, Shortcuts.lay(this.profile, this.profile.layout === 'A' ? T.A : T.B, tier || 1), tier || 1);
-        const lv = Devices.lay(this.profile, Fires.light(this.profile, dug, tier || 1));
+        const p = this.profile, t = tier || 1, dug = Vistas.lay(p, Shortcuts.lay(p, p.layout === 'A' ? T.A : T.B, t), t);
+        // 2026-11-26 cracked walls, a flooded side passage (Cracks.js, Floods.js: list 7, 8), the statues (Statues.js, list 15)
+        const works = Floods.lay(p, Cracks.lay(p, dug, t), t);
+        const lv = Statues.lay(p, Devices.lay(p, Fires.light(p, works, t)), t);
         // 2026-11-26 gas, an etching water, burning oil (Hazards.js, list 21): after the traps, off them
-        return Hazards.lay(this.profile, Traps.lay(this.profile, Locks.lay(this.profile, lv, tier || 1), tier || 1), tier || 1);
+        return Hazards.lay(p, Traps.lay(p, Locks.lay(p, lv, t), t), t);
     }
 
     // #82 the stairs within a sortie: the same sortie (HP, bag, belt) goes on a tier deeper or higher;
@@ -373,6 +375,8 @@ class KlinchGame {
         const m = {};
         for (const k of ['inked', 'seen', 'open', 'entered', 'gateSeen', 'gateSaw', 'pulled']) m[k] = Object.assign({}, s[k]);
         m.pressure = Math.min(s.pressure || 0, typeof EXPLORE_KEEP_PRESSURE !== 'undefined' ? EXPLORE_KEEP_PRESSURE : 5);
+        const old = this.profile.maps[this.sortie ? this.sortie.tier : 1];
+        if (old && old.bought) m.bought = true;           // 2026-11-26 Каспар's map of this Moon (Trade.buyMap)
         this.profile.maps[this.sortie ? this.sortie.tier : 1] = m;
     }
 

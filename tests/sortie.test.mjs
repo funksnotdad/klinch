@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { loadScripts, stub } from './browser-scripts.mjs';
 
 const load = () => {
-  const s = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js']);
+  const s = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js', 'js/Trade.js']);
   return Object.assign(s.get('Sortie'), { Inventory: s.get('Inventory') });
 };
 // A pouch of coins straight into the bag (a source the test makes up).
@@ -267,7 +267,7 @@ test('лавки (#65): Радим торгует, когда горит гор�
   assert.equal(Sortie.canBuyFrom(p, 'radim', 'knife', 18).reason, 'горн холодный — кузня не работает');
   p.forgeLit = true;
   assert.equal(Sortie.canBuyFrom(p, 'radim', 'knife', 18).reason, 'нужно 18 серебра');
-  assert.deepEqual([Sortie.sellPrice('radim', 'axe'), Sortie.sellPrice('radim', 'bandage'), Sortie.sellPrice('veda', 'bandage'), Sortie.sellPrice('radim', 'iron_pack'), Sortie.sellPrice('zhdan', 'bandage')], [17, 0, 1, 0, 0]);
+  assert.deepEqual([Sortie.sellPrice('radim', 'axe'), Sortie.sellPrice('radim', 'bandage'), Sortie.sellPrice('veda', 'bandage'), Sortie.sellPrice('radim', 'iron_pack'), Sortie.sellPrice('zhdan', 'bandage')], [17, 1, 1, 0, 1], '2026-11-26 (list 36): чужое ремесло берут, но дёшево');
   assert.equal(Sortie.sold(p, 'radim', 'axe'), 17);
   assert.deepEqual([Sortie.wallet(p), p.bag[0].coins], [17, 17], 'плата — кошелём в мешок');
   const goods = Sortie.shopGoods(p, 'radim');
@@ -372,12 +372,12 @@ test('полка Радима: два разных оружия на Луну, �
   assert.deepEqual(Array.from(Sortie.shopGoods(p, 'radim'), x => x.id), [b]);
   p.moon++;
   assert.equal(Sortie.stock(p, 'radim').length, 2, 'новая Луна, новая полка');
-  assert.equal(Sortie.stock(p, 'zhdan').join() + ' / ' + Sortie.stock(p, 'veda').join(), 'lockpick / bandage,draught', '2026-11-26: у Ждана отмычки, у Веды бинты и настои');
+  assert.equal(Sortie.stock(p, 'zhdan')[0] + ' / ' + Sortie.stock(p, 'veda').join(), 'lockpick / bandage,draught', '2026-11-26: у Ждана отмычки (и иногда вещь с покойника), у Веды бинты и настои');
 });
 
 // M27, 2026-11-25: back from the tier below the hero stood at the entrance of the first one.
 test('возврат снизу: первый ярус, герой у той лестницы, по которой спустился; с подъёмника у главной', () => {
-  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js']);
+  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Sortie.js', 'js/Trade.js']);
   const Sortie = g.get('Sortie'), Explore = g.get('Explore'), TIERS = g.get('LEVEL_TIERS');
   for (const v of ['A', 'B']) {
     const level = TIERS[1][v], world = Explore.build(level);
@@ -401,7 +401,7 @@ test('возврат снизу: первый ярус, герой у той л�
 
 // M17, 2026-11-25: bodies lay one on another and only the upper one could be searched.
 test('тела ложатся рядом: в зале, в коллекторе и в лазу, на полу; разложенные больше не двигаются', () => {
-  const g = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Dungeon3D.js', 'js/Sortie.js'], { BABYLON: stub(), World3D: stub() });
+  const g = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Dungeon3D.js', 'js/Sortie.js', 'js/Trade.js'], { BABYLON: stub(), World3D: stub() });
   const Sortie = g.get('Sortie'), Dungeon3D = g.get('Dungeon3D'), GAP = g.get('SORTIE_BODY_GAP'), LEN = g.get('SORTIE_BODY_LEN'), HALF = g.get('SORTIE_BODY_HALF');
   const c = { cell: 800, narrow: 400, crawl: 240, wide: 600, narrowCeiling: 300, crawlCeiling: 240, wideCeiling: 400 };
   for (const [ch, n] of [['.', 6], [',', 4], [';', 3]]) {

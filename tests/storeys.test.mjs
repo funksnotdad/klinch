@@ -91,7 +91,7 @@ test('заслонка: колесо наверху спускает воду в
 // The lower drains under tier 1 (LevelsTier1Low.js): the tier above keeps its cells (the hand edits hold on to
 // them), both layouts get the same floor below, all of it reached without the jump.
 test('нижние стоки: верх на месте, всё внизу достижимо без прыжка в обеих планировках, имена и тайники свои', () => {
-  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/Inventory.js', 'js/ItemsData.js', 'js/Sortie.js']);
+  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js', 'js/Inventory.js', 'js/ItemsData.js', 'js/Sortie.js', 'js/Trade.js']);
   // (the edits apart: LevelEdits lays them over the registry as it loads)
   const e = loadScripts(['js/Storeys.js', 'js/LevelEditsData.js', 'js/LevelEdits.js']);
   const St = g.get('Storeys'), Ex = g.get('Explore'), Ed = e.get('LevelEdits'), T = g.get('LEVEL_TIERS'), SRC = g.get('SORTIE_SOURCES'), EDITS = e.get('LEVEL_EDITS');

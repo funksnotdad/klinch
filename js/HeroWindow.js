@@ -296,7 +296,7 @@ class HeroWindow {
         if (shop) {
             this.text('hwBoxHead', 'ЛАВКА · ' + (shop.open(this.profile) ? 'покупает: ' + shop.buys.map(c => (ITEM_DB.categories.find(x => x.id === c) || {}).name).join(', ').toLowerCase() : 'закрыто'));
             const shelf = shop.pool && shop.open(this.profile) ? Sortie.stock(this.profile, this.box.shop).length : -1;
-            this.text('hwBoxName', shop.name + (shop.open(this.profile) ? shelf < 0 ? '' : shelf ? ', на эту Луну: ' + shelf : ', до новой Луны пусто' : ' — ' + shop.closed));
+            this.text('hwBoxName', shop.name + (shop.open(this.profile) ? (shelf < 0 ? '' : shelf ? ', на эту Луну: ' + shelf : ', до новой Луны пусто') + Trade.word(this.profile, this.box.shop) : ' — ' + shop.closed));
         }
         this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс — или ПКМ / Shift+ЛКМ\nПродать: бросьте свою вещь сюда или Shift+ЛКМ по ней — за полцены; ↺ — выкуп проданного'
             : stash ? 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nНа I, II, III: в ту вкладку. K или Esc: закрыть'
@@ -663,13 +663,14 @@ class HeroWindow {
                 if (r.ok && !dry) {
                     Sfx.play('buy');
                     Sortie.pay(real, good.price);
+                    if (good.back < 0) Trade.deal(real, shopId, good.price);       // 2026-11-26 (list 38) trust
                     if (good.back >= 0) real.buyback[shopId].splice(good.back, 1); else Sortie.tookFromShelf(real, shopId, good.id);
                     this.seal('Куплено: ' + Inventory.name(good.id) + ' за ' + good.price + '.');
                 }
                 return r;
             }
             if (t.to === 'box') {                         // selling: his share of the price, a purse into the bag
-                const price = Sortie.sellPrice(shopId, h.id);
+                const price = Sortie.sellPrice(shopId, h.id, real);
                 if (!price) return { ok: false, reason: SORTIE_SHOPS[shopId].name + ' такое не берёт' };
                 if (!SORTIE_SHOPS[shopId].open(real)) return { ok: false, reason: SORTIE_SHOPS[shopId].closed };
                 if (dry) return { ok: true, reason: '' };
@@ -798,12 +799,13 @@ class HeroWindow {
         if (this.box && this.box.shop) {
             if (ref.from === 'box') {
                 const good = inst || {};
-                lines.unshift('Цена: ' + good.price + ' серебра' + (good.back >= 0 ? ' · выкуп вашей проданной вещи' : ''));
+                const left = good.back >= 0 ? 0 : Sortie.shelfLeft(this.profile, this.box.shop, id);
+                lines.unshift('Цена: ' + good.price + ' серебра' + (good.back >= 0 ? ' · выкуп вашей проданной вещи' : left < 99 ? ' · на эту Луну ещё ' + left : ''));
                 lines.push('ПКМ или Shift+ЛКМ — купить в мешок · перетащите — в руку или на пояс');
                 return { name: it.name, body: lines.join('\n') };
             }
-            const sp = Sortie.sellPrice(this.box.shop, id);
-            lines.push(sp ? 'Shift+ЛКМ или бросить в лавку — продать за ' + sp : 'Эта лавка такое не берёт');
+            const sp = Sortie.sellPrice(this.box.shop, id, this.profile), own = (SORTIE_SHOPS[this.box.shop].buys || []).includes(it.category);
+            lines.push(sp ? 'Shift+ЛКМ или бросить в лавку — продать за ' + sp + (SORTIE_SHOPS[this.box.shop].broker || own ? '' : ' (не его ремесло, берёт дёшево)') : 'Эта лавка такое не берёт');
             return { name: it.name, body: lines.join('\n') };
         }
         const act = ref.from === 'box' ? 'ПКМ или Shift+ЛКМ — забрать в мешок'

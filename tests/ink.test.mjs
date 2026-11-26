@@ -28,7 +28,8 @@ const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'shop:veda', 'repay', 'f
   'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
   'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open',
   'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek',
-  'altar:blood', 'altar:silver', 'altar:remedy', 'eat', 'mend'];
+  'altar:blood', 'altar:silver', 'altar:remedy', 'eat', 'mend',
+  'shop:kaspar', 'barter', 'rumor', 'map', 'insure'];
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);
@@ -91,7 +92,7 @@ test('бот проходит каждый ответ каждого разго�
     const conds = { canRepay: on, canForge: on, 'new:down': on, 'new:fire': on, roadTried: on,
       'stage:road': on, 'stage:night': !on, 'stage:morning': on, 'echo:6': on, 'end:break': on, 'end:open': on,
       'flag:janek_home': on, 'flag:janek_lost': !on, 'flag:karma_thanked': false, 'flag:karma_chalk': false, 'flag:senna_home': on,
-      fed: !on, canEat: on, hurt: on, canMend: on };
+      fed: !on, canEat: on, hurt: on, canMend: on, canBarter: on, barterDone: !on, canRumor: on, canMap: on, canInsure: on };
     for (const k of KNOTS) {
       const r = walk(Talk, story, k, conds);
       assert.ok(r.ends > 0, k + ': разговор можно закончить (' + JSON.stringify(conds) + ')');

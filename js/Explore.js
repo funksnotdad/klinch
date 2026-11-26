@@ -504,7 +504,7 @@ const Explore = {
         if (!this.isFloor(world, ni, nj)) return { ok: false, reason: (world.rows[nj] || '')[ni] === 'o' ? 'обрыв' : (world.rows[nj] || '')[ni] === '!' ? 'решётка вмурована в камень, туда другой путь' : 'стена', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
         const g = this.gate(world, s.i, s.j, ni, nj);
-        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : g.kind === 'bolt' ? 'дверь на засове с той стороны' : g.kind === 'ladder' ? (s.i === g.lever.i && s.j === g.lever.j ? 'лестница лежит у стены, её надо поставить' : 'под люком нет лестницы') : 'проход замурован', ni, nj, arch };
+        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : g.kind === 'bolt' ? 'дверь на засове с той стороны' : g.kind === 'ladder' ? (s.i === g.lever.i && s.j === g.lever.j ? 'лестница лежит у стены, её надо поставить' : 'под люком нет лестницы') : g.kind === 'crack' ? 'стена в трещинах, её можно проломить' : 'проход замурован', ni, nj, arch };
         if (arch && arch.door && !s.open[arch.id]) return { ok: false, reason: 'дверь закрыта', ni, nj, arch };
         return { ok: true, reason: '', ni, nj, arch, link };
     },

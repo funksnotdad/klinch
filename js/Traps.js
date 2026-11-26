@@ -66,6 +66,8 @@ const Traps = {
         for (const f of level.fires || []) out.add(key(f.i, f.j));
         // 2026-11-26 a crawl opened from the far side (Shortcuts.js) is the hero's reward: no trap in it
         for (const c of level.shortcuts || []) for (const [i, j] of c.cells) out.add(key(i, j));
+        if (level.statues) for (const [i, j] of level.statues.cells) out.add(key(i, j));       // nothing under a statue
+        for (const id of Object.keys(level.flood || {})) for (const [i, j] of level.flood[id].cells) out.add(key(i, j));
         for (const d of level.dummies || []) out.add(key(d.i, d.j));
         for (const p of (level.props || []).filter(x => !this.FLAT.includes(x.t)).concat(level.loot || [], level.spots || [])) if (Math.abs(p.dx || 0) < 0.26 && Math.abs(p.dy || 0) < 0.26) out.add(key(p.i, p.j));
         return out;

@@ -69,8 +69,11 @@ const SORTIE_SHOPS = {
     radim: { name: 'Кузня Радима', sells: [], pool: ['weapon', 'shield'], buys: ['weapon', 'shield'],
         open: (p) => p.forgeLit, closed: 'горн холодный — кузня не работает' },
     // 2026-11-26 the author: Ждан sells the lockpicks; the bandages and draughts are Веда's (Ждан gives some at the first talk only)
-    zhdan: { name: 'Лавка Ждана', sells: ['lockpick'], buys: ['tool'], open: () => true, closed: '' },
-    veda: { name: 'Склянки Веды', sells: ['bandage', 'draught'], buys: ['consumable', 'ingredient'], open: () => true, closed: '' }
+    // 2026-11-26 (list 37) limits — how many a Moon; dead — Ждан's thing off a dead man some Moons (Trade.deadThing)
+    zhdan: { name: 'Лавка Ждана', sells: ['lockpick'], limits: { lockpick: 4 }, dead: true, buys: ['tool'], open: () => true, closed: '' },
+    veda: { name: 'Склянки Веды', sells: ['bandage', 'draught'], limits: { bandage: 5, draught: 2 }, buys: ['consumable', 'ingredient'], open: () => true, closed: '' },
+    // 2026-11-26 (list 36, 40, 41) Каспар, the go-between: takes anything a little cheaper (Trade.rate), sells rumours and insurance
+    kaspar: { name: 'Торговый дом Каспара', sells: [], broker: true, buys: [], open: () => true, closed: '' }
 };
 
 /** What a chest may rarely hold (#56): the base weapons and shields. */
@@ -626,6 +629,7 @@ const Sortie = {
         profile.hp = null;                 // the Seal returns him whole
         profile.hurt = {};                 // 2026-11-26 his wounds too
         this.newMoon(profile);
+        const insured = typeof Trade !== 'undefined' ? Trade.rescue(profile) : [];       // 2026-11-26 (list 41) Каспар's
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;
         // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with
@@ -642,7 +646,7 @@ const Sortie = {
             + (profile.debt ? ' (срок ' + profile.cycle + ' из ' + p.sealCycle + ')' : '') + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.'
             + (over ? ' Срок вышел: носитель снят с учёта.' : ''));
         return { debtAdded, due, stash, sealPaid, debt: profile.debt, cycle: profile.cycle, cycleMax: p.sealCycle, over,
-            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length };
+            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length, insured };
     },
 
     // The prologue's death in the cellars (M24): staged, without debt and without a new Moon — the
@@ -715,11 +719,10 @@ const Sortie = {
     // --- Merchants (#65) ------------------------------------------------------------------------------
 
     // What a merchant pays for an item (a share of its price, at least 1); 0 — he does not take it.
-    sellPrice(shopId, id) {
-        const shop = SORTIE_SHOPS[shopId], it = Inventory.item(id);
-        if (!shop || !it || !(it.price > 0) || !shop.buys.includes(it.category)) return 0;
-        const rate = typeof SORTIE_SELL_RATE !== 'undefined' ? SORTIE_SELL_RATE : 0.5;
-        return Math.max(1, Math.floor(it.price * rate));
+    // 2026-11-26 (list 36): his own craft's things at the full share, the others' at less (Trade.rate).
+    sellPrice(shopId, id, profile) {
+        const it = Inventory.item(id), rate = Trade.rate(profile || null, shopId, id);
+        return rate > 0 ? Math.max(1, Math.floor(it.price * rate)) : 0;
     },
 
     // Can the hero buy `id` here for `price` (his own sold thing — its sell price)?
@@ -733,9 +736,10 @@ const Sortie = {
     // A sale: the item is gone already (the window took it out); the merchant pays a purse into the bag
     // and keeps the thing to sell back. Returns the coins paid.
     sold(profile, shopId, id) {
-        const n = this.sellPrice(shopId, id);
+        const n = this.sellPrice(shopId, id, profile);
         if (!n) return 0;
         this.earn(profile, n, 'sale');
+        Trade.deal(profile, shopId, n);
         const list = profile.buyback[shopId] || (profile.buyback[shopId] = []);
         list.unshift({ id, price: n });
         list.length = Math.min(list.length, typeof SORTIE_BUYBACK !== 'undefined' ? SORTIE_BUYBACK : 6);
@@ -749,8 +753,13 @@ const Sortie = {
 
     // A merchant's shelf this Moon: what the dice brought, without what the hero has bought already.
     stock(profile, shopId) {
-        const shop = SORTIE_SHOPS[shopId], n = typeof SORTIE_SHOP_PICKS !== 'undefined' ? SORTIE_SHOP_PICKS : 2;
-        if (!shop || !shop.pool) return shop ? shop.sells : [];
+        const shop = SORTIE_SHOPS[shopId], trust = Trade.level(profile, shopId), n = (typeof SORTIE_SHOP_PICKS !== 'undefined' ? SORTIE_SHOP_PICKS : 2) + trust;
+        if (!shop) return [];
+        if (!shop.pool) {
+            // 2026-11-26 (list 37) so many a Moon (one more of each for a known hero), and Ждан's thing off a dead man
+            const own = shop.sells.filter(id => this.shelfLeft(profile, shopId, id) > 0), dead = shop.dead ? Trade.deadThing(profile) : '';
+            return dead && this.shelfLeft(profile, shopId, dead) > 0 ? own.concat(dead) : own;
+        }
         const left = ITEM_DB.items.filter(x => shop.pool.includes(x.category) && x.price > 0).map(x => x.id), out = [];
         for (let k = 0; k < n && left.length; k++) {
             const total = left.reduce((a, id) => a + this.shelfWeight(id), 0);
@@ -762,9 +771,18 @@ const Sortie = {
         return b && b.moon === profile.moon ? out.filter(id => !b.ids.includes(id)) : out;
     },
 
-    // Bought off the shelf: it is gone till the next Moon.
+    // How many more of a thing his shelf has this Moon (no limit: 99; the shelf's own things and a dead man's: one).
+    shelfLeft(profile, shopId, id) {
+        const shop = SORTIE_SHOPS[shopId], b = (profile.bought || {})[shopId], took = b && b.moon === profile.moon ? b.ids.filter(x => x === id).length : 0;
+        if (!shop) return 0;
+        if (shop.limits && shop.limits[id] != null) return Math.max(0, shop.limits[id] + Trade.level(profile, shopId) - took);
+        return shop.sells.includes(id) ? 99 : Math.max(0, 1 - took);
+    },
+
+    // Bought off the shelf: it is gone till the next Moon (one of a limited thing).
     tookFromShelf(profile, shopId, id) {
-        if (!SORTIE_SHOPS[shopId] || !SORTIE_SHOPS[shopId].pool) return;
+        const shop = SORTIE_SHOPS[shopId];
+        if (!shop || (!shop.pool && !shop.limits && !shop.dead)) return;
         profile.bought = profile.bought || {};
         const b = profile.bought[shopId];
         if (b && b.moon === profile.moon) b.ids.push(id); else profile.bought[shopId] = { moon: profile.moon, ids: [id] };
@@ -774,7 +792,7 @@ const Sortie = {
     shopGoods(profile, shopId) {
         const shop = SORTIE_SHOPS[shopId];
         if (!shop) return [];
-        return this.stock(profile, shopId).map(id => ({ id, price: (Inventory.item(id) || {}).price || 0, back: -1 }))
+        return this.stock(profile, shopId).map(id => ({ id, price: Trade.price(profile, shopId, (Inventory.item(id) || {}).price || 0), back: -1 }))
             .concat((profile.buyback[shopId] || []).map((x, k) => ({ id: x.id, price: x.price, back: k })));
     },
 
@@ -807,6 +825,7 @@ const Sortie = {
         this.pay(profile, p.forgeSilver);
         profile.iron -= p.forgeIron;
         profile.forgeLit = true;
+        Trade.deal(profile, 'radim', Trade.params().task);      // 2026-11-26 (list 38) his task done: he knows the hero
         Inventory.add(profile, SORTIE_FORGE_GIFT);
         profile.log.push('Горн Радима горит. Радим отдал меч — он в мешке.');
         return true;

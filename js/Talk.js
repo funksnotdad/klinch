@@ -14,7 +14,7 @@ const TALK_ANSWERS = 5;
 
 class Talk {
     /**
-     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number, mendPrice?: () => number }} hooks
+     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number, mendPrice?: () => number, trade?: (k: string) => any }} hooks
      */
     constructor(hooks) {
         this.hooks = hooks || {};
@@ -83,6 +83,23 @@ class Talk {
         story.BindExternalFunction('mend_price', () => (Talk.current && Talk.current.hooks.mendPrice ? Talk.current.hooks.mendPrice() : 0), true);
         story.BindExternalFunction('can_mend', () => when('canMend'), true);
         story.BindExternalFunction('mend', () => deed('mend'), false);
+        // 2026-11-26 the merchants (Trade.js, list 39-41); the words and prices come from the scene (hooks.trade)
+        const tr = (k, d) => { const t = Talk.current; return t && t.hooks.trade ? t.hooks.trade(k) : d; };
+        story.BindExternalFunction('barter_give', () => tr('barterGive', 'две железки'), true);
+        story.BindExternalFunction('barter_get', () => tr('barterGet', 'одну получше'), true);
+        story.BindExternalFunction('can_barter', () => when('canBarter'), true);
+        story.BindExternalFunction('barter_done', () => when('barterDone'), true);
+        story.BindExternalFunction('barter', () => deed('barter'), false);
+        story.BindExternalFunction('rumor_price', () => tr('rumorPrice', 8), true);
+        story.BindExternalFunction('map_price', () => tr('mapPrice', 20), true);
+        story.BindExternalFunction('can_rumor', () => when('canRumor'), true);
+        story.BindExternalFunction('can_map', () => when('canMap'), true);
+        story.BindExternalFunction('buy_rumor', () => deed('rumor'), false);
+        story.BindExternalFunction('buy_map', () => deed('map'), false);
+        story.BindExternalFunction('insure_what', () => tr('insureWhat', 'Меч'), true);
+        story.BindExternalFunction('insure_price', () => tr('insurePrice', 8), true);
+        story.BindExternalFunction('can_insure', () => when('canInsure'), true);
+        story.BindExternalFunction('insure', () => deed('insure'), false);
         story.BindExternalFunction('can_light_forge', () => when('canForge'), true);
         story.BindExternalFunction('task_taken', (q) => !when('new:' + q), true);
         // M24 the prologue

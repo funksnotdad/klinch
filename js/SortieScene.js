@@ -53,6 +53,12 @@ class SortieScene extends ExploreScene {
         // 2026-11-26 gas, an etching water, burning oil (Hazards.js, list 21); the autopath goes round them
         this.hazards = new Hazards3D(this.dungeon, level);
         this.world.avoid = Hazards.avoid(level);
+        // 2026-11-26 the flooded side passage, the statues and their fresco (Works3D: list 8, 15)
+        this.works = new Works3D(this.dungeon, this.arches, level, this.profile, this.s.gates);
+        if (level.statues && Statues.solved(this.profile, level.statues)) this.addNiche(Statues.niche(level.statues));
+        // 2026-11-26 Каспар's rumour of a chest on this tier, this Moon (Trade.js, list 40)
+        const rumor = Trade.rumorMark(this.profile, level.tier || 1);
+        if (rumor) this.map.marks = this.map.marks.concat([rumor]);
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
@@ -920,6 +926,10 @@ class SortieScene extends ExploreScene {
         if (id.startsWith('scrawl:')) { this.touchScrawl(); return; }
         if (id.startsWith('altar:')) { this.toBowl(); return; }
         if (id.startsWith('cache:')) { this.takeCache(id); return; }
+        if (id.startsWith('statue:')) { this.turnStatue(Number(id.split('#')[1])); return; }
+        if (id.startsWith('fresco:')) { this.readFresco(); return; }
+        const crack = Explore.lever(this.world, id);
+        if (crack && crack.kind === 'crack') { this.hitCrack(crack); return; }
         if (!Devices.parse(id)) { super.pullLever(id); return; }
         const can = Devices.canPull(this.world, this.s, id);
         if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
@@ -975,6 +985,48 @@ class SortieScene extends ExploreScene {
         this.world.loot.push(l);
         this.arches.addLoot(l);
         if (Locks.chestLocked(this.profile, this.level, l)) this.locks.padlock(l.source);
+    }
+
+    // 2026-11-26 a blow at a cracked wall (Cracks.js, list 7): heard around; the last one brings it down.
+    hitCrack(g) {
+        const r = Cracks.hit(this.world, this.s, g, this.profile.hands);
+        if (r.why) { this.seal(r.why[0].toUpperCase() + r.why.slice(1) + '.'); return; }
+        GameLog.event('трещина', { id: g.id, left: r.left, broke: r.broke });
+        Sfx.play('thud', { rate: 0.8 });
+        Sfx.play('clang', { volume: 0.5, rate: 0.6 });
+        this.hero.shake(r.broke ? 9 : 4, 0.25);
+        if (r.broke) { this.arches.setLever(g.id, true); Sfx.play('doorStone'); }
+        this.handle(r.ev);
+        this.seal(r.broke ? 'Кладка рухнула внутрь. За ней ниша. Грохот слышен далеко, Чутьё ' + this.s.pressure + '.' : 'Камень хрустнул. Ещё ' + r.left + ', и стена ляжет. Удар слышен вокруг.');
+        this.setHover('');
+        this.refresh();
+        this.encounterIn(r.ev);
+    }
+
+    // 2026-11-26 a statue turned a quarter round (Statues.js, list 15); all three as on the fresco: the niche.
+    turnStatue(k) {
+        const st = this.level.statues, r = st ? Statues.turn(this.profile, this.world, this.s, st, k) : null;
+        if (!r) return;
+        if (r.why) { this.seal(r.why[0].toUpperCase() + r.why.slice(1) + '.'); return; }
+        const f = Statues.facing(this.profile, st, k);
+        GameLog.event('статуя', { k, facing: f, opened: r.opened });
+        this.works.setFacing(k, f);
+        Sfx.play('doorStone', { rate: 1.3, volume: 0.6 });
+        this.handle(r.ev);
+        if (r.opened) { this.addNiche(Statues.niche(st)); Sfx.play('doorStone'); }
+        this.seal(r.opened ? 'Все три смотрят, как на фреске. В стене зала сдвинулся камень: за ним ниша.' : 'Статуя ' + Statues.MARKS[k] + ' со скрежетом повернулась: смотрит ' + Statues.SIDES[f] + '.');
+        this.setHover('');
+        this.refresh();
+        this.encounterIn(r.ev);
+    }
+
+    readFresco() {
+        const st = this.level.statues;
+        if (!st) return;
+        if (Math.abs(st.fresco.i - this.s.i) + Math.abs(st.fresco.j - this.s.j) > 1) { this.seal('Отсюда не разобрать, подойдите ближе.'); return; }
+        Traps.set(this.profile, 'fresco:' + st.id, 'off');
+        this.seal('На фреске статуи смотрят: ' + Statues.hint(this.profile, st) + '. Север сверху.');
+        this.refresh();
     }
 
     // The bowl: what to give it, in the talk window; one gift a Moon.
@@ -1226,6 +1278,16 @@ class SortieScene extends ExploreScene {
         }
         if (this.hover === 'fire') { const n = Fires.left(p, this.hoverFire); return { name: 'Костёр', sub: n > 0 ? 'в нём ' + n + ' HP' : 'догорел до новой Луны', color: n > 0 ? '#f0a35a' : '#8a7c6a' }; }
         if (this.hover === 'lever' && this.hoverLever.startsWith('candle:')) return { name: 'Чёрная свеча', sub: Devices.out(p, this.level.shrine, Number(this.hoverLever.split('#')[1])) ? 'погашена' : 'клик: погасить' };
+        if (this.hover === 'lever' && this.hoverLever.startsWith('statue:')) {
+            const st = this.level.statues, k = Number(this.hoverLever.split('#')[1]);
+            return { name: 'Статуя ' + Statues.MARKS[k], sub: 'смотрит ' + Statues.SIDES[Statues.facing(p, st, k)] + (Statues.solved(p, st) ? '' : ', клик: повернуть'), color: '#d9c07a' };
+        }
+        if (this.hover === 'lever' && this.hoverLever.startsWith('fresco:')) return { name: 'Фреска', sub: Traps.state(p, this.hoverLever) ? Statues.hint(p, this.level.statues) : 'клик: рассмотреть', color: '#d9c07a' };
+        const crackG = this.hover === 'lever' ? Explore.lever(w, this.hoverLever) : null;
+        if (crackG && crackG.kind === 'crack') {
+            const pw = Cracks.power(p.hands), left = pw.n ? Math.max(1, pw.n - ((s.cracks || {})[this.hoverLever] || 0)) : 0;
+            return { name: 'Трещины в кладке', sub: pw.n ? 'клик: ударить, ещё ' + left : pw.why, color: '#d9c07a' };
+        }
         if (this.hover === 'lever' && this.hoverLever.startsWith('scrawl:')) return { name: 'Знаки на стене', sub: Devices.opened(p, this.level.shrine) ? 'камень вынут' : 'клик: надавить на камень', color: '#bff2c8' };
         if (this.hover === 'lever' && this.hoverLever.startsWith('altar:')) {
             const a = this.level.altar;
@@ -1581,6 +1643,7 @@ class SortieScene extends ExploreScene {
         this.snareUpdate(dt);
         this.devices.update(dt);
         this.hazards.update(dt);
+        this.works.update(dt);
         this.beacon(dt);
         this.fight.update(dt);
         this.talk.update(dt);

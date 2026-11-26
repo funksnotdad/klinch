@@ -52,7 +52,7 @@ class Arch3D {
         this.assetBase = '';
         /** @type {Record<string, { slab: BABYLON.Mesh, open: boolean, t: number, from: number, to: number, dust: BABYLON.ParticleSystem[], oh?: number }>} */
         this.seams = {};
-        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, leaf?: BABYLON.TransformNode, bar?: BABYLON.Mesh, leaf0?: number, side?: number, button?: BABYLON.Mesh, push?: number[], lift?: number, anim?: (k: number) => void, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
+        /** @type {Record<string, { kind: string, open: boolean, t: number, base?: BABYLON.TransformNode, plank?: BABYLON.TransformNode, bars?: BABYLON.TransformNode, handle?: BABYLON.TransformNode, wheel?: BABYLON.TransformNode, leaf?: BABYLON.TransformNode, bar?: BABYLON.Mesh, leaf0?: number, side?: number, button?: BABYLON.Mesh, push?: number[], lift?: number, anim?: (k: number) => void, slab?: BABYLON.TransformNode, rubble?: BABYLON.TransformNode, y0: number, dur: number, mat: BABYLON.StandardMaterial }>} PT 2026-11-20 bridges and grates by gate id */
         this.mechs = {};
         const cell = dungeon.c.cell, ceil = dungeon.c.ceiling;
         this.T = 26;                                  // wall thickness
@@ -316,6 +316,33 @@ class Arch3D {
             bar.setEnabled(!open);
             mech.base = leaf;
             return;
+        } else if (g.kind === 'crack') {
+            // 2026-11-26 a cracked wall (Cracks.js, list 7): masonry across the way with dark cracks, rubble once broken
+            const h = vault - 4, slab = node('crack-slab', 0, -6, 0), wall = /** @type {BABYLON.StandardMaterial} */ (this.dungeon.wallMat);
+            glow.diffuseTexture = wall.diffuseTexture;
+            glow.diffuseColor = new BABYLON.Color3(1.3, 1.22, 1.08);         // fresher masonry than the wall round it
+            const face = put(M.CreateBox('crack-stone', { width: w + 6, height: h, depth: 26, faceUV: Dungeon3D.boxUV(w + 6, h, 26), wrap: true }, s), glow, slab, 0, h / 2, 0);
+            face.metadata = { lever: g.id };
+            const dark = this.crackMat || (this.crackMat = Object.assign(new BABYLON.StandardMaterial('crack-dark', s), { diffuseColor: new BABYLON.Color3(0.02, 0.02, 0.02), specularColor: new BABYLON.Color3(0, 0, 0) }));
+            const rnd = Dungeon3D.rng(g.i * 31 + g.j * 7);
+            let x = (rnd() - 0.5) * w * 0.3, y = h * 0.92;
+            for (let k = 0; k < 7; k++) {
+                const nx = x + (rnd() - 0.5) * 90, ny = y - 40 - rnd() * 40, len = Math.hypot(nx - x, ny - y);
+                const c = put(M.CreateBox('crack-line', { width: 10, height: len + 6, depth: 6 }, s), dark, slab, (x + nx) / 2, (y + ny) / 2, 14);        // on the hero's face of it (local +Z looks back at him)
+                c.rotation.z = Math.atan2(nx - x, y - ny);
+                c.metadata = { lever: g.id };
+                x = nx;
+                y = ny;
+            }
+            const rubble = node('crack-rubble', 0, 0, 0);
+            for (let k = 0; k < 6; k++) {
+                const sz = 30 + rnd() * 40, b = put(M.CreateBox('crack-rubble', { width: sz, height: sz * 0.6, depth: sz }, s), this.dungeon.wallMat, rubble, (rnd() - 0.5) * w * 0.8, sz * 0.3, (rnd() - 0.5) * 120);
+                b.rotation.set(rnd(), rnd() * 3, rnd() * 0.5);
+            }
+            Object.assign(mech, { slab, rubble, dur: 0.4 });
+            slab.setEnabled(!open);
+            rubble.setEnabled(open);
+            return;
         } else if (g.kind === 'sluice') {
             // the sluice: boards in iron guides that hold the water behind them; they rise as it is let out
             const bars = node('sluice', 0, 0, 0), h = Math.min(vault - 30, 250), n = 7;
@@ -325,7 +352,7 @@ class Arch3D {
             mech.bars = bars;
             mech.lift = h - 24;
             bars.position.y = f.y0 + (open ? mech.lift : 0);
-            if (this.dungeon.level.storeys) Storeys3D.setWater(this.dungeon, g.id, open ? 1 : 0);
+            if (this.dungeon.waters) Storeys3D.setWater(this.dungeon, g.id, open ? 1 : 0);
         } else {
             // the grate: bars across the way at the boundary, rising into the vault when opened
             const bars = node('grate', 0, 0, 0), h = vault - 4, n = Math.max(3, Math.floor((w - 20) / 26));
@@ -441,6 +468,7 @@ class Arch3D {
             const e = m.t * m.t * (3 - 2 * m.t), k = m.open ? e : 1 - e;
             if (m.plank) m.plank.rotation.x = 1.35 * (1 - k);
             if (m.anim) m.anim(k);
+            if (m.slab) { m.slab.setEnabled(k < 0.5); m.rubble.setEnabled(k >= 0.5); }
             if (m.bars) m.bars.position.y = m.y0 + m.lift * k;
             if (m.wheel) m.wheel.rotation.z = 9 * k;
             if (m.leaf) {
@@ -448,7 +476,7 @@ class Arch3D {
                 if (m.bar) { m.bar.position.y = 112 + 60 * Math.min(1, k * 2.5); m.bar.setEnabled(k < 0.6); }
                 m.leaf.rotation.y = m.leaf0 + m.side * 1.75 * Math.max(0, (k - 0.35) / 0.65);
             }
-            if (m.kind === 'sluice' && this.dungeon.level.storeys) Storeys3D.setWater(this.dungeon, id, k);
+            if (m.kind === 'sluice' && this.dungeon.waters) Storeys3D.setWater(this.dungeon, id, k);
             if (m.handle) m.handle.rotation.x = -0.3 - 2.2 * Math.min(1, k * 2.5);
             if (m.button) m.button.position.z = m.push[0] + (m.push[1] - m.push[0]) * Math.min(1, k * 3);
         }

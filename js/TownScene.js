@@ -40,7 +40,7 @@ class TownScene {
         this.build();
         this.show('hubHud', true);
         this.show('tmDim', false);
-        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), mendPrice: () => Sortie.mendPrice(this.profile) });
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), mendPrice: () => Sortie.mendPrice(this.profile), trade: (k) => this.tradeWord(k) });
         game.ambience('town:' + this.place);
         this.bindUI();
         this.bindPointer();
@@ -645,6 +645,13 @@ class TownScene {
         if (f) f();
     }
 
+    // 2026-11-26 the merchants' words and prices for the talk (Trade.js).
+    tradeWord(k) {
+        const p = this.profile, P = Trade.params(), o = Trade.offerWords(p), x = Trade.insureTarget(p);
+        return k === 'barterGive' ? o.give : k === 'barterGet' ? o.get : k === 'rumorPrice' ? P.rumor : k === 'mapPrice' ? P.map
+            : k === 'insureWhat' ? (x ? Inventory.name(x.id) : '') : k === 'insurePrice' ? (x ? Trade.insurePrice(x) : 0) : '';
+    }
+
     // An answer may show only when it can be done.
     when(c) {
         const p = this.profile;
@@ -655,6 +662,12 @@ class TownScene {
         if (c === 'canEat') return Sortie.canEat(p).ok;
         if (c === 'hurt') return Sortie.hurtZones(p).length > 0;
         if (c === 'canMend') return Sortie.canMend(p).ok;
+        // 2026-11-26 the merchants (Trade.js, list 39-41)
+        if (c === 'canBarter') return Trade.canBarter(p).ok;
+        if (c === 'barterDone') return p.barter === p.moon;
+        if (c === 'canRumor') return Trade.canRumor(p).ok && !!Trade.rumorTarget(p, this.game.sortieLevel(Trade.tier(p)));
+        if (c === 'canMap') return Trade.canMap(p).ok;
+        if (c === 'canInsure') return Trade.canInsure(p).ok;
         if (c === 'inDebt') return p.debt > 0;
         if (c === 'lastNight') return p.debt > 0 && (p.cycle || 0) >= Sortie.params().sealCycle - 1;
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
@@ -713,6 +726,34 @@ class TownScene {
             this.game.save('town');
             this.refresh();
             return 'сыт: +' + r.hp + ' HP сверх полного на следующий спуск';
+        }
+        if (d === 'barter') {
+            const o = Trade.barter(p);
+            if (!o) return '';
+            Sfx.play('forge');
+            this.game.save('town');
+            return Inventory.name(o.get) + ' в мешке, ' + o.give.map(id => Inventory.name(id).toLowerCase()).join(' и ') + ' у Радима';
+        }
+        if (d === 'rumor') {
+            const r = Trade.buyRumor(p, this.game.sortieLevel(Trade.tier(p)));
+            if (!r) return '';
+            Sfx.play('write');
+            this.game.save('town');
+            return 'на карте яруса ' + Klinch.roman(r.tier) + ' отмечен сундук, до новой Луны';
+        }
+        if (d === 'map') {
+            const n = Trade.buyMap(p, Explore.build(this.game.sortieLevel(Trade.tier(p))));
+            if (!n && !Trade.hasMap(p)) return '';
+            Sfx.play('page');
+            this.game.save('town');
+            return 'карта яруса ' + Klinch.roman(Trade.tier(p)) + ' у вас, до новой Луны';
+        }
+        if (d === 'insure') {
+            const r = Trade.insure(p);
+            if (!r) return '';
+            Sfx.play('write');
+            this.game.save('town');
+            return 'застраховано: ' + Inventory.name(r.id).toLowerCase() + ', −' + r.price + ' серебра';
         }
         if (d === 'mend') {
             const r = Sortie.mend(p);

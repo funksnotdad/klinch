@@ -100,6 +100,12 @@ interface LevelDef {
     landmark?: { room: string; i: number; j: number; ri: number; rj: number; w: number; h: number; kind: string; name: string; tier: number };
     /** chests seen behind bars, far on foot (Vistas.lay) */
     glimpses?: { source: string; i: number; j: number; ai: number; aj: number; walk: number; room: string }[];
+    /** 2026-11-26 cracked walls with a niche behind (Cracks.lay, list 7) */
+    cracks?: { id: string; i: number; j: number; dir: number; ci: number; cj: number; source: string }[];
+    /** a flooded side passage, its wheel (Floods.lay, list 8) */
+    floods?: { id: string; mouth: number[]; wet: number[][]; behind: string[]; wheel: { i: number; j: number } }[];
+    /** three statues to turn and their fresco (Statues.lay, list 15) */
+    statues?: { id: string; room: string; cells: number[][]; niche: any; fresco: any };
     /** 2026-11-26 stretches of gas, etching water, burning oil this Moon (Hazards.lay, list 21) */
     hazards?: { id: string; kind: string; cells: number[][]; axis: string }[];
     /** old crawls barred from the far side (Shortcuts.lay, list 5) */

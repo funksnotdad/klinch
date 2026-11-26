@@ -25,6 +25,21 @@ EXTERNAL is_hurt()              // 2026-11-26 a wound on him (list 26)
 EXTERNAL mend_price()           // silver for all his wounds
 EXTERNAL can_mend()             // he has that much
 EXTERNAL mend()                 // Веда sews them up
+EXTERNAL barter_give()          // 2026-11-26 (list 39) Радим's barter this Moon: the two things he wants
+EXTERNAL barter_get()           // and the one he gives
+EXTERNAL can_barter()           // the hero has both in the bag, the barter of this Moon not done
+EXTERNAL barter_done()          // it is done this Moon
+EXTERNAL barter()               // the exchange
+EXTERNAL rumor_price()          // 2026-11-26 (list 40) Каспар: a rumour of the richest chest of the deepest tier
+EXTERNAL map_price()            // and a map of that tier, this Moon
+EXTERNAL can_rumor()
+EXTERNAL can_map()
+EXTERNAL buy_rumor()
+EXTERNAL buy_map()
+EXTERNAL insure_what()          // 2026-11-26 (list 41) the dearest thing in the bag, its name ('' none)
+EXTERNAL insure_price()
+EXTERNAL can_insure()
+EXTERNAL insure()
 EXTERNAL can_light_forge()      // the iron pack and 60 silver
 EXTERNAL task_taken(quest)      // the task is already in the journal
 EXTERNAL set_stage(stage)       // M24 the prologue's stage: "road" | "night" | "done"
@@ -294,7 +309,22 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 + [Покажи оружие]
     ~ open_shop("radim")
     -> END
++ [Меняешься?] -> swap
 + [Пока.] -> END
+
+// 2026-11-26 (list 39) two plain things from below for one better, once a Moon
+= swap
+{barter_done(): -> swap_used}
+Принеси {barter_give()}. Переделаю, отдам {barter_get()}. Железо внизу хорошее, руки у прежних хозяев были плохие.
++ {can_barter()} [Держи, вот оба.]
+    ~ barter()
+    Ладно. Иди, пробуй.
+    -> END
++ [Поищу.] -> END
+
+= swap_used
+Менялись уже. До новой Луны железо не переплавить.
++ [Понял.] -> END
 
 = sword
 Держит. Старый, караульный, но рубит. Береги от ржи — внизу сыро.
@@ -519,14 +549,41 @@ EXTERNAL think(id)              // a thought of the hero goes into the diary (DI
 
 === kaspar ===
 {kaspar == 1: Какая честь. Человек, которого не держит даже смерть, и в моей скромной лавке. Чем могу быть полезен?|Снова вы. Город держится на таких постоянных людях.}
-+ [Чем торгуешь?] -> goods
++ [Что берёшь?] -> goods
++ [Продаёшь слухи?] -> rumors
++ {insure_what() != ""} [Застрахуй вещь.] -> insurance
 + [Кто ты здесь?] -> self
 + [Просто смотрю.] -> END
 
+// 2026-11-26 (list 36) the go-between takes anything, a little cheaper than the man of the craft
 = goods
-Сегодня, увы, больше покупаю. Обозы не ходят, полки скучают. Но вещь снизу, с историей и без лишних рассказчиков, я всегда оценю по достоинству. Загляните, когда устроюсь с весами.
-+ [Кто ты здесь?] -> self
-+ [Загляну.] -> END
+Всё, друг мой. Вещь снизу, с историей и без лишних рассказчиков, я оценю по достоинству. Чуть скромнее, чем мастер своего дела, зато без капризов: клинок, склянка, сапог, мне всё дорого.
++ [Покажи весы.]
+    ~ open_shop("kaspar")
+    -> END
++ [Потом.] -> END
+
+// 2026-11-26 (list 40) a rumour and a map of the deepest tier the hero goes to, this Moon
+= rumors
+Не слухи, а сведения. Кто где лёг, что где осталось. Где внизу лежит сундук побогаче, {rumor_price()} серебра. Как идут ходы яруса, весь план, {map_price()} серебра. Речь, разумеется, о самом глубоком, куда вы ходите. И до новой Луны: потом там всё перекопают.
++ {can_rumor()} [Где сундук.]
+    ~ buy_rumor()
+    Отметил вам на карте. Скажем так: прежний хозяин им больше не пользуется.
+    -> END
++ {can_map()} [Карту яруса.]
+    ~ buy_map()
+    Прошу. Чертил человек аккуратный. Был.
+    -> END
++ [Не сейчас.] -> END
+
+// 2026-11-26 (list 41) the dearest thing in the bag: at a death it goes to the stash, not to the Shade
+= insurance
+{insure_what()}? Разумная вещь. Если с вами внизу случится... неприятность, ваша Тень её не унесёт: я сам отнесу в кладовую. {insure_price()} серебра, одна смерть.
++ {can_insure()} [Страхуй.]
+    ~ insure()
+    Записано. Сделка, друг мой, всего лишь сделка. Живите долго, мне так выгоднее.
+    -> END
++ [Подумаю.] -> END
 
 = self
 Посредник. У одного лежит лишнее, другому не хватает, а я стою между ними и желаю обоим добра. Книги мои в порядке. Тильда подтвердит.

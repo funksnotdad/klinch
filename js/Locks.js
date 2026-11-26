@@ -38,6 +38,8 @@ const Locks = {
         for (const n of level.notes || []) used.add(n.i + ',' + n.j);
         for (const g of raw.gates) for (const L of (g.levers || []).concat(g.lever ? [g.lever] : [])) used.add(L.i + ',' + L.j);
         for (const x of [level.shrine, level.altar]) if (x) used.add(x.i + ',' + x.j);
+        // 2026-11-26 the statues, their niche and their fresco (Statues.js) keep their walls
+        if (level.statues) for (const [i, j] of level.statues.cells.concat([[level.statues.niche.i, level.statues.niche.j], [level.statues.fresco.i, level.statues.fresco.j]])) used.add(i + ',' + j);
         // the door
         const door = this.pickDoor(profile, out, raw, reach);
         if (door) {

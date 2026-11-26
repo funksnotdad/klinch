@@ -466,7 +466,7 @@ test('закрытая дверь прячет героя от стража: с�
 // door stands on an arch; the gravediggers' cellars are a second way up; the stairs are far from the
 // entrance.
 test('ярус 1: A и B — те же погреба и враги, другие проломы; тайники известны, двери на арках, два выхода', () => {
-  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js', 'js/Inventory.js', 'js/Sortie.js']);
+  const s = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/Explore.js', 'js/Inventory.js', 'js/Sortie.js', 'js/Trade.js']);
   const Explore = s.get('Explore'), A = s.get('LEVEL_TIER1_A'), B = s.get('LEVEL_TIER1_B'), SOURCES = s.get('SORTIE_SOURCES');
   assert.equal(JSON.stringify(A.rooms), JSON.stringify(B.rooms), 'погреба на тех же местах');
   assert.equal(JSON.stringify(A.dummies), JSON.stringify(B.dummies), 'стражи те же');
