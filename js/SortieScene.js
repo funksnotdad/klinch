@@ -34,6 +34,14 @@ class SortieScene extends ExploreScene {
         this.devices = new Devices3D(this.dungeon, this.arches, level);
         for (const g of this.world.gates) if (g.levers) this.devices.set(g.id, this.s.gates[g.id] ? [0, 1, 2] : (this.s.combo || {})[g.id] || [], true);
         for (const x of Devices.weigh(this.profile, this.world, this.s)) this.arches.setLever(x.id, x.open);
+        // 2026-11-26 the three candles over a writing and the bowl (list 13, 17), as this Moon has them
+        const sh = level.shrine;
+        if (sh) {
+            this.devices.setCandles([0, 1, 2].map(k => !Devices.out(this.profile, sh, k)));
+            if (Devices.opened(this.profile, sh)) this.addNiche(Devices.niche(sh));
+        }
+        this.devices.setFed(Devices.fed(this.profile, level.altar));
+        this.world.hush = () => Devices.hush(this.sortie);
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
@@ -55,7 +63,7 @@ class SortieScene extends ExploreScene {
             Explore.arrive(this.world, this.s);
         }
         // the memories and the masters of the Vault speak in the talk window (#82, vault.ink)
-        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c) });
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), tier: () => this.tier });
         /** @type {string} the ending chosen at the Door, played when its talk closes */
         this.endingNext = '';
         game.ambience(this.tier);
@@ -627,6 +635,15 @@ class SortieScene extends ExploreScene {
         if (kind === 'cleardebt') { const was = p.debt; p.debt = 0; return 'Долг Печати списан (' + was + ' → 0)'; }
         if (kind === 'heal') { this.sortie.hp = this.sortie.hpMax; return 'HP ' + this.sortie.hp + ' / ' + this.sortie.hpMax; }
         if (kind === 'end') { this.endingNext = arg; return ''; }
+        if (kind === 'altar') {
+            const r = Devices.offer(p, this.sortie, this.world, this.s, this.level.altar, arg);
+            if (!r.ok) return '';
+            GameLog.event('чаша', { kind: arg, hp: this.sortie.hp, pressure: this.s.pressure });
+            this.devices.setFed(true);
+            Sfx.play(arg === 'silver' ? 'coinsPour' : arg === 'blood' ? 'flesh' : 'potion');
+            this.handle(r.ev);
+            return r.text;
+        }
         return '';
     }
 
@@ -637,6 +654,7 @@ class SortieScene extends ExploreScene {
         if (kind === 'flag') return !!p.story[arg];
         if (kind === 'end' && arg === 'break') return !!(p.keys.word && p.keys.gold && p.keys.iron) && p.echo >= Sortie.params().endEcho && p.silence <= Sortie.params().endSilenceMax;
         if (kind === 'end' && arg === 'open') return p.silence >= Sortie.params().openSilence;
+        if (kind === 'altar') return Devices.canOffer(p, this.sortie, this.s, this.level.altar, arg);
         return true;
     }
 
@@ -876,10 +894,13 @@ class SortieScene extends ExploreScene {
         this.encounterIn(ev);
     }
 
-    // A lever of three, or the chalk that tells their order; the rest as ever.
+    // A lever of three, or the chalk that tells their order; the candles, the writing, the bowl; the rest as ever.
     pullLever(id) {
         if (!this.canAct()) return;
         if (id.startsWith('note:')) { this.readNote(id); return; }
+        if (id.startsWith('candle:')) { this.snuff(Number(id.split('#')[1])); return; }
+        if (id.startsWith('scrawl:')) { this.touchScrawl(); return; }
+        if (id.startsWith('altar:')) { this.toBowl(); return; }
         if (!Devices.parse(id)) { super.pullLever(id); return; }
         const can = Devices.canPull(this.world, this.s, id);
         if (!can.ok) { if (can.reason) this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
@@ -894,6 +915,54 @@ class SortieScene extends ExploreScene {
         this.setHover('');
         this.refresh();
         this.encounterIn(r.ev);
+    }
+
+    // A candle of the three put out (list 13): a world action; the last one and the writing shows.
+    snuff(k) {
+        const sh = this.level.shrine, can = Devices.canUse(this.world, this.s, sh);
+        if (!can.ok) { this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
+        if (Devices.out(this.profile, sh, k)) return;
+        const r = Devices.snuff(this.profile, this.world, this.s, sh, k);
+        GameLog.event('свеча', { k, dark: r.dark });
+        Sfx.play('fire', { volume: 0.25, rate: 1.8 });
+        this.devices.setCandles([0, 1, 2].map(n => !Devices.out(this.profile, sh, n)));
+        this.handle(r.ev);
+        this.seal(r.dark ? 'Последняя свеча погасла. Над полкой на стене проступили бледные знаки: квадрат вокруг камня, к нему стрелы.' : 'Свеча погасла, фитиль дымит.');
+        this.setHover('');
+        this.refresh();
+        this.encounterIn(r.ev);
+    }
+
+    // The glowing writing touched: the stone under it comes out, the niche behind it.
+    touchScrawl() {
+        const sh = this.level.shrine, can = Devices.canUse(this.world, this.s, sh);
+        if (!can.ok) { this.seal('Отсюда не дотянуться до знаков, подойдите ближе.'); return; }
+        const l = Devices.reveal(this.profile, this.world, this.s, sh);
+        if (!l) return;
+        GameLog.event('ниша за надписью', { id: sh.id });
+        Sfx.play('doorStone');
+        this.hero.shake(3, 0.2);
+        this.addNiche(l);
+        const ev = Explore.wait(this.world, this.s, false);
+        this.handle(ev);
+        this.seal('Вы надавили на камень в квадрате. Он ушёл в стену, из ниши за ним вы вытянули ларь.');
+        this.setHover('');
+        this.refresh();
+        this.encounterIn(ev);
+    }
+
+    addNiche(l) {
+        if (this.world.loot.some(x => x.source === l.source)) return;
+        this.world.loot.push(l);
+        this.arches.addLoot(l);
+    }
+
+    // The bowl: what to give it, in the talk window; one gift a Moon.
+    toBowl() {
+        const a = this.level.altar, can = Devices.canUse(this.world, this.s, a);
+        if (!can.ok) { this.seal(can.reason[0].toUpperCase() + can.reason.slice(1) + '.'); return; }
+        if (Devices.fed(this.profile, a)) { this.seal('Чаша сыта до новой Луны. Корка на дне ещё тёплая.'); return; }
+        this.say('altar');
     }
 
     noteOf(id) { return (this.level.notes || []).find(n => 'note:' + n.gate === id) || null; }
@@ -1030,7 +1099,8 @@ class SortieScene extends ExploreScene {
     // The hero's armor class of a place, out of a fight.
     acOf(place) {
         const P = Brawl.params(), p = this.profile, shield = place === 'body' && [p.hands.r, p.hands.l].some(x => Inventory.isShield(x));
-        return P.heroAc + (shield ? P.shieldAc : 0) + (Inventory.armorAc(p)[place] || 0);
+        const bowl = this.sortie && this.sortie.boons && this.sortie.boons.hands ? Devices.altarParams().hands : 0;      // silver to the bowl (list 17)
+        return P.heroAc + (shield ? P.shieldAc : 0) + (Inventory.armorAc(p)[place] || 0) + bowl;
     }
 
     openHole(t) {
@@ -1064,6 +1134,12 @@ class SortieScene extends ExploreScene {
                 color: src.type === 'rich_chest' || /rich/.test(l.source) ? '#f0c35e' : look === 'chest' ? '#e6d5b8' : look === 'body' ? '#c98f7a' : '#bfae90' };
         }
         if (this.hover === 'fire') { const n = Fires.left(p, this.hoverFire); return { name: 'Костёр', sub: n > 0 ? 'в нём ' + n + ' HP' : 'догорел до новой Луны', color: n > 0 ? '#f0a35a' : '#8a7c6a' }; }
+        if (this.hover === 'lever' && this.hoverLever.startsWith('candle:')) return { name: 'Чёрная свеча', sub: Devices.out(p, this.level.shrine, Number(this.hoverLever.split('#')[1])) ? 'погашена' : 'клик: погасить' };
+        if (this.hover === 'lever' && this.hoverLever.startsWith('scrawl:')) return { name: 'Знаки на стене', sub: Devices.opened(p, this.level.shrine) ? 'камень вынут' : 'клик: надавить на камень', color: '#bff2c8' };
+        if (this.hover === 'lever' && this.hoverLever.startsWith('altar:')) {
+            const a = this.level.altar;
+            return { name: 'Чаша в стене', sub: Devices.fed(p, a) ? 'сыта до новой Луны' : 'клик: что-нибудь отдать', color: '#c98f7a' };
+        }
         if (this.hover === 'lever' && this.hoverLever.startsWith('note:')) return { name: 'Рисунок мелом', sub: Traps.state(p, this.hoverLever) ? Devices.hint(this.noteOf(this.hoverLever).order) : 'клик: рассмотреть' };
         if (this.hover === 'lever' && Devices.parse(this.hoverLever)) {
             const x = Devices.parse(this.hoverLever), can = Devices.canPull(w, s, this.hoverLever), n = this.noteOf('note:' + x.id), known = n && Traps.state(p, 'note:' + x.id);
@@ -1139,6 +1215,7 @@ class SortieScene extends ExploreScene {
     handle(ev) {
         super.handle(ev);
         for (const e of ev) {
+            if (e.type === 'hushed') this.seal('Чутьё не выросло: кровь в чаше ещё держит. Осталось ' + ((this.sortie.boons || {}).hush || 0) + '.');
             if (e.type !== 'snared') continue;
             const p = this.dungeon.cellCenter(e.i, e.j), so = this.dungeon.cellCenter(this.s.i, this.s.j);
             GameLog.event('враг в ловушке', { id: e.id, trap: e.trap.kind, dmg: e.dmg, dead: e.dead });
@@ -1262,6 +1339,8 @@ class SortieScene extends ExploreScene {
         const [gx, gy] = Explore.DIRS[this.s.facing], gate = Explore.gate(this.world, this.s.i, this.s.j, this.s.i + gx, this.s.j + gy);
         if (gate && !this.s.gates[gate.id] && gate.plate) this.text('doorHint', 'Решётка опущена, цепь уходит под плиту. Положите на неё груз из мешка');
         if (gate && !this.s.gates[gate.id] && gate.levers) this.text('doorHint', 'Решётка опущена, от неё три цепи. Рычаги где-то рядом');
+        const boons = (this.sortie && this.sortie.boons) || {};
+        if (boons.hush > 0) this.text('pressureNote', 'чаша держит Чутьё: ещё ' + boons.hush);
         if (this.encounter || this.map.isOpen || (this.talk && this.talk.open)) this.game.worldTip(null);
         // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
         if (this.regenAt == null) this.regenAt = this.s.actions || 0;

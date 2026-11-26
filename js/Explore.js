@@ -335,6 +335,8 @@ const Explore = {
     addPressure(world, s, n, by, ev) {
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
         const before = s.pressure;
+        // 2026-11-26 blood given to a bowl (Devices.hush): a growth swallowed
+        if (n > 0 && world.hush && world.hush()) { ev.push({ type: 'hushed', by }); return; }
         s.pressure = Math.max(0, Math.min(max, s.pressure + n));
         if (s.pressure !== before) ev.push({ type: 'pressure', pressure: s.pressure, by });
     },

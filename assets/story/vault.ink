@@ -298,6 +298,27 @@
 Я подожду. Я умею. Ты ведь вернёшься?
 + [Вернусь.] -> END
 
+// --- The bowl in the wall (2026-11-26, the author's list 17): one gift a Moon, its good lasts the sortie ----------
+=== altar ===
+В стене каменная чаша на железной скобе. На дне бурая корка, по краю засохшие потёки. Кто-то кормил её до вас. # who: narr
+Здесь говорят так: Хранилище ест, и кто кормит его сам, того оно какое-то время не ищет. # who: narr
++ {altar_can("blood")} [Порезать ладонь над чашей. (Четверть HP. Трижды Чутьё не вырастет.)] -> blood
++ {altar_can("silver")} [Высыпать серебро. ({altar_price()} серебра. Ловушки и зубастые сундуки до конца вылазки бьют хуже.)] -> silver
++ {altar_can("remedy")} [Вылить лекарство. (Бинт или настой. Чутьё сразу на два ниже.)] -> remedy
++ [Отойти.] -> END
+= blood
+~ altar_give("blood")
+Кровь ушла в корку, как вода в сухую землю. В ходах стало тише. # who: narr
++ [(Перевязать ладонь.)] -> END
+= silver
+~ altar_give("silver")
+Монеты легли на дно и почернели прямо на глазах. Камень под ногами стал казаться твёрже. # who: narr
++ [(Отойти.)] -> END
+= remedy
+~ altar_give("remedy")
+Лекарство зашипело на корке. Где-то далеко за стенами кто-то перестал скрестись. # who: narr
++ [(Отойти.)] -> END
+
 // Fallbacks for Inky (the game binds the real functions): every deed does nothing, every check
 // lets the answer show, so each branch can be played there.
 === function gain_echo(n) ===
@@ -325,4 +346,10 @@
 === function flag_is(f) ===
 ~ return false
 === function karma_gift() ===
+~ return
+=== function altar_can(kind) ===
+~ return true
+=== function altar_price() ===
+~ return 10
+=== function altar_give(kind) ===
 ~ return

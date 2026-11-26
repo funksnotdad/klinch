@@ -25,6 +25,8 @@ const TALK_PEOPLE = {
     janek: { name: 'Янек', role: 'сын Кармы, проводник', mark: 'Я' },
     senna: { name: 'Сенна', role: 'в клетке десятины', mark: 'С' },
     narr: { name: '', role: '', mark: '' },
+    // 2026-11-26 the bowl in the wall of a tier (Devices.js)
+    altar: { name: 'Чаша', role: 'в стене яруса', mark: 'Ч' },
     // PT 2026-11-20: the guardhouse
     orsa: { name: 'Орса', role: 'караул и разведка', mark: 'О' },
     // 2026-11-25 the places of the author's map

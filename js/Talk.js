@@ -14,7 +14,7 @@ const TALK_ANSWERS = 5;
 
 class Talk {
     /**
-     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean }} hooks
+     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number }} hooks
      */
     constructor(hooks) {
         this.hooks = hooks || {};
@@ -102,6 +102,10 @@ class Talk {
         story.BindExternalFunction('met_any', () => when('metAny'), true);
         story.BindExternalFunction('learn', (k) => deed('learn:' + k), false);
         story.BindExternalFunction('think', (id) => deed('think:' + id), false);
+        // 2026-11-26 the bowl in the wall (Devices.js)
+        story.BindExternalFunction('altar_can', (k) => when('altar:' + k), true);
+        story.BindExternalFunction('altar_price', () => { const t = Talk.current, tier = t && t.hooks && t.hooks.tier ? t.hooks.tier() : 1; return typeof Devices !== 'undefined' ? Devices.price(tier) : 10 * tier; }, true);
+        story.BindExternalFunction('altar_give', (k) => deed('altar:' + k), false);
         Talk.story = story;
         return story;
     }

@@ -86,6 +86,10 @@ interface LevelDef {
     fires?: { id: string; room: string; i: number; j: number; dx: number; dy: number }[];
     /** the chalk with the order of three levers (Devices.lay) */
     notes?: { gate: string; order: number[]; i: number; j: number; dir: number; hidden: boolean; u: number }[];
+    /** 2026-11-26 three candles over a writing with a niche (Devices.lay, list 13) */
+    shrine?: { id: string; niche: string; room: string; i: number; j: number; dir: number; u: number };
+    /** 2026-11-26 the bowl in the wall that takes a gift (Devices.lay, list 17) */
+    altar?: { id: string; tier: number; room: string; i: number; j: number; dir: number; u: number };
     /** the traps of this Moon (Traps.lay) */
     traps?: { id: string; kind: string; i: number; j: number; axis: string; side: number; nj?: number }[];
     /** 2026-11-25 several floors (Storeys.js): `rows` of the map a floor, `height` px between them; `ways` join

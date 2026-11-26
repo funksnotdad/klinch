@@ -15,6 +15,94 @@ class Devices3D {
         this.by = {};
         for (const g of level.gates || []) if (g.levers) this.by[g.id] = g.levers.map((L, k) => this.lever(g.id, L, k));
         for (const n of level.notes || []) this.note(n);
+        /** @type {{ flames: BABYLON.Mesh[], scrawl: BABYLON.Mesh | null, id: string } | null} the three candles (list 13) */
+        this.shrine = level.shrine ? this.candles(level.shrine) : null;
+        /** @type {BABYLON.StandardMaterial | null} the crust in the bowl (list 17) */
+        this.crust = level.altar ? this.bowl(level.altar) : null;
+    }
+
+    // A ledge with three black candles on the wall and, over them, a writing in a paint that shows only in the dark.
+    candles(x) {
+        const s = this.scene, M = BABYLON.MeshBuilder, wall = new BABYLON.TransformNode('shrine', s), d = this.dungeon;
+        this.arches.placeLever(wall, x);
+        const stone = this.mat('shrine-ledge', 0x5a524a, 0.08), wax = this.mat('shrine-wax', 0x2a2420, 0.05);
+        this.put(M.CreateBox('shrine-ledge', { width: 150, height: 10, depth: 34 }, s), stone, wall, 0, 105, -17, 'candle:' + x.id + '#1');
+        const flames = [];
+        wall.computeWorldMatrix(true);
+        for (let k = 0; k < 3; k++) {
+            const id = 'candle:' + x.id + '#' + k, px = (k - 1) * 48, tall = [26, 34, 22][k];
+            this.put(M.CreateCylinder('shrine-candle', { height: tall, diameter: 9, tessellation: 10 }, s), wax, wall, px, 110 + tall / 2, -17, id);
+            const hit = this.put(M.CreateBox('shrine-hit', { width: 40, height: 70, depth: 40 }, s), wax, wall, px, 130, -20, id);
+            hit.visibility = 0;
+            const at = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(px, 110 + tall + 1, -17), wall.getWorldMatrix());
+            flames.push(d.candleFlame(at, 4));
+        }
+        const scrawl = this.put(BABYLON.MeshBuilder.CreatePlane('shrine-scrawl', { width: 150, height: 96 }, s), this.glowing(x.id), wall, 0, 196, -3, 'scrawl:' + x.id);
+        scrawl.setEnabled(false);
+        return { flames, scrawl, id: x.id };
+    }
+
+    // The writing: lines of signs round a square drawn over a stone, an arrow to it; pale green, it glows.
+    glowing(name) {
+        const W = 256, H = 164, t = new BABYLON.DynamicTexture('shrine-paint-' + name, { width: W, height: H }, this.scene, true);
+        const c = /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (t.getContext()));
+        c.clearRect(0, 0, W, H);
+        c.translate(W, 0);
+        c.scale(-1, 1);
+        c.strokeStyle = '#bff2c8';
+        c.lineWidth = 5;
+        c.lineCap = c.lineJoin = 'round';
+        const rnd = Dungeon3D.rng(name.length * 977 + 13);
+        for (const y of [22, 50]) {
+            c.beginPath();
+            for (let x = 20; x < W - 24; x += 18 + rnd() * 10) {
+                const h = 8 + rnd() * 10;
+                c.moveTo(x, y - h / 2);
+                if (rnd() < 0.5) c.lineTo(x + 8, y + h / 2); else { c.lineTo(x, y + h / 2); c.lineTo(x + 9, y + h / 2); }
+            }
+            c.stroke();
+        }
+        c.strokeRect(W / 2 - 34, 82, 68, 58);
+        c.beginPath();
+        c.moveTo(W / 2 - 80, 110); c.lineTo(W / 2 - 46, 110); c.moveTo(W / 2 - 56, 100); c.lineTo(W / 2 - 46, 110); c.lineTo(W / 2 - 56, 120);
+        c.moveTo(W / 2 + 80, 110); c.lineTo(W / 2 + 46, 110); c.moveTo(W / 2 + 56, 100); c.lineTo(W / 2 + 46, 110); c.lineTo(W / 2 + 56, 120);
+        c.stroke();
+        t.update();
+        t.hasAlpha = true;
+        const m = new BABYLON.StandardMaterial('shrine-paint', this.scene);
+        m.diffuseTexture = t;
+        m.emissiveTexture = t;
+        m.emissiveColor = new BABYLON.Color3(0.75, 1, 0.8);
+        m.disableLighting = true;
+        m.useAlphaFromDiffuseTexture = true;
+        m.backFaceCulling = false;
+        return m;
+    }
+
+    // The candles burning as they are (n of them lit; an out one is a black stub), the writing when all are out.
+    setCandles(lit) {
+        const x = this.shrine;
+        if (!x) return;
+        x.flames.forEach((f, k) => f.setEnabled(lit[k]));
+        this.dungeon.setCandle(x.id, lit.filter(Boolean).length);
+        if (x.scrawl) x.scrawl.setEnabled(!lit.some(Boolean));
+    }
+
+    // A stone bowl on an iron bracket, a brown crust in it; fed, the crust glows dull red.
+    bowl(x) {
+        const s = this.scene, M = BABYLON.MeshBuilder, wall = new BABYLON.TransformNode('altar', s), id = 'altar:' + x.id;
+        this.arches.placeLever(wall, x);
+        const stone = this.mat('altar-stone', 0x6e655a, 0.1), iron = this.mat('altar-iron', 0x4a4640, 0.05), crust = this.mat('altar-crust', 0x4a1c14, 0.05);
+        const arm = this.put(M.CreateBox('altar-bracket', { width: 14, height: 14, depth: 60 }, s), iron, wall, 0, 90, -30, id);
+        arm.rotation.x = 0.35;
+        this.put(M.CreateCylinder('altar-bowl', { height: 30, diameterTop: 84, diameterBottom: 40, tessellation: 18 }, s), stone, wall, 0, 112, -46, id);
+        this.put(M.CreateCylinder('altar-crust', { height: 3, diameter: 70, tessellation: 18 }, s), crust, wall, 0, 126, -46, id);
+        for (const k of [-1, 1]) this.put(M.CreateCylinder('altar-drip', { height: 40, diameter: 4, tessellation: 6 }, s), crust, wall, k * 22, 84, -3, id);
+        return crust;
+    }
+
+    setFed(fed) {
+        if (this.crust) this.crust.emissiveColor = fed ? new BABYLON.Color3(0.32, 0.05, 0.02) : World3D.hexColor3(0x4a1c14).scale(0.05);
     }
 
     mat(name, hex, glow) {

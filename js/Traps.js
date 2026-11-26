@@ -62,6 +62,7 @@ const Traps = {
         for (const a of world.arches) if (a.door || a.secret) { out.add(key(a.i, a.j)); out.add(key(a.ci, a.cj)); }
         for (const k of Object.keys(world.links)) { const l = world.links[k]; out.add(k.split(':')[0]); out.add(key(l.ni, l.nj)); }
         for (const n of level.notes || []) out.add(key(n.i, n.j));
+        for (const x of [level.shrine, level.altar]) if (x) out.add(key(x.i, x.j));
         for (const f of level.fires || []) out.add(key(f.i, f.j));
         for (const d of level.dummies || []) out.add(key(d.i, d.j));
         for (const p of (level.props || []).filter(x => !this.FLAT.includes(x.t)).concat(level.loot || [], level.spots || [])) if (Math.abs(p.dx || 0) < 0.26 && Math.abs(p.dy || 0) < 0.26) out.add(key(p.i, p.j));

@@ -22,12 +22,13 @@ const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma',
   // #82 the Vault (SortieScene)
   'echo_bakery', 'echo_grave', 'echo_cages', 'echo_church', 'gate_after', 'echo_funeral', 'echo_edge', 'echo_witnesses', 'renye_after',
   'echo_book', 'echo_chutes', 'echo_names', 'collector_after', 'echo_keys', 'echo_block', 'echo_faces', 'judge_after', 'door',
-  'janek_found', 'senna_cage'];
+  'janek_found', 'senna_cage', 'altar'];
 const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'repay', 'forge', 'take:down', 'take:fire',
   'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake',
   'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
   'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open',
-  'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek'];
+  'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek',
+  'altar:blood', 'altar:silver', 'altar:remedy'];
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);

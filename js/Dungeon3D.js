@@ -717,6 +717,8 @@ class Dungeon3D {
         // scale: 0 — a fire not lit yet (the hub's forge, M07); the flicker keeps it dark
         const k = { light, flame: null, wax: null, phase: this.candles.length * 1.7, scale: l.off ? 0 : (l.scale || 1) };
         this.candles.push(k);
+        // 2026-11-26 the three candles of a writing (Devices.js) dim as they are put out
+        if (l.candle) { k.full = k.scale; (this.byCandle || (this.byCandle = {}))[l.candle] = k; }
         if (l.bare) return;
         const st = l.stand || l, q = l.stand ? this.cellCenter(st.i, st.j) : p, wx = q.x + (st.dx || 0), wy = q.y + (st.dy || 0), wh = l.stand ? st.h + this.baseY(st.j) : h;
         const wax = k.wax = BABYLON.MeshBuilder.CreateCylinder('candle-wax', { height: 18, diameter: 5, tessellation: 10 }, this.scene);
@@ -761,6 +763,12 @@ class Dungeon3D {
     setFire(id, k) {
         const f = this.fires && this.fires[id];
         if (f) f.scale = k > 0 ? f.full * (0.45 + 0.55 * k) : 0;
+    }
+
+    // A candle light by its id, burning n thirds.
+    setCandle(id, n) {
+        const k = this.byCandle && this.byCandle[id];
+        if (k) k.scale = k.full * n / 3;
     }
 
     // A light that is not a candle (#81: the cold sky over a ravine): no wax, no flame, no flicker.

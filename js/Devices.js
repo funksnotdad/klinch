@@ -33,7 +33,146 @@ const Devices = {
                 loot.push({ source, look: 'plate', i: g.i, j: g.j, dx: dx * 0.28, dy: dy * 0.28, facing: 0, here: true });
             }
         });
-        return Object.assign({}, level, { gates, loot, notes });
+        const out = Object.assign({}, level, { gates, loot, notes }), used = new Set(notes.map(n => n.i + ',' + n.j));
+        for (const g of gates) for (const L of g.levers || []) used.add(L.i + ',' + L.j);
+        // list 13 and 17: three candles over a writing, a bowl that takes; each in a quiet room of its own
+        const tier = level.tier || 1, shrine = this.spot(out, raw, used, 'shrine', '');
+        if (shrine) {
+            out.shrine = Object.assign({ id: 'shrine' + tier, niche: 'niche_t' + tier }, shrine);
+            used.add(shrine.i + ',' + shrine.j);
+            const [lx, ly] = Explore.DIRS[shrine.dir], [tx, ty] = Explore.DIRS[(shrine.dir + 1) % 4];
+            out.lights = (level.lights || []).concat([{ i: shrine.i, j: shrine.j, dx: lx * 330 + tx * shrine.u, dy: ly * 330 + ty * shrine.u, h: 120, scale: 0.9, bare: true, candle: out.shrine.id }]);
+            SORTIE_SOURCES[out.shrine.niche] = { name: 'Ниша за надписью', look: 'chest', w: 6, h: 4, item: 'niche', items: [{ id: 'silver_pouch', coins: this.nicheCoins(tier) }, { id: 'draught' }] };
+        }
+        const altar = this.spot(out, raw, used, 'altar', shrine ? shrine.room : '');
+        if (altar) out.altar = Object.assign({ id: 'altar' + tier, tier }, altar);
+        return out;
+    },
+
+    // A bare wall in a quiet room the hero reaches with every grate shut, none of `used`; the rooms nobody has to
+    // fight in first, then by the level's own dice (the same every Moon). null: none.
+    spot(level, world, used, salt, not) {
+        const open = Object.fromEntries(world.gates.map(x => [x.id, !!x.open && !x.lever])), reach = Explore.reachable(world, open);
+        const hash = (t) => { let h = 2166136261; for (let k = 0; k < t.length; k++) h = Math.imul(h ^ t.charCodeAt(k), 16777619) >>> 0; return h; };
+        const calm = (r) => (['empty', 'stash'].includes(r.kind) && !r.enemy ? 0 : 1);
+        const rooms = (level.rooms || []).filter(r => !['exit', 'up', 'stairs', 'rest', 'door'].includes(r.kind) && !r.boss && !r.lair && !r.secret && r.id !== not)
+            .sort((a, b) => calm(a) - calm(b) || hash(salt + level.name + a.id) - hash(salt + level.name + b.id));
+        for (const r of rooms) for (let j = r.j; j < r.j + r.h; j++) for (let i = r.i; i < r.i + r.w; i++) {
+            if (used.has(i + ',' + j) || (world.rows[j] || '')[i] !== '.' || !reach[Explore.key(i, j)] || world.roomAt[j][i] !== r.id) continue;
+            for (let dir = 0; dir < 4; dir++) {
+                const u = this.bare(level, world, i, j, dir, 0.12);
+                if (u != null && Math.abs(u) <= 84) return { room: r.id, i, j, dir, u };
+            }
+        }
+        return null;
+    },
+
+    // --- Three candles and a writing (list 13): put out, and the writing on the wall over them shows; touched, the
+    // stone under it comes out, a niche with a chest behind. Their state lies with the traps': 'shrine1#0' ... 'off'
+    // a candle out, 'scrawl:shrine1' the niche open. A new Moon lights them again.
+
+    nicheCoins(tier) { return 8 + 6 * tier; },
+
+    out(profile, shrine, k) { return Traps.state(profile, shrine.id + '#' + k) === 'off'; },
+
+    dark(profile, shrine) { return !!shrine && [0, 1, 2].every(k => this.out(profile, shrine, k)); },
+
+    opened(profile, shrine) { return !!shrine && Traps.state(profile, 'scrawl:' + shrine.id) === 'off'; },
+
+    canUse(world, s, x) {
+        if (!x) return { ok: false, reason: '' };
+        if (Explore.hostile(world, s, x.room)) return { ok: false, reason: 'сначала враг' };
+        return s.i === x.i && s.j === x.j ? { ok: true, reason: '' } : { ok: false, reason: 'не дотянуться, подойдите ближе' };
+    },
+
+    // A candle put out between two fingers: a world action. { ev, dark }.
+    snuff(profile, world, s, shrine, k) {
+        if (!this.canUse(world, s, shrine).ok || this.out(profile, shrine, k)) return { ev: [], dark: false };
+        Traps.set(profile, shrine.id + '#' + k, 'off');
+        return { ev: Explore.wait(world, s, false), dark: this.dark(profile, shrine) };
+    },
+
+    // The writing touched in the dark: the niche, a container standing at that wall (null: not now).
+    reveal(profile, world, s, shrine) {
+        if (!this.canUse(world, s, shrine).ok || !this.dark(profile, shrine) || this.opened(profile, shrine)) return null;
+        Traps.set(profile, 'scrawl:' + shrine.id, 'off');
+        return this.niche(shrine);
+    },
+
+    niche(shrine) {
+        const [lx, ly] = Explore.DIRS[shrine.dir];
+        return { source: shrine.niche, look: 'chest', i: shrine.i, j: shrine.j, dx: lx * 0.3, dy: ly * 0.3, facing: (shrine.dir + 2) % 4, room: shrine.room };
+    },
+
+    // --- The bowl (list 17): give the Vault blood, silver or a remedy, and it leaves the hero be a while ---------
+    // One gift a bowl a Moon ('altar:altar1' 'off'); what it gives lasts the sortie (sortie.boons):
+    //   blood  - a quarter of the HP (never the last): the next ALTAR_HUSH times Чутьё would grow, it does not;
+    //   silver - ALTAR_SILVER a tier out of the bag: the traps and the chests with teeth hit worse (AC +ALTAR_HANDS_AC);
+    //   remedy - a bandage or a draught: Чутьё ALTAR_FEED lower at once.
+
+    altarParams() {
+        const U = 'undefined';
+        return {
+            blood: typeof ALTAR_BLOOD !== U ? ALTAR_BLOOD : 0.25,
+            hush: typeof ALTAR_HUSH !== U ? ALTAR_HUSH : 3,
+            silver: typeof ALTAR_SILVER !== U ? ALTAR_SILVER : 10,
+            hands: typeof ALTAR_HANDS_AC !== U ? ALTAR_HANDS_AC : 5,
+            feed: typeof ALTAR_FEED !== U ? ALTAR_FEED : 2
+        };
+    },
+
+    price(tier) { return this.altarParams().silver * (tier || 1); },
+
+    bloodOf(sortie) { return Math.max(1, Math.round(sortie.hpMax * this.altarParams().blood)); },
+
+    fed(profile, altar) { return !!altar && Traps.state(profile, 'altar:' + altar.id) === 'off'; },
+
+    // The remedy it would take: the belt's first, a bandage before a draught. { belt: k } | { bag: uid } | null.
+    remedy(profile) {
+        for (const id of ['bandage', 'draught']) {
+            const k = profile.belt.indexOf(id);
+            if (k >= 0) return { belt: k };
+        }
+        for (const id of ['bandage', 'draught']) {
+            const it = profile.bag.find(x => x.id === id);
+            if (it) return { bag: it.uid };
+        }
+        return null;
+    },
+
+    canOffer(profile, sortie, s, altar, kind) {
+        if (!altar || !sortie || this.fed(profile, altar)) return false;
+        if (kind === 'blood') return sortie.hp > this.bloodOf(sortie) && !((sortie.boons || {}).hush > 0);
+        if (kind === 'silver') return Inventory.coins(profile) >= this.price(altar.tier) && !(sortie.boons || {}).hands;
+        if (kind === 'remedy') return !!this.remedy(profile) && s.pressure > 0;
+        return false;
+    },
+
+    // The gift: { ok, text, ev } (ev: what Чутьё did).
+    offer(profile, sortie, world, s, altar, kind) {
+        /** @type {any[]} */
+        const ev = [];
+        if (!this.canOffer(profile, sortie, s, altar, kind)) return { ok: false, text: '', ev };
+        const P = this.altarParams(), boons = sortie.boons || (sortie.boons = {});
+        let text = '';
+        if (kind === 'blood') { const n = this.bloodOf(sortie); sortie.hp -= n; boons.hush = P.hush; text = '-' + n + ' HP, Чутьё не вырастет ещё ' + P.hush + ' раза'; }
+        if (kind === 'silver') { const n = this.price(altar.tier); Sortie.pay(profile, n); boons.hands = true; text = '-' + n + ' серебра, ловушки и зубы сундуков бьют хуже до конца вылазки'; }
+        if (kind === 'remedy') {
+            const ref = this.remedy(profile), id = ref.belt != null ? profile.belt[ref.belt] : Inventory.find(profile, ref.bag).id;
+            if (ref.belt != null) profile.belt[ref.belt] = ''; else Inventory.remove(profile, ref.bag);
+            Explore.addPressure(world, s, -P.feed, 'altar', ev);
+            text = (id === 'bandage' ? 'бинт' : 'настой') + ' отдан, Чутьё ' + s.pressure;
+        }
+        Traps.set(profile, 'altar:' + altar.id, 'off');
+        return { ok: true, text, ev };
+    },
+
+    // A growth of Чутьё the blood holds back (Explore.addPressure asks): true, swallowed.
+    hush(sortie) {
+        const b = sortie && sortie.boons;
+        if (!b || !(b.hush > 0)) return false;
+        b.hush--;
+        return true;
     },
 
     // Up to n bare walls, steps lo..hi from the grate's own cell on this side of everything shut, a cell each while

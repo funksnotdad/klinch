@@ -42,6 +42,9 @@ EXTERNAL karma_gift()           // #82 two bandages from Карма, once (her s
 EXTERNAL ask_about(kind)        // PT 2026-11-20: met in the Vault, Орса has not told of it yet (four at a time)
 EXTERNAL met_any()              // he has met any enemy at all
 EXTERNAL learn(kind)            // what Орса told goes into the diary
+EXTERNAL altar_can(kind)        // 2026-11-26 the bowl in the wall takes this now: "blood" | "silver" | "remedy"
+EXTERNAL altar_price()          // silver the bowl of this tier takes
+EXTERNAL altar_give(kind)       // the gift given, its good begins
 EXTERNAL think(id)              // a thought of the hero goes into the diary (DIARY_THOUGHTS)
 
 // --- The prologue (M24, Lore/quests q-prolog-*). The lines follow the book of voices
