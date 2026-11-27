@@ -59,6 +59,8 @@ class SortieScene extends ExploreScene {
         // 2026-11-26 Каспар's rumour of a chest on this tier, this Moon (Trade.js, list 40)
         const rumor = Trade.rumorMark(this.profile, level.tier || 1);
         if (rumor) this.map.marks = this.map.marks.concat([rumor]);
+        // 2026-11-26 (list 42) the chest a merchant's thing lies in, this Moon
+        this.map.marks = this.map.marks.concat(Quests.marks(this.profile, level, level.tier || 1));
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };
@@ -780,6 +782,7 @@ class SortieScene extends ExploreScene {
         if (kind === 'won') {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
+            Quests.killed(this.profile, bs.enemyId, this.tier);       // 2026-11-26 (list 42, 43) the chains and the order count it
             const body = this.fight.view.figure;           // where he fell: he lies there this Moon
             if (body) {
                 this.profile.fallen[room] = Object.assign({ h: -body.root.rotation.y }, body.restAt());
@@ -1381,6 +1384,7 @@ class SortieScene extends ExploreScene {
             const p = this.dungeon.cellCenter(e.i, e.j), so = this.dungeon.cellCenter(this.s.i, this.s.j);
             GameLog.event('враг в ловушке', { id: e.id, trap: e.trap.kind, dmg: e.dmg, dead: e.dead });
             if (e.dead) {
+                Quests.killed(this.profile, e.kind, this.tier);
                 this.profile.fallen[e.id] = { x: p.x, y: p.y, f: p.h, h: Math.atan2(so.y - p.y, so.x - p.x) };
                 Sortie.bodyBox(this.profile, e.id, e.kind, BRAWL_ENEMIES[e.kind].name);
             }

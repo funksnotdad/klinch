@@ -28,7 +28,8 @@ class HeroWindow {
         this.quest = '';
         this.tracked = '';
         // the diary (PT 2026-11-20): which part, the chosen entry, the thoughts' page
-        this.diary = { part: 'foes', foe: '', thought: '', page: 0 };
+        this.diary = { part: 'foes', foe: '', thought: '', find: '', page: 0 };
+        this.qPage = 0;                    // 2026-11-26 the journal's page (eight tasks a page)
         /** @type {{ source: string, data: any, stash?: boolean, shop?: string } | null} the open container (#61), the stash (#62) or a merchant (#65) */
         this.box = null;
         /** @type {string[]} runtime copies to remove on the next render */
@@ -136,7 +137,8 @@ class HeroWindow {
         on('hwTabQuests', () => this.toggle('quests'));
         on('hwTabDiary', () => this.toggle('diary'));
         on('hwDiaryFoes', () => { this.diary.part = 'foes'; Sfx.play('page'); this.render(); });
-        on('hwDiaryThoughts', () => { this.diary.part = 'thoughts'; Sfx.play('page'); this.render(); });
+        on('hwDiaryThoughts', () => { this.diary.part = 'thoughts'; this.diary.page = 0; Sfx.play('page'); this.render(); });
+        on('hwDiaryFinds', () => { this.diary.part = 'finds'; this.diary.page = 0; Sfx.play('page'); this.render(); });
         on('hwDPrev', () => { this.diary.page = Math.max(0, this.diary.page - 1); Sfx.play('page'); this.render(); });
         on('hwDNext', () => { this.diary.page++; Sfx.play('page'); this.render(); });
         for (let k = 0; k < 14; k++) on('hwD' + k, () => this.pickDiary(k));
@@ -144,10 +146,12 @@ class HeroWindow {
         on('hwQTrack', () => { this.tracked = this.quest; this.render(); });
         on('hwTakeAll', () => this.takeAll());
         on('hubStashBtn', () => { if (this.isOpen && this.box && this.box.stash) this.close(); else this.openStash(); });
-        for (let k = 0; k < 3; k++) on('hwStashTab' + k, () => this.stashTab(k));
+        for (let k = 0; k < 4; k++) on('hwStashTab' + k, () => { if (this.profile.stash.pages[k]) this.stashTab(k); });
         on('hwSortBag', () => this.sortBag());
         on('hwSortBox', () => this.sortBox());
-        for (let k = 0; k < 6; k++) on('hwQ' + k, () => { const q = this.questList()[k]; if (q) { this.quest = q.q.id; this.render(); } });
+        for (let k = 0; k < 8; k++) on('hwQ' + k, () => { const q = this.questList()[this.qPage * 8 + k]; if (q) { this.quest = q.q.id; this.render(); } });
+        on('hwQPrev', () => { this.qPage = Math.max(0, this.qPage - 1); Sfx.play('page'); this.render(); });
+        on('hwQNext', () => { this.qPage++; Sfx.play('page'); this.render(); });
         for (const id of ['hubHeroBtn', 'sHeroBtn']) on(id, () => this.toggle('hero'));
         for (const id of ['hubQuestBtn', 'sQuestBtn']) on(id, () => this.toggle('quests'));
         // The hands and the belt: pick up, quick action, hover.
@@ -249,7 +253,7 @@ class HeroWindow {
         for (const id of ['hwCombosHead', 'hwKitName']) this.show(id, !boxOn);
         for (const id of ['hwBoxHead', 'hwBoxName', 'hwTakeAll', 'hwBoxNote']) this.show(id, boxOn);
         if (!boxOn) this.show('hwSortBox', false);
-        if (!boxOn) for (let k = 0; k < 3; k++) { this.show('hwStashTab' + k, false); this.show('hwStashTab' + k + 'On', false); }
+        if (!boxOn) for (let k = 0; k < 4; k++) { this.show('hwStashTab' + k, false); this.show('hwStashTab' + k + 'On', false); }
         if (boxOn) { for (let k = 0; k < 4; k++) this.show('hwCombo' + k, false); this.renderBox(); } else this.renderCombos();
         // the bag
         this.text('hwBagInfo', 'Занято ' + Inventory.used(p) + ' из ' + ip.w * ip.h + ' ячеек');
@@ -290,7 +294,7 @@ class HeroWindow {
         const b = this.box.data, C = this.cell();
         const stash = !!this.box.stash, shop = this.box.shop ? SORTIE_SHOPS[this.box.shop] : null;
         this.text('hwBoxHead', stash ? 'КЛАДОВАЯ · вещи здесь не пропадают' : b.look === 'chest' ? 'СУНДУК' : b.look === 'crate' ? 'ЯЩИК' : 'МЕШОК');
-        this.text('hwBoxName', (stash ? 'Вкладка ' + ['I', 'II', 'III'][this.profile.stash.tab] : b.name) + (b.items.length ? ' · вещей: ' + b.items.length : ' · пусто'));
+        this.text('hwBoxName', (stash ? 'Вкладка ' + ['I', 'II', 'III', 'IV'][this.profile.stash.tab] : b.name) + (b.items.length ? ' · вещей: ' + b.items.length : ' · пусто'));
         this.show('hwTakeAll', !stash && !shop);
         this.show('hwSortBox', stash);
         if (shop) {
@@ -301,7 +305,8 @@ class HeroWindow {
         this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс — или ПКМ / Shift+ЛКМ\nПродать: бросьте свою вещь сюда или Shift+ЛКМ по ней — за полцены; ↺ — выкуп проданного'
             : stash ? 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nНа I, II, III: в ту вкладку. K или Esc: закрыть'
             : 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nПКМ по вещи здесь: забрать. F: взять всё. Esc: закрыть');
-        for (let k = 0; k < 3; k++) { this.show('hwStashTab' + k, stash); this.show('hwStashTab' + k + 'On', stash && this.profile.stash.tab === k); }
+        const pages = this.profile.stash.pages.length;
+        for (let k = 0; k < 4; k++) { this.show('hwStashTab' + k, stash && k < pages); this.show('hwStashTab' + k + 'On', stash && k < pages && this.profile.stash.tab === k); }
         if (!this.add('hwBoxGrid', 'hwBoxNow', { w: b.w * C, h: b.h * C })) return;
         for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) this.add('hwCell', 'hwBc_' + x + '_' + y, { parent: 'hwBoxNow', x: x * C, y: y * C });
         this.renderItems(b.items, 'hwBoxNow', 'hwBi_', 'box');
@@ -410,21 +415,34 @@ class HeroWindow {
         return list.sort((a, b) => rank(a) - rank(b));
     }
 
+    // A task's steps the hero knows of (2026-11-26: a chain's next link shows once it is taken), and their words.
+    steps(q) {
+        const p = this.profile;
+        return q.steps.filter(s => !s.when || s.when(p));
+    }
+
+    stepText(s) { return typeof s.text === 'function' ? s.text(this.profile) : s.text; }
+
+    stepCount(s) { return s.count ? s.count(this.profile) || '' : ''; }
+
     // The tracked quest and its current step, for the sortie's corner: null — nothing active.
     trackLine() {
         const list = this.questList().filter(x => !x.done);
         const x = list.find(y => y.q.id === this.tracked) || list[0];
         if (!x) return null;
-        const p = this.profile, step = x.q.steps.find(s => !s.done(p));
-        return { title: x.q.title, step: step ? step.text + (step.count ? ' (' + step.count(p) + ')' : '') : '' };
+        const p = this.profile, step = this.steps(x.q).find(s => !s.done(p)), n = step ? this.stepCount(step) : '';
+        return { title: x.q.title, step: step ? this.stepText(step) + (n ? ' (' + n + ')' : '') : '' };
     }
 
     renderQuests() {
         const p = this.profile, list = this.questList();
         if (!list.some(x => x.q.id === this.quest)) this.quest = list.length ? list[0].q.id : '';
-        const tracked = this.trackLine();
-        for (let k = 0; k < 6; k++) {
-            const x = list[k];
+        const tracked = this.trackLine(), pages = Math.max(1, Math.ceil(list.length / 8));
+        this.qPage = Math.min(this.qPage, pages - 1);
+        this.show('hwQPrev', this.qPage > 0);
+        this.show('hwQNext', this.qPage < pages - 1);
+        for (let k = 0; k < 8; k++) {
+            const x = list[this.qPage * 8 + k];
             this.show('hwQ' + k, !!x);
             this.show('hwQ' + k + 'On', !!x && x.q.id === this.quest);
             if (x) this.text('hwQ' + k, (x.done ? '✓ ' : x.q.main ? '◆ ' : '• ') + x.q.title + (tracked && !x.done && tracked.title === x.q.title ? '  ◎' : ''));
@@ -433,8 +451,8 @@ class HeroWindow {
         this.text('hwQTitle', x ? x.q.title : 'Заданий нет');
         this.text('hwQGiver', x ? 'Дал: ' + x.q.giver + (x.done ? ' · выполнено' : '') : '');
         this.text('hwQText', x ? Talk.wrap(x.q.text, 86) : '');
-        this.text('hwQSteps', x ? x.q.steps.map(s => (s.done(p) ? '✓ ' : '•  ') + s.text + (s.count && !s.done(p) ? ' — ' + s.count(p) : '')).join('\n') : '');
-        this.text('hwQReward', x ? 'Награда: ' + x.q.reward : '');
+        this.text('hwQSteps', x ? this.steps(x.q).map(s => { const n = s.done(p) ? '' : this.stepCount(s); return (s.done(p) ? '✓ ' : '•  ') + this.stepText(s) + (n ? ' — ' + n : ''); }).join('\n') : '');
+        this.text('hwQReward', x ? 'Награда: ' + (typeof x.q.reward === 'function' ? x.q.reward(p) : x.q.reward) : '');
         this.show('hwQTrack', !!x && !x.done);
         this.text('hwQTrack', tracked && x && tracked.title === x.q.title ? 'Отслеживается ◎' : 'Следить на вылазке');
         this.text('hwQStepsHead', x ? 'ШАГИ' : '');
@@ -446,7 +464,7 @@ class HeroWindow {
     diaryRows() {
         const p = this.profile, d = this.diary;
         if (d.part === 'foes') return Diary.foes(p).map(x => ({ id: x.id, label: x.name + (x.known ? '' : '  (спросить Орсу)') }));
-        const all = Diary.thoughts(p), pages = Math.max(1, Math.ceil(all.length / 14));
+        const all = d.part === 'finds' ? Diary.finds(p).map(x => ({ id: x.id, title: x.name })) : Diary.thoughts(p), pages = Math.max(1, Math.ceil(all.length / 14));
         d.page = Math.min(d.page, pages - 1);
         return all.slice(d.page * 14, d.page * 14 + 14).map(x => ({ id: x.id, label: x.title }));
     }
@@ -454,7 +472,8 @@ class HeroWindow {
     pickDiary(k) {
         const r = this.diaryRows()[k];
         if (!r) return;
-        if (this.diary.part === 'foes') this.diary.foe = r.id; else this.diary.thought = r.id;
+        const d = this.diary;
+        if (d.part === 'foes') d.foe = r.id; else if (d.part === 'finds') d.find = r.id; else d.thought = r.id;
         Sfx.play('page', { volume: 0.6 });
         this.render();
     }
@@ -468,13 +487,15 @@ class HeroWindow {
 
     renderDiary() {
         Diary.read(this.profile);
-        const p = this.profile, d = this.diary, foes = d.part === 'foes', rows = this.diaryRows();
+        const p = this.profile, d = this.diary, foes = d.part === 'foes', finds = d.part === 'finds', rows = this.diaryRows();
         this.show('hwDiaryFoesOn', foes);
-        this.show('hwDiaryThoughtsOn', !foes);
-        const n = Diary.thoughts(p).length;
+        this.show('hwDiaryThoughtsOn', d.part === 'thoughts');
+        this.show('hwDiaryFindsOn', finds);
+        const n = finds ? Diary.finds(p).length : Diary.thoughts(p).length;
         this.text('hwDiaryFoes', 'ВРАГИ (' + Diary.foes(p).length + ')');
-        this.text('hwDiaryThoughts', 'МЫСЛИ (' + n + ')');
-        const key = foes ? 'foe' : 'thought';
+        this.text('hwDiaryThoughts', 'МЫСЛИ (' + Diary.thoughts(p).length + ')');
+        this.text('hwDiaryFinds', 'НАХОДКИ ' + Diary.finds(p).length + '/' + Object.keys(DIARY_FINDS).length);
+        const key = foes ? 'foe' : finds ? 'find' : 'thought';
         if (!rows.some(r => r.id === d[key])) d[key] = rows.length ? rows[0].id : '';
         for (let k = 0; k < 14; k++) {
             const r = rows[k];
@@ -486,7 +507,8 @@ class HeroWindow {
         this.show('hwDPrev', more && d.page > 0);
         this.show('hwDNext', more && (d.page + 1) * 14 < n);
         this.show('hwDEmpty', !rows.length);
-        this.text('hwDEmpty', foes ? 'Пока никого. Кого встречу в Хранилище,\nо том можно спросить Орсу в караулке.' : 'Пусто.');
+        this.text('hwDEmpty', foes ? 'Пока никого. Кого встречу в Хранилище,\nо том можно спросить Орсу в караулке.'
+            : finds ? 'Пока ничего. Трофеи бывают на телах, книги в сундуках.\nКаждая находка с историей.' : 'Пусто.');
         let title = '', sub = '', body = '';
         if (foes && d.foe) {
             const f = DIARY_FOES[d.foe], known = !!Diary.of(p).foes[d.foe], mine = DIARY_THOUGHTS['foe:' + d.foe];
@@ -495,6 +517,11 @@ class HeroWindow {
             sub = known ? 'Со слов Орсы' + (st ? '. КД ' + st.ac + ', хиты ' + st.hp + '.' : '') : 'Встречен. Спросить Орсу в караулке.';
             const own = mine && Diary.of(p).thoughts.includes('foe:' + d.foe) ? Talk.wrap('Моё: ' + mine.text, 86) : '';
             body = [known ? Talk.wrap(f.text, 86) : '', own].filter(Boolean).join('\n\n');
+        } else if (finds && d.find) {
+            const f = DIARY_FINDS[d.find], roman = ['', 'I', 'II', 'III', 'IV', 'V'];
+            title = Inventory.name(d.find);
+            sub = (f.book ? 'Книга' : 'Трофей') + ', ярус ' + roman[f.tier];
+            body = Talk.wrap(f.text, 86);
         } else if (!foes && d.thought) {
             const t = DIARY_THOUGHTS[d.thought];
             title = t.title;
@@ -616,7 +643,7 @@ class HeroWindow {
         if (g) return cellIn(g, ip.w, ip.h, 'bag');
         const bg = this.box ? inRect('hwBoxNow') : null;
         if (bg) return cellIn(bg, this.box.data.w, this.box.data.h, 'box');
-        if (this.box && this.box.stash) for (let k = 0; k < 3; k++) if (inRect('hwStashTab' + k)) return { to: 'tab', k };
+        if (this.box && this.box.stash) for (let k = 0; k < this.profile.stash.pages.length; k++) if (inRect('hwStashTab' + k)) return { to: 'tab', k };
         for (const hand of ['r', 'l']) if (inRect('hwHand' + hand.toUpperCase())) return { to: 'hand', hand };
         for (let k = 0; k < 3; k++) if (inRect('hwBelt' + k)) return { to: 'belt', k };
         for (const z of Inventory.SLOTS) if (inRect(HeroWindow.armorEl(z))) return { to: 'armor', slot: z };
@@ -748,7 +775,8 @@ class HeroWindow {
 
     // The gear changed: the window, the scene's HUD (the belt, the bag, the hub's prices).
     changed() {
-        Sortie.afterGear(this.profile);
+        const got = Sortie.afterGear(this.profile);
+        if (got && got.length) { Sfx.play('write', { volume: 0.7 }); this.seal('Находка в дневнике (N): ' + got.join(', ')); }
         this.render();
         const sc = this.game.scene;
         if (sc && sc.refresh) sc.refresh();

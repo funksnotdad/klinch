@@ -197,7 +197,7 @@ const Trade = {
     canInsure(profile) {
         const x = this.insureTarget(profile);
         if (!x) return { ok: false, reason: 'в мешке нечего страховать', price: 0 };
-        const price = this.insurePrice(x);
+        const price = profile.freeInsure > 0 ? 0 : this.insurePrice(x);      // 2026-11-26 (list 42) owed for his task
         return Sortie.wallet(profile) >= price ? { ok: true, reason: '', price } : { ok: false, reason: 'страховка стоит ' + price + ' серебра', price };
     },
 
@@ -206,6 +206,7 @@ const Trade = {
         if (!can.ok || !Sortie.pay(profile, can.price)) return null;
         x.insured = true;
         x.label = 'Застраховано у Каспара: Тень не возьмёт';
+        if (!can.price && profile.freeInsure > 0) profile.freeInsure--;
         this.deal(profile, 'kaspar', can.price);
         profile.log.push('Каспар застраховал: ' + Inventory.name(x.id) + ' за ' + can.price + ' серебра.');
         return { id: x.id, price: can.price };

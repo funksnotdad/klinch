@@ -397,7 +397,7 @@ class KlinchGame {
         if (home === 'senna') p.story.senna_home = true;
         this.save('town');                  // the outcome is written before the report (a reload keeps it)
         this.report('Вы вышли живым', [
-            'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : ''),
+            'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : '') + (r.order ? ' · заказ Печати: ' + r.order : ''),
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
             'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
             (r.iron ? 'Пакет железа — для горна Радима · ' : '') + (r.belt ? 'на поясе ' + r.belt + ' · ' : '') + 'мешок и карта этой Луны — с вами',

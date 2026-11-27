@@ -17,6 +17,8 @@ const TALK_PEOPLE = {
     gate: { name: 'Привратник', role: 'страж Врат, в цепях', mark: 'П' },
     renye: { name: 'Ренье Бонне', role: 'проводник, утопленник', mark: 'Р' },
     isaura: { name: 'Печать', role: 'тихим голосом', mark: '◎' },
+    // 2026-11-26 (list 43) the Seal's chancery at the Пролом: the orders of a Moon
+    seal: { name: 'Печать', role: 'учёт Ордена', mark: '◎' },
     collector: { name: 'Коллектор', role: 'Весовая Контор', mark: '⚖' },
     palach: { name: 'Палач', role: 'исполнитель приговора', mark: 'П' },
     judge: { name: 'Судья Ратмир', role: 'Зал Приговора', mark: 'С' },

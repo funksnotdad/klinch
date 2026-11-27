@@ -22,14 +22,19 @@ const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma', 'karma_foo
   // #82 the Vault (SortieScene)
   'echo_bakery', 'echo_grave', 'echo_cages', 'echo_church', 'gate_after', 'echo_funeral', 'echo_edge', 'echo_witnesses', 'renye_after',
   'echo_book', 'echo_chutes', 'echo_names', 'collector_after', 'echo_keys', 'echo_block', 'echo_faces', 'judge_after', 'door',
-  'janek_found', 'senna_cage', 'altar'];
+  'janek_found', 'senna_cage', 'altar',
+  // 2026-11-26 (list 43) the Seal's orders at the Пролом
+  'seal_orders'];
 const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'shop:veda', 'repay', 'forge', 'take:down', 'take:fire',
   'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake',
   'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
   'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open',
   'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek',
   'altar:blood', 'altar:silver', 'altar:remedy', 'eat', 'mend',
-  'shop:kaspar', 'barter', 'rumor', 'map', 'insure'];
+  'shop:kaspar', 'barter', 'rumor', 'map', 'insure', 'order:0', 'order:1', 'order:2'];
+// 2026-11-26 (list 42) the merchants' chains: their deeds come up only at the link the talk is at (a test of their own)
+const CHAINS = { radim: 'radim_lit', veda: 'veda', zhdan: 'zhdan', kaspar: 'kaspar' };
+const CHAIN_DEEDS = Object.keys(CHAINS).flatMap(c => ['ctake:' + c, 'cgive:' + c, 'cpick:' + c + ':a', 'cpick:' + c + ':b']);
 
 const load = () => {
   const s = loadScripts(['libs/ink-full.js', 'js/TalkData.js', 'js/Talk.js', 'js/QuestData.js']);
@@ -96,7 +101,7 @@ test('бот проходит каждый ответ каждого разго�
     for (const k of KNOTS) {
       const r = walk(Talk, story, k, conds);
       assert.ok(r.ends > 0, k + ': разговор можно закончить (' + JSON.stringify(conds) + ')');
-      for (const d of r.deeds) { assert.ok(DEEDS.includes(d), k + ': дело «' + d + '» игре неизвестно'); all.add(d); }
+      for (const d of r.deeds) { assert.ok(DEEDS.includes(d) || CHAIN_DEEDS.includes(d), k + ': дело «' + d + '» игре неизвестно'); if (DEEDS.includes(d)) all.add(d); }
       answers += r.answers;
     }
   }
@@ -155,4 +160,29 @@ test('Орса рассказывает о каждом враге из днев
   }
   assert.deepEqual([...learned].sort(), [...kinds].sort(), 'о каждом враге');
   assert.ok(walk(Talk, story, 'orsa', { metAny: false, ...Object.fromEntries(kinds.map(k => ['ask:' + k, false])) }).ends > 0);
+});
+
+// 2026-11-26 (list 42) a merchant's chain, link by link and state by state: the offer takes it, the waiting line ends
+// the talk, a done link is handed in; the last one only with its choice, both ways. No answer list grows over five.
+test('цепочки торговцев: каждое звено берётся и сдаётся в разговоре, последнее только с выбором из двух', () => {
+  const { Talk } = load();
+  const story = Talk.compile(source());
+  for (const [c, knot] of Object.entries(CHAINS)) {
+    const got = new Set();
+    for (const link of [1, 2, 3]) for (const st of ['offer', 'on', 'ready']) {
+      const conds = { ['chain:' + c + ':end']: false, ['chain:' + c + ':1']: link === 1, ['chain:' + c + ':2']: link === 2, ['chain:' + c + ':3']: link === 3,
+        ['chain:' + c + ':on']: st !== 'offer', ['chain:' + c + ':ready']: st === 'ready', 'new:down': false };
+      const r = walk(Talk, story, knot, conds);
+      assert.ok(r.ends > 0, knot + ': разговор можно закончить, звено ' + link + ' ' + st);
+      const mine = [...r.deeds].filter(d => CHAIN_DEEDS.includes(d) && d.split(':')[1] === c);
+      if (st === 'offer') assert.deepEqual(mine, ['ctake:' + c], knot + ': звено ' + link + ' берётся');
+      if (st === 'on') assert.deepEqual(mine, [], knot + ': взятое звено ждёт');
+      if (st === 'ready') assert.deepEqual(mine.sort(), link < 3 ? ['cgive:' + c] : ['cpick:' + c + ':a', 'cpick:' + c + ':b'], knot + ': звено ' + link + ' сдаётся');
+      for (const d of mine) got.add(d);
+    }
+    assert.deepEqual([...got].sort(), CHAIN_DEEDS.filter(d => d.split(':')[1] === c).sort(), c + ': все дела цепочки');
+    // over, the merchant talks as before
+    const end = walk(Talk, story, knot, { ['chain:' + c + ':end']: true, 'new:down': false });
+    assert.ok(![...end.deeds].some(d => CHAIN_DEEDS.includes(d)), c + ': законченная цепочка в разговоре не всплывает');
+  }
 });

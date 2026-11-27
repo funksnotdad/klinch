@@ -572,8 +572,8 @@ const questRow = (k) => [
   p('hwQ' + k + 'On', 'hwPageQuests', 'top-left', 22, 64 + k * 58, 364, 54, { fill: '', border: GOLD, radius: 8, visible: 0 }),
   b('hwQ' + k, 'hwPageQuests', 'top-left', 24, 66 + k * 58, 360, 50, '', { fill: '#1a1512', border: '#4e3e2a', radius: 6, fontSize: 14, visible: 0 }),
 ];
-// The diary (PT 2026-11-20): two sub-tabs, enemies and thoughts; a list of 14 rows on the left
-// (thoughts page by 14), the chosen entry on the right.
+// The diary (PT 2026-11-20): sub-tabs, enemies, thoughts and finds; a list of 14 rows on the left
+// (thoughts and finds page by 14), the chosen entry on the right.
 const diaryRow = (k) => [
   p('hwD' + k + 'On', 'hwPageDiary', 'top-left', 22, 104 + k * 30, 364, 30, { fill: '', border: GOLD, radius: 6, visible: 0 }),
   b('hwD' + k, 'hwPageDiary', 'top-left', 24, 106 + k * 30, 360, 26, '', { fill: '#1a1512', border: '#4e3e2a', radius: 5, fontSize: 13, visible: 0 }),
@@ -615,9 +615,10 @@ const heroWin = [
   // A container open (#61): its grid takes the combos' column — a copy of hwBoxGrid sized to it
   t('hwBoxHead', 'hwPageHero', 'top-left', 348, 64, 'ОТКРЫТО', 11, { color: '#8a7c6a', visible: 0 }),
   t('hwBoxName', 'hwPageHero', 'top-left', 348, 80, '', 18, { color: GOLD, visible: 0 }),
-  ...[0, 1, 2].flatMap(k => [
-    p('hwStashTab' + k + 'On', 'hwPageHero', 'top-left', 558 + k * 52, 68, 50, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
-    b('hwStashTab' + k, 'hwPageHero', 'top-left', 560 + k * 52, 70, 46, 32, ['I', 'II', 'III'][k], { fontSize: 14, visible: 0 }),
+  // the stash's tabs: three, the fourth once Ждан has cleared his niche (2026-11-26, list 42)
+  ...[0, 1, 2, 3].flatMap(k => [
+    p('hwStashTab' + k + 'On', 'hwPageHero', 'top-left', 514 + k * 48, 68, 46, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
+    b('hwStashTab' + k, 'hwPageHero', 'top-left', 516 + k * 48, 70, 42, 32, ['I', 'II', 'III', 'IV'][k], { fontSize: 14, visible: 0 }),
   ]),
   b('hwTakeAll', 'hwPageHero', 'top-left', 552, 70, 160, 32, 'Взять всё · F', { fontSize: 14, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 6, visible: 0 }),
   b('hwSortBox', 'hwPageHero', 'top-left', 552, 488, 120, 24, 'Упорядочить', { fontSize: 12, visible: 0 }),
@@ -638,7 +639,10 @@ const heroWin = [
   t('hwBagNote', 'hwPageHero', 'top-left', 736, 386, 'ЛКМ: взять и положить, или перетащить. R: повернуть. Esc: вернуть\nПКМ: надеть или применить. T: разложить по видам\nДвойной клик или Shift+ЛКМ: надеть, на пояс, в мешок', 11, { color: '#8a7c6a' }),
   // Quests page
   p('hwPageQuests', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
-  ...[0, 1, 2, 3, 4, 5].flatMap(questRow),
+  // eight rows a page, the rest by pages (2026-11-26: the chains and the Seal's order made the list longer)
+  ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(questRow),
+  b('hwQPrev', 'hwPageQuests', 'top-left', 24, 532, 176, 30, 'Назад', { fontSize: 13, visible: 0 }),
+  b('hwQNext', 'hwPageQuests', 'top-left', 208, 532, 176, 30, 'Дальше', { fontSize: 13, visible: 0 }),
   t('hwQTitle', 'hwPageQuests', 'top-left', 412, 66, '', 24, { color: GOLD }),
   t('hwQGiver', 'hwPageQuests', 'top-left', 412, 102, '', 12, { color: '#8a7c6a' }),
   t('hwQText', 'hwPageQuests', 'top-left', 412, 130, '', 14, { color: '#d8c8a8' }),
@@ -648,10 +652,13 @@ const heroWin = [
   b('hwQTrack', 'hwPageQuests', 'top-left', 412, 410, 260, 40, 'Следить на вылазке', { fontSize: 14 }),
   // Diary page
   p('hwPageDiary', 'hwPanel', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
-  p('hwDiaryFoesOn', 'hwPageDiary', 'top-left', 22, 62, 178, 36, { fill: '#3a2c1c', border: GOLD, radius: 7 }),
-  b('hwDiaryFoes', 'hwPageDiary', 'top-left', 24, 64, 174, 32, 'ВРАГИ', { fontSize: 14, fill: '', border: '' }),
-  p('hwDiaryThoughtsOn', 'hwPageDiary', 'top-left', 208, 62, 178, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
-  b('hwDiaryThoughts', 'hwPageDiary', 'top-left', 210, 64, 174, 32, 'МЫСЛИ', { fontSize: 14, fill: '', border: '' }),
+  // three parts: the enemies, the thoughts, the finds (2026-11-26, list 44)
+  p('hwDiaryFoesOn', 'hwPageDiary', 'top-left', 22, 62, 118, 36, { fill: '#3a2c1c', border: GOLD, radius: 7 }),
+  b('hwDiaryFoes', 'hwPageDiary', 'top-left', 24, 64, 114, 32, 'ВРАГИ', { fontSize: 13, fill: '', border: '' }),
+  p('hwDiaryThoughtsOn', 'hwPageDiary', 'top-left', 145, 62, 118, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
+  b('hwDiaryThoughts', 'hwPageDiary', 'top-left', 147, 64, 114, 32, 'МЫСЛИ', { fontSize: 13, fill: '', border: '' }),
+  p('hwDiaryFindsOn', 'hwPageDiary', 'top-left', 268, 62, 118, 36, { fill: '#3a2c1c', border: GOLD, radius: 7, visible: 0 }),
+  b('hwDiaryFinds', 'hwPageDiary', 'top-left', 270, 64, 114, 32, 'НАХОДКИ', { fontSize: 13, fill: '', border: '' }),
   ...Array.from({ length: 14 }, (_, k) => k).flatMap(diaryRow),
   b('hwDPrev', 'hwPageDiary', 'top-left', 24, 532, 176, 30, 'Позже', { fontSize: 13, visible: 0 }),
   b('hwDNext', 'hwPageDiary', 'top-left', 208, 532, 176, 30, 'Раньше', { fontSize: 13, visible: 0 }),

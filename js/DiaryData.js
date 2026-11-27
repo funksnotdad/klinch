@@ -49,7 +49,38 @@ const DIARY_THOUGHTS = {
     'foe:gatekeeper': { title: 'Привратник', text: 'Цепи старше меня. Он стоит тут дольше, чем стоит Кромка.' },
     'foe:renye': { title: 'Ренье', text: 'Фонарь горит под водой. Проводник. Куда он водит теперь?' },
     'foe:collector': { title: 'Коллектор', text: 'Пришёл за долгом. Мой долг у Печати. Но он записал и его.' },
-    'foe:judge': { title: 'Судья', text: 'Голос знакомый. Я слышал его, когда мне что-то зачитывали.' }
+    'foe:judge': { title: 'Судья', text: 'Голос знакомый. Я слышал его, когда мне что-то зачитывали.' },
+    // 2026-11-26 (list 42) the bones Ждан buried under a name
+    matis: { title: 'Матис', text: 'Матис. Кто он был, не знаю. Ида вывела его имя на доске ровнее, чем своё.' }
+};
+
+// 2026-11-26 (the author's list 44) the finds: a trophy off a body (one a kind of enemy, a master's always) or a book in a
+// chest of its tier. The thing is in ItemsData.js (its name, price, a line of what it is); here — the line of the world
+// the hero writes when it is in his bag the first time (Quests.afterGear), in his voice.
+/** @type {Record<string, { tier: number, book?: boolean, boss?: boolean, text: string }>} */
+const DIARY_FINDS = {
+    trophy_shnyr: { tier: 1, text: 'Нитка с его рта. Узел тюремный, двойной. Шили аккуратно, стежок к стежку. Аккуратность пугает меня больше ножей.' },
+    trophy_rotter: { tier: 1, text: 'Ёрш из-за пояса Гнильца. Ручка истёрта по руке. Человек чистил трубы в Кромке, пока его не съели. Трубы с тех пор никто не чистит.' },
+    trophy_tibo: { tier: 1, boss: true, text: 'Лопата для хлеба, край обгорел. Ждан говорил, к утру Тибо пёк на всю площадь. На ручке зарубки: считал противни. Последняя не дорезана.' },
+    trophy_warden: { tier: 2, text: 'Бляха со смены, номер сорок семь. Он ходил по кругу и закрывался по уставу, даже мёртвый. Устав пережил хозяина.' },
+    trophy_chained: { tier: 2, text: 'Звено от его цепи, разогнуто руками. Сил ему хватало порвать цепь. Уйти он так и не ушёл.' },
+    trophy_communicant: { tier: 2, text: 'Бинт с его головы. На нём мелко, сотни раз, одно и то же слово. Прочесть не могу. Может, и к лучшему.' },
+    trophy_faceless: { tier: 3, text: 'Медальон. Внутри был портрет, теперь пятно. Голод съел и это лицо. Ношу и думаю, где лежит моё.' },
+    trophy_drowned: { tier: 3, text: 'Пуговица в водоросли. Костяная, с гербом обозов: он был возчиком. До Топей тут ходили обозы. Теперь ходит вода.' },
+    trophy_scribe: { tier: 4, text: 'Стилус Писаря. Кончик стёрт о чужие имена. Сколько строчек он вписал в Книгу, столько людей ушло в дверь. Лёгкий, а держать неприятно.' },
+    trophy_executioner: { tier: 5, text: 'Колпак Палача. Изнутри подшит мягким, чтобы не натирало. Палач берёг себя для работы. Работы было много.' },
+    trophy_gatekeeper: { tier: 2, boss: true, text: 'Ключ от его кандалов. Висел у него на поясе все триста лет. Он мог отпереть себя в любую ночь. Не отпер.' },
+    trophy_renye: { tier: 3, boss: true, text: 'Фонарь проводника. Стекло мутное, но горит, если дунуть. Он водил обозы, потом мёртвых. Свет у него всё тот же.' },
+    trophy_collector: { tier: 4, boss: true, text: 'Гиря с весов Коллектора. Клеймо Контор, а снизу вес подточен. Самую малость, чтобы долг всегда был чуть больше.' },
+    trophy_judge: { tier: 5, boss: true, text: 'Печатка Ратмира: ключ на щите, края стёрты сургучом. Под каждым приговором его оттиск. Палец у него был толще моего.' },
+    book_bakery: { tier: 1, book: true, text: 'Расходная книга пекарни на площади. Мука, дрова, долг соседу. Последняя запись: "Вода в колодце пахнет железом. Пёк на старой". Дальше пусто.' },
+    book_prayer: { tier: 1, book: true, text: 'Молитвенник Земляных. На полях столбиком имена. Хоронили под именем, чтобы имя держало. Сначала писали чернилами, потом углём, потом ногтем.' },
+    book_rule: { tier: 2, book: true, text: 'Устав смены. "Узника вести к двери молча. Имени его не называть. Своего не называть". Последнее кто-то подчеркнул два раза. Видно, называл.' },
+    book_convoy: { tier: 2, book: true, text: 'Обозная ведомость. Сорок голов из трёх держав, напротив каждой "принят". Торговцы шли следом за обозом: так дешевле охраны. На этих сорока город и вырос.' },
+    book_carter: { tier: 3, book: true, text: 'Дневник возчика. Вода съела половину. Уцелело: "Р. обещал довести нас до верхних складов. Говорит, вода уйдёт сама". Ренье верили все.' },
+    book_wells: { tier: 3, book: true, text: 'Тетрадь смотрителя колодцев. Год за годом вода темнее, люди тише. Последний лист: "Жалоб нет. Жаловаться перестали". Он решил, что это хорошо.' },
+    book_struck: { tier: 4, book: true, text: 'Вычеркнутые. Кто заплатил писарям, того нет в Книге. Напротив строк суммы. Внизу подпись: Мирн. Не Каспар, раньше. Почерк у них семейный.' },
+    book_verdicts: { tier: 5, book: true, text: 'Приговоры без имени. Печать стоит, вина вписана, а для имени пустое место. Судье было всё равно, кого. Нужны были головы. Я перебрал всю стопку. Своего имени не нашёл. Чужих тоже.' }
 };
 
 /** @satisfies {Record<string, any>} */
@@ -101,14 +132,23 @@ const Diary = {
         return this.of(profile).thoughts.slice().reverse().filter(id => DIARY_THOUGHTS[id]).map(id => Object.assign({ id }, DIARY_THOUGHTS[id]));
     },
 
-    // Entries written since the diary was last opened (Орса's pages and the thoughts).
-    unread(profile) {
+    // 2026-11-26 (list 44) the finds written, in the list's order: [{ id, name, book, tier, text }].
+    finds(profile) {
+        const f = profile.finds || {};
+        return Object.keys(DIARY_FINDS).filter(id => f[id]).map(id => Object.assign({ id, name: Inventory.name(id) }, DIARY_FINDS[id]));
+    },
+
+    // Entries written since the diary was last opened (Орса's pages, the thoughts, the finds).
+    count(profile) {
         const d = this.of(profile);
-        return Math.max(0, Object.keys(d.foes).length + d.thoughts.length - (d.seen || 0));
+        return Object.keys(d.foes).length + d.thoughts.length + Object.keys(profile.finds || {}).filter(id => DIARY_FINDS[id]).length;
+    },
+
+    unread(profile) {
+        return Math.max(0, this.count(profile) - (this.of(profile).seen || 0));
     },
 
     read(profile) {
-        const d = this.of(profile);
-        d.seen = Object.keys(d.foes).length + d.thoughts.length;
+        this.of(profile).seen = this.count(profile);
     }
 };

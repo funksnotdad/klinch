@@ -100,6 +100,15 @@ class Talk {
         story.BindExternalFunction('insure_price', () => tr('insurePrice', 8), true);
         story.BindExternalFunction('can_insure', () => when('canInsure'), true);
         story.BindExternalFunction('insure', () => deed('insure'), false);
+        // 2026-11-26 (list 42) a merchant's chain: what the link now is, take it, hand it in, its choice
+        story.BindExternalFunction('chain_is', (c, what) => when('chain:' + c + ':' + what), true);
+        story.BindExternalFunction('chain_take', (c) => deed('ctake:' + c), false);
+        story.BindExternalFunction('chain_give', (c) => deed('cgive:' + c), false);
+        story.BindExternalFunction('chain_pick', (c, k) => deed('cpick:' + c + ':' + k), false);
+        // 2026-11-26 (list 43) the Seal's three orders of this Moon (k 0…2; take_order(-1): none)
+        story.BindExternalFunction('order_text', (k) => tr('order:' + k, 'заказ'), true);
+        story.BindExternalFunction('order_can', (k) => when('order:' + k), true);
+        story.BindExternalFunction('take_order', (k) => deed('order:' + k), false);
         story.BindExternalFunction('can_light_forge', () => when('canForge'), true);
         story.BindExternalFunction('task_taken', (q) => !when('new:' + q), true);
         // M24 the prologue

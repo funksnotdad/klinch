@@ -86,13 +86,14 @@ const SORTIE_ARMOR_WEIGHTS = { 1: [6, 2.5, 0.6], 2: [5, 3, 1], 3: [4, 3, 1.5], 4
 /** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
  *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
 const SORTIE_BODY_LOOT = {
-    shnyr: { coins: [2, 6], extra: [['bandage', 0.15]] },
-    rotter: { coins: [3, 8], extra: [['bandage', 0.25]] },
-    warden: { coins: [5, 12], extra: [['bandage', 0.2], ['kettle_hat', 0.05], ['mail', 0.03]] },
-    chained: { coins: [4, 10] },
+    // 2026-11-26 (list 42) a name tag on the dead of tiers I-II (Ждан's chain), the root a Гнилец chews (Веда's)
+    shnyr: { coins: [2, 6], extra: [['bandage', 0.15], ['name_tag', 0.25]] },
+    rotter: { coins: [3, 8], extra: [['bandage', 0.25], ['rot_root', 0.5], ['name_tag', 0.2]] },
+    warden: { coins: [5, 12], extra: [['bandage', 0.2], ['kettle_hat', 0.05], ['mail', 0.03], ['name_tag', 0.3]] },
+    chained: { coins: [4, 10], extra: [['name_tag', 0.25]] },
     faceless: { coins: [3, 9], extra: [['draught', 0.1]] },
     drowned: { coins: [4, 10], extra: [['bandage', 0.2]] },
-    communicant: { coins: [3, 8], extra: [['draught', 0.15]] },
+    communicant: { coins: [3, 8], extra: [['draught', 0.15], ['name_tag', 0.2]] },
     scribe: { coins: [8, 16] },
     executioner: { coins: [10, 20], extra: [['draught', 0.3], ['great_helm', 0.05], ['cuirass', 0.03]] },
     gatekeeper: { coins: [15, 30], extra: [['draught', 0.5]] },
@@ -208,6 +209,18 @@ const Sortie = {
             foesMet: {},
             /** @type {{ foes: Record<string, boolean>, thoughts: string[], seen?: number }} the hero's diary: what Орса told, his thoughts */
             diary: { foes: {}, thoughts: [] },
+            /** @type {Record<string, { link: number, on: boolean, base: number, pick: string, spot?: any }>} 2026-11-26 (list 42) the merchants' chains (Quests.js) */
+            chains: {},
+            /** @type {Record<string, number>} enemies killed by kind, forever (the chains count them) */
+            kills: {},
+            /** @type {Record<string, boolean>} 2026-11-26 (list 44) the finds written into the diary */
+            finds: {},
+            /** @type {Record<string, any> | null} 2026-11-26 (list 43) the Seal's order of a Moon (Quests.takeOrder) */
+            order: null,
+            orderMoon: 0,                      // the Moon the Seal has asked about already
+            freeInsure: 0,                     // insurances Каспар owes for his task
+            /** @type {Record<string, number>} a merchant's shelf the bigger for a task: 'radim' things a Moon, 'veda:bandage' of one */
+            shelf: {},
             settlements: 0,
             log: []
         };
@@ -488,7 +501,13 @@ const Sortie = {
         if (profile.containers[source]) return profile.containers[source];
         const src = SORTIE_SOURCES[source];
         if (!src) return null;
-        if (src.type) return this.typedBox(profile, source, src);
+        const box = src.type ? this.typedBox(profile, source, src) : this.plainBox(profile, source, src);
+        // 2026-11-26 (list 42, 44) a chain's thing in its marked chest, now and then a book
+        if (box && typeof Quests !== 'undefined') Quests.fill(profile, source, box);
+        return box;
+    },
+
+    plainBox(profile, source, src) {
         const box = { name: src.name, look: src.look, w: src.w, h: src.h, items: [] };
         const g = Inventory.boxGrid(box);
         if (!(src.item === 'contract' && profile.contract !== 'open')) {
@@ -569,12 +588,14 @@ const Sortie = {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     },
 
-    // After the gear moved (the window): the iron pack in the bag means the contract is carried.
+    // After the gear moved (the window): the iron pack in the bag means the contract is carried. Returns the
+    // names of the finds the bag holds the first time (2026-11-26, list 44: they go into the diary).
     afterGear(profile) {
         if (profile.contract === 'open' && this.carried(profile)) {
             profile.contract = 'carried';
             profile.log.push('Пакет железа — в мешке.');
         }
+        return typeof Quests !== 'undefined' ? Quests.afterGear(profile) : [];
     },
 
     // Привал: once per Moon (GDD §9.2) — HP to the maximum. Чутьё is Explore's.
@@ -597,16 +618,19 @@ const Sortie = {
         const p = this.params(), pack = this.carried(profile);
         const coins = Math.max(0, Inventory.coins(profile) - ((sortie && sortie.startCoins) || 0));
         const contract = pack ? p.contractPay : 0;
-        const income = coins + contract;
+        // 2026-11-26 (list 43) the Seal's order of this Moon, done: paid now, as the contract
+        const order = typeof Quests !== 'undefined' ? Quests.orderPay(profile, coins) : 0;
+        const income = coins + contract + order;
         const withheld = Math.min(profile.debt, Math.floor(income * p.withhold));
         profile.debt -= withheld;
         profile.bag = profile.bag.filter(x => x.id !== 'iron_pack');
         const where = this.earn(profile, contract, 'contract');
+        this.earn(profile, order, 'order');
         this.pay(profile, withheld);
         profile.settlements++;
         let iron = 0;
         if (pack) { profile.contract = 'done'; profile.iron += 1; iron = 1; }
-        const result = { coins, contract, income, withheld, paid: income - withheld, iron, where, belt: Inventory.beltCount(profile.belt) };
+        const result = { coins, contract, order, income, withheld, paid: income - withheld, iron, where, belt: Inventory.beltCount(profile.belt) };
         profile.log.push('Выход: доход ' + income + ', удержано ' + withheld + ', вам ' + (income - withheld) + '.');
         return result;
     },
@@ -669,6 +693,7 @@ const Sortie = {
         const coins = t.coins[0] + Math.floor(this.roll(profile, id, 1) * (t.coins[1] - t.coins[0] + 1));
         if (coins > 0) Inventory.addIn(profile, g, 'silver_pouch', { source: id, coins });
         (t.extra || []).forEach(([item, chance], k) => { if (this.roll(profile, id, 2 + k) < chance) Inventory.addIn(profile, g, item, { source: id }); });
+        if (typeof Quests !== 'undefined') Quests.bodyFind(profile, id, enemyId, box);      // 2026-11-26 (list 44) his kind's trophy
         profile.containers[id] = box;
         return box;
     },
@@ -753,7 +778,8 @@ const Sortie = {
 
     // A merchant's shelf this Moon: what the dice brought, without what the hero has bought already.
     stock(profile, shopId) {
-        const shop = SORTIE_SHOPS[shopId], trust = Trade.level(profile, shopId), n = (typeof SORTIE_SHOP_PICKS !== 'undefined' ? SORTIE_SHOP_PICKS : 2) + trust;
+        // 2026-11-26 (list 42) a chain's reward: a thing more on his shelf (profile.shelf)
+        const shop = SORTIE_SHOPS[shopId], trust = Trade.level(profile, shopId), n = (typeof SORTIE_SHOP_PICKS !== 'undefined' ? SORTIE_SHOP_PICKS : 2) + trust + ((profile.shelf || {})[shopId] || 0);
         if (!shop) return [];
         if (!shop.pool) {
             // 2026-11-26 (list 37) so many a Moon (one more of each for a known hero), and Ждан's thing off a dead man
@@ -775,7 +801,7 @@ const Sortie = {
     shelfLeft(profile, shopId, id) {
         const shop = SORTIE_SHOPS[shopId], b = (profile.bought || {})[shopId], took = b && b.moon === profile.moon ? b.ids.filter(x => x === id).length : 0;
         if (!shop) return 0;
-        if (shop.limits && shop.limits[id] != null) return Math.max(0, shop.limits[id] + Trade.level(profile, shopId) - took);
+        if (shop.limits && shop.limits[id] != null) return Math.max(0, shop.limits[id] + Trade.level(profile, shopId) + ((profile.shelf || {})[shopId + ':' + id] || 0) - took);
         return shop.sells.includes(id) ? 99 : Math.max(0, 1 - took);
     },
 

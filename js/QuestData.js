@@ -9,7 +9,7 @@
 const PROLOGUE_STAGES = ['cellar', 'slab', 'road', 'back', 'night', 'morning', 'done'];
 const prologuePast = (p, st) => PROLOGUE_STAGES.indexOf(p.prologue || 'done') > PROLOGUE_STAGES.indexOf(st);
 
-/** @type {{ id: string, title: string, giver: string, main?: boolean, take?: boolean, text: string, when?: (p: any) => boolean, steps: { text: string, done: (p: any) => boolean, count?: (p: any) => string }[], reward: string }[]} */
+/** @type {{ id: string, title: string, giver: string, main?: boolean, take?: boolean, text: string, when?: (p: any) => boolean, steps: { text: string | ((p: any) => string), done: (p: any) => boolean, count?: (p: any) => string, when?: (p: any) => boolean }[], reward: string | ((p: any) => string) }[]} */
 const QUESTS = [
     // The prologue (M24, Lore/quests q-prolog-*: game_id awake, leave, voice).
     {
@@ -130,3 +130,102 @@ const QUESTS = [
         reward: 'правда о себе'
     }
 ];
+
+// 2026-11-26 (the author's list 42) the merchants' chains: three links each, taken and handed in at the counter
+// (Quests.js, the talks in kromka.ink). bring — n things into the bag (id, a category from the Vault, or finds);
+// kill — n of a kind (foe) after the link is taken; find — a thing (item) in a chest of a tier, marked on the map.
+// The last link ends in a choice (picks): no right answer, each with its own consequence.
+/** @type {Record<string, { title: string, giver: string, text: string, open?: (p: any) => boolean, links: Record<string, any>[] }>} */
+const QUEST_CHAINS = {
+    radim: {
+        title: 'Молот отца', giver: 'Радим, кузнец', open: (p) => !!p.forgeLit,
+        text: 'Радим кует для Кромки, а железо и память об отце у него внизу. Отец ковал для Ордена в Ограде.',
+        links: [
+            { kind: 'bring', category: 'weapon', n: 2, text: 'Принести Радиму два оружия из Хранилища на переплавку',
+                reward: { shelf: 'radim', shelfText: 'на полке Радима вещью больше, навсегда' }, rewardText: 'на полке Радима вещью больше' },
+            { kind: 'kill', foe: 'warden', n: 2, text: 'Снять отцовское железо с двух Надзирателей (ярус II)',
+                reward: { silver: 25, trust: true }, rewardText: '25 серебра, доверие Радима' },
+            { kind: 'find', item: 'radim_hammer', tier: 2, mark: 'молот отца', text: 'Найти молот отца в Ограде (ярус II) и решить, чей он',
+                rewardText: 'молот над горном или 60 серебра от Каспара',
+                picks: {
+                    a: { text: 'молот над горном', reward: { shelf: 'radim', shelfText: 'на полке Радима ещё вещь', flag: 'radim_hammer_home' } },
+                    b: { text: 'продан Каспару', reward: { silver: 60, cold: true, flag: 'radim_hammer_sold' } }
+                } }
+        ]
+    },
+    veda: {
+        title: 'Склянки Веды', giver: 'Веда, алхимичка',
+        text: 'Веде не хватает того, что лежит внизу. Она говорит о рецептах, а думает о последствиях.',
+        links: [
+            { kind: 'bring', id: 'rot_root', n: 3, text: 'Принести Веде три гнилых корня (их жуют Гнильцы)',
+                reward: { shelf: 'veda:bandage', n: 2, shelfText: 'у Веды на два бинта больше, каждую Луну' }, rewardText: 'у Веды больше бинтов' },
+            { kind: 'kill', foe: 'rotter', n: 2, text: 'Упокоить двух Гнильцов, которых лечила Веда (ярус I)',
+                reward: { items: ['draught', 'draught'] }, rewardText: 'два настоя' },
+            { kind: 'find', item: 'veda_notes', tier: 3, mark: 'тетрадь Веды', text: 'Найти тетрадь Веды в Топях (ярус III) и отдать её',
+                rewardText: 'доверие Веды или правда из тетради',
+                picks: {
+                    a: { text: 'отдана закрытой', reward: { silence: 1, trust: true, townTrust: 'veda', flag: 'veda_closed' } },
+                    b: { text: 'прочитана', reward: { echo: 1, cold: true, flag: 'veda_read' } }
+                } }
+        ]
+    },
+    zhdan: {
+        title: 'Под именем', giver: 'Ждан, могильщик',
+        text: 'Ждан хоронит под именем: имя держит память. Внизу лежат те, кого никто не назвал.',
+        links: [
+            { kind: 'bring', id: 'name_tag', n: 3, text: 'Принести Ждану три именных жетона (у тварей ярусов I-II)',
+                reward: { silver: 15 }, rewardText: '15 серебра' },
+            { kind: 'kill', foe: 'tibo', n: 1, text: 'Отпустить пекаря Тибо (ярус I, кольцо под площадью)',
+                reward: { page: 'Кладовая · IV' }, rewardText: 'четвёртая полка в Кладовой' },
+            { kind: 'find', item: 'cage_bones', tier: 2, mark: 'кости в клетке', text: 'Принести Ждану кости из клетки десятины (ярус II)',
+                rewardText: 'имя мёртвому или его кольцо',
+                picks: {
+                    a: { text: 'похоронен под именем', reward: { trust: true, townTrust: 'zhdan', think: 'matis', flag: 'matis_named' } },
+                    b: { text: 'кольцо снято', reward: { silver: 30, silence: 1, flag: 'matis_ring' } }
+                } }
+        ]
+    },
+    kaspar: {
+        title: 'Поручения Каспара', giver: 'Каспар Мирн, торговый дом',
+        text: 'Каспар любезен и платит в срок. Что он покупает на самом деле, он не говорит.',
+        links: [
+            { kind: 'bring', finds: true, n: 2, text: 'Принести Каспару две находки с историей (трофеи, книги)',
+                reward: { insure: 1 }, rewardText: 'одна страховка даром' },
+            { kind: 'kill', foe: 'scribe', n: 2, text: 'Закрыть счёт двух Писарей в Конторах (ярус IV)',
+                reward: { silver: 40 }, rewardText: '40 серебра' },
+            { kind: 'find', item: 'kontor_ledger', tier: 4, mark: 'серая книга', text: 'Найти серую учётную книгу в Конторах (ярус IV) и решить, кому она',
+                rewardText: '60 серебра от Каспара или книга у Тильды',
+                picks: {
+                    a: { text: 'отдана Каспару', reward: { silver: 60, silence: 1, flag: 'ledger_kaspar' } },
+                    b: { text: 'отдана Тильде', reward: { cold: true, townTrust: 'tilda', flag: 'tilda_ledger' } }
+                } }
+        ]
+    }
+};
+
+// A journal task for each chain: the links handed in and the one taken show, the rest is not known yet.
+for (const c of Object.keys(QUEST_CHAINS)) {
+    const ch = QUEST_CHAINS[c];
+    QUESTS.push({
+        id: 'chain_' + c, title: ch.title, giver: ch.giver, take: true, text: ch.text,
+        steps: ch.links.map((l, k) => ({
+            text: l.text,
+            when: (p) => { const s = Quests.state(p, c); return s.link > k || (s.link === k && s.on); },
+            done: (p) => Quests.state(p, c).link > k,
+            count: (p) => { const g = Quests.progress(p, c); return g.need > 1 ? g.have + ' / ' + g.need : g.have ? 'готово, сдать' : ''; }
+        })),
+        reward: (p) => { const l = Quests.link(p, c); return l ? l.rewardText : 'цепочка закончена'; }
+    });
+}
+
+// 2026-11-26 (list 43) the Seal's order of this Moon: taken at the Пролом, paid at a live exit.
+QUESTS.push({
+    id: 'order', title: 'Заказ Печати', giver: 'Печать, у Пролома',
+    text: 'Учёт предлагает носителю один заказ на Луну. Оплата при выходе живым, долг удерживается как обычно. Новая Луна заказ снимает.',
+    when: (p) => !!Quests.order(p),
+    steps: [
+        { text: (p) => (Quests.order(p) || { text: '' }).text, done: (p) => Quests.orderProgress(p).done, count: (p) => { const g = Quests.orderProgress(p); return g.have + ' / ' + g.need; } },
+        { text: 'Выйти живым: оплата при расчёте', done: (p) => !!(Quests.order(p) || {}).paid }
+    ],
+    reward: (p) => (Quests.order(p) || { pay: 0 }).pay + ' серебра'
+});

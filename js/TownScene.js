@@ -649,7 +649,14 @@ class TownScene {
     tradeWord(k) {
         const p = this.profile, P = Trade.params(), o = Trade.offerWords(p), x = Trade.insureTarget(p);
         return k === 'barterGive' ? o.give : k === 'barterGet' ? o.get : k === 'rumorPrice' ? P.rumor : k === 'mapPrice' ? P.map
-            : k === 'insureWhat' ? (x ? Inventory.name(x.id) : '') : k === 'insurePrice' ? (x ? Trade.insurePrice(x) : 0) : '';
+            : k === 'insureWhat' ? (x ? Inventory.name(x.id) : '') : k === 'insurePrice' ? (x ? Trade.canInsure(p).price : 0)
+                // 2026-11-26 (list 43) the Seal's orders of this Moon, as the answers' words
+                : k.startsWith('order:') ? this.orderWord(Number(k.slice(6))) : '';
+    }
+
+    orderWord(k) {
+        const o = Quests.offers(this.profile)[k];
+        return o ? o.text + ' (плата ' + o.pay + ')' : '';
     }
 
     // An answer may show only when it can be done.
@@ -669,6 +676,9 @@ class TownScene {
         if (c === 'canMap') return Trade.canMap(p).ok;
         if (c === 'canInsure') return Trade.canInsure(p).ok;
         if (c === 'inDebt') return p.debt > 0;
+        // 2026-11-26 (list 42, 43) the merchants' chains, the Seal's orders
+        if (c.startsWith('chain:')) { const [, ch, what] = c.split(':'); return Quests.is(p, ch, what); }
+        if (c.startsWith('order:')) return !!Quests.offers(p)[Number(c.slice(6))];
         if (c === 'lastNight') return p.debt > 0 && (p.cycle || 0) >= Sortie.params().sealCycle - 1;
         if (c.startsWith('new:')) return !p.took[c.slice(4)];          // a task not taken yet
         if (c.startsWith('stage:')) return this.stage === c.slice(6);   // M24: the prologue's stage
@@ -698,6 +708,28 @@ class TownScene {
             Sfx.play('write');
             this.game.save('town');
             return 'задание «' + q.title + '» — в журнале (J)';
+        }
+        // 2026-11-26 (list 42) a link of a merchant's chain taken, handed in, its choice made
+        if (d.startsWith('ctake:')) {
+            const l = Quests.take(p, d.slice(6));
+            if (!l) return '';
+            Sfx.play('write');
+            this.game.save('town');
+            return 'в журнале (J): ' + l.text;
+        }
+        if (d.startsWith('cgive:') || d.startsWith('cpick:')) {
+            const [, ch, pick] = d.split(':'), got = Quests.give(p, ch, pick);
+            if (got == null) return '';
+            Sfx.play('coins');
+            this.game.save('town');
+            this.refresh();
+            return got || 'сдано';
+        }
+        // 2026-11-26 (list 43) the Seal's order of this Moon (-1: none)
+        if (d.startsWith('order:')) {
+            const o = Quests.takeOrder(p, Number(d.slice(6)));
+            if (o) Sfx.play('write');
+            return o ? 'заказ в журнале (J): ' + o.text : '';
         }
         if (d === 'karmaGift') {
             for (let k = 0; k < 2; k++) Inventory.add(p, 'bandage');
@@ -786,6 +818,17 @@ class TownScene {
         return '';
     }
 
+    // A descent from Кромка: the first of a Moon, the Seal offers its orders first (2026-11-26, list 43); the
+    // descent goes on when the talk is over, whatever was answered.
+    goDown(tier) {
+        if (!Quests.orderDue(this.profile) || !Talk.story) { this.game.descend(tier); return; }
+        Quests.takeOrder(this.profile, -1);           // asked once a Moon, even if the talk is left by Esc
+        this.showChrome(false);
+        GameLog.event('разговор: seal_orders');
+        this.after = () => this.game.descend(tier);
+        this.talk.start('seal_orders');
+    }
+
     // --- Clicks in the room ------------------------------------------------------------------------
 
     busy() {
@@ -842,7 +885,7 @@ class TownScene {
         this.game.worldTip(null);
         if (k.startsWith('npc:')) this.talkTo(k.slice(4));
         else if (k === 'stash') this.game.heroWin.openStash();
-        else if (k === 'descend') this.game.descend(1);
+        else if (k === 'descend') this.goDown(1);
         else if (k === 'bed') this.askBed();
         else if (k === 'road') this.game.prologueRoad();
         else if (k === 'bell') this.text('hubHint', 'До верёвки не дотянуться. Колокол чуть качается сам.');
@@ -870,7 +913,7 @@ class TownScene {
         const on = (id, fn) => { const e = UI.get(id); if (e) e.onClick(() => { if (!this.dead) fn(); }); };
         on('hubMapBtn', () => { if (!this.busy()) this.openMap(); });
         on('hubAct', () => { if (this.busy()) return; const a = this.placeAct(); if (a) a.fn(); });
-        for (let n = 2; n <= 5; n++) on('hubLift' + n, () => { if (!this.busy()) this.game.descend(n); });
+        for (let n = 2; n <= 5; n++) on('hubLift' + n, () => { if (!this.busy()) this.goDown(n); });
         on('tmClose', () => this.closeMap());
         this.onKey = (e) => {
             if (this.dead || e.repeat) return;
@@ -884,7 +927,7 @@ class TownScene {
     placeAct() {
         if (this.place === 'crypt') return { label: 'Выйти на кладбище', fn: () => this.act('door:cemetery') };
         if (this.place === 'cemetery') return { label: 'Войти в склеп', fn: () => this.act('door:crypt') };
-        if (this.place === 'descent') return { label: 'Спуститься в Хранилище · ярус I', fn: () => this.game.descend(1) };
+        if (this.place === 'descent') return { label: 'Спуститься в Хранилище · ярус I', fn: () => this.goDown(1) };
         if (this.place === 'tavern' && this.stage === 'done') return { label: 'Кровать на ночь: ' + Sortie.params().bedPrice + ' серебра', fn: () => this.askBed() };
         if (this.place === 'gate') return { label: 'Уйти по Западной дороге', fn: () => this.game.prologueRoad() };
         if (this.place === 'tavern' && this.stage === 'night') return { label: 'Остаться на ночь', fn: () => this.talkTo() };

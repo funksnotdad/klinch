@@ -50,6 +50,13 @@ const Icons = {
         if (id === 'ribbon') return 'ribbon';
         if (id === 'key') return 'key';
         if (id === 'lockpick') return 'lockpick';
+        // 2026-11-26 (list 42, 44) the chains' things and the finds
+        if (id === 'radim_hammer' || id === 'trophy_tibo') return id === 'radim_hammer' ? 'hammer' : 'shovel';
+        if (id.startsWith('book_') || id === 'veda_notes' || id === 'kontor_ledger') return 'book';
+        if (id === 'name_tag' || id === 'trophy_warden') return 'tag';
+        if (id === 'rot_root') return 'root';
+        if (id === 'cage_bones') return 'bones';
+        if (id.startsWith('trophy_')) return 'trophy';
         return 'thing';
     },
 
@@ -434,6 +441,58 @@ const Icons = {
             else this.armorShape(ctx, id, W, H, () => { ctx.moveTo(x + w * 0.06, H * 0.08); ctx.lineTo(x + w * 0.94, H * 0.08); ctx.quadraticCurveTo(x + w * 1.02, H * 0.4, x + w * 0.8, H * 0.94); ctx.lineTo(x + w * 0.2, H * 0.94); ctx.quadraticCurveTo(x - w * 0.02, H * 0.4, x + w * 0.06, H * 0.08); });
             if (id === 'greaves') this.shape(ctx, this.C.steel, () => ctx.ellipse(x + w / 2, H * 0.22, w * 0.3, H * 0.1, 0, 0, Math.PI * 2), 2.5);
         }
+    },
+
+    // 2026-11-26 a book: a cover, its spine, the pages' edge; the chains' books by their own colour
+    d_book(ctx, W, H, id) {
+        const C = this.C, x = W * 0.16, y = H * 0.1, w = W * 0.68, h = H * 0.8;
+        const cover = id === 'kontor_ledger' ? '#6d6a63' : id === 'veda_notes' ? C.leather : id === 'book_prayer' ? '#3d2a1e' : '#5a3424';
+        this.rect(ctx, C.cloth, x + w * 0.1, y + h * 0.04, w * 0.86, h * 0.92, 2);
+        this.shape(ctx, cover, () => ctx.roundRect(x, y, w * 0.92, h, 5));
+        this.rect(ctx, '#2c1d14', x, y, w * 0.14, h, 2);
+        if (id === 'kontor_ledger') this.shape(ctx, C.brass, () => { ctx.moveTo(x + w * 0.92, y); ctx.lineTo(x + w * 0.92, y + h * 0.2); ctx.lineTo(x + w * 0.66, y); ctx.closePath(); }, 2);
+        if (id === 'veda_notes') this.rect(ctx, C.iron, x - W * 0.04, y + h * 0.46, w * 1.04, h * 0.07, 2);
+        else this.rect(ctx, C.brass, x + w * 0.32, y + h * 0.3, w * 0.42, h * 0.06, 1);
+    },
+
+    // a trophy: a thing on a cord, a brass ring at the top
+    d_trophy(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(cx - W * 0.22, H * 0.12); ctx.quadraticCurveTo(cx, H * 0.36, cx + W * 0.22, H * 0.12); ctx.stroke();
+        ctx.strokeStyle = C.leather; ctx.lineWidth = 2; ctx.stroke();
+        this.shape(ctx, C.steel, () => { ctx.moveTo(cx, H * 0.3); ctx.quadraticCurveTo(cx + W * 0.26, H * 0.5, cx + W * 0.06, H * 0.88); ctx.quadraticCurveTo(cx - W * 0.04, H * 0.62, cx - W * 0.16, H * 0.46); ctx.closePath(); });
+        this.shape(ctx, C.brass, () => ctx.arc(cx, H * 0.3, W * 0.07, 0, Math.PI * 2), 2);
+    },
+
+    // a tin tag on a string, an engraved line
+    d_tag(ctx, W, H) {
+        const C = this.C, cx = W / 2;
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(cx - W * 0.2, H * 0.1); ctx.lineTo(cx, H * 0.3); ctx.lineTo(cx + W * 0.2, H * 0.1); ctx.stroke();
+        this.shape(ctx, C.steelDark, () => ctx.roundRect(cx - W * 0.24, H * 0.3, W * 0.48, H * 0.52, 8));
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+        for (const k of [0.46, 0.58, 0.7]) { ctx.beginPath(); ctx.moveTo(cx - W * 0.14, H * k); ctx.lineTo(cx + W * 0.14, H * k); ctx.stroke(); }
+    },
+
+    // a brown root, knotted, with thin tails
+    d_root(ctx, W, H) {
+        const C = this.C;
+        this.shape(ctx, '#6b4a2a', () => { ctx.moveTo(W * 0.3, H * 0.18); ctx.quadraticCurveTo(W * 0.72, H * 0.24, W * 0.62, H * 0.54); ctx.quadraticCurveTo(W * 0.56, H * 0.8, W * 0.36, H * 0.84); ctx.quadraticCurveTo(W * 0.46, H * 0.5, W * 0.3, H * 0.18); });
+        ctx.strokeStyle = C.woodDark; ctx.lineWidth = 2;
+        for (const [x, y, u, v] of [[0.38, 0.82, 0.24, 0.92], [0.6, 0.56, 0.84, 0.7], [0.5, 0.3, 0.2, 0.36]]) { ctx.beginPath(); ctx.moveTo(W * x, H * y); ctx.lineTo(W * u, H * v); ctx.stroke(); }
+    },
+
+    // bones tied in a rag, a silver ring
+    d_bones(ctx, W, H) {
+        const C = this.C;
+        this.shape(ctx, C.clothDark, () => ctx.roundRect(W * 0.14, H * 0.3, W * 0.72, H * 0.5, 14));
+        for (const [x1, y1, x2, y2] of [[0.22, 0.24, 0.78, 0.5], [0.26, 0.56, 0.8, 0.3]]) {
+            ctx.strokeStyle = C.ink; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(W * x1, H * y1); ctx.lineTo(W * x2, H * y2); ctx.stroke();
+            ctx.strokeStyle = C.cloth; ctx.lineWidth = 7; ctx.stroke();
+        }
+        this.rect(ctx, C.leather, W * 0.46, H * 0.3, W * 0.08, H * 0.5, 2);
+        ctx.strokeStyle = C.steel; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(W * 0.7, H * 0.68, W * 0.07, 0, Math.PI * 2); ctx.stroke();
     },
 
     d_thing(ctx, W, H, id) {
