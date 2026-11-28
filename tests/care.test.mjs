@@ -7,7 +7,7 @@ import { loadScripts } from './browser-scripts.mjs';
 
 const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/LevelEditsData.js', 'js/LevelEdits.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Brawl.js', 'js/Sortie.js', 'js/Trade.js', 'js/Fires.js', 'js/Traps.js', 'js/Devices.js', 'js/Locks.js', 'js/Shortcuts.js', 'js/Vistas.js', 'js/Hazards.js', 'js/Goods.js']);
 const Hazards = g.get('Hazards'), Vistas = g.get('Vistas'), Shortcuts = g.get('Shortcuts'), Locks = g.get('Locks'), Devices = g.get('Devices'), Fires = g.get('Fires'), Traps = g.get('Traps');
-const Goods = g.get('Goods'), Sortie = g.get('Sortie'), Explore = g.get('Explore'), Brawl = g.get('Brawl'), Inv = g.get('Inventory'), T = g.get('LEVEL_TIERS');
+const Inventory = g.get('Inventory'), Goods = g.get('Goods'), Sortie = g.get('Sortie'), Explore = g.get('Explore'), Brawl = g.get('Brawl'), Inv = g.get('Inventory'), T = g.get('LEVEL_TIERS');
 const same = (a, b, m) => assert.equal(JSON.stringify(a), JSON.stringify(b), m);
 // the sortie's own chain (KlinchGame.sortieLevel)
 const make = (tier, v, moon = 1) => {
@@ -200,4 +200,37 @@ test('бой: порошок даёт врагу помеху на два раз
   assert.equal(w.phase, 'won', JSON.stringify(r.map(x => x.type)));
   assert.equal(w.hero.belt.fire_scroll, 0);
   assert.equal(Brawl.whyNoUse(start({ antidote: 1 }), 'antidote'), 'это не для боя');
+});
+
+test('Радим: заточка 30, двуручное 50, два клинка вдвое; +1 к попаданию только этим оружием; подгонка 20 за вещь, КД +1 на её месте; всё до конца вылазки', () => {
+  const p = Sortie.newProfile(), W = Goods.workParams();
+  same([W.hone, W.hone2h, W.fit], [30, 50, 20], 'цены автора');
+  p.hands = { r: 'fist', l: 'fist' };
+  assert.equal(Goods.canHone(p).reason, 'точить нечего', 'кулаки не точат');
+  p.hands = { r: 'axe', l: 'handaxe' };
+  assert.equal(Goods.honePrice(p), 2 * W.hone, 'два одноручных');
+  p.hands = { r: 'iron_sword', l: 'shield' };
+  assert.equal(Goods.honePrice(p), W.hone, 'щит не точат');
+  p.hands = { r: 'old_sword2h', l: 'old_sword2h' };
+  assert.equal(Goods.honePrice(p), W.hone2h, 'двуручное');
+  rich(p, 200);
+  assert.ok(Goods.hone(p).ok && !Goods.canHone(p).ok, 'наточено, второй раз не нужно');
+  same(Goods.honed(p), ['old_sword2h']);
+  const ac0 = Inventory.armorAc(p).body;
+  p.armor = { head: '', body: 'mail', arms: '', legs: '' };
+  const worn = Inventory.armorAc(p).body;
+  assert.equal(Goods.fitPrice(p), W.fit);
+  assert.ok(Goods.fit(p).ok);
+  assert.equal(Inventory.armorAc(p).body, worn + W.fitAc, 'КД корпуса +1');
+  assert.ok(worn > ac0);
+  // the fight: +1 to hit with that weapon only
+  const hit = (honed) => {
+    const s = Brawl.start('shnyr', { seed: 2, kit: 'swords2h', hands: ['old_sword2h'], rolls: [10, 3, 3, 10, 3, 3], honed });
+    return Brawl.heroBlowsDnd(s, { st: Brawl.kit(s).stances[0], atk: ['body'], pl: null, foeGuard: '' }, false, {}, [])[0].roll.total;
+  };
+  assert.equal(hit(Goods.honed(p)) - hit([]), W.honeHit, '+1 к попаданию');
+  // a sortie over: worn off
+  const so = Sortie.begin(p, 1);
+  Sortie.settle(p, so);
+  same([Goods.honed(p), Inventory.armorAc(p).body], [[], worn], 'после вылазки снова тупое');
 });

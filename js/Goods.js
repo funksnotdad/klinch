@@ -100,9 +100,88 @@ const Goods = {
 
     // --- Радим: his work on the hero's gear, till the next sortie ends ----------------------------------------
 
+    workParams() {
+        const U = 'undefined';
+        return {
+            hone: typeof HONE_PRICE !== U ? HONE_PRICE : 30,
+            hone2h: typeof HONE_PRICE_2H !== U ? HONE_PRICE_2H : 50,
+            honeHit: typeof HONE_HIT !== U ? HONE_HIT : 1,
+            fit: typeof FIT_PRICE !== U ? FIT_PRICE : 20,
+            fitAc: typeof FIT_AC !== U ? FIT_AC : 1
+        };
+    },
+
     // The weapons in the hands he sharpened (their ids; Brawl adds HONE_HIT to their blows).
     honed(profile) {
         return (profile.honed || []).filter(id => id && (profile.hands.r === id || profile.hands.l === id));
+    },
+
+    // The weapons in the hands he would sharpen now: not a fist, not a shield, not sharpened already.
+    toHone(profile) {
+        const out = [];
+        for (const id of [profile.hands.r, profile.hands.l]) if (id && Inventory.hands(id) && !Inventory.isShield(id) && (Inventory.item(id) || {}).group !== 'fists' && !out.includes(id) && !(profile.honed || []).includes(id)) out.push(id);
+        return out;
+    },
+
+    // One-handed HONE_PRICE each, a two-handed HONE_PRICE_2H.
+    honePrice(profile) {
+        const W = this.workParams();
+        return this.toHone(profile).reduce((a, id) => a + (Inventory.hands(id) === 2 ? W.hone2h : W.hone), 0);
+    },
+
+    canHone(profile) {
+        const price = this.honePrice(profile);
+        if (!price) return { ok: false, reason: 'точить нечего', price };
+        return Sortie.wallet(profile) >= price ? { ok: true, reason: '', price } : { ok: false, reason: 'заточка стоит ' + price + ' серебра', price };
+    },
+
+    hone(profile) {
+        const can = this.canHone(profile), ids = this.toHone(profile);
+        if (!can.ok || !Sortie.pay(profile, can.price)) return Object.assign({ ids: [] }, can, { ok: false });
+        profile.honed = (profile.honed || []).concat(ids);
+        profile.log.push('Радим наточил: ' + ids.map(id => Inventory.name(id).toLowerCase()).join(', ') + ', ' + can.price + ' серебра.');
+        return { ok: true, reason: '', price: can.price, ids };
+    },
+
+    // The worn pieces he would fit now (places), not fitted already.
+    toFit(profile) {
+        const a = Inventory.armorOf(profile), f = profile.fitted || {};
+        return Inventory.SLOTS.filter(z => a[z] && f[z] !== a[z]);
+    },
+
+    fitPrice(profile) { return this.toFit(profile).length * this.workParams().fit; },
+
+    canFit(profile) {
+        const price = this.fitPrice(profile);
+        if (!price) return { ok: false, reason: 'подгонять нечего', price };
+        return Sortie.wallet(profile) >= price ? { ok: true, reason: '', price } : { ok: false, reason: 'подгонка стоит ' + price + ' серебра', price };
+    },
+
+    fit(profile) {
+        const can = this.canFit(profile), zones = this.toFit(profile), a = Inventory.armorOf(profile);
+        if (!can.ok || !Sortie.pay(profile, can.price)) return Object.assign({ zones: [] }, can, { ok: false });
+        profile.fitted = Object.assign({}, profile.fitted || {});
+        for (const z of zones) profile.fitted[z] = a[z];
+        profile.log.push('Радим подогнал броню: ' + zones.map(z => Inventory.name(a[z]).toLowerCase()).join(', ') + ', ' + can.price + ' серебра.');
+        return { ok: true, reason: '', price: can.price, zones };
+    },
+
+    // The armour class his fitting adds on a place (the piece he fitted is still the one worn).
+    fitAc(profile, zone) {
+        const f = profile.fitted || {}, a = Inventory.armorOf(profile);
+        return a[zone] && f[zone] === a[zone] ? this.workParams().fitAc : 0;
+    },
+
+    // In words, for the talk: 'железный меч', 'кольчуга и шлем'.
+    names(ids) {
+        const n = ids.map(id => Inventory.name(id).toLowerCase());
+        return n.length > 1 ? n.slice(0, -1).join(', ') + ' и ' + n[n.length - 1] : n[0] || '';
+    },
+
+    // A sortie is over (a live exit, the scroll of return, a death): Радим's work is worn off.
+    sortieOver(profile) {
+        profile.honed = [];
+        profile.fitted = {};
     },
 
     // --- Веда: the belt things that do not heal ------------------------------------------------------------

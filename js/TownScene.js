@@ -653,7 +653,10 @@ class TownScene {
         return k === 'barterGive' ? o.give : k === 'barterGet' ? o.get : k === 'rumorPrice' ? P.rumor : k === 'mapPrice' ? P.map
             : k === 'insureWhat' ? (x ? Inventory.name(x.id) : '') : k === 'insurePrice' ? (x ? Trade.canInsure(p).price : 0)
                 // 2026-11-26 (list 43) the Seal's orders of this Moon, as the answers' words
-                : k.startsWith('order:') ? this.orderWord(Number(k.slice(6))) : '';
+                : k.startsWith('order:') ? this.orderWord(Number(k.slice(6)))
+                    // 2026-11-28 Радим's work: what he would sharpen or fit, and the price
+                    : k === 'honeWhat' ? Goods.names(Goods.toHone(p)) : k === 'honePrice' ? Goods.honePrice(p)
+                        : k === 'fitWhat' ? Goods.names(Goods.toFit(p).map(z => Inventory.armorOf(p)[z])) : k === 'fitPrice' ? Goods.fitPrice(p) : '';
     }
 
     orderWord(k) {
@@ -674,6 +677,8 @@ class TownScene {
         if (c === 'meal:any') return Object.keys(Goods.MEALS).some(id => Goods.canMeal(p, id).ok);
         if (c === 'meal:dish' || c === 'meal:drink') return Object.keys(Goods.MEALS).some(id => Goods.MEALS[id].kind === c.slice(5) && Goods.canMeal(p, id).ok);
         if (c.startsWith('meal:')) return Goods.canMeal(p, c.slice(5)).ok;
+        if (c === 'canHone') return Goods.canHone(p).ok;
+        if (c === 'canFit') return Goods.canFit(p).ok;
         if (c === 'hurt') return Sortie.hurtZones(p).length > 0;
         if (c === 'canMend') return Sortie.canMend(p).ok;
         // 2026-11-26 the merchants (Trade.js, list 39-41)
@@ -773,6 +778,21 @@ class TownScene {
             this.game.save('town');
             this.refresh();
             return Goods.MEALS[d.slice(5)].name.toLowerCase() + ': ' + r.what + ' на следующий спуск, -' + r.price + ' серебра';
+        }
+        // 2026-11-28 Радим's work (Goods.js)
+        if (d === 'hone') {
+            const r = Goods.hone(p);
+            if (!r.ok) return '';
+            Sfx.play('forge');
+            this.game.save('town');
+            return 'наточено: ' + Goods.names(r.ids) + ', +' + Goods.workParams().honeHit + ' к попаданию до конца следующей вылазки, -' + r.price + ' серебра';
+        }
+        if (d === 'fit') {
+            const r = Goods.fit(p);
+            if (!r.ok) return '';
+            Sfx.play('forge');
+            this.game.save('town');
+            return 'подогнано: ' + r.zones.length + ' шт., КД +' + Goods.workParams().fitAc + ' на их местах до конца следующей вылазки, -' + r.price + ' серебра';
         }
         if (d === 'barter') {
             const o = Trade.barter(p);

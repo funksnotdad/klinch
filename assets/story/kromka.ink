@@ -26,6 +26,14 @@ EXTERNAL meal_what(id)          // what it does down there, in words
 EXTERNAL can_meal(id)           // not taken since the descent (one dish, one drink), and the silver; "any" — some of them
 EXTERNAL take_meal(id)          // served: its good the next sortie
 EXTERNAL meal_full()            // a dish and a drink taken already
+EXTERNAL hone_what()            // 2026-11-28 (decision 128) Радим: the weapons in hand he would sharpen, in words ('' none)
+EXTERNAL hone_price()           // what it costs (0: nothing to sharpen)
+EXTERNAL can_hone()
+EXTERNAL hone()                 // +1 to hit with them till the next sortie ends
+EXTERNAL fit_what()             // the worn pieces he would fit, in words
+EXTERNAL fit_price()
+EXTERNAL can_fit()
+EXTERNAL fit()                  // +1 armor class on their places till the next sortie ends
 EXTERNAL is_hurt()              // 2026-11-26 a wound on him (list 26)
 EXTERNAL mend_price()           // silver for all his wounds
 EXTERNAL can_mend()             // he has that much
@@ -396,9 +404,24 @@ EXTERNAL take_order(k)          // it is taken
 + [Покажи оружие]
     ~ open_shop("radim")
     -> END
-+ [Меняешься?] -> swap
++ [Подправь снаряжение.] -> craft
 + {not chain_is("radim", "end")} [Работа есть?] -> work
 + [Пока.] -> END
+
+// 2026-11-28 (decision 128) his work till the next sortie ends: an edge on the weapon in hand, the armour fitted;
+// the barter of this Moon moved here (five answers at most)
+= craft
+{hone_price() > 0: Точить: {hone_what()}, {hone_price()} серебра.|Точить нечего: в руках пусто или наточено уже.} {fit_price() > 0: Подгонять: {fit_what()}, {fit_price()} серебра.|Подгонять нечего.} До следующего спуска держит. Потом опять ко мне. Железо, оно такое.
++ {can_hone()} [Точи.]
+    ~ hone()
+    (Искры, долго.) Держи. Режет. Внизу режет, а после спуска опять тупое. Такое железо.
+    -> END
++ {can_fit()} [Подгоняй.]
+    ~ fit()
+    Ремни подтянул, пряжки перебил. Сидит. Раз сидит, значит, держит.
+    -> END
++ [Меняешься?] -> swap
++ [Потом.] -> END
 
 // 2026-11-26 (list 42) his chain «Молот отца»: the father forged for the Order, down in the Ограда
 = work

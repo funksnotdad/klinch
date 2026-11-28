@@ -325,9 +325,10 @@ const Inventory = {
     },
 
     // What it adds to the armor class of each place: { head, body, arms, legs }.
+    // (2026-11-28 with Радим's fitting till the next sortie ends, Goods.fitAc)
     armorAc(profile) {
-        const a = this.armorOf(profile);
-        return Object.fromEntries(this.SLOTS.map(z => [z, (this.item(a[z]) || {}).ac || 0]));
+        const a = this.armorOf(profile), fit = (z) => (typeof Goods !== 'undefined' ? Goods.fitAc(profile, z) : 0);
+        return Object.fromEntries(this.SLOTS.map(z => [z, ((this.item(a[z]) || {}).ac || 0) + fit(z)]));
     },
 
     // A sum over the pieces worn: 'noise' or 'slow'.

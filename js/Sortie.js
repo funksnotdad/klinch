@@ -161,6 +161,10 @@ const Sortie = {
             fed: 0,                            // 2026-11-26 HP over the maximum the next sortie, for a meal at Карма's (eat)
             /** @type {{ dish: string, drink: string }} 2026-11-28 Карма's dish and drink for the next sortie (Goods.js) */
             meal: { dish: '', drink: '' },
+            /** @type {string[]} 2026-11-28 the weapons Радим sharpened, till the next sortie ends (Goods.js) */
+            honed: [],
+            /** @type {Record<string, string>} the armour he fitted: place -> the piece */
+            fitted: {},
             /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
             bought: {},
             moon: 1, layout: 'A',
@@ -733,6 +737,7 @@ const Sortie = {
     // of the bag come home as they are.
     settle(profile, sortie) {
         const p = this.params(), pack = this.carried(profile);
+        if (typeof Goods !== 'undefined') Goods.sortieOver(profile);       // 2026-11-28 Радим's work lasts one sortie
         const coins = Math.max(0, Inventory.coins(profile) - ((sortie && sortie.startCoins) || 0));
         const contract = pack ? p.contractPay : 0;
         // 2026-11-26 (list 43) the Seal's order of this Moon, done: paid now, as the contract
@@ -762,6 +767,7 @@ const Sortie = {
     // the game (profile.ending 'debt'). A debt cleared before the death — the cycle starts again.
     die(profile, sortie) {
         const p = this.params();
+        if (typeof Goods !== 'undefined') Goods.sortieOver(profile);
         const debtBefore = profile.debt;
         if (debtBefore <= 0) profile.cycle = 0;
         profile.debt = Math.min(p.debtMax, profile.debt + p.deathDebt);

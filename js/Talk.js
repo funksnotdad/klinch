@@ -86,6 +86,16 @@ class Talk {
         story.BindExternalFunction('can_meal', (id) => when('meal:' + id), true);
         story.BindExternalFunction('take_meal', (id) => deed('meal:' + id), false);
         story.BindExternalFunction('meal_full', () => when('mealFull'), true);
+        // 2026-11-28 Радим's whetstone and fitting (Goods.js); the words and prices from the scene (hooks.trade)
+        const tw = (k, d) => { const t = Talk.current; return t && t.hooks.trade ? t.hooks.trade(k) : d; };
+        story.BindExternalFunction('hone_what', () => tw('honeWhat', 'меч'), true);
+        story.BindExternalFunction('hone_price', () => tw('honePrice', 30), true);
+        story.BindExternalFunction('can_hone', () => when('canHone'), true);
+        story.BindExternalFunction('hone', () => deed('hone'), false);
+        story.BindExternalFunction('fit_what', () => tw('fitWhat', 'броню'), true);
+        story.BindExternalFunction('fit_price', () => tw('fitPrice', 20), true);
+        story.BindExternalFunction('can_fit', () => when('canFit'), true);
+        story.BindExternalFunction('fit', () => deed('fit'), false);
         story.BindExternalFunction('is_hurt', () => when('hurt'), true);
         story.BindExternalFunction('mend_price', () => (Talk.current && Talk.current.hooks.mendPrice ? Talk.current.hooks.mendPrice() : 0), true);
         story.BindExternalFunction('can_mend', () => when('canMend'), true);

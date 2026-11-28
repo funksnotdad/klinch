@@ -906,6 +906,9 @@ class HeroWindow {
         if (n && it.dice && dnd) lines.push('Урон ' + it.dice + (it.dtype ? ' ' + it.dtype : '') + (it.vers ? ', свободной второй рукой ' + it.vers : ''));
         if (n && dnd) lines.push(...this.compareHands(id, ref));
         if (n && it.dmg && !dnd) lines.push('Урон ' + it.dmg + (it.cleave ? ' · сквозь блок ' + it.cleave + '%' : '') + (it.critMul && it.critMul !== 2 ? ' · крит ×' + it.critMul : ''));
+        // 2026-11-28 Радим's work, till the next sortie ends (Goods.js)
+        if (n && (this.profile.honed || []).includes(id)) lines.push('Наточено Радимом: +' + Goods.workParams().honeHit + ' к попаданию до конца следующей вылазки');
+        if (it.slot && ref.from === 'armor' && Goods.fitAc(this.profile, it.slot)) lines.push('Подогнано Радимом: КД +' + Goods.workParams().fitAc + ' до конца следующей вылазки');
         if (it.slot) {
             const was = Inventory.armorOf(this.profile)[it.slot], now = ((Inventory.item(was) || {}).ac || 0), d = (it.ac || 0) - now;
             lines.push('Надевается: ' + { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' }[it.slot] + ', КД там +' + (it.ac || 0) + (ref.from !== 'armor' && was ? ' (сейчас +' + now + ', станет ' + (d >= 0 ? 'больше на ' + d : 'меньше на ' + -d) + ')' : ''));
