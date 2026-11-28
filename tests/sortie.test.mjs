@@ -47,7 +47,7 @@ test('сундук (#61): своё содержимое в своей сетке
   const Sortie = load(), Inv = Sortie.Inventory;
   const p = Sortie.newProfile();
   const box = Sortie.box(p, 'cache_e');
-  assert.deepEqual([box.w, box.h, box.items.map(x => x.id + (x.coins ? ':' + x.coins : '')).join()], [6, 4, 'silver_pouch:20,bandage']);
+  assert.deepEqual([box.w, box.h, box.items.map(x => x.id + (x.coins ? ':' + x.coins : '')).join()], [6, 4, 'silver_pouch:' + Sortie.coinShare(20) + ',bandage']);      // 2026-11-28 the silver at its share (decision 128)
   const knife = Inv.add(p, 'knife');
   assert.equal(Inv.transfer(p, Inv.bagGrid(p), Inv.boxGrid(box), knife.uid).ok, true, 'нож — оставить в сундуке');
   assert.deepEqual({ ...loot(Sortie, p, 'cache_e') }, { moved: 3, left: 0 });
@@ -81,11 +81,11 @@ test('гибель: +40 долга до 120, новая Луна, всё неп�
   Sortie.Inventory.add(p, 'knife');
   p.belt = ['bandage', '', 'draught'];
   const d = Sortie.die(p, Sortie.begin(p));
-  assert.deepEqual([d.debt, d.moon, d.layout, d.bagCoins, d.shade, d.items, d.beltLost], [40, 2, 'B', 8, true, 2, 2]);
+  assert.deepEqual([d.debt, d.moon, d.layout, d.bagCoins, d.shade, d.items, d.beltLost], [40, 2, 'B', Sortie.coinShare(8), true, 2, 2]);
   assert.deepEqual([p.bag.length, p.belt.join(',')], [0, ',,'], 'мешок и пояс пусты');
   loot(Sortie, p, 'cache_g');
   const d2 = Sortie.die(p, Sortie.begin(p));
-  assert.deepEqual([p.shade.coins, d2.lostOld, p.layout], [40, 8, 'A'], 'старый мешок потерян, новый у Тени');
+  assert.deepEqual([p.shade.coins, d2.lostOld, p.layout], [Sortie.coinShare(40), Sortie.coinShare(8), 'A'], 'старый мешок потерян, новый у Тени');
   Sortie.die(p, Sortie.begin(p));
   assert.equal(p.shade, null, 'пустой мешок — Тени нет, старый всё равно потерян');
   p.debt = 100;

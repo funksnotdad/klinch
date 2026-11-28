@@ -635,7 +635,11 @@ const Sortie = {
         const box = { name: src.name, look: src.look, w: src.w, h: src.h, items: [] };
         const g = Inventory.boxGrid(box);
         if (!(src.item === 'contract' && profile.contract !== 'open')) {
-            for (const x of src.items) Inventory.addIn(profile, g, x.id, Object.assign({ source }, x.coins ? { coins: x.coins } : {}, x.bound ? { bound: true } : {}));
+            // 2026-11-28 (decision 128) the silver at its share, a remedy only now and then (the Moon's dice)
+            src.items.forEach((x, k) => {
+                if (this.isRemedy(x.id) && this.roll(profile, source, 30 + k) >= this.lootShare().remedy) return;
+                Inventory.addIn(profile, g, x.id, Object.assign({ source }, x.coins ? { coins: this.coinShare(x.coins) } : {}, x.bound ? { bound: true } : {}));
+            });
             // #56: a boss's stash — his own item, more often; any other chest — rarely a base weapon or shield
             const U = 'undefined', r = this.roll(profile, source, 1);
             const bossChance = typeof SORTIE_BOSS_CHANCE !== U ? SORTIE_BOSS_CHANCE : 0.35, rare = typeof SORTIE_RARE_CHANCE !== U ? SORTIE_RARE_CHANCE : 0.05;
@@ -648,6 +652,16 @@ const Sortie = {
         profile.containers[source] = box;
         return box;
     },
+
+    // 2026-11-28 (decision 128) what of a container's data lies in it: the silver's share, the remedies' share.
+    lootShare() {
+        const U = 'undefined';
+        return { coins: typeof SORTIE_COIN_SHARE !== U ? SORTIE_COIN_SHARE : 1, remedy: typeof SORTIE_REMEDY_SHARE !== U ? SORTIE_REMEDY_SHARE : 1 };
+    },
+
+    coinShare(n) { return n > 0 ? Math.max(1, Math.round(n * this.lootShare().coins)) : 0; },
+
+    isRemedy(id) { return id === 'bandage' || id === 'draught'; },
 
     // The tier a container of the level data stands on.
     tierOfSource(source) {
@@ -672,9 +686,9 @@ const Sortie = {
         const t = this.containerType(src.type);
         if (!t) return null;
         const box = { name: src.name || t.name, look: t.look, w: t.w, h: t.h, items: [] }, g = Inventory.boxGrid(box);
-        const coins = this.coinRoll(t, this.roll(profile, source, 1));
+        const coins = this.coinShare(this.coinRoll(t, this.roll(profile, source, 1))), R = this.lootShare().remedy;
         if (coins > 0) Inventory.addIn(profile, g, 'silver_pouch', { source, coins });
-        (t.items || []).forEach((x, k) => { if (this.roll(profile, source, 3 + k) * 100 < x.chance) Inventory.addIn(profile, g, x.id, { source }); });
+        (t.items || []).forEach((x, k) => { if (this.roll(profile, source, 3 + k) * 100 < x.chance * (this.isRemedy(x.id) ? R : 1)) Inventory.addIn(profile, g, x.id, { source }); });
         profile.containers[source] = box;
         return box;
     },

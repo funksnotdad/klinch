@@ -255,3 +255,22 @@ test('Мартен: свиток возврата 500, один на Луну, �
   same(p.belt, ['bandage', '', ''], 'сгорел с пояса');
   assert.equal(G.recallParams().hp, 1);
 });
+
+test('находки яруса I за Луну (решение 128): серебра в контейнерах вдвое меньше, бинтов около 6, настоев около 4', () => {
+  const SOURCES = g.get('SORTIE_SOURCES'), sum = { coins: 0, bandage: 0, draught: 0 };
+  let n = 0;
+  for (const v of ['A', 'B']) for (let moon = 1; moon <= 4; moon++) {
+    const { p, level } = make(1, v, moon), ids = new Set();
+    JSON.stringify(level, (k, val) => { if (typeof val === 'string' && SOURCES[val]) ids.add(val); return val; });
+    for (const id of ids) for (const it of (Sortie.box(p, id) || { items: [] }).items) {
+      if (it.coins) sum.coins += it.coins;
+      if (it.id in sum) sum[it.id]++;
+    }
+    n++;
+  }
+  const avg = { coins: sum.coins / n, bandage: sum.bandage / n, draught: sum.draught / n };
+  assert.ok(avg.coins > 330 && avg.coins < 560, 'серебро ' + avg.coins + ' (было около 870)');
+  assert.ok(avg.bandage > 3.5 && avg.bandage < 8.5, 'бинты ' + avg.bandage + ' (было около 15)');
+  assert.ok(avg.draught > 2.5 && avg.draught < 6.5, 'настои ' + avg.draught + ' (было около 10)');
+  same([Sortie.coinShare(20), Sortie.coinShare(1), Sortie.coinShare(0)], [10, 1, 0]);
+});

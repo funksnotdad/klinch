@@ -37,7 +37,7 @@ test('ниша открывается только когда погашены �
   assert.equal(Devices.reveal(p, world, s, sh), null, 'второй раз нет');
   assert.ok(!Traps.isMimic(p, l), 'в нише не обманка');
   const box = Sortie.box(p, sh.niche);
-  assert.ok(box.items.some(x => x.id === 'silver_pouch' && x.coins === Devices.nicheCoins(1)));
+  assert.ok(box.items.some(x => x.id === 'silver_pouch' && x.coins === Sortie.coinShare(Devices.nicheCoins(1))));      // 2026-11-28 the containers' silver at its share
   Sortie.newMoon(p);
   assert.ok(!Devices.dark(p, sh) && !Devices.opened(p, sh), 'новая Луна зажигает свечи');
 });
