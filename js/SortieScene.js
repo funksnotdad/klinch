@@ -1308,10 +1308,10 @@ class SortieScene extends ExploreScene {
         const id = this.foeAt(px, py), w = id && this.s.patrols[id], kind = w ? (this.world.patrols.find(x => x.id === id) || {}).kind : '';
         const e = kind && BRAWL_ENEMIES[kind];
         if (!e) return null;
-        const HELD = { shnyr: 'два ножа', rotter: 'голые руки', tibo: 'голые ладони', shade: 'меч', warden: 'дубина', chained: 'цепь', faceless: 'клинок',
-            drowned: 'голые руки', communicant: 'голые руки', scribe: 'перо', executioner: 'топор', gatekeeper: 'цепи', renye: 'фонарь', collector: 'перо', judge: 'клинок' };
+        const HELD = { shnyr: 'два ножа', shade: 'меч', warden: 'дубина', chained: 'цепь', faceless: 'клинок',
+            scribe: 'перо', executioner: 'топор', gatekeeper: 'цепи', renye: 'фонарь', collector: 'перо', judge: 'клинок' };
         const held = HELD[kind] || HELD[e.look] || '', told = this.profile.diary && this.profile.diary.foes && this.profile.diary.foes[kind];
-        const sub = [held ? 'в руках: ' + held : '', w.mode === 'chase' ? 'идёт за вами' : '', told ? 'повадки в дневнике (N)' : ''].filter(Boolean).join('; ');
+        const sub = [held ? 'в руках: ' + held : 'без оружия', w.mode === 'chase' ? 'идёт за вами' : '', told ? 'повадки в дневнике (N)' : ''].filter(Boolean).join('; ');
         return { name: e.name, sub, color: '#e2796a' };
     }
 

@@ -486,7 +486,7 @@ const UI_LAYOUT = [
     { id: 'wTip', kind: 'panel', anchor: 'top-left', parent: 'gameHud', x: 0, y: 0, w: 160, h: 30, fill: '#1a1512', border: '#6b5434', radius: 5, alpha: 0.9, visible: 0 },
     { id: 'wTipName', kind: 'text', anchor: 'top-left', parent: 'wTip', x: 10, y: 6, text: "", fontSize: 13, color: '#e6d5b8', shadow: '#0c0a0b', alpha: 1, visible: 1 },
     { id: 'wTipSub', kind: 'text', anchor: 'top-left', parent: 'wTip', x: 10, y: 24, text: "", fontSize: 11, color: '#8a7c6a', shadow: '#0c0a0b', alpha: 1, visible: 1 },
-    { id: 'actRing', kind: 'ring', anchor: 'top-left', parent: 'gameHud', x: 0, y: 0, w: 44, h: 44, value: 0, color: '#e0a35a', fill: '#1a1512', border: '', radius: 6, alpha: 0.95, visible: 0 },
+    { id: 'actRing', kind: 'ring', anchor: 'top-left', parent: 'gameHud', x: 0, y: 0, w: 60, h: 60, value: 0, color: '#f0c35e', fill: '#5a4a38', border: '', radius: 8, alpha: 0.95, visible: 0 },
     { id: 'hwDim', kind: 'panel', anchor: 'top-left', parent: 'gameHud', x: 0, y: 0, w: 0, h: 0, stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 },
     { id: 'hwShade', kind: 'panel', anchor: 'top-left', parent: 'hwDim', x: 0, y: 0, w: 0, h: 0, stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.78, visible: 1 },
     { id: 'hwBlock', kind: 'button', anchor: 'top-left', parent: 'hwDim', x: 0, y: 0, w: 0, h: 0, stretch: 'both', text: "", fontSize: 15, color: '#f0dcb4', fill: '', border: '', radius: 0, alpha: 0.95, visible: 1 },

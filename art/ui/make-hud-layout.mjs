@@ -597,7 +597,7 @@ const worldTip = [
   t('wTipName', 'wTip', 'top-left', 10, 6, '', 13, { color: '#e6d5b8' }),
   t('wTipSub', 'wTip', 'top-left', 10, 24, '', 11, { color: '#8a7c6a' }),
   // 2026-11-28 (list 45) a long action's ring under the cursor: a lock, a blow at a crack, a body searched
-  { id: 'actRing', kind: 'ring', anchor: 'top-left', parent: '', x: 0, y: 0, w: 44, h: 44, value: 0, color: '#e0a35a', fill: '#1a1512', border: '', radius: 6, alpha: 0.95, visible: 0 },
+  { id: 'actRing', kind: 'ring', anchor: 'top-left', parent: '', x: 0, y: 0, w: 60, h: 60, value: 0, color: '#f0c35e', fill: '#5a4a38', border: '', radius: 8, alpha: 0.95, visible: 0 },
 ];
 const heroWin = [
   p('hwDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
