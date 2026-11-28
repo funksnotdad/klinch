@@ -234,3 +234,24 @@ test('Радим: заточка 30, двуручное 50, два клинка 
   Sortie.settle(p, so);
   same([Goods.honed(p), Inventory.armorAc(p).body], [[], worn], 'после вылазки снова тупое');
 });
+
+test('Мартен: свиток возврата 500, один на Луну, доверие не сбавляет ни цену, ни лимит; при смертельном ударе горит только с пояса', () => {
+  const g2 = loadScripts(['js/Constants.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Brawl.js', 'js/Sortie.js', 'js/Trade.js', 'js/Goods.js']);
+  const S = g2.get('Sortie'), G = g2.get('Goods'), Tr = g2.get('Trade'), p = S.newProfile();
+  same(S.shopGoods(p, 'marten').map(x => x.id + ':' + x.price), ['recall_scroll:500']);
+  p.trade = { marten: 100000 };
+  assert.equal(Tr.level(p, 'marten'), 2, 'свой человек');
+  same(S.shopGoods(p, 'marten').map(x => x.price), [500], 'цена твёрдая');
+  assert.equal(S.shelfLeft(p, 'marten', 'recall_scroll'), 1, 'один');
+  S.tookFromShelf(p, 'marten', 'recall_scroll');
+  same([S.shelfLeft(p, 'marten', 'recall_scroll'), S.stock(p, 'marten').length], [0, 0], 'до новой Луны больше нет');
+  p.moon++;
+  assert.equal(S.shelfLeft(p, 'marten', 'recall_scroll'), 1, 'новая Луна');
+  // the deadly blow: only the belt's scroll burns
+  g2.get('Inventory').add(p, 'recall_scroll');
+  assert.equal(G.recallAtDeath(p), false, 'в мешке не спасает');
+  p.belt = ['bandage', 'recall_scroll', ''];
+  assert.ok(G.recallAtDeath(p));
+  same(p.belt, ['bandage', '', ''], 'сгорел с пояса');
+  assert.equal(G.recallParams().hp, 1);
+});

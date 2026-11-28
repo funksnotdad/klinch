@@ -76,7 +76,10 @@ const SORTIE_SHOPS = {
         limits: { bandage: 5, draught: 2, antidote: 2, quiet_tincture: 1, sight_tincture: 2, path_tincture: 1, tourniquet: 2, blind_powder: 2, ward_scroll: 1, fire_scroll: 1 },
         buys: ['consumable', 'ingredient'], open: () => true, closed: '' },
     // 2026-11-26 (list 36, 40, 41) Каспар, the go-between: takes anything a little cheaper (Trade.rate), sells rumours and insurance
-    kaspar: { name: 'Торговый дом Каспара', sells: [], broker: true, buys: [], open: () => true, closed: '' }
+    kaspar: { name: 'Торговый дом Каспара', sells: [], broker: true, buys: [], open: () => true, closed: '' },
+    // 2026-11-28 (decision 128) Мартен Фосс at the Обозный двор: the scroll of return, one a Moon; firm — his price and his
+    // limit do not move with the hero's trust
+    marten: { name: 'Обоз Мартена', sells: ['recall_scroll'], limits: { recall_scroll: 1 }, firm: true, buys: [], open: () => true, closed: '' }
 };
 
 /** What a chest may rarely hold (#56): the base weapons and shields. */
@@ -932,7 +935,7 @@ const Sortie = {
     shelfLeft(profile, shopId, id) {
         const shop = SORTIE_SHOPS[shopId], b = (profile.bought || {})[shopId], took = b && b.moon === profile.moon ? b.ids.filter(x => x === id).length : 0;
         if (!shop) return 0;
-        if (shop.limits && shop.limits[id] != null) return Math.max(0, shop.limits[id] + Trade.level(profile, shopId) + ((profile.shelf || {})[shopId + ':' + id] || 0) - took);
+        if (shop.limits && shop.limits[id] != null) return Math.max(0, shop.limits[id] + (shop.firm ? 0 : Trade.level(profile, shopId) + ((profile.shelf || {})[shopId + ':' + id] || 0)) - took);
         return shop.sells.includes(id) ? 99 : Math.max(0, 1 - took);
     },
 

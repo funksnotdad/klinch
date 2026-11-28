@@ -7,7 +7,7 @@
 // values. The lines are placeholders until the story (Lore/) gives the real ones.
 
 EXTERNAL zhdan_gift()           // Ждан's shovel and two bandages, once
-EXTERNAL open_shop(who)         // the shop opens when the talk ends: "zhdan" | "radim" | "veda"
+EXTERNAL open_shop(who)         // the shop opens when the talk ends: "zhdan" | "radim" | "veda" | "marten"
 EXTERNAL pay_debt()             // 10 silver off the Seal's debt
 EXTERNAL light_forge()          // the iron and 60 silver: the forge burns, Радим's sword
 EXTERNAL take_task(quest)       // the task goes to the journal: "down" | "fire"
@@ -1098,6 +1098,18 @@ EXTERNAL take_order(k)          // it is taken
 + [Ты тут один?] -> alone
 + [Говорят, ты знаешь лаз.] -> hole
 + [Чей это фургон?] -> convoy
++ [Чем торгуешь?] -> wares
++ [Бывай.] -> END
+
+// 2026-11-28 (decision 128) the scroll of return: one a Moon, his price firm
+= wares
+Подорожная Ордена, сынок. Печать живая, имя впишу твоё. Повесишь на пояс, и как ударят насмерть, ты уже у меня во дворе. Живой, при мешке, хоть и помятый. Одна на Луну: чаще у Ордена не украдёшь.
++ [Покажи.]
+    ~ open_shop("marten")
+    -> END
++ [А сбавить?]
+    Сбавлю, сынок. Когда помрёшь. (Сиплый смех.) Цена твёрдая, как подкова.
+    -> END
 + [Бывай.] -> END
 
 = alone

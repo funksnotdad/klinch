@@ -64,7 +64,7 @@ const Trade = {
 
     // His price for a fresh thing of his, with the hero's trust.
     price(profile, shopId, base) {
-        const k = this.level(profile, shopId);
+        const k = SORTIE_SHOPS[shopId] && SORTIE_SHOPS[shopId].firm ? 0 : this.level(profile, shopId);
         return k ? Math.max(1, Math.round(base * (1 - this.params().off * k))) : base;
     },
 

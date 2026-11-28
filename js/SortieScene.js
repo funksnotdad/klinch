@@ -222,7 +222,13 @@ class SortieScene extends ExploreScene {
     // After every exchange: its outcome is written at once. A fatal one applies the death right
     // away — the reveal still plays, the report comes after it.
     onExchange(bs) {
-        if (bs.phase === 'lost') { this.deathRec = this.game.applyDeath(); return; }
+        // (2026-11-28 the belt and the wounds as the fight left them: a scroll of return takes him up with them)
+        if (bs.phase === 'lost') {
+            this.profile.belt = this.fight.beltSlots.slice();
+            if (bs.hero.hurt) this.profile.hurt = Object.assign({}, this.profile.hurt, bs.hero.hurt);
+            this.deathRec = this.game.applyDeath();
+            return;
+        }
         if (bs.phase === 'choose') this.checkpoint();
     }
 
@@ -1720,6 +1726,29 @@ class SortieScene extends ExploreScene {
         this.seal(K.hurt + ': -' + dmg + ' HP.');
     }
 
+    // 2026-11-28 Мартен's scroll of return read on purpose: RECALL_READ_ACTS world actions, each a ring (the walkers move
+    // meanwhile); a walker near, a click, a step or a blow (HP lost) breaks it and nothing is spent. Read — up with the bag.
+    readRecall(ref) {
+        if (this.dead || this.locked || this.encounter || !this.canAct()) return;
+        const P = Goods.recallParams(), hp = this.sortie.hp;
+        let n = 0;
+        const has = () => (ref.belt != null ? this.profile.belt[ref.belt] === 'recall_scroll' : !!Inventory.find(this.profile, ref.bag));
+        const step = () => {
+            if (!has()) return;
+            const ev = Explore.wait(this.world, this.s, false);
+            this.handle(ev);
+            this.refresh();
+            this.encounterIn(ev);
+            if (this.encounter || this.dead || this.over || this.sortie.hp < hp) { this.seal('Чтение сбито: свиток цел, начинать заново.'); GameLog.event('свиток возврата: сбит', { n }); return; }
+            if (++n < P.acts) { this.actStart(P.sec, step, 'свиток'); this.seal('Читаете свиток: ' + n + ' из ' + P.acts + '.'); return; }
+            if (ref.belt != null) this.profile.belt[ref.belt] = ''; else Inventory.remove(this.profile, ref.bag);
+            this.queue = [];
+            this.game.exitSortie('read');
+        };
+        this.seal('Вы разворачиваете свиток и читаете вслух. Ходок рядом, шаг или удар собьют чтение.');
+        this.actStart(P.sec, step, 'свиток');
+    }
+
     // 2026-11-28 the tincture of sight: the traps near him stand out (Traps3D.glow), while it works.
     sightGlow() {
         const b = (this.sortie && this.sortie.boons) || {}, n = Goods.params().sightCells, s = this.s;
@@ -1815,6 +1844,7 @@ class SortieScene extends ExploreScene {
         if (this.dead || this.locked || this.encounter) return;
         const id = this.profile.belt[k];
         if (!id) { this.seal('Слот ' + (k + 1) + ' пуст — пояс собирают в снаряжении (I).'); return; }
+        if (id === 'recall_scroll') { this.readRecall({ belt: k }); return; }
         const r = Sortie.useItem(this.profile, this.sortie, { belt: k });
         this.usedItem(id, r);
     }

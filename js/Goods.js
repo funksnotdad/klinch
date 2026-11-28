@@ -253,6 +253,26 @@ const Goods = {
         return { ok: true, reason: '', text };
     },
 
+    // --- Мартен: the scroll of return ---------------------------------------------------------------------
+
+    recallParams() {
+        const U = 'undefined';
+        return {
+            acts: typeof RECALL_READ_ACTS !== U ? RECALL_READ_ACTS : 3,
+            sec: typeof RECALL_READ_SEC !== U ? RECALL_READ_SEC : 0.8,
+            hp: typeof RECALL_HP !== U ? RECALL_HP : 1
+        };
+    },
+
+    // The deadly blow: the scroll on the belt burns (taken off it). true — it was there.
+    recallAtDeath(profile) {
+        const k = (profile.belt || []).indexOf('recall_scroll');
+        if (k < 0) return false;
+        profile.belt[k] = '';
+        profile.log.push('Свиток возврата сгорел от смертельного удара: Обозный двор, ' + this.recallParams().hp + ' HP, мешок при себе.');
+        return true;
+    },
+
     // A world action of the sortie: the tinctures' actions run down.
     tick(sortie) {
         const b = sortie && sortie.boons;

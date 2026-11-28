@@ -386,9 +386,16 @@ class KlinchGame {
 
     // A live exit: settlement, then the town — at the place this exit comes out at (PT 2026-11-20:
     // the Пролом's steps — the descent, the gravediggers' cellars — the crypt), not the slab.
-    exitSortie() {
-        const sc = this.scene, er = sc.world.rooms[sc.s.room], place = (er && er.to && TOWN_PLACES[er.to]) ? er.to : 'descent';
-        GameLog.event('выход наверх', { tier: this.sortie && this.sortie.tier, hp: this.sortie && this.sortie.hp });
+    // 2026-11-28 recall — Мартен's scroll of return ('read' to the end, or 'death': it burnt at a deadly blow): the same
+    // settlement, at his Обозный двор.
+    exitSortie(recall) {
+        this.exitReport(this.settleExit(recall || ''));
+    }
+
+    // The live exit's settlement, written at once (a reload keeps it); exitReport shows it.
+    settleExit(recall) {
+        const sc = this.scene, er = sc.world.rooms[sc.s.room], place = recall ? 'yard' : (er && er.to && TOWN_PLACES[er.to]) ? er.to : 'descent';
+        GameLog.event(recall ? 'свиток возврата: ' + recall : 'выход наверх', { tier: this.sortie && this.sortie.tier, hp: this.sortie && this.sortie.hp });
         sc.over = true;                     // the sortie is settled: no more writing itself
         this.saveMap(sc.s);
         sc.locked = true;
@@ -401,7 +408,15 @@ class KlinchGame {
         if (home === 'janek') { p.story.janek_home = true; p.trust.karma = (p.trust.karma || 0) + 1; }
         if (home === 'senna') p.story.senna_home = true;
         this.save('town');                  // the outcome is written before the report (a reload keeps it)
-        this.report('Вы вышли живым', [
+        return { r, sum, place, home, recall };
+    }
+
+    exitReport(x, why) {
+        const { r, sum, place, home, recall } = x, p = this.profile;
+        const head = recall === 'death' ? ['Смертельный удар' + (why ? ' (' + why + ')' : '') + ': свиток на поясе вспыхнул, вы на Обозном дворе']
+            : recall ? ['Свиток дочитан: вы на Обозном дворе'] : [];
+        if (recall) Sfx.play('seal');
+        this.report(recall ? 'Свиток возврата' : 'Вы вышли живым', head.concat([
             'Кошели: ' + r.coins + ' серебра' + (r.contract ? ' · контракт: ' + r.contract : '') + (r.order ? ' · заказ Печати: ' + r.order : ''),
             r.income ? 'Удержано Печатью в счёт долга: ' + r.withheld + ' (≤ 25% дохода)' : 'Дохода нет — удерживать нечего',
             'Вам: ' + r.paid + (r.contract ? ' · плата за контракт — кошелём ' + (r.where === 'stash' ? 'в кладовую' : 'в мешок') : '') + ' · долг ' + p.debt,
@@ -409,7 +424,7 @@ class KlinchGame {
             home === 'janek' ? 'Янек дома: Карма молча ставит на стол вторую миску' : home === 'senna' ? 'Сенна в Кромке: Карма даст ей угол и работу'
                 : 'HP ' + Sortie.hpOf(p) + ' / ' + Sortie.params().heroHp + (p.hp == null ? '' : ': сами не восстановятся. Снадобье или кровать в таверне')
                     + (Sortie.hurtWords(p) ? '. Раны: ' + Sortie.hurtWords(p) + ', их шьёт Веда' : '')
-        ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.',
+        ]), r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.',
             () => this.runSummary(sum, null, () => this.toTown(place, r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.')));
     }
 
@@ -432,7 +447,12 @@ class KlinchGame {
 
     // Death, applied and written at once (the fatal exchange, #79): a reload under the reveal or the
     // report does not undo it. Returns what the report shows.
+    // 2026-11-28 Мартен's scroll of return on the belt: no death — a live exit with RECALL_HP and the bag ({ recall }).
     applyDeath() {
+        if (this.sortie && this.scene instanceof SortieScene && Goods.recallAtDeath(this.profile)) {
+            Object.assign(this.sortie, { hp: Goods.recallParams().hp, regen: [] });
+            return { recall: this.settleExit('death') };
+        }
         if (this.scene) this.scene.over = true;
         const carried = Sortie.carried(this.profile);
         const d = Sortie.die(this.profile, this.sortie);
@@ -457,9 +477,10 @@ class KlinchGame {
     // Death: one atomic result, shown before the return (GDD §9.3). applied — the death already
     // applied at the fatal exchange; cause — what killed him, when it was no enemy (a trap).
     onDeath(room, bs, applied, cause) {
+        const a = applied || this.applyDeath(), e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
+        if (a.recall) { this.exitReport(a.recall, cause || name); return; }
         GameLog.event('гибель', { room, enemy: bs && bs.enemyId, tier: this.sortie && this.sortie.tier });
-        const { d, carried } = applied || this.applyDeath();
-        const e = bs && BRAWL_ENEMIES[bs.enemyId], name = e ? (e.look === 'shade' ? 'Тень' : e.name) : 'враг';
+        const { d, carried } = a;
         Sfx.scene('death');
         Sfx.play('seal');
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost

@@ -814,6 +814,13 @@ class HeroWindow {
         const inst = ref.from === 'bag' ? Inventory.find(p, ref.uid) : ref.from === 'box' && this.box ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null;
         const act = (label, fn, sound) => acts.push({ label, run: () => { const r = fn(); if (r && !r.ok) this.seal('Нельзя: ' + r.reason + '.'); else if (r && sound) Sfx.play(sound); this.changed(); } });
         const use = () => {
+            // 2026-11-28 the scroll of return is read in the Vault, a long action of the scene: the window shuts
+            if (id === 'recall_scroll' && sortie && this.game.scene instanceof SortieScene) {
+                const sc = this.game.scene;
+                this.close();
+                sc.readRecall(ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid });
+                return { ok: true, reason: '' };
+            }
             const r = Sortie.useItem(p, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid });
             if (r.ok) { this.seal(Inventory.name(id) + (r.text ? ': ' + r.text + '.' : ': +' + r.healed + ' HP.')); Sfx.play(id === 'bandage' || id === 'tourniquet' ? 'bandage' : 'potion'); }
             // 2026-11-28 the tincture of the way: its mark on the sortie's parchment at once

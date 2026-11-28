@@ -34,7 +34,7 @@ const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'shop:veda', 'repay', 'f
   // 2026-11-28 (decision 128) Карма's dishes and drinks
   'meal:stew', 'meal:roast', 'meal:bread', 'meal:beer', 'meal:sbiten',
   // and Радим's work
-  'hone', 'fit',
+  'hone', 'fit', 'shop:marten',
   'shop:kaspar', 'barter', 'rumor', 'map', 'insure', 'order:0', 'order:1', 'order:2'];
 // 2026-11-26 (list 42) the merchants' chains: their deeds come up only at the link the talk is at (a test of their own)
 const CHAINS = { radim: 'radim_lit', veda: 'veda', zhdan: 'zhdan', kaspar: 'kaspar' };
