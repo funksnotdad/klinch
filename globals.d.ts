@@ -16,7 +16,7 @@ interface Window {
     /** Numbers for tools/capture.mjs (metrics.json, field "game"). */
     __metrics?: Record<string, any>;
     /** Set when the first frame of the game is ready (capture --wait). */
-    __GAME__?: { ready: boolean };
+    __GAME__?: { ready: boolean, game?: any };
 }
 
 /** A dungeon level record (Levels.js). Cells: i — column, j — row; facing 0..3 = N, E, S, W. */

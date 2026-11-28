@@ -815,7 +815,9 @@ class HeroWindow {
         const act = (label, fn, sound) => acts.push({ label, run: () => { const r = fn(); if (r && !r.ok) this.seal('Нельзя: ' + r.reason + '.'); else if (r && sound) Sfx.play(sound); this.changed(); } });
         const use = () => {
             const r = Sortie.useItem(p, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid });
-            if (r.ok) { this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.'); Sfx.play(id === 'bandage' ? 'bandage' : 'potion'); }
+            if (r.ok) { this.seal(Inventory.name(id) + (r.text ? ': ' + r.text + '.' : ': +' + r.healed + ' HP.')); Sfx.play(id === 'bandage' || id === 'tourniquet' ? 'bandage' : 'potion'); }
+            // 2026-11-28 the tincture of the way: its mark on the sortie's parchment at once
+            if (r.ok && sortie && Goods.effectOf(id) === 'path' && this.game.scene instanceof SortieScene) this.game.scene.pathMark(false);
             return r;
         };
         if (ref.from === 'box') {
@@ -910,6 +912,8 @@ class HeroWindow {
             lines.push(it.noise || it.slow ? [it.noise ? 'Шум ' + it.noise : '', it.slow ? 'медлительность ' + it.slow : ''].filter(Boolean).join(', ') : 'Тихая и лёгкая');
         }
         if (it.heal) lines.push('+' + (it.healPct || 50) + '% хитов ' + ((it.healTurns || 1) > 1 ? 'за ' + it.healTurns + ' хода' : 'сразу') + ', без штрафа, в любой момент; в бою с пояса (Q/W/E)');
+        // 2026-11-28 the townsfolk's goods (Goods.js): what it does, and when
+        if (it.effect) lines.push(Goods.effectWhat(id) + (Goods.FIGHT.includes(it.effect) ? '; с пояса клавишей Q/W/E' : it.effect === 'recall' ? '' : '; вне боя: ПКМ "Применить" или 1/2/3 с пояса'));
         if (inst && inst.coins) lines.push('Серебро: ' + inst.coins + ' — в доход при живом выходе');
         if (inst && inst.bound) lines.push('Привязан: смерть его не отнимет');
         if (inst && inst.label) lines.push(inst.label);
@@ -927,7 +931,7 @@ class HeroWindow {
             return { name: it.name, body: lines.join('\n') };
         }
         const act = ref.from === 'box' ? 'Shift+ЛКМ: забрать в мешок'
-            : ref.from === 'bag' ? (this.box ? 'Shift+ЛКМ: оставить здесь' : it.heal ? 'Shift+ЛКМ: на пояс' : '')
+            : ref.from === 'bag' ? (this.box ? 'Shift+ЛКМ: оставить здесь' : it.heal || it.effect ? 'Shift+ЛКМ: на пояс' : '')
             : 'Shift+ЛКМ: в мешок';
         lines.push(['ПКМ: что сделать', act, 'ЛКМ: взять'].filter(Boolean).join(', '));
         return { name: it.name, body: lines.join('\n') };

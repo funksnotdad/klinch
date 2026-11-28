@@ -79,6 +79,13 @@ class Talk {
         story.BindExternalFunction('is_fed', () => when('fed'), true);
         story.BindExternalFunction('can_eat', () => when('canEat'), true);
         story.BindExternalFunction('eat', () => deed('eat'), false);
+        // 2026-11-28 (decision 128) Карма's dishes and drinks (Goods.js)
+        const G = () => typeof Goods !== 'undefined';
+        story.BindExternalFunction('meal_price', (id) => (G() ? Goods.mealPrice(id) : 0), true);
+        story.BindExternalFunction('meal_what', (id) => (G() ? Goods.mealWhat(id) : ''), true);
+        story.BindExternalFunction('can_meal', (id) => when('meal:' + id), true);
+        story.BindExternalFunction('take_meal', (id) => deed('meal:' + id), false);
+        story.BindExternalFunction('meal_full', () => when('mealFull'), true);
         story.BindExternalFunction('is_hurt', () => when('hurt'), true);
         story.BindExternalFunction('mend_price', () => (Talk.current && Talk.current.hooks.mendPrice ? Talk.current.hooks.mendPrice() : 0), true);
         story.BindExternalFunction('can_mend', () => when('canMend'), true);

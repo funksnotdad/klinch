@@ -168,10 +168,13 @@ const Devices = {
     },
 
     // A growth of Чутьё the blood holds back (Explore.addPressure asks): true, swallowed.
+    // 2026-11-28 the tincture of quiet and Карма's bread hold it back first (Goods.hush); b.hushBy — what did.
     hush(sortie) {
-        const b = sortie && sortie.boons;
+        const b = sortie && sortie.boons, by = typeof Goods !== 'undefined' ? Goods.hush(sortie) : '';
+        if (b && by) { b.hushBy = by; return true; }
         if (!b || !(b.hush > 0)) return false;
         b.hush--;
+        b.hushBy = 'blood';
         return true;
     },
 

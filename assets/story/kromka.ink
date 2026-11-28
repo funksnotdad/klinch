@@ -21,6 +21,11 @@ EXTERNAL food_price()           // 2026-11-26 silver for a meal at Карма's 
 EXTERNAL is_fed()               // he has eaten and not gone down since
 EXTERNAL can_eat()              // not fed, and the silver for it
 EXTERNAL eat()                  // the meal: more HP over full, the next sortie
+EXTERNAL meal_price(id)         // 2026-11-28 (decision 128) Карма's dish or drink: "stew" "roast" "bread" "beer" "sbiten"
+EXTERNAL meal_what(id)          // what it does down there, in words
+EXTERNAL can_meal(id)           // not taken since the descent (one dish, one drink), and the silver; "any" — some of them
+EXTERNAL take_meal(id)          // served: its good the next sortie
+EXTERNAL meal_full()            // a dish and a drink taken already
 EXTERNAL is_hurt()              // 2026-11-26 a wound on him (list 26)
 EXTERNAL mend_price()           // silver for all his wounds
 EXTERNAL can_mend()             // he has that much
@@ -505,17 +510,60 @@ EXTERNAL take_order(k)          // it is taken
 + [Зайду с деньгами.] -> END
 
 // 2026-11-26 a meal before the descent (list 27): she feeds, not asks
+// 2026-11-28 (decision 128) a dish and a drink, one of each till the descent; each has its good down there
 === karma_food ===
-{not can_eat(): -> poor}
-Садись. Похлёбка с утра, хлеб вчерашний. {food_price()} серебра. Внизу никто не покормит.
-+ [Наливай.]
-    ~ eat()
-    Ешь. Не для тебя варила, а остыло бы.
-    -> END
+{meal_full(): -> full}
+{not can_meal("any"): -> poor}
+Садись. Похлёбка, жаркое, хлеб. Пиво тёмное, сбитень. Одну миску и одну кружку, больше не дам. Внизу никто не покормит.
+- (menu)
++ {can_meal("dish")} [Поесть.] -> dish
++ {can_meal("drink")} [Выпить.] -> drink
 + [Потом.] -> END
 
+= dish
+Что дать?
++ {can_meal("stew")} [Похлёбку: {meal_what("stew")}, {meal_price("stew")} серебра.]
+    ~ take_meal("stew")
+    Ешь. Не для тебя варила, а остыло бы.
+    -> more
++ {can_meal("roast")} [Жаркое с салом: {meal_what("roast")}, {meal_price("roast")} серебра.]
+    ~ take_meal("roast")
+    Ешь, пока горячее. Сало в руку уходит, внизу она твёрже будет.
+    -> more
++ {can_meal("bread")} [Ржаной хлеб с луком: {meal_what("bread")}, {meal_price("bread")} серебра.]
+    ~ take_meal("bread")
+    Лука не жалела. Пахнуть будешь, как мой погреб. Внизу такого не сразу учуют.
+    -> more
++ [Не надо.] -> back
+
+= drink
+Чего налить?
++ {can_meal("beer")} [Тёмное пиво: {meal_what("beer")}, {meal_price("beer")} серебра.]
+    ~ take_meal("beer")
+    Одну. Ноги станут быстрые, голова дурная. Не подставляйся.
+    -> more
++ {can_meal("sbiten")} [Травяной сбитень: {meal_what("sbiten")}, {meal_price("sbiten")} серебра.]
+    ~ take_meal("sbiten")
+    Горячий, пей до дна. Первую дыру в тебе затянет. На вторую не надейся.
+    -> more
++ [Не надо.] -> back
+
+= more
+{meal_full(): Всё, хватит с тебя. Остальное, как вернёшься. -> END}
+{not can_meal("any"): Больше у тебя не звенит. Иди. -> END}
+Ещё что?
+-> menu
+
+= back
+Как знаешь.
+-> menu
+
+= full
+Поел, попил. Пьяным и обожравшимся вниз не пущу. Иди.
++ [Иду.] -> END
+
 = poor
-Миска {food_price()} серебра. Нету? (Ставит перед ним кружку кипятка.) Пей. Это даром.
+Миска {meal_price("stew")} серебра. Нету? (Ставит перед ним кружку кипятка.) Пей. Это даром.
 + [Спасибо.] -> END
 
 === karma ===
@@ -525,7 +573,7 @@ EXTERNAL take_order(k)          // it is taken
 + [Что слышно в городе?] -> news
 + [Что за Тень?] -> shade
 + [Кровать на ночь.] -> karma_bed
-+ {not is_fed()} [Поесть бы.] -> karma_food
++ {not meal_full()} [Поесть бы.] -> karma_food
 + [Тишину. Погреюсь.] -> END
 
 = news

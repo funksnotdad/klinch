@@ -43,7 +43,7 @@ const BRAWL_LOG_WIDTH = 86;
 /** Item tiles in the inventory (the HUD has bInvItem0..35: every weapon of D&D 5). */
 const BRAWL_INV_TILES = 36;
 /** D&D conditions in words (PT 2026-11-20). @type {Record<string, string>} */
-const BRAWL_COND_NAMES = { prone: 'сбит с ног', poisoned: 'отравлен', restrained: 'схвачен' };
+const BRAWL_COND_NAMES = { prone: 'сбит с ног', poisoned: 'отравлен', restrained: 'схвачен', blinded: 'ослеплён' };
 
 class BrawlScene {
     /**
@@ -139,6 +139,10 @@ class BrawlScene {
         this.slow = o.slow || 0;
         /** @type {Record<string, number>} 2026-11-26 the wounds he comes with (profile.hurt) */
         this.hurt = o.hurt || {};
+        /** @type {Record<string, any>} 2026-11-28 the sortie's boons (Goods.js: Карма's table, the tourniquet) and the weapons Радим sharpened */
+        this.boons = o.boons || {};
+        /** @type {string[]} */
+        this.honed = o.honed || [];
         this.beltSlots = (o.hero.belt || []).slice();     // the hero's belt slots (M20), spent here
         this.active = true;
         this.leaving = false;
@@ -152,7 +156,7 @@ class BrawlScene {
             h.items = this.handItems(this.hands.r, this.hands.l);
             h.armor = Object.assign({}, this.armor);
             h.slow = this.slow;
-            Brawl.hurtOn(h, Object.assign({}, this.hurt, h.hurt));       // 2026-11-26 the wounds: the old ones and this fight's
+            Brawl.hurtOn(h, Object.assign({}, this.hurt, h.hurt), this.boons.tied);       // 2026-11-26 the wounds: the old ones and this fight's
             h.skip = 0;
             const cornered = s.phase === 'fled';      // the Shade run down: he fights it out (fleeing stays set)
             if (s.phase === 'retreated' || cornered) { s.phase = 'choose'; if (s.limit) { s.limit = false; s.round = 1; } }
@@ -226,7 +230,8 @@ class BrawlScene {
         const e = BRAWL_ENEMIES[enemyId];
         this.seed++;
         const hero = { hp: carry ? carry.hp : Infinity, hpMax: carry && carry.hpMax ? carry.hpMax : 0, belt: Inventory.beltCounts(this.beltSlots), regen: carry && carry.regen ? carry.regen : null };
-        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), armor: this.armor || {}, slow: this.slow || 0, mirror: mirror || null, hurt: this.hurt || {} });
+        this.s = Brawl.start(enemyId, { seed: this.seed, hero, kit: this.kitKey(), hands: this.handItems(this.hands.r, this.hands.l), armor: this.armor || {}, slow: this.slow || 0, mirror: mirror || null, hurt: this.hurt || {},
+            boons: this.boons || {}, honed: this.honed || [] });
         this.view.setHands(this.hands.r, this.hands.l);
         this.timeline = [];
         this.entries = [];
@@ -296,6 +301,7 @@ class BrawlScene {
     // 2026-11-22: half the hit points, at once or over three exchanges; the blows stay
     healText(it) {
         if (!it) return '';
+        if (it.effect && typeof Goods !== 'undefined') return Goods.effectWhat(it.id);
         const n = it.healTurns || 1;
         return '+' + (it.healPct || 50) + '% хитов' + (n > 1 ? ' за ' + n + (n > 4 ? ' разменов' : ' размена') : ' сразу') + ', удары остаются'
             + (n > 1 ? (it.torn ? '; удар врага сорвёт остаток' : '; удар врага собьёт один глоток') : '');
@@ -403,7 +409,8 @@ class BrawlScene {
         const plan = s.foe.plan;
         const ev = Brawl.resolve(s, manual ? { stance: o.stance, atk: o.atk.slice(), block: o.block.slice(), use: o.use } : null);
         // the item used comes off its slot (M20: one item per slot)
-        const heal = ev.find(x => x.type === 'heal');
+        // (the bandages' tick is a 'heal' of 'regen' too: it is not the slot's; 2026-11-28 a scroll or the powder is an 'item')
+        const heal = ev.find(x => (x.type === 'heal' && x.item !== 'regen') || x.type === 'item');
         if (heal) {
             const k = this.useSlot >= 0 && this.beltSlots[this.useSlot] === heal.item ? this.useSlot : this.beltSlots.indexOf(heal.item);
             if (k >= 0) this.beltSlots[k] = '';
@@ -498,6 +505,16 @@ class BrawlScene {
         this.refreshLog();
         if (timeout) this.seal(timeout.n >= 2 ? BRAWL_SEAL_LINES.timeout2 : BRAWL_SEAL_LINES.timeout);
         if (ev.some(x => x.type === 'skip')) this.seal('Пропуск хода: отдышались после удара всем весом.');
+        // 2026-11-28 the townsfolk's goods at work (Goods.js): the powder, the scrolls, Карма's sbiten
+        const used = ev.find(x => x.type === 'item');
+        if (used) this.later(0.1 * k, () => {
+            Sfx.play(used.effect === 'fire' ? 'fire' : used.effect === 'blind' ? 'poison' : 'page');
+            this.seal(used.effect === 'blind' ? 'Порошок в лицо: ' + (BRAWL_ENEMIES[this.s.enemyId] || { name: 'враг' }).name + ' бьёт наугад ещё ' + used.n + ' размена.'
+                : used.effect === 'ward' ? 'Свиток крепости прочитан: КД +' + used.n + ' до конца боя.'
+                    : 'Свиток жара: огонь, -' + used.dmg + ' HP врагу.');
+            if (used.dmg) { if (this.disp) this.disp.foeHp -= used.dmg; this.refreshNumbers(); }
+        });
+        if (ev.some(x => x.type === 'warded')) this.later(0.6 * k, () => this.seal('Удар мог открыть рану, но сбитень Кармы держит: рана не открылась.'));
         const wd = ev.find(x => x.type === 'wound');
         if (wd) this.later(0.6 * k, () => { const W = Brawl.WOUNDS[wd.zone]; this.seal('Тяжёлый удар оставил рану: ' + W.name + ', ' + W.what + '. Сама не заживёт, шьёт Веда.'); });
         const heal = ev.find(x => x.type === 'heal');
@@ -655,7 +672,7 @@ class BrawlScene {
         const out = (b) => (b.miss ? 'мимо' : b.parried ? 'парировали' : b.blocked ? 'в блок' : '−' + b.dmg + (b.crit ? ' крит' : '')) + (b.opp ? ' (вдогонку)' : '');
         const gained = (who) => (x.gains || []).filter(g => g.who === who).map(g => BRAWL_COND_NAMES[g.cond] + (g.save ? ' (спасбросок ' + g.save.total + ' против ' + g.save.dc + ')' : ''));
         let hero = x.round + '. ' + init + ' Вы: ';
-        const heal = [h.regen ? 'снадобье +' + h.regen + ' хитов' : '', h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' хитов' : ''].filter(Boolean).join(', ');
+        const heal = [h.regen ? 'снадобье +' + h.regen + ' хитов' : '', h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + (BRAWL_ITEM_DB[h.use] && BRAWL_ITEM_DB[h.use].effect ? '' : ' +' + h.healed + ' хитов') : ''].filter(Boolean).join(', ');
         if (h.reeling) hero += 'шатает, не били';
         else if (h.stopped) hero += 'не успели ударить';
         else if (h.skip) hero += 'пропуск хода, не били';
@@ -1106,7 +1123,7 @@ class BrawlScene {
             this.show('bBelt' + k, this.mode !== 'result' && !finUI);
             this.show('bBelt' + k + 'Sel', !!it && live && this.order.use === id && this.useSlot === k);
             const short = it && it.short ? it.short[0].toUpperCase() + it.short.slice(1) : it ? it.name : '';
-            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n' + BRAWL_HEAL.label(id) : 'пусто'));
+            this.text('bBelt' + k, BRAWL_BELT_LETTERS[k] + ' · ' + (it ? short + '\n' + (it.effect && typeof Goods !== 'undefined' ? Goods.label(id) : BRAWL_HEAL.label(id)) : 'пусто'));
         }
         this.show('bCommit', live);
         this.show('bRetreat', live && this.embedded && !skip);

@@ -188,6 +188,20 @@ class Traps3D {
         }
     }
 
+    // 2026-11-28 the tincture of sight (Goods.js): these traps' signs stand out in a red tint, the others go plain.
+    glow(ids) {
+        const on = new Set(ids || []), c = new BABYLON.Color3(0.95, 0.25, 0.15);
+        for (const id in this.by) {
+            const lit = on.has(id);
+            for (const m of this.by[id].root.getChildMeshes(false)) {
+                if (!m.visibility) continue;
+                m.renderOverlay = lit;
+                m.overlayColor = c;
+                m.overlayAlpha = 0.55;
+            }
+        }
+    }
+
     // The trap under the canvas point: its id or ''.
     pick(px, py) {
         const r = this.scene.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible && !(m.metadata && m.metadata.noPick));

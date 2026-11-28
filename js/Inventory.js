@@ -55,9 +55,10 @@ const Inventory = {
         return !!(it && it.group === 'shields');
     },
 
+    // a remedy, or a belt thing with an effect (2026-11-28 the townsfolk's goods, Goods.js)
     isConsumable(id) {
         const it = this.item(id);
-        return !!(it && it.heal > 0);
+        return !!(it && (it.heal > 0 || it.effect));
     },
 
     // The place an armour piece is worn on ('' — not armour).

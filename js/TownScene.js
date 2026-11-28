@@ -669,6 +669,11 @@ class TownScene {
         if (c === 'canBed') return Sortie.canSleep(p).ok;
         if (c === 'fed') return (p.fed || 0) > 0;
         if (c === 'canEat') return Sortie.canEat(p).ok;
+        // 2026-11-28 (decision 128) Карма's dish and drink (Goods.js); 'meal:any' — some of them can be had now
+        if (c === 'mealFull') return Goods.mealFull(p);
+        if (c === 'meal:any') return Object.keys(Goods.MEALS).some(id => Goods.canMeal(p, id).ok);
+        if (c === 'meal:dish' || c === 'meal:drink') return Object.keys(Goods.MEALS).some(id => Goods.MEALS[id].kind === c.slice(5) && Goods.canMeal(p, id).ok);
+        if (c.startsWith('meal:')) return Goods.canMeal(p, c.slice(5)).ok;
         if (c === 'hurt') return Sortie.hurtZones(p).length > 0;
         if (c === 'canMend') return Sortie.canMend(p).ok;
         // 2026-11-26 the merchants (Trade.js, list 39-41)
@@ -760,6 +765,14 @@ class TownScene {
             this.game.save('town');
             this.refresh();
             return 'сыт: +' + r.hp + ' HP сверх полного на следующий спуск';
+        }
+        if (d.startsWith('meal:')) {
+            const r = Goods.takeMeal(p, d.slice(5));
+            if (!r.ok) return '';
+            Sfx.play('coins');
+            this.game.save('town');
+            this.refresh();
+            return Goods.MEALS[d.slice(5)].name.toLowerCase() + ': ' + r.what + ' на следующий спуск, -' + r.price + ' серебра';
         }
         if (d === 'barter') {
             const o = Trade.barter(p);
@@ -1047,7 +1060,7 @@ class TownScene {
         this.text('hubTitle', info.name);
         if (this.game.heroWin) this.game.heroWin.badge();
         const hp = Sortie.hpOf(p);
-        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : '') + (Sortie.hurtWords(p) ? ', раны: ' + Sortie.hurtWords(p) : '') + (p.fed > 0 ? ', сыт' : ''));
+        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : '') + (Sortie.hurtWords(p) ? ', раны: ' + Sortie.hurtWords(p) : '') + (Goods.meal(p).dish || Goods.meal(p).drink ? ', сыт' : ''));
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
         const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;

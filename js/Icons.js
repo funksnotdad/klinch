@@ -45,6 +45,9 @@ const Icons = {
         if (g === 'fists') return 'fist';
         if (id === 'bandage') return 'bandage';
         if (it && it.heal > 0) return 'draught';
+        // 2026-11-28 the townsfolk's goods (Goods.js): a tincture's vial, a scroll, the powder's paper, the tourniquet
+        if (it && it.effect) return it.effect === 'tourniquet' ? 'strap' : it.effect === 'blind' ? 'powder'
+            : ['ward', 'fire', 'recall'].includes(it.effect) ? 'scroll_' + it.effect : 'vial_' + it.effect;
         if (id === 'silver_pouch') return 'pouch';
         if (id === 'iron_pack') return 'pack';
         if (id === 'ribbon') return 'ribbon';
@@ -288,6 +291,53 @@ const Icons = {
         this.shape(ctx, C.red, () => ctx.arc(cx, cy, r * 0.8, 0.1 * Math.PI, 0.9 * Math.PI), 0);
         ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0.05 * Math.PI, 0.95 * Math.PI); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(cx - r * 0.5, cy - r * 0.55, 4, r * 0.4);
+    },
+
+    // 2026-11-28 a tincture: a narrow vial, its colour by the effect
+    vial(ctx, W, H, liquid) {
+        const C = this.C, cx = W / 2;
+        this.rect(ctx, C.wood, cx - W * 0.08, H * 0.1, W * 0.16, H * 0.1, 2);
+        this.shape(ctx, C.glass, () => ctx.roundRect(cx - W * 0.15, H * 0.2, W * 0.3, H * 0.66, 8));
+        ctx.fillStyle = liquid;
+        ctx.beginPath(); ctx.roundRect(cx - W * 0.12, H * 0.44, W * 0.24, H * 0.39, 6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(cx - W * 0.09, H * 0.26, 3, H * 0.4);
+    },
+    d_vial_antidote(ctx, W, H) { this.vial(ctx, W, H, '#5d7f2e'); },
+    d_vial_quiet(ctx, W, H) { this.vial(ctx, W, H, '#4f5f8f'); },
+    d_vial_sight(ctx, W, H) { this.vial(ctx, W, H, '#8a3f8f'); },
+    d_vial_path(ctx, W, H) { this.vial(ctx, W, H, '#c8a24a'); },
+
+    // a scroll: a rolled sheet, the seal's colour by the effect
+    scroll(ctx, W, H, seal) {
+        const C = this.C, r = H * 0.09;
+        this.shape(ctx, '#d8c9a3', () => ctx.roundRect(W * 0.22, H * 0.2, W * 0.56, H * 0.6, 4));
+        this.shape(ctx, '#b9a67c', () => ctx.arc(W * 0.22, H * 0.5, r, 0, Math.PI * 2));
+        this.shape(ctx, '#b9a67c', () => ctx.arc(W * 0.78, H * 0.5, r, 0, Math.PI * 2));
+        ctx.strokeStyle = C.clothDark; ctx.lineWidth = 2;
+        for (const k of [0.34, 0.44, 0.62]) { ctx.beginPath(); ctx.moveTo(W * 0.32, H * k); ctx.lineTo(W * 0.68, H * k); ctx.stroke(); }
+        this.shape(ctx, seal, () => ctx.arc(W * 0.6, H * 0.7, H * 0.08, 0, Math.PI * 2));
+    },
+    d_scroll_ward(ctx, W, H) { this.scroll(ctx, W, H, this.C.iron); },
+    d_scroll_fire(ctx, W, H) { this.scroll(ctx, W, H, '#c4561f'); },
+    d_scroll_recall(ctx, W, H) { this.scroll(ctx, W, H, this.C.brass); },
+
+    // the powder: a twist of paper, a pinch spilled
+    d_powder(ctx, W, H) {
+        const cx = W / 2;
+        this.shape(ctx, '#e4dccb', () => { ctx.moveTo(cx - W * 0.22, H * 0.3); ctx.lineTo(cx + W * 0.22, H * 0.3); ctx.lineTo(cx, H * 0.82); ctx.closePath(); });
+        this.shape(ctx, '#bfb59f', () => { ctx.moveTo(cx - W * 0.22, H * 0.3); ctx.lineTo(cx, H * 0.16); ctx.lineTo(cx + W * 0.22, H * 0.3); ctx.closePath(); });
+        ctx.fillStyle = '#f2efe6';
+        for (const [x, y] of [[0.24, 0.78], [0.3, 0.84], [0.2, 0.86], [0.74, 0.8]]) { ctx.beginPath(); ctx.arc(W * x, H * y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    },
+
+    // the tourniquet: a strap round, a stick through it
+    d_strap(ctx, W, H) {
+        const C = this.C, cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.28;
+        ctx.strokeStyle = C.leather; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.stroke();
+        this.rect(ctx, C.wood, cx - W * 0.36, cy - H * 0.04, W * 0.72, H * 0.08, 2);
     },
 
     // 2026-11-26 a key: a ring, a shank, the bit (Locks.js)

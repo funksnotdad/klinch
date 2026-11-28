@@ -109,7 +109,7 @@ test('торговля: своё ремесло по полной доле, чу
 test('полки по Луне: у Веды пять бинтов и два настоя, кончились до новой Луны; у Ждана иногда вещь с покойника, одна', () => {
   const p = Sortie.newProfile();
   for (let k = 0; k < 5; k++) { assert.ok(Sortie.stock(p, 'veda').includes('bandage'), 'бинт ' + k); Sortie.tookFromShelf(p, 'veda', 'bandage'); }
-  same([...Sortie.stock(p, 'veda')], ['draught'], 'бинты кончились');
+  assert.ok(!Sortie.stock(p, 'veda').includes('bandage') && Sortie.stock(p, 'veda').includes('draught'), 'бинты кончились');
   p.moon++;
   assert.ok(Sortie.stock(p, 'veda').includes('bandage'), 'новая Луна');
   let dead = 0;

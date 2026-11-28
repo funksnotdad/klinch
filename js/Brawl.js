@@ -158,6 +158,10 @@ const Brawl = {
                 items: [],
                 /** @type {Record<string, number>} 2026-11-25 the worn armour: what it adds to the armor class of a zone; slow — what it takes from the initiative */
                 armor: Object.assign({}, o.armor || {}), slow: o.slow || 0,
+                // 2026-11-28 the townsfolk's goods (Goods.js, sortie.boons): to hit, initiative and armor class from Карма's table,
+                // wounds that do not open (her sbiten), the weapons Радим sharpened; a scroll read in this fight adds its own
+                hitPlus: (o.boons && o.boons.hit) || 0, initPlus: (o.boons && o.boons.init) || 0, acPlus: (o.boons && o.boons.ac) || 0,
+                ward: (o.boons && o.boons.ward) || 0, warded: false, honed: (o.honed || []).slice(),
                 /** @type {Record<string, number>} stance id → exchanges before it is ready again */
                 cool: {},
                 skip: 0,                   // exchanges the hero sits out (after «Всем весом»)
@@ -183,7 +187,7 @@ const Brawl = {
         };
         const kit = BRAWL_KITS[s.hero.kit];
         s.hero.items = o.hands && o.hands.length ? o.hands.filter(Boolean).slice(0, 2) : kit ? kit.hands.map(r => (BRAWL_ITEMS[r] ? r : BRAWL_GROUP_BASE[r] || r)) : [];
-        this.hurtOn(s.hero, o.hurt);
+        this.hurtOn(s.hero, o.hurt, o.boons && o.boons.tied);
         this.ensure(s);
         this.plan(s);
         return s;
@@ -211,11 +215,12 @@ const Brawl = {
         };
     },
 
-    // The wounds into the hero's record of a fight: what they take off him (on top of his armour).
-    hurtOn(h, hurt) {
+    // The wounds into the hero's record of a fight: what they take off him (on top of his armour). tied — the zones a
+    // tourniquet holds (2026-11-28, Goods.js): the wound is there, it does not hinder.
+    hurtOn(h, hurt, tied) {
         h.hurt = {};
         h.weak = 0;
-        for (const z of Object.keys(hurt || {})) if (hurt[z] && this.WOUNDS[z]) this.wound(h, z);
+        for (const z of Object.keys(hurt || {})) if (hurt[z] && this.WOUNDS[z]) { if ((tied || []).includes(z)) h.hurt[z] = 1; else this.wound(h, z); }
     },
 
     // One wound more (none twice in a zone): false if the zone has one already.
@@ -378,7 +383,7 @@ const Brawl = {
     // The hero's armor class: the jerkin and Ловкость, a shield in a hand; in a zone — the armour worn there too.
     heroAc(s, zone) {
         const p = this.params();
-        return p.heroAc + (s.hero.items.some(x => this.groupOf(x) === 'shields') ? p.shieldAc : 0) + ((zone && s.hero.armor && s.hero.armor[zone]) || 0);
+        return p.heroAc + (s.hero.items.some(x => this.groupOf(x) === 'shields') ? p.shieldAc : 0) + ((zone && s.hero.armor && s.hero.armor[zone]) || 0) + (s.hero.acPlus || 0);
     },
 
     // The enemy's: his own, and in a zone the armour there (the Shade wears what the hero died in).
@@ -394,7 +399,7 @@ const Brawl = {
     // Advantage of a blow: + the target down, held or knocked off balance (or open in a wind-up), −
     // the striker down, held or poisoned, or struck first this exchange; both — they cancel.
     advantage(target, striker, extra) {
-        let up = !!(target.cond.prone || target.cond.restrained || target.broken), down = !!(striker.cond.prone || striker.cond.restrained || striker.cond.poisoned);
+        let up = !!(target.cond.prone || target.cond.restrained || target.broken), down = !!(striker.cond.prone || striker.cond.restrained || striker.cond.poisoned || striker.cond.blinded);
         for (const x of extra || []) { if (x > 0) up = true; if (x < 0) down = true; }
         return up === down ? 0 : up ? 1 : -1;
     },
@@ -421,7 +426,7 @@ const Brawl = {
             if (BRAWL_ITEMS[id] && BRAWL_ITEMS[id].group === 'knives') knife = p.initKnife;
             if (this.handsOf(id) === 2) heavy = p.initHeavy;
         }
-        return knife + heavy - (s.hero.slow || 0);
+        return knife + heavy - (s.hero.slow || 0) + (s.hero.initPlus || 0);
     },
 
     // This exchange's initiative, rolled in secret before the choice: a die for each side plus the
@@ -509,12 +514,32 @@ const Brawl = {
 
     // Why the hero cannot use this consumable now ('' — he can): none left, full HP. 2026-11-22: at any
     // moment, a skipped exchange too.
+    // 2026-11-28 a belt thing with an effect (Goods.js): only the fight's ones, the scroll of strength once a fight.
     whyNoUse(s, id) {
         const h = s.hero, it = BRAWL_ITEM_DB[id];
-        if (!it || !(it.heal > 0)) return 'это не снадобье';
+        if (!it || !(it.heal > 0 || it.effect)) return 'это не снадобье';
         if (!(h.belt[id] > 0)) return 'на поясе не осталось';
+        if (it.effect) {
+            if (!['blind', 'ward', 'fire'].includes(it.effect)) return it.effect === 'recall' ? 'в бою не прочесть, он сработает сам при смертельном ударе' : 'это не для боя';
+            if (it.effect === 'ward' && h.warded) return 'свиток уже действует';
+            return '';
+        }
         if (h.hp >= h.hpMax) return 'здоровье полное';
         return '';
+    },
+
+    // 2026-11-28 a fight's belt thing at work, before the blows (Goods.js): the powder — the enemy strikes at a disadvantage
+    // this exchange and the next (D&D), the scroll of strength — armor class till the fight ends, the scroll of heat —
+    // fire dice at once. Returns its event.
+    useEffect(s, id, ev) {
+        const it = BRAWL_ITEM_DB[id], h = s.hero, f = s.foe, U = 'undefined';
+        const n = { blind: typeof BLIND_EXCHANGES !== U ? BLIND_EXCHANGES : 2, ward: typeof WARD_SCROLL_AC !== U ? WARD_SCROLL_AC : 2, fire: typeof FIRE_SCROLL_DICE !== U ? FIRE_SCROLL_DICE : 2 };
+        const x = { type: 'item', item: id, effect: it.effect, dmg: 0, n: 0 };
+        if (it.effect === 'blind') { f.cond.blinded = Math.max(f.cond.blinded || 0, n.blind); x.n = n.blind; }
+        if (it.effect === 'ward') { h.acPlus = (h.acPlus || 0) + n.ward; h.warded = true; x.n = n.ward; }
+        if (it.effect === 'fire') { x.dmg = Math.min(f.hp, this.rollDice(s, n.fire + 'd6', false)); f.hp -= x.dmg; s.dealt += x.dmg; }
+        ev.push(x);
+        return x;
     },
 
     // the remedies at work (BrawlData.js BRAWL_HEAL: the sortie heals the same way)
@@ -694,7 +719,7 @@ const Brawl = {
     // Does the belt's item leave the blows (2026-11-22: every remedy, under any rules — no penalty)?
     isBonus(s, id) {
         const it = BRAWL_ITEM_DB[id];
-        return !!(it && it.heal > 0);
+        return !!(it && (it.heal > 0 || it.effect));
     },
 
     // Can this enemy's weapon reach the zone at all (a short shnyr never reaches the head)?
@@ -970,7 +995,8 @@ const Brawl = {
         let healed = 0, regen = this.tickRegen(h);
         if (regen) ev.push({ type: 'heal', item: 'regen', hp: regen });
         const use = o ? o.use : '';
-        if (use) {
+        if (use && BRAWL_ITEM_DB[use] && BRAWL_ITEM_DB[use].effect) { h.belt[use]--; this.useEffect(s, use, ev); }
+        else if (use) {
             healed = BRAWL_HEAL.take(h, use);
             h.belt[use]--;
             ev.push({ type: 'heal', item: use, hp: healed });
@@ -1023,6 +1049,8 @@ const Brawl = {
         if (heroStopped) blows.length = 0;
         if (foeStopped) foeBlows.length = 0;
         }
+        // 2026-11-28 the scroll of heat burnt him down before a blow: nobody strikes
+        if (f.hp <= 0) { blows = []; foeBlows = []; }
         let toFoe = 0, heroCost = 0;
         for (const x of blows) {
             x.cost = cost(x.stop);
@@ -1166,7 +1194,9 @@ const Brawl = {
             if (off) wpn.mod = Math.min(0, wpn.mod);
             const covered = o.foeGuard === zone, guard = covered ? Math.round(p.guardAc * (1 - (b.cleave || 0) / 100)) : 0;
             const adv = this.advantage(f, h, [open ? 1 : 0, shaken ? -1 : 0]);
-            const d = this.d20(s, adv), total = d.nat + wpn.hit, auto = d.nat === 20, fumble = d.nat === 1;
+            // 2026-11-28 Карма's roast, Радим's whetstone on this weapon (Goods.js)
+            const plus = (h.hitPlus || 0) + ((h.honed || []).includes(b.w) ? (typeof HONE_HIT !== 'undefined' ? HONE_HIT : 1) : 0);
+            const d = this.d20(s, adv), total = d.nat + wpn.hit + plus, auto = d.nat === 20, fumble = d.nat === 1;
             const ac = this.foeAc(s, zone), baseHit = auto || (!fumble && total >= ac), landed = auto || (!fumble && total >= ac + guard);
             const crit = landed && (auto || b.crit >= 100 || (b.crit > 0 && this.rand(s) * 100 < b.crit));
             return { zone, w: b.w, wpn, mul: b.dmul, opp, landed, blocked: covered && baseHit && !landed, crit, natCrit: auto,
@@ -1221,7 +1251,11 @@ const Brawl = {
                 if (!sv.ok) ev.push({ type: 'gain', who: 'hero', cond: 'prone', n: 1, save: sv });
             }
             // 2026-11-26 a crit, or a heavy blow that takes a quarter of him at once, leaves a wound in its zone
-            if (landed && (crit || (k.heavy && raw * 100 >= h.hpMax * this.woundParams().heavyPct)) && this.wound(h, k.zone)) ev.push({ type: 'wound', zone: k.zone });
+            // (2026-11-28 Карма's sbiten keeps the first one of the sortie closed: h.ward)
+            if (landed && (crit || (k.heavy && raw * 100 >= h.hpMax * this.woundParams().heavyPct)) && !(h.hurt && h.hurt[k.zone]) && this.WOUNDS[k.zone]) {
+                if (h.ward > 0) { h.ward--; ev.push({ type: 'warded', zone: k.zone }); }
+                else if (this.wound(h, k.zone)) ev.push({ type: 'wound', zone: k.zone });
+            }
             if (landed && pl.act === 'spit') {
                 const sv = this.save(s, p.prof + this.mod(p.con), 8 + stats.atk);
                 if (!sv.ok) ev.push({ type: 'gain', who: 'hero', cond: 'poisoned', n: 2, save: sv });

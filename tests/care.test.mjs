@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/LevelEditsData.js', 'js/LevelEdits.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Brawl.js', 'js/Sortie.js', 'js/Trade.js', 'js/Fires.js', 'js/Traps.js', 'js/Devices.js', 'js/Locks.js', 'js/Shortcuts.js', 'js/Vistas.js', 'js/Hazards.js']);
+const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/LevelEditsData.js', 'js/LevelEdits.js', 'js/Explore.js', 'js/ItemsData.js', 'js/BrawlData.js', 'js/Inventory.js', 'js/Brawl.js', 'js/Sortie.js', 'js/Trade.js', 'js/Fires.js', 'js/Traps.js', 'js/Devices.js', 'js/Locks.js', 'js/Shortcuts.js', 'js/Vistas.js', 'js/Hazards.js', 'js/Goods.js']);
 const Hazards = g.get('Hazards'), Vistas = g.get('Vistas'), Shortcuts = g.get('Shortcuts'), Locks = g.get('Locks'), Devices = g.get('Devices'), Fires = g.get('Fires'), Traps = g.get('Traps');
-const Sortie = g.get('Sortie'), Explore = g.get('Explore'), Brawl = g.get('Brawl'), Inv = g.get('Inventory'), T = g.get('LEVEL_TIERS');
+const Goods = g.get('Goods'), Sortie = g.get('Sortie'), Explore = g.get('Explore'), Brawl = g.get('Brawl'), Inv = g.get('Inventory'), T = g.get('LEVEL_TIERS');
 const same = (a, b, m) => assert.equal(JSON.stringify(a), JSON.stringify(b), m);
 // the sortie's own chain (KlinchGame.sortieLevel)
 const make = (tier, v, moon = 1) => {
@@ -112,4 +112,92 @@ test('еда у Кармы: +HP сверх полного на один след
   assert.equal(Sortie.hpOf(p), max);
   same([Sortie.begin(p, 1).hpMax], [max]);
   assert.ok(Sortie.canEat(p).ok, 'можно снова');
+});
+
+// 2026-11-28 (decision 128) the townsfolk's goods: Карма's dish and drink, Веда's belt things (Goods.js)
+test('Карма: одно блюдо и одно питьё до спуска, цены автора; на спуске они становятся бонусами вылазки и съедены', () => {
+  const p = Sortie.newProfile();
+  same(['stew', 'roast', 'bread', 'beer', 'sbiten'].map(id => Goods.mealPrice(id)), [8, 20, 12, 10, 14], 'цены (удвоены автором)');
+  assert.equal(Goods.canMeal(p, 'roast').ok, false, 'без денег');
+  rich(p, 100);
+  assert.ok(Goods.takeMeal(p, 'roast').ok);
+  assert.equal(Goods.canMeal(p, 'stew').ok, false, 'второе блюдо нельзя');
+  assert.ok(Goods.canMeal(p, 'beer').ok, 'питьё можно');
+  assert.ok(Goods.takeMeal(p, 'beer').ok);
+  assert.ok(Goods.mealFull(p) && !Goods.canMeal(p, 'sbiten').ok, 'одно питьё');
+  assert.equal(Sortie.wallet(p), 100 - 20 - 10);
+  const so = Sortie.begin(p, 1), P = Goods.params();
+  same(so.boons, { hit: P.roastHit, init: P.beerInit, ac: -P.beerAc }, 'жаркое и пиво');
+  assert.ok(!Goods.mealFull(p) && Goods.canMeal(p, 'stew').ok, 'после спуска снова');
+  // the fight takes them: to hit, initiative, armor class
+  const plain = Brawl.start('shnyr', { kit: 'swords+fists', hands: ['iron_sword', 'fist'] });
+  const fed = Brawl.start('shnyr', { kit: 'swords+fists', hands: ['iron_sword', 'fist'], boons: so.boons });
+  assert.equal(Brawl.initBonus(fed) - Brawl.initBonus(plain), P.beerInit);
+  assert.equal(Brawl.heroAc(fed, 'body'), Brawl.heroAc(plain, 'body') - P.beerAc);
+  assert.equal(fed.hero.hitPlus, P.roastHit);
+  // bread: the first two growths of Чутьё swallowed; sbiten: the first wound of the sortie does not open
+  Goods.takeMeal(p, 'bread'); Goods.takeMeal(p, 'sbiten');
+  const so2 = Sortie.begin(p, 1);
+  same([Devices.hush(so2), Devices.hush(so2), Devices.hush(so2)], [true, true, false], 'хлеб: два раза');
+  const crit = (boons) => {
+    const s = Brawl.start('shnyr', { seed: 1, kit: 'swords+fists', hands: ['iron_sword', 'fist'], rolls: [20, 2, 2, 20, 2, 2], boons }), ev = [];
+    const o = { st: null, heroGuard: [], guardQ: 1, pl: { act: 'strike', strikes: [{ zone: 'head', dmg: 3 }, { zone: 'body', dmg: 3 }] }, reeling: true };
+    Brawl.foeBlowsDnd(s, o, false, { reaction: false }, ev);
+    return ev.filter(e => e.type === 'wound' || e.type === 'warded').map(e => e.type + ':' + e.zone);
+  };
+  same(crit(so2.boons), ['warded:head', 'wound:body'], 'сбитень держит одну рану');
+  same(crit({}), ['wound:head', 'wound:body']);
+});
+
+test('Веда: противоядие, тишина и взгляд считают действия; жгут держит одну рану; путь один; боевые вещи вне боя не применить', () => {
+  const p = Sortie.newProfile(), so = Sortie.begin(p, 1), P = Goods.params();
+  const use = (id) => { p.belt[0] = id; return Sortie.useItem(p, so, { belt: 0 }); };
+  p.belt[0] = 'antidote';
+  assert.equal(Sortie.useItem(p, null, { belt: 0 }).ok, false, 'в Кромке не пьют');
+  assert.ok(use('antidote').ok && p.belt[0] === '', 'выпито с пояса');
+  assert.ok(use('quiet_tincture').ok && use('sight_tincture').ok);
+  same([so.boons.antidote, so.boons.quiet, so.boons.sight], [P.antidote, P.quiet, P.sight]);
+  for (let k = 0; k < P.antidote; k++) Goods.tick(so);
+  same([so.boons.antidote, so.boons.quiet], [0, P.quiet - P.antidote], 'по действию');
+  assert.ok(Devices.hush(so) && Devices.hush(so) && so.boons.hushBy === 'quiet', 'тишина держит Чутьё, пока идут действия');
+  assert.ok(use('path_tincture').ok && !use('path_tincture').ok, 'путь виден, второй не нужен');
+  assert.equal(use('tourniquet').reason, 'ран нет');
+  p.hurt = { legs: 1, body: 1 };
+  assert.ok(use('tourniquet').ok && use('tourniquet').ok && !use('tourniquet').ok, 'две раны, два жгута');
+  same(so.boons.tied, ['body', 'legs']);
+  const tied = Brawl.start('shnyr', { kit: 'swords+fists', hands: ['iron_sword', 'fist'], hurt: p.hurt, boons: so.boons });
+  const plain = Brawl.start('shnyr', { kit: 'swords+fists', hands: ['iron_sword', 'fist'] });
+  same([Brawl.heroAc(tied, 'body'), Brawl.initBonus(tied), tied.hero.hurt.body], [Brawl.heroAc(plain, 'body'), Brawl.initBonus(plain), 1], 'перетянутые раны есть, но не мешают');
+  for (const id of ['blind_powder', 'ward_scroll', 'fire_scroll']) assert.equal(use(id).ok, false, id + ' только в бою');
+  // her shelf: a few of each a Moon
+  assert.equal(Sortie.shelfLeft(p, 'veda', 'quiet_tincture'), 1);
+  Sortie.tookFromShelf(p, 'veda', 'quiet_tincture');
+  assert.ok(!Sortie.stock(p, 'veda').includes('quiet_tincture'), 'кончилась до новой Луны');
+});
+
+test('бой: порошок даёт врагу помеху на два размена, свиток крепости КД +2 один раз, свиток жара 2d6 сразу и может добить', () => {
+  const P = Goods.params(), start = (belt, extra) => Brawl.start('shnyr', Object.assign({ seed: 3, kit: 'swords+fists', hands: ['iron_sword', 'fist'], hero: { hp: 30, belt } }, extra || {}));
+  const s = start({ blind_powder: 1, ward_scroll: 2, fire_scroll: 1 });
+  assert.equal(Brawl.whyNoUse(s, 'blind_powder'), '');
+  assert.ok(Brawl.isBonus(s, 'fire_scroll'), 'удары остаются');
+  Brawl.useEffect(s, 'blind_powder', []);
+  assert.equal(Brawl.advantage(s.hero, s.foe, []), -1, 'помеха врагу');
+  Brawl.tickConditions(s, []);
+  assert.equal(Brawl.advantage(s.hero, s.foe, []), -1, 'и в следующий размен');
+  Brawl.tickConditions(s, []);
+  assert.equal(Brawl.advantage(s.hero, s.foe, []), 0, 'потом прошла');
+  const ac = Brawl.heroAc(s, 'body');
+  Brawl.useEffect(s, 'ward_scroll', []);
+  assert.equal(Brawl.heroAc(s, 'body'), ac + P.ward);
+  assert.equal(Brawl.whyNoUse(s, 'ward_scroll'), 'свиток уже действует');
+  const f = start({ fire_scroll: 1 }, { rolls: [6, 6] }), hp = f.foe.hp, e2 = [];
+  Brawl.useEffect(f, 'fire_scroll', e2);
+  same([e2[0].dmg, f.foe.hp], [Math.min(12, hp), Math.max(0, hp - 12)], 'два кубика');
+  // a whole exchange with the scroll of heat that burns him down: nobody strikes, the fight is won
+  const w = start({ fire_scroll: 1 }, { rolls: [6, 6] });
+  w.foe.hp = 5;
+  const r = Brawl.resolve(w, { stance: Brawl.kit(w).stances[0].id, atk: [], block: [], use: 'fire_scroll' });
+  assert.equal(w.phase, 'won', JSON.stringify(r.map(x => x.type)));
+  assert.equal(w.hero.belt.fire_scroll, 0);
+  assert.equal(Brawl.whyNoUse(start({ antidote: 1 }), 'antidote'), 'это не для боя');
 });

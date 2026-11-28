@@ -71,7 +71,10 @@ const SORTIE_SHOPS = {
     // 2026-11-26 the author: Ждан sells the lockpicks; the bandages and draughts are Веда's (Ждан gives some at the first talk only)
     // 2026-11-26 (list 37) limits — how many a Moon; dead — Ждан's thing off a dead man some Moons (Trade.deadThing)
     zhdan: { name: 'Лавка Ждана', sells: ['lockpick'], limits: { lockpick: 4 }, dead: true, buys: ['tool'], open: () => true, closed: '' },
-    veda: { name: 'Склянки Веды', sells: ['bandage', 'draught'], limits: { bandage: 5, draught: 2 }, buys: ['consumable', 'ingredient'], open: () => true, closed: '' },
+    // 2026-11-28 (decision 128) her tinctures, the tourniquet, the powder and two scrolls: a few of each a Moon
+    veda: { name: 'Склянки Веды', sells: ['bandage', 'draught', 'antidote', 'quiet_tincture', 'sight_tincture', 'path_tincture', 'tourniquet', 'blind_powder', 'ward_scroll', 'fire_scroll'],
+        limits: { bandage: 5, draught: 2, antidote: 2, quiet_tincture: 1, sight_tincture: 2, path_tincture: 1, tourniquet: 2, blind_powder: 2, ward_scroll: 1, fire_scroll: 1 },
+        buys: ['consumable', 'ingredient'], open: () => true, closed: '' },
     // 2026-11-26 (list 36, 40, 41) Каспар, the go-between: takes anything a little cheaper (Trade.rate), sells rumours and insurance
     kaspar: { name: 'Торговый дом Каспара', sells: [], broker: true, buys: [], open: () => true, closed: '' }
 };
@@ -156,6 +159,8 @@ const Sortie = {
             /** @type {Record<string, number>} 2026-11-26 the hero's own wounds by zone (Brawl.wound): till Веда sews them up */
             hurt: {},
             fed: 0,                            // 2026-11-26 HP over the maximum the next sortie, for a meal at Карма's (eat)
+            /** @type {{ dish: string, drink: string }} 2026-11-28 Карма's dish and drink for the next sortie (Goods.js) */
+            meal: { dish: '', drink: '' },
             /** @type {Record<string, { moon: number, ids: string[] }>} what he has bought off a merchant's shelf this Moon */
             bought: {},
             moon: 1, layout: 'A',
@@ -261,9 +266,15 @@ const Sortie = {
 
     // A bandage or a draught out of a fight (#62): ref { belt: k } | { bag: uid }; sortie — the
     // descent (its HP), null in the town (the whole of it at once there). { ok, reason, healed }.
+    // 2026-11-28 a belt thing with an effect (Goods.js) is used its own way: { ok, reason, healed: 0, text }.
     useItem(profile, sortie, ref) {
         const id = ref.belt != null ? profile.belt[ref.belt] : (Inventory.find(profile, ref.bag) || {}).id;
         const it = id ? Inventory.item(id) : null;
+        if (it && it.effect && typeof Goods !== 'undefined') {
+            const r = Goods.use(profile, sortie, id);
+            if (r.ok) { if (ref.belt != null) profile.belt[ref.belt] = ''; else Inventory.remove(profile, ref.bag); }
+            return Object.assign({ healed: 0 }, r);
+        }
         if (!it || !(it.heal > 0)) return { ok: false, reason: 'это не применить', healed: 0 };
         const town = !sortie, h = town ? { hp: this.hpOf(profile), hpMax: this.params().heroHp, regen: [] } : sortie;
         if (h.hp >= h.hpMax) return { ok: false, reason: 'HP и так полны', healed: 0 };
@@ -343,11 +354,13 @@ const Sortie = {
 
     // A descent: the HP he has (2026-11-25: nothing healed by itself); the gear goes as it is (the profile's).
     // The silver the hero takes down is not income when he brings it back (#63).
+    // 2026-11-28 what Карма served goes down as the sortie's boons (Goods.boonsAt).
     begin(profile, tier) {
-        const p = this.params(), fed = profile.fed || 0;
+        const p = this.params(), fed = profile.fed || 0, boons = typeof Goods !== 'undefined' ? Goods.boonsAt(profile) : {};
         profile.fed = 0;                   // the meal goes down with him: this sortie's, not the next one's
+        profile.meal = { dish: '', drink: '' };
         return { hp: this.hpOf(profile) + fed, hpMax: p.heroHp + fed, fed, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1,
-            kills: {}, deepest: tier || 1, bagStart: this.bagCount(profile) };
+            kills: {}, deepest: tier || 1, bagStart: this.bagCount(profile), boons };
     },
 
     // --- The player's marks on the map (2026-11-28, the author's list 50) ---------------------------------
@@ -420,7 +433,7 @@ const Sortie = {
     careParams() {
         const U = 'undefined';
         return {
-            foodPrice: typeof FOOD_PRICE !== U ? FOOD_PRICE : 4,
+            foodPrice: typeof FOOD_PRICE !== U ? FOOD_PRICE : 8,
             foodHp: typeof FOOD_HP !== U ? FOOD_HP : 6,
             mendPrice: typeof MEND_PRICE !== U ? MEND_PRICE : 12
         };
@@ -428,7 +441,7 @@ const Sortie = {
 
     canEat(profile) {
         const c = this.careParams();
-        if (profile.fed > 0) return { ok: false, reason: 'уже сыт до следующего спуска', price: c.foodPrice };
+        if (profile.fed > 0 || (profile.meal && profile.meal.dish)) return { ok: false, reason: 'уже сыт до следующего спуска', price: c.foodPrice };
         return this.wallet(profile) >= c.foodPrice ? { ok: true, reason: '', price: c.foodPrice } : { ok: false, reason: 'миска стоит ' + c.foodPrice + ' серебра', price: c.foodPrice };
     },
 
@@ -436,6 +449,7 @@ const Sortie = {
         const can = this.canEat(profile);
         if (!can.ok || !this.pay(profile, can.price)) return Object.assign({ hp: 0 }, can, { ok: false });
         profile.fed = this.careParams().foodHp;
+        profile.meal = Object.assign({ dish: '', drink: '' }, profile.meal || {}, { dish: 'stew' });
         profile.log.push('Обед у Кармы: ' + can.price + ' серебра, +' + profile.fed + ' HP на спуск.');
         return { ok: true, reason: '', price: can.price, hp: profile.fed };
     },

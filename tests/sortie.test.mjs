@@ -372,7 +372,8 @@ test('полка Радима: два разных оружия на Луну, �
   assert.deepEqual(Array.from(Sortie.shopGoods(p, 'radim'), x => x.id), [b]);
   p.moon++;
   assert.equal(Sortie.stock(p, 'radim').length, 2, 'новая Луна, новая полка');
-  assert.equal(Sortie.stock(p, 'zhdan')[0] + ' / ' + Sortie.stock(p, 'veda').join(), 'lockpick / bandage,draught', '2026-11-26: у Ждана отмычки (и иногда вещь с покойника), у Веды бинты и настои');
+  assert.equal(Sortie.stock(p, 'zhdan')[0] + ' / ' + Sortie.stock(p, 'veda').join(), 'lockpick / bandage,draught,antidote,quiet_tincture,sight_tincture,path_tincture,tourniquet,blind_powder,ward_scroll,fire_scroll',
+    '2026-11-26: у Ждана отмычки (и иногда вещь с покойника), у Веды бинты и настои; 2026-11-28 и её новые товары');
 });
 
 // M27, 2026-11-25: back from the tier below the hero stood at the entrance of the first one.

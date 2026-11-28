@@ -51,7 +51,7 @@ function startGame() {
             World3D.renderFrame();
         });
         window.addEventListener('resize', () => World3D.resize());
-        game.ready.then(() => { hideLoader(); window.__GAME__ = { ready: true }; });
+        game.ready.then(() => { hideLoader(); window.__GAME__ = { ready: true, game }; });      // game: for the console and the Browser pane checks
         return;
     }
     // ?scene=brawl — the M19 «Зоны» exchange gym (BB-01), compared with «Дистанция»: the same room.

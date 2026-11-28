@@ -53,6 +53,7 @@ class SortieScene extends ExploreScene {
         this.vistas = new Vistas3D(this.dungeon, this.arches, level);
         this.beaconT = 2;
         this.vistaMark();
+        this.pathMark(false);
         // 2026-11-26 gas, an etching water, burning oil (Hazards.js, list 21); the autopath goes round them
         this.hazards = new Hazards3D(this.dungeon, level);
         this.world.avoid = Hazards.avoid(level);
@@ -390,15 +391,16 @@ class SortieScene extends ExploreScene {
 
     // The cheapest way to any exit cell: a step costs 1, a cell of a room with a living guard 40
     // more (gone round when possible); doors are opened on the way, a sealed seam is a wall.
-    escapePath() {
-        const w = this.world, s = this.s, key = (i, j) => i + ',' + j;
+    // kinds — the rooms it leads to (the tincture of the way: an exit, else stairs up).
+    escapePath(kinds) {
+        const w = this.world, s = this.s, key = (i, j) => i + ',' + j, to = kinds || ['exit'];
         const cost = { [key(s.i, s.j)]: 0 }, from = { [key(s.i, s.j)]: '' }, open = [[s.i, s.j]];
         while (open.length) {
             let m = 0;
             for (let n = 1; n < open.length; n++) if (cost[key(...open[n])] < cost[key(...open[m])]) m = n;
             const [i, j] = open.splice(m, 1)[0], c0 = cost[key(i, j)];
             const room = w.roomAt[j][i];
-            if (room && w.rooms[room].kind === 'exit') {
+            if (room && to.includes(w.rooms[room].kind)) {
                 const out = [];
                 for (let c = key(i, j); c; c = from[c]) out.unshift(c.split(',').map(Number));
                 return out;
@@ -771,6 +773,8 @@ class SortieScene extends ExploreScene {
         this.fight.engage(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', { i: s.i, j: s.j, facing: s.facing },
             { hero: { hp: so.hp, hpMax: so.hpMax, belt: this.profile.belt, regen: so.regen || null }, hands: this.profile.hands, armor: Inventory.armorAc(this.profile), slow: Inventory.armorSum(this.profile, 'slow'), resume: this.profile.duels[room] || null,
                 hurt: this.profile.hurt || {},
+                // 2026-11-28 the townsfolk's goods (Goods.js): the sortie's boons, Радим's whetstone
+                boons: so.boons || {}, honed: Goods.honed(this.profile),
                 // PT 2026-11-20: the Shade fights as the hero did, with the weapons he died with
                 // (2026-11-25 and in the armour he died in)
                 mirror: shade ? this.shadeGear() : null });
@@ -804,6 +808,8 @@ class SortieScene extends ExploreScene {
         if (kind !== 'lost') {
             // 2026-11-26 the wounds the fight left stay on him (list 26)
             if (h.hurt && Object.keys(h.hurt).length) this.profile.hurt = Object.assign({}, this.profile.hurt, h.hurt);
+            // 2026-11-28 what is left of Карма's sbiten goes on with the sortie
+            if (so.boons && so.boons.ward > 0) so.boons.ward = Math.max(0, h.ward || 0);
             this.profile.belt = this.fight.beltSlots.slice();
         }
         this.show('exploreHud', true);
@@ -1544,7 +1550,12 @@ class SortieScene extends ExploreScene {
     handle(ev) {
         super.handle(ev);
         for (const e of ev) {
-            if (e.type === 'hushed') this.seal('Чутьё не выросло: кровь в чаше ещё держит. Осталось ' + ((this.sortie.boons || {}).hush || 0) + '.');
+            if (e.type === 'hushed') {
+                const b = this.sortie.boons || {};
+                this.seal(b.hushBy === 'quiet' ? 'Чутьё не выросло: настойка тишины держит ещё ' + (b.quiet || 0) + ' действий.'
+                    : b.hushBy === 'bread' ? 'Чутьё не выросло: хлеб Кармы ещё держит. Осталось ' + (b.bread || 0) + '.'
+                        : 'Чутьё не выросло: кровь в чаше ещё держит. Осталось ' + (b.hush || 0) + '.');
+            }
             if (e.type !== 'snared') continue;
             const p = this.dungeon.cellCenter(e.i, e.j), so = this.dungeon.cellCenter(this.s.i, this.s.j);
             GameLog.event('враг в ловушке', { id: e.id, trap: e.trap.kind, dmg: e.dmg, dead: e.dead });
@@ -1686,9 +1697,13 @@ class SortieScene extends ExploreScene {
     hazardTick() {
         const s = this.s, so = this.sortie, n = (s.actions || 0) - (this.hazAt == null ? (s.actions || 0) : this.hazAt);
         this.hazAt = s.actions || 0;
-        const h = n > 0 && !this.over && !this.encounter ? Hazards.at(this.level, s.i, s.j) : null;
+        const h = n > 0 && !this.over && !this.encounter ? Hazards.at(this.level, s.i, s.j) : null, covered = this.hazardSafe || 0;
+        this.hazardSafe = 0;
         if (!h || this.trapFx) return;
-        const dmg = Brawl.god ? 0 : Hazards.cost(h, n), K = Hazards.kind(h);
+        // 2026-11-28 Веда's antidote: gas and the etching water take nothing while it works (the actions it covered)
+        const safe = h.kind === 'gas' || h.kind === 'acid' ? Math.min(n, covered) : 0;
+        const dmg = Brawl.god ? 0 : Hazards.cost(h, n - safe), K = Hazards.kind(h);
+        if (!dmg && safe) { this.seal(K.name + ': противоядие держит, урона нет.'); return; }
         so.hp = Math.max(0, so.hp - dmg);
         if (dmg > 0) BRAWL_HEAL.hurt(so);
         GameLog.event('опасная клетка', { id: h.id, kind: h.kind, dmg, hp: so.hp });
@@ -1703,6 +1718,28 @@ class SortieScene extends ExploreScene {
         if (h.kind === 'acid') Sfx.play('splash', { volume: 0.5 });
         if (dmg > 0) { Sfx.voice('hero', 'hurt'); this.hero.shake(5, 0.25); this.show('sHurt', true); this.hurtT = 0.25; }
         this.seal(K.hurt + ': -' + dmg + ' HP.');
+    }
+
+    // 2026-11-28 the tincture of sight: the traps near him stand out (Traps3D.glow), while it works.
+    sightGlow() {
+        const b = (this.sortie && this.sortie.boons) || {}, n = Goods.params().sightCells, s = this.s;
+        const ids = b.sight > 0 ? (this.level.traps || []).filter(t => !Traps.state(this.profile, t.id) && Math.max(Math.abs(t.i - s.i), Math.abs(t.j - s.j)) <= n).map(t => t.id) : [];
+        const key = ids.join(',');
+        if (key === this.glowKey) return;
+        this.glowKey = key;
+        this.traps.glow(ids);
+    }
+
+    // 2026-11-28 the tincture of the way: the nearest way up on the parchment, a mark and the dots to it (now — said).
+    pathMark(now) {
+        if (!(this.sortie && this.sortie.boons && this.sortie.boons.path)) return;
+        const path = this.escapePath(['exit']) || this.escapePath(['up']);
+        this.map.marks = this.map.marks.filter(m => m.text !== 'выход наверх');
+        if (!path) { if (now) this.seal('Наверх отсюда пути нет: настойка тянет в камень.'); return; }
+        const [i, j] = path[path.length - 1];
+        this.map.marks = this.map.marks.concat([{ i, j, text: 'выход наверх' }]);
+        this.map.setRoute(path);
+        if (now) this.seal(path.length > 1 ? 'Настойка тянет наверх: выход отмечен на карте (M), до него ' + (path.length - 1) + ' клеток.' : 'Настойка тянет наверх, а выход вот он, под ногами.');
     }
 
     // How much farther the worn armour is heard, for the walkers (Explore.hearing).
@@ -1732,12 +1769,14 @@ class SortieScene extends ExploreScene {
         if (hzHere) this.text('doorHint', Hazards.kind(hzHere).inside + ': -' + Hazards.kind(hzHere).dmg + ' HP за каждое действие. Выходите');
         else if (hzNext) this.text('doorHint', Hazards.kind(hzNext).near + ': -' + Hazards.kind(hzNext).dmg + ' HP за каждое действие там');
         const boons = (this.sortie && this.sortie.boons) || {};
-        if (boons.hush > 0) this.text('pressureNote', 'чаша держит Чутьё: ещё ' + boons.hush);
+        const goods = Goods.notes(this.sortie);
+        if (boons.hush > 0 || goods) this.text('pressureNote', [boons.hush > 0 ? 'чаша держит Чутьё: ещё ' + boons.hush : '', goods].filter(Boolean).join(', '));
         if (this.encounter || this.map.isOpen || (this.talk && this.talk.open)) this.game.worldTip(null);
         // 2026-11-22 a bandage heals over the next world actions (a step, a door, a lever)
         if (this.regenAt == null) this.regenAt = this.s.actions || 0;
-        while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); }
+        while ((this.s.actions || 0) > this.regenAt) { this.regenAt++; Sortie.tickRegen(this.sortie); this.hazardSafe = (this.hazardSafe || 0) + (boons.antidote > 0 ? 1 : 0); Goods.tick(this.sortie); }
         this.hazardTick();
+        this.sightGlow();
         this.checkpoint();
         const so = this.sortie, p = this.profile;
         // a room with a fire: the button sits him down by it
@@ -1777,9 +1816,17 @@ class SortieScene extends ExploreScene {
         const id = this.profile.belt[k];
         if (!id) { this.seal('Слот ' + (k + 1) + ' пуст — пояс собирают в снаряжении (I).'); return; }
         const r = Sortie.useItem(this.profile, this.sortie, { belt: k });
+        this.usedItem(id, r);
+    }
+
+    // What a belt thing did out of a fight, said (the hero window's menu uses it too).
+    usedItem(id, r) {
         const more = BRAWL_HEAL.left(this.sortie);
-        this.seal(r.ok ? Inventory.name(id) + ': +' + r.healed + ' HP' + (more ? ', ещё +' + more + ' за следующие шаги, если не ударят' : '') + '.' : 'Не сейчас: ' + r.reason + '.');
-        if (r.ok) Sfx.play(id === 'bandage' ? 'bandage' : 'potion');
+        this.seal(!r.ok ? 'Не сейчас: ' + r.reason + '.' : r.text ? Inventory.name(id) + ': ' + r.text + '.'
+            : Inventory.name(id) + ': +' + r.healed + ' HP' + (more ? ', ещё +' + more + ' за следующие шаги, если не ударят' : '') + '.');
+        if (r.ok) Sfx.play(id === 'bandage' || id === 'tourniquet' ? 'bandage' : 'potion');
+        if (r.ok) GameLog.event('пояс: применено', { id, text: r.text || '', healed: r.healed || 0 });
+        if (r.ok && Goods.effectOf(id) === 'path') this.pathMark(true);
         this.refresh();
     }
 
