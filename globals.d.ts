@@ -156,7 +156,7 @@ interface LevelDef {
 /** UI_LAYOUT record (UILayout.js, written by the editor's UI tab); fields by kind — UI.DEFAULTS. */
 interface UIRecord {
     id: string;
-    /** 'text' | 'panel' | 'bar' | 'button' */
+    /** 'text' | 'panel' | 'bar' | 'button' | 'image' | 'ring' */
     kind: string;
     /** One of 9 points of the container (the screen or the parent): 'top-left' … 'bottom-right' */
     anchor: string;

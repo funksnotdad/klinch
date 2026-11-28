@@ -29,7 +29,7 @@
 const UI = {
     ANCHORS: ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-center', 'middle-right',
         'bottom-left', 'bottom-center', 'bottom-right'],
-    KINDS: ['text', 'panel', 'bar', 'button', 'image'],
+    KINDS: ['text', 'panel', 'bar', 'button', 'image', 'ring'],
     FONT: 'system-ui, "Segoe UI", Roboto, sans-serif',
 
     // Fields of a record by kind and their defaults — a new element in the editor starts from them.
@@ -39,6 +39,9 @@ const UI = {
         bar: { parent: '', anchor: 'top-left', x: 20, y: 20, w: 240, h: 18, stretch: '', value: 0.6, color: '#5ad05a', fill: '#10202c', border: '#ffffff', radius: 9, alpha: 1, visible: 1 },
         button: { parent: '', anchor: 'bottom-center', x: 0, y: 40, w: 180, h: 48, stretch: '', text: 'Button', fontSize: 20, color: '#ffffff', fill: '#2a6fb0', border: '', radius: 10, alpha: 1, visible: 1 },
         image: { parent: '', anchor: 'top-left', x: 20, y: 20, w: 64, h: 64, stretch: '', src: '', fill: '', border: '', radius: 0, alpha: 1, visible: 1 },
+        // a round progress: `value` 0..1 of the circle in `color` from the top clockwise, the rest in `fill`;
+        // `radius` — the band's width (the hole in the middle is transparent)
+        ring: { parent: '', anchor: 'top-left', x: 20, y: 20, w: 48, h: 48, stretch: '', value: 0.6, color: '#e0a35a', fill: '#241f1c', border: '', radius: 6, alpha: 1, visible: 1 },
     },
 
     /** @type {HTMLElement | null} */
@@ -279,6 +282,13 @@ class UIElement {
             s.overflow = 'hidden';
             const src = d.kind === 'image' ? (this._src != null ? this._src : d.src || '') : '';
             if (src) Object.assign(s, { backgroundImage: 'url("' + String(src).replace(/"/g, '%22') + '")', backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' });
+            if (d.kind === 'ring') {
+                const v = this._value != null ? this._value : Math.max(0, Math.min(1, Number(d.value) || 0));
+                const band = Math.max(1, Number(d.radius) || 6), hole = 'radial-gradient(farthest-side, transparent calc(100% - ' + band + 'px), #000 calc(100% - ' + band + 'px + 1px))';
+                Object.assign(s, { borderRadius: '50%', background: 'conic-gradient(' + (d.color || '#e0a35a') + ' ' + (v * 360) + 'deg, ' + (d.fill || 'transparent') + ' 0deg)' });
+                s.setProperty('-webkit-mask', hole);
+                s.setProperty('mask', hole);
+            }
         }
         const label = d.kind === 'text' || d.kind === 'button';
         if (label || d.kind === 'bar') {

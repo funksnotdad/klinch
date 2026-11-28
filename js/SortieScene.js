@@ -899,8 +899,11 @@ class SortieScene extends ExploreScene {
     }
 
     // A click on a container in reach (#61): it opens — its grid next to the bag in the hero window.
-    takeLoot(l) {
+    takeLoot(l, now) {
         if (Locks.chestLocked(this.profile, this.level, l)) { this.unlock(Locks.ofChest(this.level, l.source), l); return; }
+        // 2026-11-28 (list 45) a body is searched, not opened: the ring the first time
+        const box = this.profile.containers[l.source], seen = this.arches.loot[l.source] && this.arches.loot[l.source].opened;
+        if (!now && !seen && (l.look || (box && box.look)) === 'body' && this.canAct()) { this.actStart(typeof ACT_SEARCH_SEC !== 'undefined' ? ACT_SEARCH_SEC : 0.8, () => this.takeLoot(l, true), 'обыск'); return; }
         if (this.bitten(l)) return;
         if (!this.game.heroWin.openBox(l.source)) return;
         if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
@@ -1011,7 +1014,8 @@ class SortieScene extends ExploreScene {
     }
 
     // 2026-11-26 a blow at a cracked wall (Cracks.js, list 7): heard around; the last one brings it down.
-    hitCrack(g) {
+    hitCrack(g, now) {
+        if (!now && Cracks.power(this.profile.hands).n > 0 && !this.s.gates[g.id] && this.s.i === g.lever.i && this.s.j === g.lever.j) { this.actStart(typeof ACT_CRACK_SEC !== 'undefined' ? ACT_CRACK_SEC : 0.9, () => this.hitCrack(g, true), 'трещина'); return; }   // list 45: the swing
         const r = Cracks.hit(this.world, this.s, g, this.profile.hands);
         if (r.why) { this.seal(r.why[0].toUpperCase() + r.why.slice(1) + '.'); return; }
         GameLog.event('трещина', { id: g.id, left: r.left, broke: r.broke });
@@ -1110,8 +1114,11 @@ class SortieScene extends ExploreScene {
     }
 
     // Try a lock: the key, else a pick. l — the chest (null: the door ahead). A world action either way.
-    unlock(L, l) {
+    unlock(L, l, now) {
         if (!L || !this.canAct()) return;
+        // 2026-11-28 (list 45) a key or a pick takes a moment: the ring first, the roll at its end
+        const tool = Locks.keyFor(this.profile, L) ? 'key' : Locks.pick(this.profile) ? 'pick' : '';
+        if (!now && tool) { this.actStart(tool === 'key' ? (typeof ACT_KEY_SEC !== 'undefined' ? ACT_KEY_SEC : 0.5) : (typeof ACT_LOCK_SEC !== 'undefined' ? ACT_LOCK_SEC : 1.4), () => this.unlock(L, l, true), tool === 'key' ? 'ключ' : 'отмычка'); return; }
         const r = Locks.open(this.profile, L);
         if (!r.how) { this.seal(r.reason[0].toUpperCase() + r.reason.slice(1) + '. Отмычки продаёт Ждан.'); return; }
         GameLog.event('замок', { id: L.id, how: r.how, roll: r.roll, dc: L.dc, ok: r.ok, broke: r.broke });
@@ -1174,7 +1181,7 @@ class SortieScene extends ExploreScene {
     // --- The campfire (2026-11-25, Fires.js): the hero sits, his HP come back second by second, the world goes on ---
 
     // (nor while he is getting up: the click that raised him must not walk him off too)
-    canAct() { return !this.sitting && !this.trapFx && !(this.hero.seatK > 0.02) && super.canAct(); }
+    canAct() { return !this.sitting && !this.act && !this.trapFx &&!(this.hero.seatK > 0.02) && super.canAct(); }
 
     // The button of a room with a fire: the same as a click on it.
     rest() {
@@ -1279,8 +1286,52 @@ class SortieScene extends ExploreScene {
 
     // The name of what is under the cursor, next to it (2026-11-25).
     hoverAt(px, py) {
+        this.lastPt = { px, py };
         super.hoverAt(px, py);
         this.game.worldTip(this.tipOf(), px, py);
+    }
+
+    // --- A long action (2026-11-28, the author's list 45) ---------------------------------------
+    // A ring under the cursor fills for `sec`, then `done` runs (the roll, the noise, the world's
+    // action: as they were). A click, a step, Esc, a window or a chasing walker near breaks it: nothing spent.
+    actStart(sec, done, what) {
+        if (this.act) return;
+        this.act = { t: 0, dur: Math.max(0.1, sec), done, what };
+        this.setHover('');
+        const e = UI.get('actRing'), P = this.lastPt;
+        if (e && P) { const k = UI.scale(); Object.assign(e.def, { x: Math.round(P.px / k - e.def.w / 2), y: Math.round(P.py / k - e.def.h / 2) }); }
+        if (e) { e.setValue(0); e.show(true); }
+        GameLog.event('действие: начато', { what, sec });
+    }
+
+    actEnd() {
+        this.act = null;
+        this.show('actRing', false);
+    }
+
+    actBreak(why) {
+        if (!this.act) return;
+        GameLog.event('действие: сорвалось', { what: this.act.what, why });
+        this.actEnd();
+        this.seal('Сорвалось: ' + why + '.');
+    }
+
+    // A walker after the hero, ACT_BREAK_CELLS or nearer.
+    chaserNear() {
+        const near = typeof ACT_BREAK_CELLS !== 'undefined' ? ACT_BREAK_CELLS : 3, s = this.s;
+        return Object.keys(s.patrols || {}).some(id => { const w = s.patrols[id]; return w && w.mode === 'chase' && !s.defeated[id] && Math.abs(w.i - s.i) + Math.abs(w.j - s.j) <= near; });
+    }
+
+    actUpdate(dt) {
+        const a = this.act;
+        if (!a) return;
+        if (this.dead || this.over) { this.actEnd(); return; }
+        if (this.locked || this.encounter || this.map.isOpen) { this.actBreak('вас отвлекли'); return; }
+        if (this.chaserNear()) { this.actBreak('ходок рядом'); return; }
+        a.t += dt;
+        const e = UI.get('actRing');
+        if (e) e.setValue(a.t / a.dur);
+        if (a.t >= a.dur) { this.actEnd(); a.done(); }
     }
 
     tipOf() {
@@ -1645,12 +1696,14 @@ class SortieScene extends ExploreScene {
         if (canvas) {
             canvas.addEventListener('pointerdown', (e) => {
                 if (this.dead) return;
+                if (this.act && this.act.t > 0.12) { this.actBreak('вы отняли руку'); return; }   // (not the click that started it)
                 if (e.button === 0) up();
                 if (e.button === 2 && this.canAct()) { this.hoverAt(e.offsetX, e.offsetY); this.knock(); }
             }, own);
             canvas.addEventListener('contextmenu', (e) => { if (!this.dead) e.preventDefault(); }, own);
         }
         window.addEventListener('keydown', (e) => {
+            if (!this.dead && this.act && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); this.actBreak('вы отступили'); return; }
             if (!this.dead && this.sitting && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); up(); }
         }, own);
         for (let k = 0; k < 3; k++) { const b = UI.get('sBelt' + k); if (b) b.onClick(() => this.useBelt(k)); }
@@ -1665,6 +1718,7 @@ class SortieScene extends ExploreScene {
     update(dt) {
         super.update(dt);
         this.sitUpdate(dt);
+        this.actUpdate(dt);
         this.trapUpdate(dt);
         this.snareUpdate(dt);
         this.devices.update(dt);
