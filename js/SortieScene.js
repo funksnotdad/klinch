@@ -1299,7 +1299,40 @@ class SortieScene extends ExploreScene {
     hoverAt(px, py) {
         this.lastPt = { px, py };
         super.hoverAt(px, py);
-        this.game.worldTip(this.tipOf(), px, py);
+        this.game.worldTip(this.tipOf() || (this.canAct() ? this.foeTip(px, py) : null), px, py);
+    }
+
+    // 2026-11-28 (list 49) a living walker under the cursor: its name and what it holds. Its ways are not
+    // told here: Орса tells them after a fight and the diary (N) keeps them.
+    foeTip(px, py) {
+        const id = this.foeAt(px, py), w = id && this.s.patrols[id], kind = w ? (this.world.patrols.find(x => x.id === id) || {}).kind : '';
+        const e = kind && BRAWL_ENEMIES[kind];
+        if (!e) return null;
+        const HELD = { shnyr: 'два ножа', rotter: 'голые руки', tibo: 'голые ладони', shade: 'меч', warden: 'дубина', chained: 'цепь', faceless: 'клинок',
+            drowned: 'голые руки', communicant: 'голые руки', scribe: 'перо', executioner: 'топор', gatekeeper: 'цепи', renye: 'фонарь', collector: 'перо', judge: 'клинок' };
+        const held = HELD[kind] || HELD[e.look] || '', told = this.profile.diary && this.profile.diary.foes && this.profile.diary.foes[kind];
+        const sub = [held ? 'в руках: ' + held : '', w.mode === 'chase' ? 'идёт за вами' : '', told ? 'повадки в дневнике (N)' : ''].filter(Boolean).join('; ');
+        return { name: e.name, sub, color: '#e2796a' };
+    }
+
+    // The walker drawn under a canvas point, nearest first; not one behind a wall (the scene's pick comes first).
+    foeAt(px, py) {
+        const v = this.dungeon.view, sc = this.arches.scene, cam = sc && sc.activeCamera;
+        if (!v || !cam) return '';
+        const wall = sc.pick(px, py, (m) => m.isPickable && m.isEnabled() && m.isVisible);
+        const far = wall && wall.hit ? wall.distance : Infinity;
+        let best = '', near = Infinity;
+        for (const id in this.walkers) {
+            if (this.s.defeated[id] || !this.s.patrols[id]) continue;
+            const r = this.walkers[id].fig && this.walkers[id].fig.root;
+            if (!r || !r.isEnabled()) continue;
+            const pos = r.position, foot = v.projectToScreen(pos.x, pos.z, pos.y), head = v.projectToScreen(pos.x, pos.z, pos.y + 170 * (r.scaling ? r.scaling.y : 1));
+            const tall = foot.y - head.y, half = Math.max(14, tall * 0.3);
+            if (foot.behind || tall <= 0 || px < foot.x - half || px > foot.x + half || py < head.y || py > foot.y) continue;
+            const d = BABYLON.Vector3.Distance(cam.globalPosition, pos);
+            if (d < near && d < far + 60) { near = d; best = id; }
+        }
+        return best;
     }
 
     // --- A long action (2026-11-28, the author's list 45) ---------------------------------------
