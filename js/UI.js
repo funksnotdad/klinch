@@ -148,11 +148,15 @@ const UI = {
         (parent ? parent.el : this.root).appendChild(e.el);
     },
 
-    // UI px per CSS px: screen height / UI_REF_HEIGHT.
+    // UI px per CSS px: screen height / UI_REF_HEIGHT. A landscape screen narrower than
+    // UI_REF_WIDTH × UI_REF_HEIGHT (16:10, 4:3) takes width / UI_REF_WIDTH instead, so the wide
+    // windows stay on it; a portrait screen keeps the height.
     scale() {
         const ref = typeof UI_REF_HEIGHT !== 'undefined' ? UI_REF_HEIGHT : 720;
-        const h = this.canvas ? this.canvas.clientHeight : 0;
-        return ref > 0 && h > 0 ? h / ref : 1;
+        const wide = typeof UI_REF_WIDTH !== 'undefined' ? UI_REF_WIDTH : 1280;
+        const w = this.canvas ? this.canvas.clientWidth : 0, h = this.canvas ? this.canvas.clientHeight : 0;
+        if (!(ref > 0 && h > 0)) return 1;
+        return wide > 0 && w >= h ? Math.min(h / ref, w / wide) : h / ref;
     },
 
     // The root covers the canvas; its inner size is the screen in layout px.

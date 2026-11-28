@@ -50,6 +50,12 @@ const Trade = {
         profile.trade[shopId] = (profile.trade[shopId] || 0) + n;
     },
 
+    // A sale taken back: that silver never went across.
+    undo(profile, shopId, n) {
+        const t = profile.trade;
+        if (n > 0 && t && t[shopId]) t[shopId] = Math.max(0, t[shopId] - n);
+    },
+
     // 0 a stranger, 1 known here, 2 one of his own.
     level(profile, shopId) {
         const P = this.params(), n = ((profile && profile.trade) || {})[shopId] || 0;

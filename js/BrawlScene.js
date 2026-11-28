@@ -111,11 +111,20 @@ class BrawlScene {
         this.panel = null;
         /** @type {HTMLDivElement | null} */
         this.overlay = null;
+        /** every listener on what outlives the fight (the window, the canvas, the HUD) takes this signal */
+        this.ears = new AbortController();
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
         this.show('brawlHud', !this.embedded);
         if (!this.embedded) this.start('shnyr');
+    }
+
+    // The scene goes (the sortie disposes its fight): its listeners come off — else it stays in memory with its
+    // whole level (2026-11-27).
+    dispose() {
+        this.active = false;
+        this.ears.abort();
     }
 
     // The sortie: a fight in front of the hero. at — his cell and facing; opts: { hero — { hp, belt },
@@ -947,8 +956,8 @@ class BrawlScene {
         const hover = (id, key) => {
             const e = UI.get(id);
             if (!e) return;
-            e.el.addEventListener('mouseenter', () => { this.hover = key; this.refreshHover(); });
-            e.el.addEventListener('mouseleave', () => { if (this.hover === key) { this.hover = ''; this.refreshHover(); } });
+            e.el.addEventListener('mouseenter', () => { this.hover = key; this.refreshHover(); }, { signal: this.ears.signal });
+            e.el.addEventListener('mouseleave', () => { if (this.hover === key) { this.hover = ''; this.refreshHover(); } }, { signal: this.ears.signal });
         };
         for (const z of BRAWL_ZONES) {
             on('bA' + BRAWL_ZONE_ID[z], () => this.pickZone('atk', z));
@@ -974,7 +983,7 @@ class BrawlScene {
         for (let k = 0; k < BRAWL_INV_TILES; k++) {
             on('bInvItem' + k, () => this.invItem(this.invTile(k)));
             const e = UI.get('bInvItem' + k);
-            if (e) e.el.addEventListener('mouseenter', () => { if (this.inv && BRAWL_ITEMS[this.invTile(k)]) { this.invInfo = this.invTile(k); this.refreshInv(); } });
+            if (e) e.el.addEventListener('mouseenter', () => { if (this.inv && BRAWL_ITEMS[this.invTile(k)]) { this.invInfo = this.invTile(k); this.refreshInv(); } }, { signal: this.ears.signal });
         }
         on('bInvDone', () => this.closeInv());
     }
@@ -1124,7 +1133,7 @@ class BrawlScene {
     bindPointer() {
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
         if (!canvas) return;
-        canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && this.active && this.mode === 'reveal' && !this.inv) this.skip(); });
+        canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && this.active && this.mode === 'reveal' && !this.inv) this.skip(); }, { signal: this.ears.signal });
     }
 
     later(delay, fn) {
@@ -1213,7 +1222,7 @@ class BrawlScene {
             if (this.mode === 'result' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); this.onResultA(); return; }
             const fn = gym[e.code] || play[e.code];
             if (fn) { e.preventDefault(); fn(); }
-        });
+        }, { signal: this.ears.signal });
     }
 
     /** @returns {[string, string, number, number, number][]} key, label, min, max, step */

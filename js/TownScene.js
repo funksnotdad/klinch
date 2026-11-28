@@ -40,7 +40,9 @@ class TownScene {
         this.build();
         this.show('hubHud', true);
         this.show('tmDim', false);
-        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), mendPrice: () => Sortie.mendPrice(this.profile), trade: (k) => this.tradeWord(k) });
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), mendPrice: () => Sortie.mendPrice(this.profile), trade: (k) => this.tradeWord(k),
+            // the voice in the night is heard to its end: the screen is black under it, and only its end brings the morning
+            holds: (id) => id === 'night' });
         game.ambience('town:' + this.place);
         this.bindUI();
         this.bindPointer();
@@ -699,7 +701,7 @@ class TownScene {
             if (!g) return '';
             Sfx.play('equipWood');
             this.refresh();
-            return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' — в мешке. Снаряжение (I): ПКМ по лопате — в руки, по бинту — на пояс';
+            return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' в мешке. Снаряжение (I): ПКМ по лопате берёт её в руки, Shift и щелчок по бинту кладут его на пояс';
         }
         if (d.startsWith('take:')) {
             const q = QUESTS.find(x => x.id === d.slice(5));

@@ -140,7 +140,10 @@ class KlinchGame {
         GameLog.event('меню: продолжить', { at: d.at, run: !!d.run, tier: d.run && d.run.sortie ? d.run.sortie.tier || 1 : 0 });
         this.profile = KlinchGame.profileFrom(d.profile);
         this.greeted = true;
-        Talk.load().then(() => Talk.restore(this.profile.ink));    // what was said before
+        // what was said before — at once when the talks are in: a talk the resumed scene opens must not be
+        // wound back under the hero's hand
+        const said = () => Talk.restore(this.profile.ink);
+        if (Talk.story) said(); else Talk.load().then(said);
         if (this.profile.prologue === 'cellar') { this.cellar(); return; }   // M24: the cellars again
         if (d.at === 'sortie' && d.run && d.run.explore && d.run.sortie) { this.resume(d.run); return; }
         this.closeMenu(d.at === 'sortie' ? 'Вылазка прервана: вы в Кромке, с тем, что брали вниз.' : '');

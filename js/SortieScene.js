@@ -8,6 +8,9 @@
 // goes into the bag where it fits, the fight takes the belt's slots and gives back what is left; the
 // Shade's bag comes back into yours, what does not fit lies in G as a sack.
 
+/** #82 the talk after a master of a tier is beaten, by his enemy id. @type {Record<string, string>} */
+const SORTIE_BOSS_TALKS = { gatekeeper: 'gate_after', renye: 'renye_after', collector: 'collector_after', judge: 'judge_after' };
+
 class SortieScene extends ExploreScene {
     /**
      * @param {{ dungeon: Dungeon3D, hero: FirstPerson }} app
@@ -82,7 +85,9 @@ class SortieScene extends ExploreScene {
             Explore.arrive(this.world, this.s);
         }
         // the memories and the masters of the Vault speak in the talk window (#82, vault.ink)
-        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), tier: () => this.tier });
+        this.talk = new Talk({ onDeed: (d) => this.deed(d), onEnd: () => this.talkEnded(), when: (c) => this.when(c), tier: () => this.tier,
+            // a master's talk is heard to its end: Esc does not leave it (his choice is offered once)
+            holds: (id) => Object.values(SORTIE_BOSS_TALKS).includes(id) });
         /** @type {string} the ending chosen at the Door, played when its talk closes */
         this.endingNext = '';
         game.ambience(this.tier);
@@ -158,7 +163,8 @@ class SortieScene extends ExploreScene {
             : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
         if (run && run.encounter) this.showEncounter(run.encounter, run.enemy || 'shnyr');      // the fight goes on
-        else if (!run && !this.tierCard()) this.echoHere(this.s.room);   // #82: a memory where the hero arrives
+        else if (run) this.bossTalk();                                    // a reload under a master's talk: it is told again
+        else if (!this.tierCard()) this.echoHere(this.s.room);            // #82: a memory where the hero arrives
     }
 
     // PT 2026-11-20: the Shade does not wait in the lair: she wanders the first tier — her lair and four
@@ -195,7 +201,8 @@ class SortieScene extends ExploreScene {
     }
 
     checkpoint() {
-        if (this.over || this.dead || !this.sortie) return;
+        // nor under a master's talk: its Key and Echo are written with its end, or not at all (bossTalk)
+        if (this.over || this.dead || !this.sortie || (this.talk && this.talk.open && this.talk.held)) return;
         this.game.save('sortie', this.snapshot());
     }
 
@@ -208,7 +215,7 @@ class SortieScene extends ExploreScene {
 
     dispose() {
         super.dispose();
-        this.fight.active = false;
+        this.fight.dispose();
         this.talk.dispose();
     }
 
@@ -600,6 +607,17 @@ class SortieScene extends ExploreScene {
         return this.say('echo_' + r.echo);
     }
 
+    // The talk of a beaten master of this tier that has not been heard to its end (talkEnded marks it: until
+    // then nothing of it is written, so a reload tells it again from the start). true — it began.
+    bossTalk() {
+        const p = this.profile;
+        for (const id of Object.keys(this.world.rooms)) {
+            const kind = this.world.enemies[id], knot = SORTIE_BOSS_TALKS[kind];
+            if (knot && this.world.rooms[id].boss && p.defeated[id] && !p.read['boss_' + kind]) return this.say(knot);
+        }
+        return false;
+    }
+
     // A knot of the Vault's story in the talk window: the sortie stands still under it.
     say(knot) {
         if (this.talk.open) return false;
@@ -617,11 +635,8 @@ class SortieScene extends ExploreScene {
     talkEnded() {
         const k = this.talkKnot || '';
         if (k === 'echo_cages') this.later = () => this.questHere(this.s.room);
-        if (k.startsWith('echo_')) {
-            // a memory is taken once — the witnesses only when they were seen
-            const id = k.slice(5);
-            if (id !== 'witnesses' || this.profile.echo >= 6 || this.saidWitnesses) this.profile.read[id] = true;
-        }
+        const boss = Object.keys(SORTIE_BOSS_TALKS).find(x => SORTIE_BOSS_TALKS[x] === k);
+        if (boss) this.profile.read['boss_' + boss] = true;
         this.talkKnot = '';
         this.locked = false;
         this.show('exploreHud', true);
@@ -636,7 +651,9 @@ class SortieScene extends ExploreScene {
     // What a line of the Vault's story does (Talk's onDeed): returns what it gave, in words.
     deed(d) {
         const p = this.profile, [kind, arg] = d.split(':');
-        if (kind === 'echo') { p.echo += Number(arg) || 1; Sfx.play('echo'); if (this.talkKnot === 'echo_witnesses') this.saidWitnesses = true; return 'Эхо записано: ' + p.echo; }
+        // a memory is read once, and only when it was taken (or drunk away): left before that, it waits
+        if ((kind === 'echo' || kind === 'silence') && (this.talkKnot || '').startsWith('echo_')) p.read[this.talkKnot.slice(5)] = true;
+        if (kind === 'echo') { p.echo += Number(arg) || 1; Sfx.play('echo'); return 'Эхо записано: ' + p.echo; }
         if (kind === 'silence') { p.silence += Number(arg) || 1; Sfx.play('silence'); return 'Silence: ' + p.silence; }
         if (kind === 'key') { p.keys[arg] = true; Sfx.play('key'); return { word: 'Ключ Слова', gold: 'Ключ Золота', iron: 'Ключ Железа' }[arg] + ' — у вас'; }
         if (kind === 'flag') { p.story[arg] = true; return ''; }
@@ -770,9 +787,13 @@ class SortieScene extends ExploreScene {
         const room = this.encounter, so = this.sortie, h = bs.hero, wasBoss = !!(this.world.rooms[room] && this.world.rooms[room].boss);
         so.hp = h.hp;
         so.regen = h.regen && h.regen.length ? h.regen.map(BRAWL_HEAL.copy) : [];     // a bandage goes on working
-        // 2026-11-26 the wounds the fight left stay on him (list 26)
-        if (h.hurt && Object.keys(h.hurt).length) this.profile.hurt = Object.assign({}, this.profile.hurt, h.hurt);
-        this.profile.belt = this.fight.beltSlots.slice();
+        // a lost fight writes nothing of the hero: the death is applied already (onExchange) — the belt is gone
+        // and the Seal returned him whole
+        if (kind !== 'lost') {
+            // 2026-11-26 the wounds the fight left stay on him (list 26)
+            if (h.hurt && Object.keys(h.hurt).length) this.profile.hurt = Object.assign({}, this.profile.hurt, h.hurt);
+            this.profile.belt = this.fight.beltSlots.slice();
+        }
         this.show('exploreHud', true);
         this.show('sortieHud', true);
         this.encounter = '';
@@ -805,10 +826,8 @@ class SortieScene extends ExploreScene {
             }
             this.seal(line);
             // #82: the master's last words (his Key, his choice), or the memory of the room
-            const boss = { gatekeeper: 'gate_after', renye: 'renye_after', collector: 'collector_after', judge: 'judge_after' }[bs.enemyId];
-            if (wasBoss && boss && !this.profile.read['boss_' + bs.enemyId]) { this.profile.read['boss_' + bs.enemyId] = true; this.refresh(); this.say(boss); return; }
-            this.refresh();
-            if (this.echoHere(room) || this.questHere(room)) return;
+            this.refresh();                 // written before the talk: the master beaten, nothing of his words yet
+            if ((wasBoss && this.bossTalk()) || this.echoHere(room) || this.questHere(room)) return;
         }
         if (kind === 'fled') {
             // PT 2026-11-19: the Shade does not vanish — he breaks away and runs with the bag; the
@@ -1619,23 +1638,23 @@ class SortieScene extends ExploreScene {
         super.bindUI();
         // sitting by a fire: a click or a key of movement gets him up
         const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire('Вы встаёте от огня. Костёр ещё горит, в нём ' + Fires.left(this.profile, this.sitting.id) + ' HP.'); };
-        const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
+        const canvas = this.dungeon.scene.getEngine().getRenderingCanvas(), own = { signal: this.ears.signal };
         if (canvas) {
             canvas.addEventListener('pointerdown', (e) => {
                 if (this.dead) return;
                 if (e.button === 0) up();
                 if (e.button === 2 && this.canAct()) { this.hoverAt(e.offsetX, e.offsetY); this.knock(); }
-            });
-            canvas.addEventListener('contextmenu', (e) => { if (!this.dead) e.preventDefault(); });
+            }, own);
+            canvas.addEventListener('contextmenu', (e) => { if (!this.dead) e.preventDefault(); }, own);
         }
         window.addEventListener('keydown', (e) => {
             if (!this.dead && this.sitting && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); up(); }
-        });
+        }, own);
         for (let k = 0; k < 3; k++) { const b = UI.get('sBelt' + k); if (b) b.onClick(() => this.useBelt(k)); }
         window.addEventListener('keydown', (e) => {
             const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
             if (k >= 0 && !e.shiftKey && !e.repeat && !this.dead && !this.locked && !this.fight.active) { e.preventDefault(); this.useBelt(k); }
-        });
+        }, own);
         const e = UI.get('sAct');
         if (e) e.onClick(() => { if (!this.dead && !this.locked && this.actFn) this.actFn(); });
     }

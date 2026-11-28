@@ -78,6 +78,8 @@ class ExploreScene {
         this.show('duelHud', false);
         this.show('exploreHud', true);
         this.show('exHint', this.gym);
+        /** every listener on what outlives the scene (the window, the canvas) takes this signal: dispose takes them off */
+        this.ears = new AbortController();
         this.bindUI();
         this.bindKeys();
         this.bindPointer();
@@ -92,8 +94,10 @@ class ExploreScene {
         return !this.dead && !this.locked && !this.encounter && !this.map.isOpen && !(this.hero.move && this.hero.queued.length);
     }
 
+    // (a listener left on the window holds the whole old scene in memory, its level with it: 2026-11-27)
     dispose() {
         this.dead = true;
+        this.ears.abort();
         this.map.dispose();
     }
 
@@ -393,8 +397,9 @@ class ExploreScene {
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas();
         if (!canvas) return;
         this.canvas = canvas;
-        canvas.addEventListener('pointermove', (e) => { if (!this.dead) this.hoverAt(e.offsetX, e.offsetY); });
-        canvas.addEventListener('pointerleave', () => { if (!this.dead) this.setHover(''); });
+        const own = { signal: this.ears.signal };
+        canvas.addEventListener('pointermove', (e) => { if (!this.dead) this.hoverAt(e.offsetX, e.offsetY); }, own);
+        canvas.addEventListener('pointerleave', () => { if (!this.dead) this.setHover(''); }, own);
         canvas.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 || !this.canAct()) return;
             this.hoverAt(e.offsetX, e.offsetY);
@@ -407,7 +412,7 @@ class ExploreScene {
             else if (this.hover === 'left' || this.hover === 'right') this.turn(this.hover === 'left' ? -1 : 1);
             else if (this.hover === 'back') this.back();
             else this.forward();
-        });
+        }, own);
     }
 
     // PT 2026-11-19: the screen is the controls, as in the prologue — its sides turn, its bottom
@@ -631,7 +636,7 @@ class ExploreScene {
             };
             const fn = map[e.code];
             if (fn) { e.preventDefault(); fn(); }
-        });
+        }, { signal: this.ears.signal });
     }
 
     toggleOverlay() {

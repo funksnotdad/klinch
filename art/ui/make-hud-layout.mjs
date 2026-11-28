@@ -316,7 +316,7 @@ const menu = [
   p('menuShade', 'menuDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72 }),
   b('menuBlock', 'menuDim', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
   p('menuPanel', 'menuDim', 'middle-center', 0, 0, 580, 380, { alpha: 0.97 }),
-  t('menuTitle', 'menuPanel', 'top-center', 0, 30, 'Клинч Подземелья', 40, { color: '#e0a35a' }),
+  t('menuTitle', 'menuPanel', 'top-center', 0, 30, 'Hungerdeep', 40, { color: '#e0a35a' }),
   t('menuSub', 'menuPanel', 'top-center', 0, 88, 'Кромка. Сорок один житель и спуск в Хранилище.', 14, { color: '#8a7c6a' }),
   t('menuInfo', 'menuPanel', 'top-center', 0, 128, '', 14, { color: '#d8c8a8' }),
   b('menuContinue', 'menuPanel', 'bottom-center', 0, 132, 340, 56, 'Продолжить · Enter', { fontSize: 19, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),

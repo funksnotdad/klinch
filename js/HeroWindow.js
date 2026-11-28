@@ -691,7 +691,7 @@ class HeroWindow {
                     Sfx.play('buy');
                     Sortie.pay(real, good.price);
                     if (good.back < 0) Trade.deal(real, shopId, good.price);       // 2026-11-26 (list 38) trust
-                    if (good.back >= 0) real.buyback[shopId].splice(good.back, 1); else Sortie.tookFromShelf(real, shopId, good.id);
+                    if (good.back >= 0) Sortie.boughtBack(real, shopId, good.back); else Sortie.tookFromShelf(real, shopId, good.id);
                     this.seal('Куплено: ' + Inventory.name(good.id) + ' за ' + good.price + '.');
                 }
                 return r;

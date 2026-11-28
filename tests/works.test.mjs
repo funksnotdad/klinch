@@ -125,6 +125,21 @@ test('полки по Луне: у Веды пять бинтов и два на
   assert.ok(dead > 10 && dead < 35, 'вещь с покойника ' + dead + ' Лун из 40');
 });
 
+test('продать и выкупить обратно (ночной прогон 27.11): серебро на месте, доверие тоже где было', () => {
+  const p = Sortie.newProfile();
+  rich(p, 10);
+  Trade.deal(p, 'radim', 5);                       // what was across his counter before stays
+  for (let k = 0; k < 20; k++) {
+    Sortie.sold(p, 'radim', 'cuirass');
+    const x = p.buyback.radim[0];
+    assert.ok(Sortie.pay(p, x.price));
+    Sortie.boughtBack(p, 'radim', 0);
+  }
+  same([Sortie.wallet(p), p.trade.radim, Trade.level(p, 'radim'), p.buyback.radim.length], [10, 5, 0, 0]);
+  Sortie.sold(p, 'radim', 'cuirass');              // a sale that stays counts
+  assert.equal(p.trade.radim, 5 + p.buyback.radim[0].price);
+});
+
 test('обмен у Радима: две простые вещи на лучшую, раз в Луну', () => {
   const p = Sortie.newProfile();
   p.forgeLit = true;

@@ -57,6 +57,7 @@ const TERRAIN_CELL = 8;                 // px: terrain grid step (mobile — no 
 // --- MODELS (Gltf3D.js) and UI (UI.js) ---
 const MODEL_CLIP_BLEND_SEC = 0.2;       // s: cross-fade between animation clips of a .glb model (idle -> run); 0 — instant
 const UI_REF_HEIGHT = 720;              // px: the screen height the UI layout (UILayout.js) is drawn for; the UI scales with the screen height, 0 — no scaling
+const UI_REF_WIDTH = 1280;              // px: its width; a landscape screen narrower than that shape (16:10, 4:3) scales the UI by the width, 0 — by the height only
 
 // --- SOUND (Sound3D.js): channel volumes; a sound with a place on the map is heard from where
 // the CAMERA is — its audible region is a sphere of AUDIO_FALLOFF_MAX around it ---

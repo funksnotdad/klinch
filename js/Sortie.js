@@ -771,6 +771,13 @@ const Sortie = {
         return n;
     },
 
+    // His own sold thing bought back (the window has paid and taken it): the sale is undone, its trust with it —
+    // else a thing sold and bought back over and over would make the hero «свой человек» for nothing.
+    boughtBack(profile, shopId, k) {
+        const [x] = (profile.buyback[shopId] || []).splice(k, 1);
+        if (x) Trade.undo(profile, shopId, x.price);
+    },
+
     // How often a thing comes onto a shelf, against the others (every one alike for now; the finer ones rarer later).
     shelfWeight(id) {
         return id ? 1 : 0;

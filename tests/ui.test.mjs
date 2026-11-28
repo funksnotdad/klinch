@@ -120,3 +120,12 @@ test('дерево элементов: parentOf и isInside; нет родите
   assert.equal(tree.isInside(def('menu'), 'ok'), false);
   assert.equal(tree.isInside(def('row'), 'row'), false, 'сам в себе не лежит');
 });
+
+test('масштаб UI: по высоте, а на горизонтальном экране уже 16:9 по ширине', () => {
+  const scale = (clientWidth, clientHeight) => { UI.canvas = { clientWidth, clientHeight }; const s = UI.scale(); UI.canvas = null; return s; };
+  assert.equal(scale(1280, 720), 1);
+  assert.equal(scale(2560, 1080), 1.5, 'шире 16:9: по высоте');
+  assert.equal(scale(1280, 960), 1, '4:3: по ширине, раскладка не уже 1280');
+  assert.equal(scale(1280, 800), 1, '16:10: по ширине');
+  assert.equal(scale(390, 844), 844 / 720, 'вертикальный экран: как раньше, по высоте');
+});

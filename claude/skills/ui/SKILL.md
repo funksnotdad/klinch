@@ -58,7 +58,8 @@ Every kind also takes `parent` and, except `text`, `stretch` — see §Nesting.
   element stays in place).
 - Colors — `'#rrggbb'`, `''` — none. Records go in drawing order: later — on top.
 - Numbers are px of a screen `UI_REF_HEIGHT` tall (`Constants.js`, 720): the root is scaled by
-  `canvas height / UI_REF_HEIGHT`, so the interface keeps its proportions from a phone to 4K.
+  `canvas height / UI_REF_HEIGHT` (on a landscape screen narrower than `UI_REF_WIDTH` x
+  `UI_REF_HEIGHT` by `canvas width / UI_REF_WIDTH`, so wide windows stay on 16:10 and 4:3), so the interface keeps its proportions from a phone to 4K.
   `UI.size()` — the screen in layout px (the width depends on the aspect ratio — anchor wide
   things to an edge or the center, do not assume 1280). `UI_REF_HEIGHT = 0` — plain CSS px.
 

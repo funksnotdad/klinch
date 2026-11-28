@@ -14,7 +14,7 @@ const TALK_ANSWERS = 5;
 
 class Talk {
     /**
-     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number, mendPrice?: () => number, trade?: (k: string) => any }} hooks
+     * @param {{ onDeed?: (deed: string) => string, onEnd?: (id: string) => void, when?: (cond: string) => boolean, tier?: () => number, mendPrice?: () => number, trade?: (k: string) => any, holds?: (id: string) => boolean }} hooks
      */
     constructor(hooks) {
         this.hooks = hooks || {};
@@ -302,7 +302,12 @@ class Talk {
             if (this.shown < this.full.length || !this.last) this.finishLine();
             else if (this.answers.length <= 1) this.answer(0);
             e.preventDefault();
-        } else if (e.code === 'Escape') this.end();
+        } else if (e.code === 'Escape' && !this.held) this.end();
+    }
+
+    // A talk that cannot be left in the middle (the scene's say: hooks.holds).
+    get held() {
+        return !!(this.hooks.holds && this.hooks.holds(this.id));
     }
 
     update(dt) {
@@ -320,7 +325,7 @@ class Talk {
             this.show('talkOpt' + k, !!a);
             if (a) this.text('talkOpt' + k, (k + 1) + '. ' + a[0]);
         }
-        this.text('talkHint', done ? (this.answers.length > 1 ? '1–' + this.answers.length + ' — ответ' : 'Пробел или 1 — дальше') + ' · Esc — уйти'
+        this.text('talkHint', done ? (this.answers.length > 1 ? '1–' + this.answers.length + ' — ответ' : 'Пробел или 1 — дальше') + (this.held ? '' : ' · Esc — уйти')
             : typed ? 'Клик или Пробел — дальше (' + (this.page + 1) + '/' + this.pages.length + ')' : 'Клик или Пробел — сразу всю реплику');
     }
 
