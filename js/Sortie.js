@@ -83,9 +83,10 @@ const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h',
 /** 2026-11-25 how often a chest's armour is light, middling or heavy (ac 1, 2, 3 and more), by tier. @type {Record<number, number[]>} */
 const SORTIE_ARMOR_WEIGHTS = { 1: [6, 2.5, 0.6], 2: [5, 3, 1], 3: [4, 3, 1.5], 4: [3, 3, 2], 5: [2, 3, 3] };
 
-/** 2026-11-28 stairs barred from below: tier -> { stairs room: the room whose fight opens them } (Sortie.barred).
- *  Tier I: the drain "Водосброс в глубину" opens once the lair of Шнырь is beaten. @type {Record<number, Record<string, string>>} */
-const SORTIE_BARRED_STAIRS = { 1: { H2: 'G' } };
+/** 2026-11-28 stairs barred from below: tier -> { stairs room: { by: the enemy whose body carries the key, what: the
+ *  key's words } } (Sortie.barred). Tier I: the drain "Водосброс в глубину", the key on пекарь Тибо (the author).
+ *  @type {Record<number, Record<string, { by: string, what: string }>>} */
+const SORTIE_BARRED_STAIRS = { 1: { H2: { by: 'tibo', what: 'решётку водосброса в глубину' } } };
 
 /** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
  *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
@@ -461,16 +462,33 @@ const Sortie = {
     },
 
     // The stairs the hero goes down by are remembered by the sortie (M27, 2026-11-25): a tier may have several.
-    // 2026-11-28 (author: the drain must not give the way down for free) stairs barred from below until the
-    // fight of a room of the same tier is won; once won they stay open for the rest of the game.
+    // 2026-11-28 (author: the drain must not give the way down for free) stairs barred from below: the key is on a
+    // tier's master (SORTIE_BARRED_STAIRS); once unlocked they stay open for the rest of the game.
     barred(profile, tier, room) {
-        const by = (SORTIE_BARRED_STAIRS[tier] || {})[room];
-        if (!by) return false;
-        const key = tier + ':' + room;
-        profile.unbarred = profile.unbarred || {};
-        if (profile.unbarred[key]) return false;
-        if (tier === 1 && profile.defeated && profile.defeated[by]) { profile.unbarred[key] = true; return false; }
-        return true;
+        return !!(SORTIE_BARRED_STAIRS[tier] || {})[room] && !(profile.unbarred || {})[tier + ':' + room];
+    },
+
+    // The key of barred stairs into the body of the one who carries it (made at the victory). true: it is there.
+    stairsKey(profile, enemyId, box) {
+        let put = false;
+        for (const [tier, rooms] of Object.entries(SORTIE_BARRED_STAIRS)) for (const [room, b] of Object.entries(rooms)) {
+            const lock = 'stairs:' + tier + ':' + room;
+            if (b.by !== enemyId || !box || !this.barred(profile, Number(tier), room) || box.items.some(x => x.lock === lock) || profile.bag.some(x => x.lock === lock)) continue;
+            if (Inventory.addIn(profile, Inventory.boxGrid(box), 'key', { lock, label: 'Открывает: ' + b.what })) put = true;
+        }
+        return put;
+    },
+
+    hasStairsKey(profile, tier, room) { return profile.bag.some(x => x.id === 'key' && x.lock === 'stairs:' + tier + ':' + room); },
+
+    // The key turned in the grate: it stays in the lock, the stairs are open for good. { ok, reason }.
+    unbar(profile, tier, room) {
+        if (!this.barred(profile, tier, room)) return { ok: true, reason: '' };
+        const key = profile.bag.find(x => x.id === 'key' && x.lock === 'stairs:' + tier + ':' + room);
+        if (!key) return { ok: false, reason: 'нет ключа' };
+        Inventory.remove(profile, key.uid);
+        profile.unbarred = Object.assign({}, profile.unbarred, { [tier + ':' + room]: true });
+        return { ok: true, reason: '' };
     },
 
     wentDown(sortie, tier, room) {

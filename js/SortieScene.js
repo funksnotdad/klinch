@@ -833,7 +833,8 @@ class SortieScene extends ExploreScene {
                 this.jingle(1);
             } else if (body && BRAWL_ENEMIES[bs.enemyId]) {
                 const box = Sortie.bodyBox(this.profile, room, bs.enemyId, BRAWL_ENEMIES[bs.enemyId].name);
-                if (Locks.toBody(this.profile, this.level, room, box)) line += ' Звякнуло железо: при нём ключ.';
+                const lockKey = Locks.toBody(this.profile, this.level, room, box), grateKey = Sortie.stairsKey(this.profile, bs.enemyId, box);
+                if (lockKey || grateKey) line += ' Звякнуло железо: при нём ключ.';
                 this.makeBody(room, body, 'body_' + room);
                 line += ' Тело можно обыскать.';
             }
@@ -904,7 +905,10 @@ class SortieScene extends ExploreScene {
         if (r.kind === 'exit') return { label: r.out || 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
         // #82 the stairs: down to the next tier (the same sortie goes on), up to the one above
         const T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS : {};
-        if (r.kind === 'stairs' && T[this.tier + 1] && Sortie.barred(this.profile, this.tier, r.id)) return { label: 'Решётка на водосбросе', fn: () => this.seal('Решётка на сливе заперта снизу. Засов где-то у тех, кто держит Логово.') };
+        if (r.kind === 'stairs' && T[this.tier + 1] && Sortie.barred(this.profile, this.tier, r.id)) {
+            if (Sortie.hasStairsKey(this.profile, this.tier, r.id)) return { label: 'Отпереть решётку ключом', fn: () => this.actStart(typeof ACT_KEY_SEC !== 'undefined' ? ACT_KEY_SEC : 0.5, () => this.openGrate(r), 'ключ') };
+            return { label: 'Решётка на водосбросе', fn: () => this.seal('Решётка на сливе заперта на замок, замок в муке. Ключ носит тот, кто ходит кругом под площадью.') };
+        }
         if (r.kind === 'stairs' && T[this.tier + 1]) return { label: 'Спуститься · ярус ' + Klinch.roman(this.tier + 1) + ' — ' + T[this.tier + 1].short, fn: () => this.game.changeTier(this.tier + 1, 'down') };
         if (r.kind === 'up' && T[this.tier - 1]) return { label: 'Подняться · ярус ' + Klinch.roman(this.tier - 1) + ' — ' + T[this.tier - 1].short, fn: () => this.game.changeTier(this.tier - 1, 'up') };
         if (r.kind === 'door') return { label: 'Подойти к Двери Голода', fn: () => this.say('door') };
@@ -1025,8 +1029,18 @@ class SortieScene extends ExploreScene {
             if (r.kind !== 'stairs') continue;
             const shut = Sortie.barred(this.profile, this.tier, r.id), was = !!(this.arches.stairBars && this.arches.stairBars[r.id]);
             this.arches.barStairs(r, shut);
-            if (was && !shut) { Sfx.play('doorStone'); this.seal('Где-то у водосброса лязгнул засов: решётка на сливе поднялась.'); GameLog.event('водосброс открыт', { room: r.id }); }
+            if (was && !shut) { Sfx.play('doorStone'); GameLog.event('водосброс открыт', { room: r.id }); }
         }
+    }
+
+    // Тибо's key in the drain's grate (Sortie.unbar).
+    openGrate(r) {
+        const res = Sortie.unbar(this.profile, this.tier, r.id);
+        if (!res.ok) { this.seal('Нельзя: ' + res.reason + '.'); return; }
+        Sfx.play('key', { volume: 0.7 });
+        this.seal('Ключ провернулся туго, решётка ушла вверх. Ключ остался в замке. Путь вниз открыт.');
+        this.refresh();
+        this.checkpoint();
     }
 
     // 2026-11-28 "Выбросить" in the hero window: the thing goes into a pile (a sack) on the hero's cell, one pile
