@@ -156,6 +156,8 @@ class BrawlView {
 
     // A beaten enemy stays where he fell (the sortie); the next spawn makes a new figure.
     detach() {
+        this.exposure = 0;
+        ScreenFlash.set(0);              // a flash cut short by the end of the fight goes too
         for (const z of BRAWL_ZONES) {
             this.rings[z].parent = null;
             this.rings[z].setEnabled(false);
@@ -341,6 +343,6 @@ class BrawlView {
         }
         if (this.guardT > 0 && (this.guardT -= dt) <= 0) this.guard.setEnabled(false);
         this.exposure = Math.max(0, this.exposure - dt / 0.12);
-        this.scene.imageProcessingConfiguration.exposure = 1 + 0.9 * this.exposure;
+        ScreenFlash.set(this.exposure);
     }
 }

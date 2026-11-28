@@ -319,3 +319,30 @@ class UIElement {
         }
     }
 }
+
+// 2026-11-28: the white flash of a blow in a fight (BrawlView, DuelView, FightView). It used to raise
+// scene.imageProcessingConfiguration.exposure, but in Babylon 9 an exposure other than 1 turns on the
+// EXPOSURE define of every material: each blow rebuilt the shaders of the whole level (freezes, low
+// fps in the exchange). Now a layer right over the canvas and under the HUD brightens what lies
+// behind it (backdrop-filter), and the scene is not touched. amount 0..1; 0 hides the layer.
+const ScreenFlash = {
+    /** @type {HTMLDivElement | null} */
+    el: null,
+    last: -1,
+
+    set(amount) {
+        const a = Math.max(0, Math.min(1, Number(amount) || 0));
+        if (a === this.last) return;
+        this.last = a;
+        if (!this.el) {
+            const canvas = document.getElementById('world3d');
+            if (!canvas || !canvas.parentElement) return;
+            const el = this.el = document.createElement('div');
+            Object.assign(el.style, { position: 'fixed', inset: '0', pointerEvents: 'none', display: 'none' });
+            canvas.after(el);
+        }
+        if (!a) { this.el.style.display = 'none'; return; }
+        this.el.style.display = 'block';
+        this.el.style.backdropFilter = 'brightness(' + (1 + 0.9 * a).toFixed(3) + ')';
+    }
+};

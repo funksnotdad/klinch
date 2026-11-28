@@ -48,6 +48,8 @@ class DuelView {
 
     // The beaten body stays where it fell: the next duel spawns its own figure.
     detach() {
+        this.exposure = 0;
+        ScreenFlash.set(0);              // a flash cut short by the end of the fight goes too
         const f = this.figure;
         this.figure = null;
         return f;
@@ -163,6 +165,6 @@ class DuelView {
     update(dt) {
         if (this.figure) this.figure.update(dt);
         this.exposure = Math.max(0, this.exposure - dt / 0.12);
-        this.scene.imageProcessingConfiguration.exposure = 1 + 0.9 * this.exposure;
+        ScreenFlash.set(this.exposure);
     }
 }
