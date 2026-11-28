@@ -83,6 +83,10 @@ const SORTIE_RARE_POOL = ['knife', 'iron_sword', 'axe', 'shield', 'old_sword2h',
 /** 2026-11-25 how often a chest's armour is light, middling or heavy (ac 1, 2, 3 and more), by tier. @type {Record<number, number[]>} */
 const SORTIE_ARMOR_WEIGHTS = { 1: [6, 2.5, 0.6], 2: [5, 3, 1], 3: [4, 3, 1.5], 4: [3, 3, 2], 5: [2, 3, 3] };
 
+/** 2026-11-28 stairs barred from below: tier -> { stairs room: the room whose fight opens them } (Sortie.barred).
+ *  Tier I: the drain "Водосброс в глубину" opens once the lair of Шнырь is beaten. @type {Record<number, Record<string, string>>} */
+const SORTIE_BARRED_STAIRS = { 1: { H2: 'G' } };
+
 /** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
  *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
 const SORTIE_BODY_LOOT = {
@@ -205,6 +209,8 @@ const Sortie = {
             iron: 0,
             forgeLit: false,
             depthOpen: false,
+            /** @type {Record<string, boolean>} 2026-11-28 barred stairs opened for good ('tier:room', Sortie.barred) */
+            unbarred: {},
             /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number, hands?: { r: string, l: string }, armor?: Record<string, string> } | null} his bag (he carries it until beaten; PT 2026-11-20: always on the first tier, with the hands the hero died with) */
             shade: null,
             /** @type {Record<string, boolean>} PT 2026-11-20: the enemies met in the Vault (Орса can tell of them) */
@@ -455,6 +461,18 @@ const Sortie = {
     },
 
     // The stairs the hero goes down by are remembered by the sortie (M27, 2026-11-25): a tier may have several.
+    // 2026-11-28 (author: the drain must not give the way down for free) stairs barred from below until the
+    // fight of a room of the same tier is won; once won they stay open for the rest of the game.
+    barred(profile, tier, room) {
+        const by = (SORTIE_BARRED_STAIRS[tier] || {})[room];
+        if (!by) return false;
+        const key = tier + ':' + room;
+        profile.unbarred = profile.unbarred || {};
+        if (profile.unbarred[key]) return false;
+        if (tier === 1 && profile.defeated && profile.defeated[by]) { profile.unbarred[key] = true; return false; }
+        return true;
+    },
+
     wentDown(sortie, tier, room) {
         sortie.stairs = Object.assign({}, sortie.stairs, { [tier]: room });
     },

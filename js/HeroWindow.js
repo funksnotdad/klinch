@@ -2,8 +2,8 @@
 // over the town or the Vault (never in a fight, a talk or a report). Hero tab: the hands, the armour, the belt,
 // the kit's combos (a name, a chip per action — blows by the striking weapon, guards by the shield or
 // the weapon; hover — what it does), the bag grid. An item is moved by dragging it OR by a click to
-// pick it up and a click to put it down; R turns the held item, a right click does the quick action
-// (Inventory.quick), Esc puts the held item back. A CONTAINER (#61: a chest, a crate, a sack) opens in
+// pick it up and a click to put it down; R turns the held item, a right click opens the thing's menu
+// (2026-11-28: use, onto the belt, into a hand, take off, move, buy, sell, throw away), Esc puts the held item back. A CONTAINER (#61: a chest, a crate, a sack) opens in
 // the same window — its grid takes the combos' column, next to the bag: drag both ways, Shift or Ctrl +
 // click — to the other side, Ctrl+Shift + click — all of that kind, a right click on its item — take,
 // F or «Взять всё» — everything that fits; «Упорядочить» lays the bag out tight. The town's STASH
@@ -36,6 +36,8 @@ class HeroWindow {
         this.made = [];
         this.cellsBuilt = false;
         this.tipOn = false;
+        /** @type {{ ref: any, acts: { label: string, run: () => void }[], ask?: boolean } | null} the open thing's menu (2026-11-28) */
+        this.menu = null;
         this.mouse = { x: 0, y: 0 };
         this.bind();
     }
@@ -185,7 +187,7 @@ class HeroWindow {
         if (e.code === 'KeyI') this.toggle('hero');
         else if (e.code === 'KeyJ') this.toggle('quests');
         else if (e.code === 'KeyN') this.toggle('diary');
-        else if (e.code === 'Escape') { if (this.held) this.cancelHeld(); else this.close(); }
+        else if (e.code === 'Escape') { if (this.menu) this.closeMenu(); else if (this.held) this.cancelHeld(); else this.close(); }
         else if (e.code === 'KeyR' && this.held) { this.held.rot = this.held.rot ? 0 : 1; this.drawHeld(); this.updateTarget(); }
         else if (e.code === 'KeyF' && this.box && !this.held) this.takeAll();
         else if (e.code === 'KeyT' && this.tab === 'hero' && !this.held) this.sortBag();
@@ -199,6 +201,7 @@ class HeroWindow {
     clearMade() {
         for (const id of this.made) UI.remove(id);
         this.made = [];
+        this.menu = null;
     }
 
     add(tpl, id, patch) {
@@ -302,9 +305,9 @@ class HeroWindow {
             const shelf = shop.pool && shop.open(this.profile) ? Sortie.stock(this.profile, this.box.shop).length : -1;
             this.text('hwBoxName', shop.name + (shop.open(this.profile) ? (shelf < 0 ? '' : shelf ? ', на эту Луну: ' + shelf : ', до новой Луны пусто') + Trade.word(this.profile, this.box.shop) : ' — ' + shop.closed));
         }
-        this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс — или ПКМ / Shift+ЛКМ\nПродать: бросьте свою вещь сюда или Shift+ЛКМ по ней — за полцены; ↺ — выкуп проданного'
-            : stash ? 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nНа I, II, III: в ту вкладку. K или Esc: закрыть'
-            : 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nПКМ по вещи здесь: забрать. F: взять всё. Esc: закрыть');
+        this.text('hwBoxNote', shop ? 'Купить: перетащите в мешок, руку, на пояс, или ПКМ, Shift+ЛКМ\nПродать: бросьте свою вещь сюда или ПКМ по ней; своё ремесло за полцены, чужое дешевле; ↺ выкуп проданного'
+            : stash ? 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nПКМ: что сделать. На I, II, III: в ту вкладку. K или Esc: закрыть'
+            : 'Двойной клик или Shift+ЛКМ: на другую сторону. Ctrl+Shift: все такие\nПКМ: что сделать. F: взять всё. Esc: закрыть');
         const pages = this.profile.stash.pages.length;
         for (let k = 0; k < 4; k++) { this.show('hwStashTab' + k, stash && k < pages); this.show('hwStashTab' + k + 'On', stash && k < pages && this.profile.stash.tab === k); }
         if (!this.add('hwBoxGrid', 'hwBoxNow', { w: b.w * C, h: b.h * C })) return;
@@ -558,6 +561,7 @@ class HeroWindow {
 
     pickAt(ev, ref) {
         if (!this.isOpen || this.held || this.tab !== 'hero') return;
+        if (this.menu) { this.closeMenu(); if (ev.button !== 2) { ev.stopPropagation(); return; } }   // a right click on another thing: its menu
         const id = this.idOf(ref);
         if (!id) return;
         ev.stopPropagation();
@@ -570,17 +574,10 @@ class HeroWindow {
             return;
         }
         if (ev.button === 2) {
-            // a bandage or a draught — used (#62); a box's thing — taken; else the quick action
+            // 2026-11-28 the thing's menu: what can be done with it here
             this.seal('');
-            const use = (ref.from === 'bag' || ref.from === 'belt') && Inventory.isConsumable(id);
-            const sortie = this.game.scene instanceof SortieScene ? this.game.sortie : null;
-            const r = use ? Sortie.useItem(this.profile, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid })
-                : ref.from === 'box' ? this.quickMove(ref, false) : Inventory.quick(this.profile, ref.from === 'bag' ? { bag: ref.uid } : ref.from === 'hand' ? { hand: ref.hand } : ref.from === 'armor' ? { armor: ref.slot } : { belt: ref.k });
-            if (use && r.ok) { this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.'); Sfx.play(id === 'bandage' ? 'bandage' : 'potion'); }
-            else if (r.ok) Sfx.play('item');
-            else if (!r.ok) this.seal('Нельзя: ' + r.reason + '.');
             this.hideTip();
-            this.changed();
+            this.openMenu(ref);
             return;
         }
         if (ev.button !== 0) return;
@@ -606,6 +603,11 @@ class HeroWindow {
     // A second click puts the held item down (or says why not); a quick second click in the same place — a double
     // click (2026-11-25): on, off, onto the belt, to the other side, as Shift and a click does.
     pointerDown(ev) {
+        if (this.menu) {            // a click past the menu closes it; a click on its row is the row's
+            const m = UI.get('hwMenuNow');
+            if (!(m && m.el.contains(/** @type {Node} */ (ev.target)))) this.closeMenu();
+            return;
+        }
         if (!this.isOpen || !this.held) return;
         if (ev.button === 2) { this.cancelHeld(); return; }
         const h = this.held;
@@ -799,13 +801,101 @@ class HeroWindow {
         return { x: (cx - r.left) / s, y: (cy - r.top) / s };
     }
 
+    // --- The thing's menu (right click, 2026-11-28) ------------------------------------------------
+
+    // What can be done with the thing under ref here: rows of { label, run }. Each row does what a drag,
+    // Shift + click or a double click would do; only "Выбросить" is new.
+    menuActs(ref) {
+        const p = this.profile, id = this.idOf(ref), acts = [];
+        if (!id) return acts;
+        const it = BRAWL_ITEM_DB[id] || {}, shop = this.box && this.box.shop ? this.box.shop : '';
+        const box = this.box && !shop ? this.box : null, boxWord = box ? (box.stash ? 'в кладовую' : 'туда') : '';
+        const sortie = this.game.scene instanceof SortieScene ? this.game.sortie : null;
+        const inst = ref.from === 'bag' ? Inventory.find(p, ref.uid) : ref.from === 'box' && this.box ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null;
+        const act = (label, fn, sound) => acts.push({ label, run: () => { const r = fn(); if (r && !r.ok) this.seal('Нельзя: ' + r.reason + '.'); else if (r && sound) Sfx.play(sound); this.changed(); } });
+        const use = () => {
+            const r = Sortie.useItem(p, sortie, ref.from === 'belt' ? { belt: ref.k } : { bag: ref.uid });
+            if (r.ok) { this.seal(Inventory.name(id) + ': +' + r.healed + ' HP.'); Sfx.play(id === 'bandage' ? 'bandage' : 'potion'); }
+            return r;
+        };
+        if (ref.from === 'box') {
+            if (shop) { const g = inst || {}; act('Купить за ' + g.price, () => this.quickMove(ref, false)); }
+            else {
+                act('Забрать в мешок', () => this.quickMove(ref, false), 'item');
+                const box2 = Inventory.boxGrid(this.box.data);
+                if (box2.list.filter(x => x.id === id).length > 1) act('Забрать все такие', () => this.quickMove(ref, true), 'item');
+            }
+            return acts;
+        }
+        if (Inventory.isConsumable(id) && (ref.from === 'bag' || ref.from === 'belt')) act('Применить', use);
+        if (ref.from === 'bag') {
+            if (Inventory.hands(id)) act(Inventory.isShield(id) ? 'В левую руку' : Inventory.hands(id) === 2 ? 'В обе руки' : 'В руку', () => Inventory.quick(p, { bag: ref.uid }), HeroWindow.equipSound(id));
+            else if (it.slot) act('Надеть', () => Inventory.quick(p, { bag: ref.uid }), HeroWindow.equipSound(id));
+            else if (Inventory.isConsumable(id)) act('На пояс', () => Inventory.quick(p, { bag: ref.uid }), 'item');
+            if (box) act('Положить ' + boxWord, () => this.quickMove(ref, false), 'item');
+        } else act(ref.from === 'belt' ? 'Снять с пояса' : 'Снять в мешок', () => this.quickMove(ref, false), 'item');
+        if (shop) {
+            const sp = Sortie.sellPrice(shop, id, p);
+            if (sp) act('Продать за ' + sp, () => this.quickMove(ref, false));
+        } else acts.push({ label: 'Выбросить', run: () => this.discard(ref) });
+        return acts;
+    }
+
+    // The menu at the cursor: a copy of hwMenu with a copy of hwMenuBtn a row.
+    openMenu(ref, ask) {
+        this.closeMenu();
+        const acts = ask ? [{ label: 'Выбросить навсегда', run: () => this.discard(ref, true) }, { label: 'Оставить', run: () => this.closeMenu() }] : this.menuActs(ref);
+        if (!acts.length) return;
+        const t = UI.def('hwMenu'), r = UI.def('hwMenuBtn');
+        if (!t || !r) return;
+        const step = r.h + 4, h = acts.length * step + r.y * 2 - 4;
+        const e = this.add('hwMenu', 'hwMenuNow', { h });
+        if (!e) return;
+        acts.forEach((a, k) => {
+            const b = this.add('hwMenuBtn', 'hwMenuNow' + k, { parent: 'hwMenuNow', y: r.y + k * step });
+            if (b) { b.setText(a.label); b.onClick(() => { this.closeMenu(); a.run(); }); }
+        });
+        const m = this.layoutPoint(this.mouse.x, this.mouse.y), S = UI.size();
+        e.def.x = Math.max(4, Math.min(S.w - t.w - 4, m.x + 6));
+        e.def.y = Math.max(4, Math.min(S.h - h - 4, m.y + 6));
+        e.apply();
+        this.menu = { ref, acts, ask: !!ask };
+    }
+
+    closeMenu() {
+        if (!this.menu) return;
+        const n = this.menu.acts.length;
+        this.menu = null;
+        for (const id of ['hwMenuNow', ...Array.from({ length: n }, (_, k) => 'hwMenuNow' + k)]) { UI.remove(id); const k = this.made.indexOf(id); if (k >= 0) this.made.splice(k, 1); }
+    }
+
+    // "Выбросить": on a sortie the thing lies in a pile on the hero's cell (a sack, it can be taken back until the
+    // new Moon); in the town it is gone for good, after a second question.
+    discard(ref, sure) {
+        const p = this.profile, id = this.idOf(ref), sc = this.game.scene;
+        if (!id) return;
+        const inst = ref.from === 'bag' ? Inventory.find(p, ref.uid) : null;
+        if (inst && inst.bound) { this.seal('Нельзя: привязанное не бросают.'); return; }
+        const pile = sc instanceof SortieScene;
+        if (!pile && !sure) { this.openMenu(ref, true); return; }
+        const thing = inst ? Object.assign({}, inst) : { uid: p.uid++, id, rot: 0 };
+        if (pile) { const r = sc.dropPile(thing); if (!r.ok) { this.seal('Нельзя: ' + r.reason + '.'); return; } }
+        if (ref.from === 'bag') Inventory.remove(p, ref.uid);
+        else if (ref.from === 'armor') Inventory.armorOf(p)[ref.slot] = '';
+        else if (ref.from === 'hand') { if (Inventory.hands(id) === 2) p.hands = { r: 'fist', l: 'fist' }; else p.hands[ref.hand] = 'fist'; }
+        else if (ref.from === 'belt') p.belt[ref.k] = '';
+        Sfx.play('itemDrop');
+        this.seal(pile ? Inventory.name(id) + ': лежит у ваших ног, до новой Луны можно поднять.' : Inventory.name(id) + ': выброшено.');
+        this.changed();
+    }
+
     // --- Tooltip ---------------------------------------------------------------------------------
 
     itemTip(ref) {
         const id = this.idOf(ref);
-        if (!id) return ref.from === 'belt' ? { name: 'Пустой слот пояса', body: 'Снадобья: бинт, настой. В бою — ' + 'QWE'[ref.k] + '.\nПеретащите сюда из мешка или ПКМ по снадобью.' }
-            : ref.from === 'armor' ? { name: 'Без брони: ' + { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' }[ref.slot], body: 'Броня лежит только в Хранилище, и редко. Надеть: перетащите или ПКМ.' }
-            : ref.from === 'hand' ? { name: 'Пустая рука', body: 'Дерётся кулаком. Оружие или щит — из мешка: перетащите или ПКМ.' } : null;
+        if (!id) return ref.from === 'belt' ? { name: 'Пустой слот пояса', body: 'Снадобья: бинт, настой. В бою — ' + 'QWE'[ref.k] + '.\nПеретащите сюда из мешка или ПКМ по снадобью: "На пояс".' }
+            : ref.from === 'armor' ? { name: 'Без брони: ' + { head: 'голова', body: 'корпус', arms: 'руки', legs: 'ноги' }[ref.slot], body: 'Броня лежит только в Хранилище, и редко. Надеть: перетащите или ПКМ по ней в мешке.' }
+            : ref.from === 'hand' ? { name: 'Пустая рука', body: 'Дерётся кулаком. Оружие или щит из мешка: перетащите или ПКМ по нему.' } : null;
         const it = BRAWL_ITEM_DB[id];
         const inst = ref.from === 'bag' ? Inventory.find(this.profile, ref.uid) : ref.from === 'box' && this.box ? Inventory.findIn(Inventory.boxGrid(this.box.data), ref.uid) : null;
         const cat = (ITEM_DB.categories.find(c => c.id === it.category) || {}).name || '', s = Inventory.size(id), n = Inventory.hands(id);
@@ -829,17 +919,17 @@ class HeroWindow {
                 const good = inst || {};
                 const left = good.back >= 0 ? 0 : Sortie.shelfLeft(this.profile, this.box.shop, id);
                 lines.unshift('Цена: ' + good.price + ' серебра' + (good.back >= 0 ? ' · выкуп вашей проданной вещи' : left < 99 ? ' · на эту Луну ещё ' + left : ''));
-                lines.push('ПКМ или Shift+ЛКМ — купить в мешок · перетащите — в руку или на пояс');
+                lines.push('ПКМ или Shift+ЛКМ: купить в мешок, перетащите: в руку или на пояс');
                 return { name: it.name, body: lines.join('\n') };
             }
             const sp = Sortie.sellPrice(this.box.shop, id, this.profile), own = (SORTIE_SHOPS[this.box.shop].buys || []).includes(it.category);
-            lines.push(sp ? 'Shift+ЛКМ или бросить в лавку — продать за ' + sp + (SORTIE_SHOPS[this.box.shop].broker || own ? '' : ' (не его ремесло, берёт дёшево)') : 'Эта лавка такое не берёт');
+            lines.push(sp ? 'ПКМ, Shift+ЛКМ или бросить в лавку: продать за ' + sp + (SORTIE_SHOPS[this.box.shop].broker || own ? '' : ' (не его ремесло, берёт дёшево)') : 'Эта лавка такое не берёт');
             return { name: it.name, body: lines.join('\n') };
         }
-        const act = ref.from === 'box' ? 'ПКМ или Shift+ЛКМ — забрать в мешок'
-            : ref.from === 'bag' ? [n ? 'ПКМ — в руку' : it.slot ? 'ПКМ: надеть' : it.heal ? 'ПКМ — применить' : '', this.box ? 'Shift+ЛКМ — оставить здесь' : it.heal ? 'Shift+ЛКМ — на пояс' : ''].filter(Boolean).join(' · ')
-            : ref.from === 'belt' ? 'ПКМ — применить · Shift+ЛКМ — в мешок' : 'ПКМ — в мешок';
-        if (act) lines.push(act + ' · ЛКМ — взять');
+        const act = ref.from === 'box' ? 'Shift+ЛКМ: забрать в мешок'
+            : ref.from === 'bag' ? (this.box ? 'Shift+ЛКМ: оставить здесь' : it.heal ? 'Shift+ЛКМ: на пояс' : '')
+            : 'Shift+ЛКМ: в мешок';
+        lines.push(['ПКМ: что сделать', act, 'ЛКМ: взять'].filter(Boolean).join(', '));
         return { name: it.name, body: lines.join('\n') };
     }
 

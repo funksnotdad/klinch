@@ -161,6 +161,7 @@ class SortieScene extends ExploreScene {
             // the bodies of this Moon: the Shade's carries your bag, the others what they had (PT 2026-11-20)
             if (id === 'shade_sack') { if ((box.tier || 1) === this.tier) this.makeBody(this.lair, this.enemies[this.lair], id); continue; }
             if (id.startsWith('body_')) { const room = id.slice(5); if (this.profile.defeated[room]) this.makeBody(room, this.enemies[room], id); continue; }
+            if (id.startsWith('drop_')) { if (box.tier === this.tier && box.items.length) this.showPile(id, box); continue; }
             this.arches.openLoot(id, true);
             if (box.look !== 'chest' && box.look !== 'plate' && !box.items.length) this.arches.hideLoot(id);
         }
@@ -903,6 +904,7 @@ class SortieScene extends ExploreScene {
         if (r.kind === 'exit') return { label: r.out || 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
         // #82 the stairs: down to the next tier (the same sortie goes on), up to the one above
         const T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS : {};
+        if (r.kind === 'stairs' && T[this.tier + 1] && Sortie.barred(this.profile, this.tier, r.id)) return { label: 'Решётка на водосбросе', fn: () => this.seal('Решётка на сливе заперта снизу. Засов где-то у тех, кто держит Логово.') };
         if (r.kind === 'stairs' && T[this.tier + 1]) return { label: 'Спуститься · ярус ' + Klinch.roman(this.tier + 1) + ' — ' + T[this.tier + 1].short, fn: () => this.game.changeTier(this.tier + 1, 'down') };
         if (r.kind === 'up' && T[this.tier - 1]) return { label: 'Подняться · ярус ' + Klinch.roman(this.tier - 1) + ' — ' + T[this.tier - 1].short, fn: () => this.game.changeTier(this.tier - 1, 'up') };
         if (r.kind === 'door') return { label: 'Подойти к Двери Голода', fn: () => this.say('door') };
@@ -1015,6 +1017,40 @@ class SortieScene extends ExploreScene {
         this.setHover('');
         this.refresh();
         this.encounterIn(ev);
+    }
+
+    // 2026-11-28 the grates over barred stairs (Sortie.barred): down while shut; the first time one lifts it is heard.
+    barStairs() {
+        for (const r of Object.values(this.world.rooms)) {
+            if (r.kind !== 'stairs') continue;
+            const shut = Sortie.barred(this.profile, this.tier, r.id), was = !!(this.arches.stairBars && this.arches.stairBars[r.id]);
+            this.arches.barStairs(r, shut);
+            if (was && !shut) { Sfx.play('doorStone'); this.seal('Где-то у водосброса лязгнул засов: решётка на сливе поднялась.'); GameLog.event('водосброс открыт', { room: r.id }); }
+        }
+    }
+
+    // 2026-11-28 "Выбросить" in the hero window: the thing goes into a pile (a sack) on the hero's cell, one pile
+    // a cell; it is a container like any other and lies until the new Moon clears the containers.
+    dropPile(thing) {
+        const p = this.profile, id = 'drop_' + this.tier + '_' + this.s.i + '_' + this.s.j;
+        const box = p.containers[id] || { name: 'Брошенное', look: 'sack', w: 6, h: 4, items: [], tier: this.tier, i: this.s.i, j: this.s.j };
+        const at = Inventory.spotIn(Inventory.boxGrid(box), thing.id);
+        if (!at) return { ok: false, reason: 'здесь уже некуда класть' };
+        box.items.push(Object.assign({}, thing, at));
+        p.containers[id] = box;
+        this.showPile(id, box);
+        GameLog.event('выброшено', { id: thing.id, at: id });
+        return { ok: true, reason: '' };
+    }
+
+    showPile(id, box) {
+        const x = this.arches.loot[id];
+        if (x) { if (x.gone) { x.gone = false; x.root.setEnabled(true); } return; }
+        const l = { source: id, look: 'sack', i: box.i, j: box.j, dx: 0.25, dy: 0.25, facing: 0, room: (this.world.roomAt[box.j] && this.world.roomAt[box.j][box.i]) || '' };
+        this.world.loot = this.world.loot.filter(y => y.source !== id);
+        this.world.loot.push(l);
+        this.arches.addLoot(l);
+        this.arches.openLoot(id, true);
     }
 
     addNiche(l) {
@@ -1671,6 +1707,7 @@ class SortieScene extends ExploreScene {
         super.refresh();
         if (!this.sortie) return;          // the base constructor refreshes before this one is ready
         this.hearArmor();
+        this.barStairs();
         const [gx, gy] = Explore.DIRS[this.s.facing], gate = Explore.gate(this.world, this.s.i, this.s.j, this.s.i + gx, this.s.j + gy);
         if (gate && !this.s.gates[gate.id] && gate.plate) this.text('doorHint', 'Решётка опущена, цепь уходит под плиту. Положите на неё груз из мешка');
         if (gate && !this.s.gates[gate.id] && gate.levers) this.text('doorHint', 'Решётка опущена, от неё три цепи. Рычаги где-то рядом');

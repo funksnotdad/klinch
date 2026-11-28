@@ -687,6 +687,9 @@ const heroWin = [
   p('hwTip', 'hwDim', 'top-left', 0, 0, 340, 120, { fill: '#1a1512', border: '#a8803f', radius: 6, alpha: 0.97, visible: 0 }),
   t('hwTipName', 'hwTip', 'top-left', 12, 8, '', 16, { color: GOLD }),
   t('hwTipBody', 'hwTip', 'top-left', 12, 34, '', 12, { color: '#d8c8a8' }),
+  // 2026-11-28 a thing's menu on a right click (templates: the panel and one row; copies at the cursor)
+  p('hwMenu', 'hwDim', 'top-left', 0, 0, 200, 40, { fill: '#1a1512', border: GOLD, radius: 6, alpha: 0.98, visible: 0 }),
+  b('hwMenuBtn', 'hwMenu', 'top-left', 4, 4, 192, 28, '', { fontSize: 14, color: '#f0dcb4', fill: '#2a2119', border: '#5a4430', radius: 4, visible: 0 }),
 ];
 
 // Every scene shows its own container: the fight — fightHud, the old duel (still in the sortie

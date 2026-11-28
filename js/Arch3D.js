@@ -959,6 +959,24 @@ class Arch3D {
         }
     }
 
+    // 2026-11-28 a grate over a stairs' pit (the tier I drain, shut until its lair is beaten); on false lifts it.
+    barStairs(r, on) {
+        this.stairBars = this.stairBars || {};
+        const had = this.stairBars[r.id];
+        if (!on) { if (had) { for (const m of had) m.dispose(); delete this.stairBars[r.id]; } return; }
+        if (had) return;
+        const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
+        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j);
+        const list = this.stairBars[r.id] = [];
+        for (let k = -3; k <= 3; k++) for (const across of [false, true]) {
+            const bar = M.CreateCylinder('stairs-bar', { height: 250, diameter: 12, tessellation: 6 }, s);
+            bar.material = this.mats.iron;
+            bar.rotation.set(across ? 0 : Math.PI / 2, 0, across ? Math.PI / 2 : 0);
+            bar.position.set(cx + (across ? 0 : k * 32), y0 + (across ? 28 : 21), cy + (across ? k * 32 : 0));   // above the rim (16)
+            list.push(this.register(bar));
+        }
+    }
+
     register(m) {
         World3D.addObject(this.view, m, 'prop', { castShadow: false, ink: false, outline: false });
         this.meshes.push(m);

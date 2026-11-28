@@ -652,6 +652,8 @@ const UI_LAYOUT = [
     { id: 'hwTip', kind: 'panel', anchor: 'top-left', parent: 'hwDim', x: 0, y: 0, w: 340, h: 120, fill: '#1a1512', border: '#a8803f', radius: 6, alpha: 0.97, visible: 0 },
     { id: 'hwTipName', kind: 'text', anchor: 'top-left', parent: 'hwTip', x: 12, y: 8, text: "", fontSize: 16, color: '#e0a35a', shadow: '#0c0a0b', alpha: 1, visible: 1 },
     { id: 'hwTipBody', kind: 'text', anchor: 'top-left', parent: 'hwTip', x: 12, y: 34, text: "", fontSize: 12, color: '#d8c8a8', shadow: '#0c0a0b', alpha: 1, visible: 1 },
+    { id: 'hwMenu', kind: 'panel', anchor: 'top-left', parent: 'hwDim', x: 0, y: 0, w: 200, h: 40, fill: '#1a1512', border: '#e0a35a', radius: 6, alpha: 0.98, visible: 0 },
+    { id: 'hwMenuBtn', kind: 'button', anchor: 'top-left', parent: 'hwMenu', x: 4, y: 4, w: 192, h: 28, text: "", fontSize: 14, color: '#f0dcb4', fill: '#2a2119', border: '#5a4430', radius: 4, alpha: 0.95, visible: 0 },
     { id: 'reportDim', kind: 'panel', anchor: 'top-left', parent: 'gameHud', x: 0, y: 0, w: 0, h: 0, stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 },
     { id: 'reportPanel', kind: 'panel', anchor: 'middle-center', parent: 'gameHud', x: 0, y: 0, w: 640, h: 330, fill: '#241f1c', border: '#a8803f', radius: 6, alpha: 1, visible: 0 },
     { id: 'reportTitle', kind: 'text', anchor: 'top-center', parent: 'reportPanel', x: 0, y: 18, text: "Гибель", fontSize: 28, color: '#f0dcb4', shadow: '#0c0a0b', alpha: 1, visible: 1 },

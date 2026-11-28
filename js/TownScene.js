@@ -701,7 +701,7 @@ class TownScene {
             if (!g) return '';
             Sfx.play('equipWood');
             this.refresh();
-            return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' в мешке. Снаряжение (I): ПКМ по лопате берёт её в руки, Shift и щелчок по бинту кладут его на пояс';
+            return [g.bag ? BRAWL_ITEMS[g.bag].name : '', g.bandages ? 'бинт ×' + g.bandages : ''].filter(Boolean).join(', ') + ' в мешке. Снаряжение (I): правая кнопка по вещи открывает, что с ней сделать: лопату взять в руку, бинт повесить на пояс';
         }
         if (d.startsWith('take:')) {
             const q = QUESTS.find(x => x.id === d.slice(5));
