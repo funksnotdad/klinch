@@ -96,7 +96,7 @@ test('статуи: три в тихом зале, фреска недалеко
 test('торговля: своё ремесло по полной доле, чужое дешевле, Каспар берёт всё; доверие даёт скидку и место на полке', () => {
   const p = Sortie.newProfile();
   same([Sortie.sellPrice('radim', 'axe', p), Sortie.sellPrice('veda', 'axe', p), Sortie.sellPrice('kaspar', 'axe', p)], [17, 8, 13]);
-  same([Sortie.sellPrice('veda', 'draught', p), Sortie.sellPrice('radim', 'draught', p)], [6, 3]);
+  same([Sortie.sellPrice('veda', 'draught', p), Sortie.sellPrice('radim', 'draught', p)], [4, 2]);
   p.forgeLit = true;
   const base = Sortie.shopGoods(p, 'radim')[0].price;
   Trade.deal(p, 'radim', Trade.params().trust1);
