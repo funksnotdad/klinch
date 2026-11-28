@@ -192,6 +192,7 @@ class KlinchGame {
         const f = sc && sc.s && sc.s.follow;
         this.carryFollower = f && f.mode === 'follow' ? { id: f.id, mode: 'follow', facing: 0 } : null;
         this.sortie.tier = n;
+        Sortie.reached(this.sortie, n);
         if (n >= 2) Diary.think(this.profile, 'tier' + n);
         if (n > this.profile.depth) this.profile.depth = n;
         if (n >= 2) this.profile.depthOpen = true;
@@ -392,6 +393,7 @@ class KlinchGame {
         this.saveMap(sc.s);
         sc.locked = true;
         Sortie.home(this.profile, this.sortie);          // the wounds come home with him
+        const sum = Sortie.summary(this.profile, this.sortie, null);       // before settle takes the iron and adds the pay
         const r = Sortie.settle(this.profile, this.sortie);
         const p = this.profile;
         // #82 who walked out with the hero is home (q-melovye-metki, q-senna-kletka)
@@ -408,7 +410,24 @@ class KlinchGame {
                 : 'HP ' + Sortie.hpOf(p) + ' / ' + Sortie.params().heroHp + (p.hp == null ? '' : ': сами не восстановятся. Снадобье или кровать в таверне')
                     + (Sortie.hurtWords(p) ? '. Раны: ' + Sortie.hurtWords(p) + ', их шьёт Веда' : '')
         ], r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.',
-            () => this.toTown(place, r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.'));
+            () => this.runSummary(sum, null, () => this.toTown(place, r.income ? 'Расчёт произведён. Без процентов.' : 'Пустой выход тоже выход.')));
+    }
+
+    // 2026-11-28 (the author's list 48) the sortie's summary after the settlement or the death's account:
+    // what was brought, what was lost, who was killed, how deep. cause — the death's (null: a live exit).
+    runSummary(sum, cause, then) {
+        GameLog.event('итог вылазки', { got: sum.got.length, lost: sum.lost.length, kills: sum.kills.join(', '), deepest: sum.deepest, silver: sum.silver, cause: cause || '' });
+        const list = (pre, rows) => { for (let k = 0; k < 6; k++) this.text(pre + (k + 1), rows[k] || ''); };
+        this.text('rsTitle', cause ? 'Итог вылазки: гибель' : 'Итог вылазки');
+        list('rsGot', sum.got.length ? sum.got : ['ничего']);
+        this.text('rsLostHead', 'Потеряно');
+        list('rsLost', sum.lost.length ? sum.lost : [cause ? 'мешок был пуст' : 'ничего']);
+        this.text('rsKills', 'Убиты: ' + (sum.kills.length ? sum.kills.join(', ') : 'никто'));
+        this.text('rsDeep', 'Глубже всего: ярус ' + Klinch.roman(sum.deepest) + (cause ? '. Причина: ' + cause : ''));
+        this.text('rsSilver', cause ? 'Серебро из мешка ушло к Тени' : 'Серебра вынесено: ' + sum.silver);
+        this.afterReport = then;
+        this.show('reportDim', true);
+        this.show('rsPanel', true);
     }
 
     // Death, applied and written at once (the fatal exchange, #79): a reload under the reveal or the
@@ -444,14 +463,15 @@ class KlinchGame {
         Sfx.scene('death');
         Sfx.play('seal');
         // #82 (C01): the return — the slab in the crypt, painted, before the account of what it cost
+        const why = cause || name + ' — последний размен', sum = Sortie.summary(this.profile, this.sortie, d);
         const account = () => this.report('Гибель', [
-            'Причина: ' + (cause || name + ' — последний размен'),
+            'Причина: ' + why,
             'Долг Печати: ' + d.debt + ' / ' + Sortie.params().debtMax + (d.debt ? ', срок: ' + d.cycle + ' из ' + d.cycleMax : ', закрыт'),
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')
                 : 'Мешок пуст — Тени нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
             (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
-        ], HUB_LINES.sealDeath, () => this.toHub(HUB_LINES.sealDeath));
+        ], HUB_LINES.sealDeath, () => this.runSummary(sum, why, () => this.toHub(HUB_LINES.sealDeath)));
         const next = () => { if (d.over) this.debtEnd(d); else account(); };
         this.card('assets/art/13-awakening.jpg', 'Возврат № ' + (this.profile.deaths + 1), 'Печать вернула носителя на плиту. Расходы приложены.', 4, () => this.sealWindow(d, next));
     }
@@ -571,14 +591,16 @@ class KlinchGame {
         const skip = (ev) => { if (this.cardOn && !ev.repeat) { ev.stopPropagation(); ev.preventDefault(); this.endCard(); } };
         window.addEventListener('pointerdown', skip, true);
         window.addEventListener('keydown', skip, true);
-        const e = UI.get('reportBtn');
-        if (e) e.onClick(() => {
+        const close = () => {
             this.show('reportDim', false);
             this.show('reportPanel', false);
+            this.show('rsPanel', false);
             const then = this.afterReport;
             this.afterReport = null;
             if (then) then();
-        });
+        };
+        m('reportBtn', close);
+        m('rsBtn', close);
     }
 
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }

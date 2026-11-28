@@ -804,6 +804,7 @@ class SortieScene extends ExploreScene {
             this.profile.defeated[room] = true;
             this.s.defeated[room] = true;
             Quests.killed(this.profile, bs.enemyId, this.tier);       // 2026-11-26 (list 42, 43) the chains and the order count it
+            Sortie.tally(this.sortie, bs.enemyId);                   // 2026-11-28 (list 48) the sortie's own summary
             const body = this.fight.view.figure;           // where he fell: he lies there this Moon
             if (body) {
                 this.profile.fallen[room] = Object.assign({ h: -body.root.rotation.y }, body.restAt());
@@ -1404,6 +1405,7 @@ class SortieScene extends ExploreScene {
             GameLog.event('враг в ловушке', { id: e.id, trap: e.trap.kind, dmg: e.dmg, dead: e.dead });
             if (e.dead) {
                 Quests.killed(this.profile, e.kind, this.tier);
+                Sortie.tally(this.sortie, e.kind);
                 this.profile.fallen[e.id] = { x: p.x, y: p.y, f: p.h, h: Math.atan2(so.y - p.y, so.x - p.x) };
                 Sortie.bodyBox(this.profile, e.id, e.kind, BRAWL_ENEMIES[e.kind].name);
             }
@@ -1481,7 +1483,8 @@ class SortieScene extends ExploreScene {
             this.text('sHpText', 'HP 0 / ' + this.sortie.hpMax);
             const hb = UI.get('sHpBar');
             if (hb) hb.setValue(0);
-            const cause = { spikes: 'шипы из плиты', bolt: 'болт самострела', rot: 'падение с гнилого пола', mimic: 'зубы сундука' }[t.kind];
+            const cause = t.kind === 'hazard' ? HAZARD_KINDS[t.hz] ? HAZARD_KINDS[t.hz].name.toLowerCase() : 'ядовитый газ'
+                : { spikes: 'шипы из плиты', bolt: 'болт самострела', rot: 'падение с гнилого пола', mimic: 'зубы сундука' }[t.kind];
             setTimeout(() => this.game.onDeath('', null, this.deathRec, cause), 1300);
             return;
         }

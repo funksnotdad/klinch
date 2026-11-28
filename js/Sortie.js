@@ -337,7 +337,53 @@ const Sortie = {
     begin(profile, tier) {
         const p = this.params(), fed = profile.fed || 0;
         profile.fed = 0;                   // the meal goes down with him: this sortie's, not the next one's
-        return { hp: this.hpOf(profile) + fed, hpMax: p.heroHp + fed, fed, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1 };
+        return { hp: this.hpOf(profile) + fed, hpMax: p.heroHp + fed, fed, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1,
+            kills: {}, deepest: tier || 1, bagStart: this.bagCount(profile) };
+    },
+
+    // --- The sortie's summary (2026-11-28, the author's list 48) ---------------------------------------
+    // What is in the bag by kind, purses left out (the silver is counted on its own): { id: n }.
+    bagCount(profile) {
+        const n = /** @type {Record<string, number>} */ ({});
+        for (const x of profile.bag || []) if (!x.coins) n[x.id] = (n[x.id] || 0) + 1;
+        return n;
+    },
+
+    // An enemy of this sortie killed (in a fight or by a trap).
+    tally(sortie, kind) {
+        if (!sortie || !kind) return;
+        if (!sortie.kills) sortie.kills = {};
+        sortie.kills[kind] = (sortie.kills[kind] || 0) + 1;
+    },
+
+    // A tier reached in this sortie.
+    reached(sortie, tier) {
+        if (sortie && tier > (sortie.deepest || 0)) sortie.deepest = tier;
+    },
+
+    // Item ids and counts as words: 'Бинт x2'; `more` lines over `max` become «и ещё N».
+    words(counts, max) {
+        const out = Object.keys(counts).filter(id => counts[id] > 0).map(id => Inventory.name(id) + (counts[id] > 1 ? ' x' + counts[id] : ''));
+        return out.length > max ? out.slice(0, max - 1).concat(['и ещё ' + (out.length - max + 1)]) : out;
+    },
+
+    // The summary shown after a live exit (death: null) or a death (its Sortie.die result):
+    // { got, lost, kills, deepest, silver } — lists of words and lines.
+    summary(profile, sortie, death, max) {
+        const m = max || 6, so = sortie || {}, start = so.bagStart || {};
+        const got = {}, lost = {};
+        if (!death) {
+            const now = this.bagCount(profile);
+            for (const id of Object.keys(now)) if (now[id] > (start[id] || 0)) got[id] = now[id] - (start[id] || 0);
+        } else {
+            for (const id of death.goneIds || []) lost[id] = (lost[id] || 0) + 1;
+        }
+        const kills = Object.keys(so.kills || {}).map(k => ((typeof BRAWL_ENEMIES !== 'undefined' && BRAWL_ENEMIES[k] && BRAWL_ENEMIES[k].name) || k) + (so.kills[k] > 1 ? ' x' + so.kills[k] : ''));
+        const lostLines = this.words(lost, m - ((death && death.insured && death.insured.length) ? 1 : 0) - ((death && death.bagCoins) ? 1 : 0));
+        if (death && death.bagCoins) lostLines.unshift('серебро ' + death.bagCoins);
+        if (death && death.insured && death.insured.length) lostLines.push('у Каспара спасено: ' + death.insured.map(id => Inventory.name(id)).join(', '));
+        const coins = death ? 0 : Math.max(0, Inventory.coins(profile) - (so.startCoins || 0));
+        return { got: this.words(got, m), lost: lostLines, kills, deepest: so.deepest || so.tier || 1, silver: coins };
     },
 
     // --- A meal and a healer (2026-11-26, the author's list 27 and 26) ---------------------------------
@@ -659,7 +705,7 @@ const Sortie = {
         // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with
         profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l }, armor: Object.assign({}, Inventory.armorOf(profile)) } : null;
         profile.bag = profile.bag.filter(x => x.bound);
-        const beltLost = Inventory.beltCount(profile.belt);
+        const beltLost = Inventory.beltCount(profile.belt), beltIds = profile.belt.filter(Boolean);
         profile.belt = profile.belt.map(() => '');
         const sealPaid = this.payFromStash(profile, due);
         profile.debt -= sealPaid;
@@ -670,7 +716,8 @@ const Sortie = {
             + (profile.debt ? ' (срок ' + profile.cycle + ' из ' + p.sealCycle + ')' : '') + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.'
             + (over ? ' Срок вышел: носитель снят с учёта.' : ''));
         return { debtAdded, due, stash, sealPaid, debt: profile.debt, cycle: profile.cycle, cycleMax: p.sealCycle, over,
-            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length, insured };
+            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length, insured,
+            goneIds: gone.filter(x => !x.coins).map(x => x.id).concat(beltIds) };
     },
 
     // The prologue's death in the cellars (M24): staged, without debt and without a new Moon — the

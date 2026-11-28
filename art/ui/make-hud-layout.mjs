@@ -332,6 +332,17 @@ const report = [
   ...[1, 2, 3, 4, 5].map(k => t('reportLine' + k, 'reportPanel', 'top-left', 28, 52 + k * 30, '', 15, { color: '#d8c8a8' })),
   t('reportSeal', 'reportPanel', 'bottom-center', 0, 78, '', 14, { color: '#c9a07a' }),
   b('reportBtn', 'reportPanel', 'bottom-center', 0, 18, 260, 48, 'В Кромку', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
+  // 2026-11-28 (list 48) the sortie's summary after the report: brought and lost side by side, the kills and the depth under them
+  p('rsPanel', '', 'middle-center', 0, 0, 720, 420, { alpha: 1, visible: 0 }),
+  t('rsTitle', 'rsPanel', 'top-center', 0, 18, 'Итог вылазки', 28, { color: '#f0dcb4' }),
+  t('rsGotHead', 'rsPanel', 'top-left', 32, 66, 'Добыто', 16, { color: '#e0a35a' }),
+  ...[1, 2, 3, 4, 5, 6].map(k => t('rsGot' + k, 'rsPanel', 'top-left', 32, 70 + k * 24, '', 14, { color: '#d8c8a8' })),
+  t('rsLostHead', 'rsPanel', 'top-left', 376, 66, 'Потеряно', 16, { color: '#c9a07a' }),
+  ...[1, 2, 3, 4, 5, 6].map(k => t('rsLost' + k, 'rsPanel', 'top-left', 376, 70 + k * 24, '', 14, { color: '#d8c8a8' })),
+  t('rsKills', 'rsPanel', 'top-left', 32, 252, '', 15, { color: '#d8c8a8' }),
+  t('rsDeep', 'rsPanel', 'top-left', 32, 280, '', 15, { color: '#d8c8a8' }),
+  t('rsSilver', 'rsPanel', 'top-left', 32, 308, '', 15, { color: '#d8c8a8' }),
+  b('rsBtn', 'rsPanel', 'bottom-center', 0, 18, 260, 48, 'Дальше', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
 ];
 
 // The «Дистанция» fight (M18): the enemy and its intent on top, the line of three distances with

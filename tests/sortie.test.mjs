@@ -424,3 +424,31 @@ test('тела ложатся рядом: в зале, в коллекторе �
     assert.deepEqual(again.map(b => [b.x, b.y]), bodies.map(b => [b.x, b.y]), ch + ': при новом спуске лежат там же');
   }
 });
+
+test('итог вылазки (перечень 48): добыто по разнице мешка, убитые, глубина; при гибели потеряно то, что ушло Тени', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile();
+  Sortie.Inventory.add(p, 'bandage');
+  const so = Sortie.begin(p);
+  Sortie.Inventory.add(p, 'bandage');
+  Sortie.Inventory.add(p, 'bandage');
+  Sortie.Inventory.add(p, 'knife');
+  pouch(Sortie, p, 30);
+  Sortie.tally(so, 'shnyr');
+  Sortie.tally(so, 'shnyr');
+  Sortie.tally(so, 'rotter');
+  Sortie.reached(so, 2);
+  Sortie.reached(so, 1);
+  const s = Sortie.summary(p, so, null);
+  assert.deepEqual([...s.got].sort(), ['Бинт x2', Sortie.Inventory.name('knife')].sort(), 'бинт, взятый с собой, не добыча');
+  assert.equal(s.silver, 30);
+  assert.equal(s.deepest, 2);
+  assert.equal(s.kills.length, 2);
+  assert.match(s.kills.join(' '), /x2/);
+  const d = Sortie.die(p, so);
+  const sd = Sortie.summary(p, so, d);
+  assert.equal(sd.lost[0], 'серебро 30');
+  assert.ok(sd.lost.some(x => x === 'Бинт x3'), 'при гибели уходит весь мешок, и взятое с собой');
+  const many = Sortie.words({ a: 1, b: 1, c: 1, d: 1 }, 3);
+  assert.deepEqual([...many], ['a', 'b', 'и ещё 2']);
+});
