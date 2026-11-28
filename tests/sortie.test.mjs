@@ -452,3 +452,17 @@ test('итог вылазки (перечень 48): добыто по разн�
   const many = Sortie.words({ a: 1, b: 1, c: 1, d: 1 }, 3);
   assert.deepEqual([...many], ['a', 'b', 'и ещё 2']);
 });
+
+test('своя метка на карте (перечень 50): ставится и снимается правой кнопкой, не больше 12 на ярус, переживает новую Луну', () => {
+  const Sortie = load();
+  const p = Sortie.newProfile();
+  assert.equal(Sortie.pin(p, 'A', 1, 3, 4), 'on');
+  assert.equal(Sortie.pin(p, 'B', 1, 3, 4), 'on', 'у другой планировки свои метки');
+  assert.equal(Sortie.pin(p, 'A', 1, 3, 4), 'off');
+  assert.deepEqual([...Sortie.pins(p, 'A', 1)], []);
+  for (let k = 0; k < Sortie.PINS_MAX; k++) Sortie.pin(p, 'A', 2, k, 0);
+  assert.equal(Sortie.pin(p, 'A', 2, 99, 0), 'full');
+  Sortie.newMoon(p);
+  assert.equal(Sortie.pins(p, 'A', 2).length, Sortie.PINS_MAX, 'новая Луна метки не стирает');
+  assert.deepEqual([...Sortie.pins(p, 'B', 1)], ['3,4']);
+});

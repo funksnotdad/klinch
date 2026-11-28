@@ -156,6 +156,8 @@ const Sortie = {
             moon: 1, layout: 'A',
             /** @type {Record<string, Record<string, any>>} the ink map of this Moon, by tier (#82; Explore memory) */
             maps: {},
+            /** @type {Record<string, string[]>} the player's own marks on the map, by 'layout:tier' (list 50; kept across Moons) */
+            pins: {},
             depth: 1,                          // #82: the deepest tier reached (the lift goes down that far)
             /** @type {Record<string, boolean>} #82 the Keys of the Door: word, gold, iron */
             keys: {},
@@ -339,6 +341,25 @@ const Sortie = {
         profile.fed = 0;                   // the meal goes down with him: this sortie's, not the next one's
         return { hp: this.hpOf(profile) + fed, hpMax: p.heroHp + fed, fed, moon: profile.moon, startCoins: Inventory.coins(profile), tier: tier || 1,
             kills: {}, deepest: tier || 1, bagStart: this.bagCount(profile) };
+    },
+
+    // --- The player's marks on the map (2026-11-28, the author's list 50) ---------------------------------
+    // profile.pins: { 'A:1': ['i,j', ...] } by layout and tier; a new Moon does not clear them, the layout
+    // comes back the Moon after next.
+    PINS_MAX: 12,
+
+    pins(profile, layout, tier) {
+        return ((profile.pins || {})[layout + ':' + tier] || []).slice();
+    },
+
+    // A mark set or taken off: 'on', 'off' or 'full' (PINS_MAX on the tier already).
+    pin(profile, layout, tier, i, j) {
+        if (!profile.pins) profile.pins = {};
+        const key = layout + ':' + tier, at = i + ',' + j, list = profile.pins[key] || [];
+        if (list.includes(at)) { profile.pins[key] = list.filter(x => x !== at); return 'off'; }
+        if (list.length >= this.PINS_MAX) return 'full';
+        profile.pins[key] = list.concat([at]);
+        return 'on';
     },
 
     // --- The sortie's summary (2026-11-28, the author's list 48) ---------------------------------------

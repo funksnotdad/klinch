@@ -64,6 +64,17 @@ class SortieScene extends ExploreScene {
         if (rumor) this.map.marks = this.map.marks.concat([rumor]);
         // 2026-11-26 (list 42) the chest a merchant's thing lies in, this Moon
         this.map.marks = this.map.marks.concat(Quests.marks(this.profile, level, level.tier || 1));
+        // 2026-11-28 (list 50) the player's own marks: the right button on the parchment, kept for this layout and tier
+        const pinTier = level.tier || 1;
+        this.map.pins = Sortie.pins(this.profile, this.profile.layout, pinTier);
+        this.map.onPin = (i, j) => {
+            const r = Sortie.pin(this.profile, this.profile.layout, pinTier, i, j);
+            if (r === 'full') this.text('mapHint', 'Меток на ярусе уже ' + Sortie.PINS_MAX + '. Снимите одну правой кнопкой');
+            this.map.pins = Sortie.pins(this.profile, this.profile.layout, pinTier);
+            GameLog.event('карта: метка', { i, j, r, n: this.map.pins.length });
+            this.map.drawFull(this.s);
+            this.checkpoint();
+        };
         /** @type {{ t: number, e: any }[]} walkers caught by a trap, not there yet */
         this.snares = [];
         this.world.snare = (pt, ps, d, ev) => { if (!this.over) Traps.snare(this.profile, this.level, this.tier, this.world, this.s, pt, ps, d, ev); };

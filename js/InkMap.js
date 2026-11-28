@@ -25,7 +25,11 @@ class InkMap {
         this.isOpen = false;
         /** @type {{ i: number, j: number, text: string }[]} marks on the parchment (the Shade's room, M06) */
         this.marks = [];
-        this.ox = 0;                       // the window's top-left corner on the level, in cells
+        /** @type {string[]} the player's own marks, 'i,j' (list 50) */
+        this.pins = [];
+        /** @type {((i: number, j: number) => void) | null} the right button on a cell of the open parchment */
+        this.onPin = null;
+        this.ox = 0;                      // the window's top-left corner on the level, in cells
         this.oy = 0;
         this.cell = 0;                     // px of a cell the wheel has set; 0: the template's
         this.floor = 0;                    // the floor shown (Storeys)
@@ -66,7 +70,14 @@ class InkMap {
                 const px = this.win().cell * UI.scale();
                 this.setWindow(drag.ox - dx / px, drag.oy - dy / px);
             },
-            pointerup: () => { if (drag && drag.moved) eat = true; drag = null; },
+            pointerup: (e) => {
+                if (drag && drag.moved) eat = true;
+                else if (drag && e.button === 2 && this.onPin) {           // 2026-11-28 (list 50) a right click, not a drag: a mark
+                    const c = this.cellAt(e.clientX, e.clientY);
+                    if (c) this.onPin(c.i, c.j);
+                }
+                drag = null;
+            },
             click: (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } },
             contextmenu: (e) => { if (this.isOpen && inside(e)) e.preventDefault(); },
             wheel: (e) => {
@@ -82,6 +93,15 @@ class InkMap {
             }
         };
         for (const [k, fn] of Object.entries(this.handlers)) window.addEventListener(k, fn, { capture: true, passive: false });
+    }
+
+    // The cell of the floor shown under a screen point inside mapArea (null: outside the level).
+    cellAt(cx, cy) {
+        const a = UI.get('mapArea');
+        if (!a) return null;
+        const r = a.el.getBoundingClientRect(), k = UI.scale(), { cell } = this.win(), { top, h } = this.plan();
+        const i = Math.floor(this.ox + (cx - r.left) / k / cell), j = Math.floor(this.oy + (cy - r.top) / k / cell);
+        return i >= 0 && i < this.world.w && j >= top && j < top + h ? { i, j } : null;
     }
 
     // The window: its size in cells (how many fit the mapArea template), px of a cell, z: how many times the template's.
@@ -304,10 +324,21 @@ class InkMap {
         }
         // Marks: known places not yet walked to (the Shade with your bag — GDD §9.3).
         this.marks.forEach((m, n) => {
-            if (!this.onFloor(m.j)) { UI.remove('mapK_' + n); return; }
+            if (!this.onFloor(m.j)) { UI.remove('mapK_' + n); delete this.made['mapK_' + n]; return; }
             const e = this.place('mapMark', 'mapK_' + n, m.i, m.j, 0, 4 * k);
             if (e) e.setText(m.text);
         });
+        // a mark taken off the list (the bag found) leaves no copy behind
+        for (const id of Object.keys(this.made)) if (/^mapK_\d+$/.test(id) && Number(id.slice(5)) >= this.marks.length) { UI.remove(id); delete this.made[id]; }
+        // 2026-11-28 (list 50) the player's own marks, in the middle of their cell
+        const pin = UI.def('mapPin'), want = {};
+        for (const at of this.pins) {
+            const [i, j] = at.split(',').map(Number), id = 'mapP_' + i + '_' + j;
+            if (!pin || !this.onFloor(j)) continue;
+            want[id] = true;
+            if (!this.made[id]) this.place('mapPin', id, i, j, (cell - pin.w) / 2, (cell - pin.h) / 2);
+        }
+        for (const id of Object.keys(this.made)) if (id.startsWith('mapP_') && !want[id]) { UI.remove(id); delete this.made[id]; }
         this.setRoute(this.path);
         this.toTop('mapHero');
         this.drawHero(s);

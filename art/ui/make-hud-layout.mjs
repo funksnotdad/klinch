@@ -156,8 +156,10 @@ const explore = [
   t('mapSeam', 'mapMarks', 'top-left', 0, 0, '∞', 11, { color: '#8a5a12', shadow: '', visible: 0 }),
   t('mapHatch', 'mapMarks', 'top-left', 0, 0, '░', 13, { color: INK, shadow: '', visible: 0 }),
   t('mapMark', 'mapMarks', 'top-left', 0, 0, '◉ мешок', 11, { color: CRIMSON, shadow: '', visible: 0 }),
+  // 2026-11-28 (list 50) the player's own mark: the right button on a cell
+  p('mapPin', 'mapMarks', 'top-left', 0, 0, 10, 10, { fill: '#2f6f62', border: INK, radius: 5, alpha: 0.95, visible: 0 }),
   t('mapHero', 'mapMarks', 'top-left', 0, 0, '▲', 13, { color: SEAL, shadow: '' }),
-  t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Колесо: крупнее или мельче. Тяните мышью или W A S D', 12, { color: '#6e5f4a', shadow: '' }),
+  t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Колесо: крупнее или мельче. Тяните мышью или W A S D. Правая кнопка: своя метка', 12, { color: '#6e5f4a', shadow: '' }),
   t('mapHint', 'mapPanel', 'bottom-center', 0, 74, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
   b('mapGo', 'mapPanel', 'bottom-center', -215, 16, 170, 46, 'Идти', { fontSize: 17, color: '#1a1310', fill: '#e0a35a', border: INK, radius: 8, visible: 0 }),
   // PT 2026-11-20: the way out simulated — the steps and the risk of meeting a living enemy on it
