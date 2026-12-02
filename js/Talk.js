@@ -285,6 +285,7 @@ class Talk {
         if (!this.open) return;
         if (this.shown < this.full.length) { this.shown = this.full.length; this.draw(); }
         else if (!this.last) this.showPage(this.page + 1);
+        else if (this.answers.length <= 1) this.answer(0);      // the last line with no choice: a click goes on or ends the talk
     }
 
     answer(k) {
@@ -342,7 +343,7 @@ class Talk {
             this.show('talkOpt' + k, !!a);
             if (a) this.text('talkOpt' + k, (k + 1) + '. ' + a[0]);
         }
-        this.text('talkHint', done ? (this.answers.length > 1 ? '1–' + this.answers.length + ' — ответ' : 'Пробел или 1 — дальше') + (this.held ? '' : ' · Esc — уйти')
+        this.text('talkHint', done ? (this.answers.length > 1 ? '1–' + this.answers.length + ' — ответ' : 'Клик или Пробел - ' + (this.answers.length ? 'дальше' : 'закрыть')) + (this.held ? '' : ' · Esc - уйти')
             : typed ? 'Клик или Пробел — дальше (' + (this.page + 1) + '/' + this.pages.length + ')' : 'Клик или Пробел — сразу всю реплику');
     }
 
