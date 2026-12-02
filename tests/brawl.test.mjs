@@ -600,3 +600,21 @@ test('Тень (PT 2026-11-20): характеристики героя и ор�
   assert.equal(Math.abs(at[0] - at[1]), 1, 'соседние зоны: ' + zones);
   assert.equal(Brawl.start('shade', { mirror: { r: 'iron_sword', l: 'shield' } }).foe.plan.strikes.length, 1);
 });
+
+// #129 (2026-12-02): the stubborn order won as much as reading against the Гнилец. Now he gets used to it.
+test('Гнилец (#129): после двух одинаковых приказов плевок прикрывает ту зону, бьёт мимо блока и говорит об этом; Тибо так не делает', () => {
+  const { Brawl } = load({ dnd: true });
+  let spits = 0;
+  for (let seed = 1; seed <= 80; seed++) for (const enemy of ['rotter', 'tibo']) {
+    const s = Brawl.start(enemy, { seed });
+    for (let k = 0; k < 2 && s.phase === 'choose'; k++) Brawl.resolve(s, { atk: ['head'], block: ['legs'] });
+    const pl = s.foe.plan, same = s.history.length === 2 && s.history.every(x => x.hero.atk.join() === 'head' && x.hero.block.join() === 'legs');
+    if (s.phase !== 'choose' || pl.act !== 'spit' || !same) continue;
+    if (enemy === 'tibo') { assert.doesNotMatch(pl.tell, /ждёт/); continue; }
+    spits++;
+    assert.equal(pl.block, 'head');
+    assert.notEqual(pl.strikes[0].zone, 'legs');
+    assert.match(pl.tell, /ждёт их/);
+  }
+  assert.ok(spits >= 5, 'плевков после повтора: ' + spits);
+});

@@ -435,6 +435,7 @@ const BRAWL_ROTTER_BODY_PCT = 50;       // %: the slimy belly — a blow to the 
 const BRAWL_ROTTER_SPIT = 6;            // «Плевок» into a random zone
 const BRAWL_ROTTER_SWING = 22;          // «Размах» after «Замах»: one of the two zones of the half the pose tells
 const BRAWL_ROTTER_WINDUP_PCT = 50;     // %: chance of «Замах» (half of it on the first exchange and after a swing)
+const BRAWL_ROTTER_HABIT = 2;           // the Гнилец alone (#129): this many exchanges of the same blows in a row and he covers there, of the same guard and he strikes past it; 0 — off
 const BRAWL_SHADE_HP = 66;           // Тень (your bag)
 const BRAWL_SHADE_SWORD = 10;        // his sword: reaches every zone
 const BRAWL_SHADE_READ_PCT = 85;     // %: covers your last blow's zone, strikes your least-covered zone

@@ -32,10 +32,13 @@ const READ = {
     },
     // (2026-12-02) the slimy belly last, the legs before it: a blow into two adjacent zones then
     // takes the head and the arms, not the legs and the belly
+    // (#129) the Гнилец says he waits for the same blows again: strike elsewhere first
     rotter: (Brawl, s, r) => {
         const v = Brawl.visible(s);
         const block = v.act === 'swing' ? ranked(shuffle(r, v.half === 'high' ? ['head', 'arms'] : ['body', 'legs']), r) : shuffle(r, ZONES);
-        return { atk: [...shuffle(r, ['head', 'arms']), 'legs', 'body'], block };
+        const used = /ждёт их/.test(v.tell || '') ? (Brawl.habit(s, Brawl.params().rotterHabit) || {}).atk || [] : [];
+        const atk = [...shuffle(r, ['head', 'arms']), 'legs', 'body'];
+        return { atk: [...atk.filter(z => !used.includes(z)), ...used], block };
     },
     // Пекарь Тибо is a Rotter grown huge (BrawlData: ai 'rotter', the same belly): read him so
     tibo: (Brawl, s, r) => READ.rotter(Brawl, s, r),

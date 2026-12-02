@@ -62,6 +62,7 @@ const Brawl = {
             rotterSpit: typeof BRAWL_ROTTER_SPIT !== U ? BRAWL_ROTTER_SPIT : 6,
             rotterSwing: typeof BRAWL_ROTTER_SWING !== U ? BRAWL_ROTTER_SWING : 22,
             rotterWindupPct: typeof BRAWL_ROTTER_WINDUP_PCT !== U ? BRAWL_ROTTER_WINDUP_PCT : 50,
+            rotterHabit: typeof BRAWL_ROTTER_HABIT !== U ? BRAWL_ROTTER_HABIT : 2,
             shadeHp: typeof BRAWL_SHADE_HP !== U ? BRAWL_SHADE_HP : 66,
             shadeSword: typeof BRAWL_SHADE_SWORD !== U ? BRAWL_SHADE_SWORD : 10,
             shadeReadPct: typeof BRAWL_SHADE_READ_PCT !== U ? BRAWL_SHADE_READ_PCT : 85,
@@ -768,14 +769,18 @@ const Brawl = {
 
     // Slow: a spit with a random guard, or a wind-up — no blow, no guard, the pose tells the half
     // (high: head/arms, low: body/legs) of next exchange's heavy swing.
+    // (2026-12-02, #129) The Гнилец alone (not Тибо, not the Judge's second sentence) gets used to an order
+    // repeated rotterHabit exchanges in a row: the same blows — his spit's guard goes on one of them; the
+    // same guard — his spit and his swing go past it (the swing still into the told half). The tell says so.
     planRotter(s) {
-        const p = this.params(), f = s.foe;
+        const p = this.params(), f = s.foe, habit = s.enemyId === 'rotter' ? this.habit(s, p.rotterHabit) : null;
+        const past = (zones) => (habit && habit.guard ? zones.filter(z => !habit.guard.includes(z)) : []);
         if (f.windup) {
-            const high = f.windup === 'high', half = f.windup;
+            const high = f.windup === 'high', half = f.windup, zones = high ? ['head', 'arms'] : ['body', 'legs'], open = past(zones);
             f.windup = '';
-            return { act: 'swing', strikes: [{ zone: this.pick(s, high ? ['head', 'arms'] : ['body', 'legs']), dmg: p.rotterSwing, heavy: true }],
+            return { act: 'swing', strikes: [{ zone: this.pick(s, open.length ? open : zones), dmg: p.rotterSwing, heavy: true }],
                 block: '', half, pose: high ? 'overhead' : 'crouch', open: true,
-                tell: 'Размах ' + (high ? 'сверху — в голову или по рукам' : 'снизу — в корпус или по ногам') };
+                tell: 'Размах ' + (high ? 'сверху — в голову или по рукам' : 'снизу — в корпус или по ногам') + (open.length === 1 ? '; видит, где вы закрываетесь' : '') };
         }
         const last = s.history.length ? s.history[s.history.length - 1].foe.act : '';
         const chance = !last || last === 'swing' ? p.rotterWindupPct / 2 : p.rotterWindupPct;
@@ -785,8 +790,21 @@ const Brawl = {
             return { act: 'windup', strikes: [], block: '', half: f.windup, pose: high ? 'overhead' : 'crouch', open: true,
                 tell: 'Замах ' + (high ? 'вверх' : 'вниз') + ': не бьёт, не закрывается · дальше Размах' };
         }
-        return { act: 'spit', strikes: [{ zone: this.pick(s, BRAWL_ZONES), dmg: p.rotterSpit }], block: this.pick(s, BRAWL_ZONES),
-            pose: 'hunch', tell: '', open: false };
+        const open = past(BRAWL_ZONES), told = [];
+        if (habit && habit.atk) told.push('привык к ударам ' + habit.atk.map(z => BRAWL_ZONE_TO[z]).join(' и ') + ', ждёт их');
+        if (open.length) told.push('видит, где вы закрываетесь');
+        return { act: 'spit', strikes: [{ zone: this.pick(s, open.length ? open : BRAWL_ZONES), dmg: p.rotterSpit }],
+            block: this.pick(s, habit && habit.atk ? habit.atk : BRAWL_ZONES), pose: 'hunch', tell: told.length ? 'Гнилец ' + told.join('; ') : '', open: false };
+    },
+
+    // The hero's order the same n exchanges in a row (n < 1 — never): { atk — those blows' zones, or
+    // null; guard — those guards, or null }, or null when neither repeats.
+    habit(s, n) {
+        const h = s.history.slice(-n), key = (/** @type {string[]} */ z) => z.slice().sort().join();
+        if (n < 1 || h.length < n) return null;
+        const same = (/** @type {(x: any) => string[]} */ get) => h.every(x => get(x).length && key(get(x)) === key(get(h[0])));
+        const atk = same(x => x.hero.atk) ? h[0].hero.atk.slice() : null, guard = same(x => x.hero.block) ? h[0].hero.block.slice() : null;
+        return atk || guard ? { atk, guard } : null;
     },
 
     // Reads the hero: covers where the hero struck last exchange (one of those zones), strikes where
