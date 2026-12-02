@@ -128,8 +128,8 @@ const ITEM_DB = {
             {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[]}
         ]},
         {"id":"swords+shields","hands":["swords","shields"],"name":"Меч и щит","trait":"со щитом удар вполсилы, зато два блока", "stances": [
-            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"swords","mul":0.5,"dmul":0.27}]},
-            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"swords","mul":0.5,"dmul":0.27}]}
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"swords","mul":0.5,"dmul":0.31}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"swords","mul":0.5,"dmul":0.31}]}
         ]},
         {"id":"fists+fists","hands":["fists","fists"],"name":"Кулаки","trait":"без оружия: удар слабый, блок держит не всё", "stances": [
             {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"fists","dmul":1}],"guard":50},
@@ -158,12 +158,12 @@ const ITEM_DB = {
             {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"swords","dmul":0.58}],"guard":75}
         ]},
         {"id":"shields+fists","hands":["shields","fists"],"name":"Щит","trait":"без оружия: толчок щитом, зато два блока", "stances": [
-            {"id":"a1b2","label":"Толчок и два блока","a":1,"b":2,"blows":[{"w":"shields","dmul":0.55}]},
-            {"id":"a2b1","label":"Толчок, кулак, блок","a":2,"b":1,"blows":[{"w":"shields","dmul":0.55},{"w":"fists","dmul":0.55}]}
+            {"id":"a1b2","label":"Толчок и два блока","a":1,"b":2,"blows":[{"w":"shields","dmul":0.64}]},
+            {"id":"a2b1","label":"Толчок, кулак, блок","a":2,"b":1,"blows":[{"w":"shields","dmul":0.64},{"w":"fists","dmul":0.64}]}
         ]},
         {"id":"knives+shields","hands":["knives","shields"],"name":"Нож и щит","trait":"со щитом удар вполсилы и крит реже", "stances": [
-            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"knives","mul":0.5,"crit":35,"dmul":0.32}]},
-            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"knives","mul":0.5,"crit":15,"dmul":0.32}],"critAll":1}
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"knives","mul":0.5,"crit":35,"dmul":0.37}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"knives","mul":0.5,"crit":15,"dmul":0.37}],"critAll":1}
         ]},
         {"id":"axes+fists","hands":["axes","fists"],"name":"Топор","trait":"рубит сквозь блок; сам блокирует хуже", "stances": [
             {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"axes","dmul":0.69}],"guard":75},
@@ -186,8 +186,8 @@ const ITEM_DB = {
             {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[],"guard":75}
         ]},
         {"id":"axes+shields","hands":["axes","shields"],"name":"Топор и щит","trait":"со щитом удар вполсилы, но всё равно рубит сквозь блок", "stances": [
-            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"axes","mul":0.5,"dmul":0.27}]},
-            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"axes","mul":0.5,"dmul":0.27}]}
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"axes","mul":0.5,"dmul":0.31}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"axes","mul":0.5,"dmul":0.31}]}
         ]},
         {"id":"axes2h","hands":["axes2h"],"name":"Двуручный топор","trait":"бьёт по двум соседним зонам; «Всем весом» — без блока, пробивает его блок, потом ход пропускается сам", "stances": [
             {"id":"a2b1","label":"Удар по двум зонам","a":2,"b":1,"span":1,"blows":[{"w":"axes2h","mul":0.9,"pierce":0,"dmul":0.4}]},
@@ -207,8 +207,8 @@ const ITEM_DB = {
             {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[]}
         ]},
         {"id":"maces+shields","hands":["maces","shields"],"name":"Булава и щит","trait":"со щитом удар вполсилы, зато два блока", "stances": [
-            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"maces","mul":0.5,"dmul":0.23}]},
-            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"maces","mul":0.5,"dmul":0.23}]}
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"maces","mul":0.5,"dmul":0.27}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"maces","mul":0.5,"dmul":0.27}]}
         ]},
         {"id":"spears+fists","hands":["spears","fists"],"name":"Копьё","trait":"вторая рука свободна: кубик больше", "stances": [
             {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"spears","dmul":0.63}]},
@@ -216,8 +216,8 @@ const ITEM_DB = {
             {"id":"b2","label":"Два блока","a":0,"b":2,"blows":[]}
         ]},
         {"id":"spears+shields","hands":["spears","shields"],"name":"Копьё и щит","trait":"со щитом удар вполсилы, зато два блока", "stances": [
-            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"spears","mul":0.5,"dmul":0.28}]},
-            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"spears","mul":0.5,"dmul":0.28}]}
+            {"id":"a1b2","label":"Удар и два блока","a":1,"b":2,"blows":[{"w":"spears","mul":0.5,"dmul":0.32}]},
+            {"id":"a2b1","label":"Два удара и блок","a":2,"b":1,"blows":[{"w":"spears","mul":0.5,"dmul":0.32}]}
         ]},
         {"id":"polearms","hands":["polearms"],"name":"Древковое","trait":"досягаемость: удар издалека; размах по трём соседним зонам через ход", "stances": [
             {"id":"a1b1","label":"Удар и блок","a":1,"b":1,"blows":[{"w":"polearms","dmul":0.64}]},

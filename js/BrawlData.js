@@ -170,58 +170,67 @@ const BRAWL_DND_STATS = {
 
 /** 2026-11-22 how much of the hero's blows (damage and weight on Стойкость) an enemy takes with each
  *  kit in the hands (Brawl.vsFactor; none — 1): the user's ladder against the first tier. Written by
- *  tools/balance-dnd.mjs --write.
+ *  tools/balance-dnd.mjs --write. (2026-12-02, #129) The kits with a shield strike about x1.16 for the deep
+ *  tiers (ItemsData dmul); their factors here, Тибо's too, take it back: the first tier stays as it was.
  *  @type {Record<string, Record<string, number>>} */
 const BRAWL_DND_VS = {
     shnyr: {
         'swords+fists': 0.71,
-        'swords+shields': 0.79,
+        'swords+shields': 0.69,
         'swords+swords': 0.78,
         'knives+fists': 0.7,
         'knives+knives': 0.75,
         'swords+knives': 0.88,
-        'shields+fists': 0.81,
-        'knives+shields': 0.69,
+        'shields+fists': 0.7,
+        'knives+shields': 0.6,
         'axes+fists': 0.71,
         'axes+axes': 0.7,
         'swords+axes': 0.76,
         'axes+knives': 0.8,
-        'axes+shields': 0.74,
+        'axes+shields': 0.64,
         'axes2h': 0.67,
         'shovel': 0.65,
         'swords2h': 0.75,
         'maces+fists': 0.65,
-        'maces+shields': 0.75,
+        'maces+shields': 0.64,
         'spears+fists': 0.65,
-        'spears+shields': 0.71,
+        'spears+shields': 0.62,
         'polearms': 0.65,
         'mauls': 0.75,
         'whips+fists': 0.71
     },
     rotter: {
         'swords+fists': 0.71,
-        'swords+shields': 0.87,
+        'swords+shields': 0.76,
         'swords+swords': 0.7,
         'knives+fists': 0.76,
         'knives+knives': 0.75,
         'swords+knives': 0.7,
-        'shields+fists': 0.75,
-        'knives+shields': 0.8,
+        'shields+fists': 0.64,
+        'knives+shields': 0.69,
         'axes+fists': 0.68,
         'axes+axes': 0.71,
         'swords+axes': 0.71,
         'axes+knives': 0.8,
-        'axes+shields': 0.85,
+        'axes+shields': 0.74,
         'axes2h': 1.38,
         'shovel': 0.85,
         'swords2h': 1.75,
         'maces+fists': 0.65,
-        'maces+shields': 0.85,
+        'maces+shields': 0.72,
         'spears+fists': 0.65,
-        'spears+shields': 0.81,
+        'spears+shields': 0.71,
         'polearms': 1.19,
         'mauls': 1.28,
         'whips+fists': 0.71
+    },
+    tibo: {
+        'swords+shields': 0.87,
+        'axes+shields': 0.87,
+        'knives+shields': 0.86,
+        'maces+shields': 0.85,
+        'spears+shields': 0.88,
+        'shields+fists': 0.86
     }
 };
 
