@@ -94,3 +94,11 @@ test('перенос: ни одна строка не длиннее CHRONICLE_R
   assert.equal(lines.map(l => l.trim()).join(' '), text);
   assert.deepEqual([...C.wrap('строка\nвторая', chars)], ['строка', 'вторая']);
 });
+
+test('размер рамки: не уже CHRONICLE_MIN_W и не больше экрана, сохранённое читается без мусора', () => {
+  const { C } = fresh();
+  assert.deepEqual({ ...C.clampSize(100, 50, 1000, 600) }, { w: 300, h: 120 });
+  assert.deepEqual({ ...C.clampSize(5000, 5000, 1000, 600) }, { w: 1000, h: 600 });
+  assert.equal(C.clampSize(400, 300, 200, 100).w, 300, 'экран уже минимума: всё равно 300');
+  assert.equal(JSON.stringify(C.sizesFrom({ chrS: { w: 410, h: 200 }, chrB: { w: 'x', h: 1 }, other: { w: 1, h: 1 } })), '{"chrS":{"w":410,"h":200}}');
+});

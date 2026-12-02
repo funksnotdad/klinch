@@ -329,7 +329,7 @@ const Sfx = {
     init() {
         if (this.inited || typeof document === 'undefined') return;
         this.inited = true;
-        const skip = /^(bA|bD|bBelt|hwIt_|hwBi_|hwCell|hwBc_|hwHand|hwBelt|hwBlock|hwD\d|talkOpt|talkSkip|tmNode|chrSWheel|chrBWheel)/;
+        const skip = /^(bA|bD|bBelt|hwIt_|hwBi_|hwCell|hwBc_|hwHand|hwBelt|hwBlock|hwD\d|talkOpt|talkSkip|tmNode|chrSWheel|chrBWheel|chrSGrip|chrBGrip)/;
         document.addEventListener('pointerdown', (e) => {
             const t = /** @type {HTMLElement} */ (e.target), el = t && t.closest ? /** @type {HTMLElement} */ (t.closest('[data-ui]')) : null;
             if (!el || e.button !== 0) return;

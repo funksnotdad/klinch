@@ -450,32 +450,19 @@ const handSlot = (H, x, label) => [
 ];
 const brawl = [
   p('bHurt', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#8e1a1f', border: '', radius: 0, alpha: 0.3, visible: 0 }),
-  // Enemy (top-left): name, HP, how he attacks and how he defends
-  p('bEnemyPanel', '', 'top-left', 16, 16, 450, 146),
+  // 2026-12-02 Enemy (top-right): name, armor, HP and Стойкость with the numbers on the bars, his state under them
+  p('bEnemyPanel', '', 'top-right', 16, 16, 300, 100),
   t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
   t('bEnemyAc', 'bEnemyPanel', 'top-right', 12, 11, '', 13, { color: '#b9c4cc' }),
-  bar('bEnemyHp', 'bEnemyPanel', 12, 38, 280, HP),
-  t('bEnemyHpText', 'bEnemyPanel', 'top-left', 302, 35, 'HP 40 / 40', 13, { color: '#c9b89a' }),
-  // PT 2026-11-20 Стойкость: a thin steel bar under the HP
-  Object.assign(bar('bEnemyPost', 'bEnemyPanel', 12, 56, 280, POSTURE), { h: 8 }),
-  t('bEnemyPostText', 'bEnemyPanel', 'top-left', 302, 52, 'Стойкость 20 / 20', 12, { color: '#aab6c0' }),
-  t('bEnemyAtk', 'bEnemyPanel', 'top-left', 12, 76, 'Бьёт: два ножа', 12, { color: '#e2b796' }),
-  t('bEnemyDef', 'bEnemyPanel', 'top-left', 12, 98, 'Защита: вертлявый', 12, { color: '#b9c4cc' }),
-  t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 120, '', 13, { color: GOLD }),
+  Object.assign(bar('bEnemyHp', 'bEnemyPanel', 12, 36, 276, HP), { h: 16 }),
+  t('bEnemyHpText', 'bEnemyPanel', 'top-center', 0, 37, 'HP 40 / 40', 11, { color: '#f4ecd8' }),
+  // PT 2026-11-20 Стойкость: a bar of steel under the HP
+  Object.assign(bar('bEnemyPost', 'bEnemyPanel', 12, 56, 276, POSTURE), { h: 14 }),
+  t('bEnemyPostText', 'bEnemyPanel', 'top-center', 0, 56, 'Стойкость 20 / 20', 11, { color: '#f4f8fb' }),
+  t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 76, '', 13, { color: GOLD }),
   t('bFoeHit', '', 'middle-center', 0, -96, '−12', 34, { color: '#f0dcb4', visible: 0 }),
-  // What his body shows now (top-center, right of the enemy panel): the pose and its tell
-  p('bTellPanel', '', 'top-center', 60, 16, 380, 82, { border: '#8e3a24' }),
-  t('bRound', 'bTellPanel', 'top-center', 0, 6, 'РАЗМЕН 1 · ЧТО ВИДНО', 11, { color: '#8a7c6a' }),
-  t('bTell', 'bTellPanel', 'top-center', 0, 24, 'Пригнулся, ножи держит низко', 19, { color: '#f0dcb4' }),
-  t('bTell2', 'bTellPanel', 'top-center', 0, 54, '', 13, { color: '#e2483f' }),
-  // PT 2026-11-20: whose blow comes first this exchange (the hidden roll of initiative)
-  t('bInit', '', 'top-center', 60, 106, '', 15, { color: GOLD }),
+  // 2026-12-02 what his body shows and whose blow is first: lines of the Chronicle now (BrawlScene.openWindow)
   // 2026-12-02 the log of exchanges (bottom right) and the Seal's line: in the Chronicle now (gameHud)
-  // In the hands (middle-left): the kit and the inventory button (I) — its combinations are there
-  p('bKitPanel', '', 'middle-left', 16, 14, 270, 96),
-  t('bKitTitle', 'bKitPanel', 'top-left', 12, 8, 'В РУКАХ', 11, { color: '#8a7c6a' }),
-  t('bKitName', 'bKitPanel', 'top-left', 12, 24, 'Железный меч + пусто', 13, { color: '#f0dcb4' }),
-  b('bEquip', 'bKitPanel', 'top-left', 12, 52, 246, 34, 'Снаряжение и сочетания · I', { fontSize: 14 }),
   // The choice: one container — the zones and «Размен» (inert during the reveal)
   p('bChoose', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1 }),
   t('bAHead', 'bChoose', 'middle-center', 250, ZY(0) - 40, 'БИТЬ — куда', 15, { color: '#f0dcb4' }),
@@ -492,22 +479,22 @@ const brawl = [
   b('bRetreat', 'bChoose', 'middle-left', 16, 100, 270, 44, 'Отступить · Backspace', { fontSize: 14, visible: 0 }),
   Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -120, y: 84, h: 6 }),
   Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -120, y: 84, h: 6 }),
-  // Hero (bottom-left)
-  p('bHeroPanel', '', 'bottom-left', 16, 16, 290, 84),
+  // 2026-12-02 Hero (top-left): the numbers on the bars
+  p('bHeroPanel', '', 'top-left', 16, 16, 300, 78),
   t('bHeroTitle', 'bHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
   t('bHeroAc', 'bHeroPanel', 'top-right', 12, 10, '', 13, { color: '#b9c4cc' }),
-  bar('bHeroHp', 'bHeroPanel', 12, 40, 140, HP),
-  t('bHeroHpText', 'bHeroPanel', 'top-left', 160, 37, 'HP 100 / 100', 12, { color: '#c9b89a' }),
-  Object.assign(bar('bHeroPost', 'bHeroPanel', 12, 60, 140, POSTURE), { h: 8 }),
-  t('bHeroPostText', 'bHeroPanel', 'top-left', 160, 56, 'Стойкость 40 / 40', 11, { color: '#aab6c0' }),
-  t('bHeroHit', '', 'bottom-left', 320, 40, '−7', 30, { color: '#e2483f', visible: 0 }),
-  t('bHeroHeal', '', 'bottom-left', 320, 76, '+15', 26, { color: '#8fbf6a', visible: 0 }),
-  // The belt (#52): bandages and draughts above the hero panel, keys Q W E; gold — this exchange
+  Object.assign(bar('bHeroHp', 'bHeroPanel', 12, 34, 276, HP), { h: 16 }),
+  t('bHeroHpText', 'bHeroPanel', 'top-center', 0, 35, 'HP 100 / 100', 11, { color: '#f4ecd8' }),
+  Object.assign(bar('bHeroPost', 'bHeroPanel', 12, 54, 276, POSTURE), { h: 14 }),
+  t('bHeroPostText', 'bHeroPanel', 'top-center', 0, 54, 'Стойкость 40 / 40', 11, { color: '#f4f8fb' }),
+  t('bHeroHit', '', 'top-left', 330, 20, '−7', 30, { color: '#e2483f', visible: 0 }),
+  t('bHeroHeal', '', 'top-left', 330, 54, '+15', 26, { color: '#8fbf6a', visible: 0 }),
+  // The belt (#52): bandages and draughts, keys Q W E; gold — this exchange. 2026-12-02: centred over the «Размен» button (its x -120)
   ...[0, 1, 2].flatMap(k => [
-    p('bBelt' + k + 'Sel', '', 'bottom-left', 14 + k * 88, 104, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
-    b('bBelt' + k, '', 'bottom-left', 16 + k * 88, 106, 82, 40, '', { fontSize: 12, visible: 0 }),
+    p('bBelt' + k + 'Sel', '', 'bottom-center', -120 + (k - 1) * 88, 178, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+    b('bBelt' + k, '', 'bottom-center', -120 + (k - 1) * 88, 180, 82, 40, '', { fontSize: 12, visible: 0 }),
   ]),
-  t('bGymHint', '', 'top-left', 16, 170, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
+  t('bGymHint', '', 'top-left', 16, 110, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
   p('bResultPanel', 'bResultDim', 'middle-center', 0, 0, 560, 262, { alpha: 1 }),
@@ -691,9 +678,11 @@ const CHR_TABS = ['Всё', 'Место', 'Дела', 'Броски', 'Бой', 
 const CHR_COLORS = { place: ['#a8916a', '#e8c987'], deed: ['#a89a84', '#f0dcb4'], roll: ['#7d93a6', '#b3cde0'], fight: ['#a8695a', '#ec8f72'], world: ['#83927a', '#bdd0a8'] };
 const chronFrame = (P, h, size) => [
   p(P, '', 'bottom-right', 16, 16, 520, h, { alpha: 1, visible: 0 }),   // opaque: the big one lies over the right column
-  t(P + 'Title', P, 'top-left', 12, 8, 'ХРОНИКА', 12, { color: '#c9a07a' }),
-  b(P + 'Set', P, 'top-right', 114, 5, 100, 22, 'Настройки', { fontSize: 12 }),
-  b(P + 'Size', P, 'top-right', 8, 5, 100, 22, size, { fontSize: 12 }),
+  t(P + 'Title', P, 'top-left', 28, 8, 'ХРОНИКА', 12, { color: '#c9a07a' }),
+  // 2026-12-02 the handle: drag it to widen or narrow, heighten or lower the frame (Chronicle.js; not less than CHRONICLE_MIN_W wide)
+  b(P + 'Grip', P, 'top-left', 4, 4, 18, 18, '', { fill: '#4e3e2a', border: '#a8803f', radius: 4 }),
+  b(P + 'Set', P, 'top-right', 104, 5, 90, 22, 'Настройки', { fontSize: 12 }),
+  b(P + 'Size', P, 'top-right', 8, 5, 90, 22, size, { fontSize: 12 }),
   ...CHR_TABS.flatMap((name, k) => [
     p(P + 'TabOn' + k, P, 'top-left', 8 + k * 84, 30, 82, 24, { fill: '#3a2c1c', border: '#e0a35a', radius: 6, visible: 0 }),
     b(P + 'Tab' + k, P, 'top-left', 10 + k * 84, 32, 78, 20, name, { fontSize: 12, fill: '', border: '' }),

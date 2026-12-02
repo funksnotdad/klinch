@@ -335,6 +335,9 @@ class BrawlScene {
         if ((this.panel || this.inv) && this.deadline) this.pausedAt = now;   // a window opened under the panel waits
         this.lastTick = Math.ceil(this.windowLen);
         if (this.view.figure) this.view.figure.setPose(v.pose || BRAWL_ENEMIES[s.enemyId].pose, 0.3);
+        // 2026-12-02 what his body shows and whose blow is first (the roll itself stays hidden): the Chronicle, not a plate
+        const pose = v.broken ? 'На коленях, без защиты' : BRAWL_ENEMIES[s.enemyId].poses[v.pose] || '';
+        Chronicle.add('fight', ['Размен ' + s.round + ', враг:', pose + (v.tell ? '. ' + v.tell : '') + (v.broken ? '' : '. ' + this.initLine(v.init)) + '.'].join(' ').replace(/\.\.+/g, '.'));
         if (v.act === 'windup') this.seal(BRAWL_SEAL_LINES.windup);
         else if (v.act === 'swing') this.seal('');
         for (const z of BRAWL_ZONES) { this.show('bA' + BRAWL_ZONE_ID[z] + 'Foe', false); this.show('bD' + BRAWL_ZONE_ID[z] + 'Foe', false); }
@@ -970,8 +973,6 @@ class BrawlScene {
             hover('bA' + BRAWL_ZONE_ID[z], 'atk:' + z);
             hover('bD' + BRAWL_ZONE_ID[z], 'def:' + z);
         }
-        on('bEquip', () => this.toggleInv());
-        hover('bEquip', 'equip');
         for (let k = 0; k < BRAWL_BELT_LETTERS.length; k++) {
             on('bBelt' + k, () => this.pickUse(k));
             hover('bBelt' + k, 'use:' + k);
@@ -1012,8 +1013,6 @@ class BrawlScene {
         this.text('bEnemyName', e.look === 'shade' ? 'Тень — ваш мешок' : e.name);
         this.bar('bEnemyHp', foeHp / f.hpMax);
         this.text('bEnemyHpText', 'HP ' + foeHp + ' / ' + f.hpMax);
-        this.text('bEnemyAtk', 'Бьёт: ' + e.attack);
-        this.text('bEnemyDef', 'Защита: ' + e.defense);
         this.bar('bHeroHp', hp / h.hpMax);
         const more = BRAWL_HEAL.left(h);
         this.text('bHeroHpText', (s.dnd ? 'Хиты ' : 'HP ') + hp + ' / ' + h.hpMax + (more ? ', лечится +' + more : ''));
@@ -1021,7 +1020,6 @@ class BrawlScene {
         // D&D (PT 2026-11-20): the armor classes, the conditions in force
         const st = s.dnd ? Brawl.foeStats(s) : null, conds = (c) => Object.keys(c || {}).map(k => BRAWL_COND_NAMES[k] || k);
         // the Shade with your weapons (PT 2026-11-20)
-        if (f.mirror) this.text('bEnemyAtk', 'Бьёт: ' + f.mirror.items.map(x => (x === 'fist' ? 'кулак' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name.toLowerCase() : x)).join(' и ') + ', как бились вы');
         this.text('bEnemyAc', st ? 'КД ' + st.ac + ', атака +' + st.atk : '');
         const acs = BRAWL_ZONES.map(z => Brawl.heroAc(s, z)), lo = Math.min(...acs), hi = Math.max(...acs), foeArmor = !!(st && st.armor && Object.values(st.armor).some(Boolean));
         this.text('bHeroAc', s.dnd ? 'КД ' + lo + (hi > lo ? '-' + hi : '') : '');
@@ -1060,14 +1058,9 @@ class BrawlScene {
         // its tell belongs to the next choice.
         if (this.mode === 'window') {
             const v = Brawl.visible(s), f = s.foe;
-            this.text('bRound', 'РАЗМЕН ' + s.round + ' · ЧТО ВИДНО');
-            this.text('bTell', v.broken ? 'На коленях, без защиты' : BRAWL_ENEMIES[s.enemyId].poses[v.pose] || '');
-            this.text('bTell2', live ? v.tell : '');
             const fc = Object.keys(f.cond || {}).map(k => BRAWL_COND_NAMES[k] || k);
             this.text('bEnemyState', v.broken ? 'Стойкость сломлена: добейте!' : fc.length ? 'Враг ' + fc.join(', ') : v.act === 'back' ? 'Пятится к выходу: ' + (f.flee === 1 ? 'уйдёт после этого размена' : 'уйдёт через ' + f.flee + ' размена') + ' — по ногам!'
                 : f.caught ? 'Подрезан — уже не уйдёт' : v.act === 'windup' ? 'Замах ' + (v.half === 'high' ? 'вверх' : 'вниз') : v.act === 'swing' ? 'Размах!' : '');
-            // PT 2026-11-20: whose blow comes first this exchange (the roll itself is never shown)
-            this.text('bInit', live && !v.broken ? this.initLine(v.init) : '');
         }
         // The order: the stance, the selection frames and the rings on the figure. While an
         // exchange plays they show what was really done (a timeout covers the body without a blow).
@@ -1077,7 +1070,6 @@ class BrawlScene {
         const o = played ? { stance: last.hero.stance, atk: last.hero.atk, block: last.hero.block } : skip ? { stance: this.order.stance, atk: [], block: [] }
             : useIt && !bonus ? { stance: this.order.stance, atk: [], block: this.order.block } : this.order;
         const kit = Brawl.kit(s), st = played ? Brawl.stance(s, o.stance) : this.stanceNow();
-        this.text('bKitName', s.hero.items.every(x => x === 'fist') ? kit.name : s.hero.items.map(x => (x === 'fist' ? 'пусто' : BRAWL_ITEMS[x] ? BRAWL_ITEMS[x].name : x)).join(' + '));
         const capA = this.caps('atk'), capB = this.caps('block');
         this.text('bAHead', reel ? 'БИТЬ: вас шатает' : skip ? 'БИТЬ — пропуск хода' : useIt && !bonus ? 'БИТЬ — нет, лечитесь' : 'БИТЬ — ' + (capA || 'нечем'));
         this.text('bDHead', reel ? 'ЗАКРЫТЬ: вас шатает' : skip ? 'ЗАКРЫТЬ — пропуск хода' : 'ЗАКРЫТЬ — ' + (capB || 'нечем'));

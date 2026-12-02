@@ -22,7 +22,7 @@
 // (tall), each with its tabs (P + 'Tab' k, highlight P + 'TabOn' k), its list P + 'List' (the lines are
 // copies of the templates chrRow_<type>, chrRowB_<type> — the last batch, bright — and chrRow_sep), the
 // wheel's catcher P + 'Wheel' and P + 'New' («Новое: N»); chrSet — the window of the switches (copies of
-// chrSetOpt / chrSetOptOn). C or the frame's button changes the size. The switches, the tab and the size
+// chrSetOpt / chrSetOptOn). C or the frame's button changes the size; the handle P + 'Grip' drags it (CHRONICLE_MIN_W). The switches, the tab and the size
 // live in Store (klinch.chronicle), for every save alike. A switched off source is not written at all.
 
 /** The tabs in order: everything, then the five types. */
@@ -57,8 +57,6 @@ const Chronicle = {
     BLOCKERS: ['talkDim', 'mapPanel', 'tmDim', 'bInvDim', 'prolDim', 'prolWhite', 'tierCard'],
     /** Windows that lie over it with their own dim: C does nothing under them. */
     COVERS: ['hwDim', 'menuDim', 'devDim', 'reportDim', 'rsPanel'],
-    /** HUDs with no room for the big frame (the brawl's zones to strike stand there): only the small one. */
-    CRAMPED: ['brawlHud'],
     /** The frame drawn last ('' hidden): a HUD coming up or going away redraws it. */
     shownFrame: '',
     /** @type {any[]} */
@@ -83,7 +81,10 @@ const Chronicle = {
         return {
             max: typeof CHRONICLE_MAX !== U ? CHRONICLE_MAX : 300,
             step: typeof CHRONICLE_ROW_STEP !== U ? CHRONICLE_ROW_STEP : 18,
-            chars: typeof CHRONICLE_ROW_CHARS !== U ? CHRONICLE_ROW_CHARS : 80,
+            chars: this.cols || (typeof CHRONICLE_ROW_CHARS !== U ? CHRONICLE_ROW_CHARS : 80),
+            minW: typeof CHRONICLE_MIN_W !== U ? CHRONICLE_MIN_W : 300,
+            minH: typeof CHRONICLE_MIN_H !== U ? CHRONICLE_MIN_H : 120,
+            charPx: typeof CHRONICLE_CHAR_PX !== U ? CHRONICLE_CHAR_PX : 6.2,
             fresh: typeof CHRONICLE_FRESH_SEC !== U ? CHRONICLE_FRESH_SEC : 2,
             wheelPx: typeof CHRONICLE_WHEEL_PX !== U ? CHRONICLE_WHEEL_PX : 33,
             gap: typeof CHRONICLE_OPT_GAP !== U ? CHRONICLE_OPT_GAP : 8
@@ -213,12 +214,26 @@ const Chronicle = {
 
     // --- Settings ---------------------------------------------------------------------------------
 
+    /** The layout's own frame sizes, read once: { chrS: { w, h }, chrB } */
+    base: {},
+    /** The size last put on each frame ('WxH'): applySize skips what is done. */
+    sized: {},
+    /** Characters one line holds at the frame's current width (null: CHRONICLE_ROW_CHARS). */
+    cols: 0,
+
     prefsOf() {
         if (this.prefs) return this.prefs;
         const d = typeof Store !== 'undefined' ? Store.getJSON(this.PREFS_KEY, {}) : {};
         const tabs = CHRONICLE_TABS.map(t => t[0]);
-        this.prefs = { off: d.off && typeof d.off === 'object' ? Object.assign({}, d.off) : {}, tab: tabs.includes(d.tab) ? d.tab : 'all', big: !!d.big };
+        this.prefs = { off: d.off && typeof d.off === 'object' ? Object.assign({}, d.off) : {}, tab: tabs.includes(d.tab) ? d.tab : 'all', big: !!d.big, sizes: this.sizesFrom(d.sizes) };
         return this.prefs;
+    },
+
+    // The stored sizes: only { w, h } of a number pair, for chrS and chrB.
+    sizesFrom(d) {
+        const out = {};
+        for (const P of ['chrS', 'chrB']) { const z = d && d[P]; if (z && Number(z.w) > 0 && Number(z.h) > 0) out[P] = { w: Number(z.w), h: Number(z.h) }; }
+        return out;
     },
 
     savePrefs() {
@@ -240,6 +255,7 @@ const Chronicle = {
         for (const P of ['chrS', 'chrB']) {
             CHRONICLE_TABS.forEach(([id], k) => this.click(P + 'Tab' + k, () => this.setTab(id)));
             this.click(P + 'Size', () => this.toggleSize());
+            this.gripDrag(P);
             this.click(P + 'Set', () => this.openSet(true));
             this.click(P + 'New', () => { this.back = 0; this.unseen = 0; this.render(); });
             const w = UI.get(P + 'Wheel');
@@ -273,9 +289,68 @@ const Chronicle = {
 
     blocked() { return this.BLOCKERS.some(id => this.seen(id)); },
 
-    cramped() { return this.CRAMPED.some(id => this.seen(id)); },
+    frame() { return this.prefsOf().big ? 'chrB' : 'chrS'; },
 
-    frame() { return this.prefsOf().big && !this.cramped() ? 'chrB' : 'chrS'; },
+    // The frame's size as dragged: { w, h } per frame in the prefs, kept between the least and the most the screen
+    // allows (the layout's own size when never dragged). base — the layout's size, read before the first change.
+    sizeOf(P) {
+        const q = this.params(), d = UI.def(P);
+        if (!d) return null;
+        if (!this.base[P]) this.base[P] = { w: Number(d.w) || 520, h: Number(d.h) || 236 };
+        const scr = UI.size(), mine = (this.prefsOf().sizes || {})[P] || this.base[P];
+        return this.clampSize(mine.w, mine.h, scr.w - 32, scr.h - 32, q);
+    },
+
+    // Pure: w and h kept in [minW, maxW] and [minH, maxH] (a screen narrower than minW still gets minW).
+    clampSize(w, h, maxW, maxH, q) {
+        const p = q || this.params();
+        return { w: Math.round(Math.max(p.minW, Math.min(Math.max(p.minW, maxW), Number(w) || p.minW))), h: Math.round(Math.max(p.minH, Math.min(Math.max(p.minH, maxH), Number(h) || p.minH))) };
+    },
+
+    // Puts the frame, its list and its tabs at the size of P; the lines wrap by the list's width.
+    applySize(P) {
+        const z = this.sizeOf(P), fd = UI.def(P), ld = UI.def(P + 'List');
+        if (!z || !fd || !ld) return;
+        const key = z.w + 'x' + z.h;
+        this.cols = Math.max(20, Math.floor((z.w - 12 - 16) / this.params().charPx));
+        if (this.sized[P] === key) return;
+        this.sized[P] = key;
+        fd.w = z.w; fd.h = z.h;
+        ld.w = z.w - 12; ld.h = z.h - 64;
+        const step = Math.floor((z.w - 16) / CHRONICLE_TABS.length), small = step < 70;
+        const touch = [P, P + 'List'];
+        CHRONICLE_TABS.forEach((t, k) => {
+            const on = UI.def(P + 'TabOn' + k), tab = UI.def(P + 'Tab' + k);
+            if (on) { on.x = 8 + k * step; on.w = step - 2; }
+            if (tab) { tab.x = 10 + k * step; tab.w = step - 6; tab.fontSize = small ? 10 : 12; }
+            touch.push(P + 'TabOn' + k, P + 'Tab' + k);
+        });
+        for (const id of touch) { const e = UI.get(id); if (e) e.apply(); }
+    },
+
+    // The handle of a frame: drag left and up to widen and heighten it (the frame stands in the corner), back to narrow it.
+    gripDrag(P) {
+        const g = UI.get(P + 'Grip');
+        if (!g) return;
+        let from = null;
+        g.el.addEventListener('pointerdown', (e) => {
+            const z = this.sizeOf(P);
+            from = { x: e.clientX, y: e.clientY, w: z.w, h: z.h };
+            g.el.setPointerCapture(e.pointerId);
+            e.preventDefault();
+        });
+        g.el.addEventListener('pointermove', (e) => {
+            if (!from) return;
+            const k = UI.scale() || 1, scr = UI.size();
+            const z = this.clampSize(from.w + (from.x - e.clientX) / k, from.h + (from.y - e.clientY) / k, scr.w - 32, scr.h - 32);
+            const sizes = this.prefsOf().sizes || (this.prefsOf().sizes = {});
+            sizes[P] = z;
+            this.render();
+        });
+        const end = () => { if (from) { from = null; this.savePrefs(); } };
+        g.el.addEventListener('pointerup', end);
+        g.el.addEventListener('pointercancel', end);
+    },
 
     setTab(id) {
         this.prefsOf().tab = id;
@@ -314,19 +389,19 @@ const Chronicle = {
         if (this.COVERS.some(id => this.seen(id))) return;
         e.preventDefault();
         if (this.setOpen) this.openSet(false);
-        else if (!this.cramped()) this.toggleSize();
+        else this.toggleSize();
     },
 
     render() {
         this.dirty = false;
         if (!this.on || typeof UI === 'undefined' || !UI.root) return;
         const P = this.frame(), live = !this.hidden;
+        this.applySize(P);
         this.show('chrS', live && !this.setOpen && P === 'chrS');
         this.show('chrB', live && !this.setOpen && P === 'chrB');
         this.show('chrSet', live && this.setOpen);
         if (!live) return;
         if (this.setOpen) { this.renderSet(); return; }
-        this.show(P + 'Size', P === 'chrB' || !this.cramped());
         const tab = this.prefsOf().tab;
         CHRONICLE_TABS.forEach(([id], k) => this.show(P + 'TabOn' + k, id === tab));
         const box = UI.def(P + 'List'), t0 = UI.def('chrRow_deed'), step = this.params().step;
