@@ -259,7 +259,7 @@ export const UI_HEADER = `// UILayout.js — the game's UI layout: every HUD ele
 const UI_ANCHORS = ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-center', 'middle-right',
   'bottom-left', 'bottom-center', 'bottom-right'];
 const UI_ID = /^[A-Za-z_][A-Za-z0-9_-]{0,47}$/;
-const UI_COLOR = /^#[0-9a-fA-F]{6}$/;
+const UI_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;   // 2026-12-02 #rrggbbaa too: a see-through fill without fading the text
 
 // Fields of a record by kind, in file order — the same set as UI.DEFAULTS in js/UI.js
 // (tests/ui.test.mjs compares them). type: px — a number, size — a number ≥ 0, unit — 0..1,

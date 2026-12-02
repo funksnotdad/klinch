@@ -220,6 +220,8 @@ const Chronicle = {
     sized: {},
     /** Characters one line holds at the frame's current width (null: CHRONICLE_ROW_CHARS). */
     cols: 0,
+    /** The height the icons are placed for. */
+    iconsAt: 0,
 
     prefsOf() {
         if (this.prefs) return this.prefs;
@@ -254,13 +256,13 @@ const Chronicle = {
         this.on = true;
         for (const P of ['chrS', 'chrB']) {
             CHRONICLE_TABS.forEach(([id], k) => this.click(P + 'Tab' + k, () => this.setTab(id)));
-            this.click(P + 'Size', () => this.toggleSize());
             this.gripDrag(P);
-            this.click(P + 'Set', () => this.openSet(true));
             this.click(P + 'New', () => { this.back = 0; this.unseen = 0; this.render(); });
             const w = UI.get(P + 'Wheel');
             if (w) w.el.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
         }
+        this.click('chrSize', () => this.toggleSize());
+        this.click('chrGear', () => this.openSet(!this.setOpen));
         this.click('chrSetDone', () => this.openSet(false));
         this.buildSet();
         window.addEventListener('keydown', (e) => this.onKey(e));
@@ -316,16 +318,26 @@ const Chronicle = {
         if (this.sized[P] === key) return;
         this.sized[P] = key;
         fd.w = z.w; fd.h = z.h;
-        ld.w = z.w - 12; ld.h = z.h - 64;
-        const step = Math.floor((z.w - 16) / CHRONICLE_TABS.length), small = step < 70;
+        ld.w = z.w - 12; ld.h = z.h - 40;
+        const step = Math.floor((z.w - 36) / CHRONICLE_TABS.length), small = step < 70;
         const touch = [P, P + 'List'];
         CHRONICLE_TABS.forEach((t, k) => {
             const on = UI.def(P + 'TabOn' + k), tab = UI.def(P + 'Tab' + k);
-            if (on) { on.x = 8 + k * step; on.w = step - 2; }
-            if (tab) { tab.x = 10 + k * step; tab.w = step - 6; tab.fontSize = small ? 10 : 12; }
+            if (on) { on.x = 30 + k * step; on.w = step - 2; }
+            if (tab) { tab.x = 32 + k * step; tab.w = step - 6; tab.fontSize = small ? 10 : 12; }
             touch.push(P + 'TabOn' + k, P + 'Tab' + k);
         });
         for (const id of touch) { const e = UI.get(id); if (e) e.apply(); }
+    },
+
+    // The two icons above the frame's top right corner: y by the height of what stands there (the frame, or the settings).
+    placeIcons(h) {
+        if (this.iconsAt === h) return;
+        this.iconsAt = h;
+        for (const [id, dy] of [['chrGear', 0], ['chrGearImg', 3], ['chrSize', 0], ['chrSizeImg', 3], ['chrSizeImg2', 3]]) {
+            const d = UI.def(id), e = UI.get(id);
+            if (d && e) { d.y = 16 + h + 4 + dy; e.apply(); }
+        }
     },
 
     // The handle of a frame: drag left and up to widen and heighten it (the frame stands in the corner), back to narrow it.
@@ -400,6 +412,12 @@ const Chronicle = {
         this.show('chrS', live && !this.setOpen && P === 'chrS');
         this.show('chrB', live && !this.setOpen && P === 'chrB');
         this.show('chrSet', live && this.setOpen);
+        const big = P === 'chrB';
+        for (const id of ['chrGear', 'chrGearImg', 'chrSize']) this.show(id, live);
+        this.show('chrSizeImg', live && !big);
+        this.show('chrSizeImg2', live && big);
+        if (this.setOpen) this.placeIcons(UI.def('chrSet') ? Number(UI.def('chrSet').h) || 440 : 440);
+        else this.placeIcons(this.sizeOf(P).h);
         if (!live) return;
         if (this.setOpen) { this.renderSet(); return; }
         const tab = this.prefsOf().tab;

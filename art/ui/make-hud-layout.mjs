@@ -454,11 +454,11 @@ const brawl = [
   p('bEnemyPanel', '', 'top-right', 16, 16, 300, 100),
   t('bEnemyName', 'bEnemyPanel', 'top-left', 12, 8, 'Шнырь', 18),
   t('bEnemyAc', 'bEnemyPanel', 'top-right', 12, 11, '', 13, { color: '#b9c4cc' }),
-  Object.assign(bar('bEnemyHp', 'bEnemyPanel', 12, 36, 276, HP), { h: 16 }),
-  t('bEnemyHpText', 'bEnemyPanel', 'top-center', 0, 37, 'HP 40 / 40', 11, { color: '#f4ecd8' }),
+  Object.assign(bar('bEnemyHp', 'bEnemyPanel', 12, 36, 276, Object.assign({}, HP, { color: '#8a6a3a' })), { h: 16 }),
+  t('bEnemyHpText', 'bEnemyPanel', 'top-center', 0, 37, 'HP 40 / 40', 11, { color: '#ffffff' }),
   // PT 2026-11-20 Стойкость: a bar of steel under the HP
-  Object.assign(bar('bEnemyPost', 'bEnemyPanel', 12, 56, 276, POSTURE), { h: 14 }),
-  t('bEnemyPostText', 'bEnemyPanel', 'top-center', 0, 56, 'Стойкость 20 / 20', 11, { color: '#f4f8fb' }),
+  Object.assign(bar('bEnemyPost', 'bEnemyPanel', 12, 56, 276, Object.assign({}, POSTURE, { color: '#52606c' })), { h: 14 }),
+  t('bEnemyPostText', 'bEnemyPanel', 'top-center', 0, 56, 'Стойкость 20 / 20', 11, { color: '#ffffff' }),
   t('bEnemyState', 'bEnemyPanel', 'top-left', 12, 76, '', 13, { color: GOLD }),
   t('bFoeHit', '', 'middle-center', 0, -96, '−12', 34, { color: '#f0dcb4', visible: 0 }),
   // 2026-12-02 what his body shows and whose blow is first: lines of the Chronicle now (BrawlScene.openWindow)
@@ -469,30 +469,27 @@ const brawl = [
   t('bDHead', 'bChoose', 'middle-center', -250, ZY(0) - 40, 'ЗАКРЫТЬ — что', 15, { color: '#f0dcb4' }),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('A', k)),
   ...[0, 1, 2, 3].flatMap(k => zoneRow('D', k)),
-  t('bOrder', 'bChoose', 'bottom-center', -120, 92, 'Бьёте: голова · закрываете: корпус', 14, { color: '#f0dcb4' }),
-  t('bHover', 'bChoose', 'bottom-center', -120, 140, '', 13, { color: '#bfae90' }),
-  b('bCommit', 'bChoose', 'bottom-center', -120, 16, 280, 64, 'РАЗМЕН · Пробел', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
+  b('bCommit', 'bChoose', 'bottom-center', 0, 16, 280, 64, 'РАЗМЕН', { fontSize: 19, color: DARK, fill: GOLD, border: '#f0dcb4', radius: 8 }),
   // PT 2026-11-20: the enemy's Стойкость broke: the zones go, «Добить» stands in their place
-  b('bFinish', '', 'bottom-center', -120, 16, 320, 72, 'ДОБИТЬ (Пробел)', { fontSize: 22, color: '#f0dcb4', fill: '#8e1a1f', border: '#f0dcb4', radius: 8, visible: 0 }),
-  t('bFinishHint', '', 'bottom-center', -120, 100, 'Враг на коленях: не бьёт и не закрывается', 15, { color: '#f0dcb4', visible: 0 }),
+  b('bFinish', '', 'bottom-center', 0, 16, 320, 72, 'ДОБИТЬ', { fontSize: 22, color: '#f0dcb4', fill: '#8e1a1f', border: '#f0dcb4', radius: 8, visible: 0 }),
   // The sortie (#56): step back out of the fight — this exchange without a blow, the enemy waits
   b('bRetreat', 'bChoose', 'middle-left', 16, 100, 270, 44, 'Отступить · Backspace', { fontSize: 14, visible: 0 }),
-  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -120, y: 84, h: 6 }),
-  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: -120, y: 84, h: 6 }),
+  Object.assign(bar('bTimer', 'bChoose', 0, 0, 280, { value: 1, color: GOLD, fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: 0, y: 84, h: 6 }),
+  Object.assign(bar('bTimerRed', 'bChoose', 0, 0, 280, { value: 1, color: '#e2483f', fill: '#3a2f28', border: '', radius: 3, alpha: 1, visible: 0 }), { anchor: 'bottom-center', x: 0, y: 84, h: 6 }),
   // 2026-12-02 Hero (top-left): the numbers on the bars
   p('bHeroPanel', '', 'top-left', 16, 16, 300, 78),
   t('bHeroTitle', 'bHeroPanel', 'top-left', 12, 8, 'Ключник', 16),
   t('bHeroAc', 'bHeroPanel', 'top-right', 12, 10, '', 13, { color: '#b9c4cc' }),
-  Object.assign(bar('bHeroHp', 'bHeroPanel', 12, 34, 276, HP), { h: 16 }),
-  t('bHeroHpText', 'bHeroPanel', 'top-center', 0, 35, 'HP 100 / 100', 11, { color: '#f4ecd8' }),
-  Object.assign(bar('bHeroPost', 'bHeroPanel', 12, 54, 276, POSTURE), { h: 14 }),
-  t('bHeroPostText', 'bHeroPanel', 'top-center', 0, 54, 'Стойкость 40 / 40', 11, { color: '#f4f8fb' }),
+  Object.assign(bar('bHeroHp', 'bHeroPanel', 12, 34, 276, Object.assign({}, HP, { color: '#8a6a3a' })), { h: 16 }),
+  t('bHeroHpText', 'bHeroPanel', 'top-center', 0, 35, 'HP 100 / 100', 11, { color: '#ffffff' }),
+  Object.assign(bar('bHeroPost', 'bHeroPanel', 12, 54, 276, Object.assign({}, POSTURE, { color: '#52606c' })), { h: 14 }),
+  t('bHeroPostText', 'bHeroPanel', 'top-center', 0, 54, 'Стойкость 40 / 40', 11, { color: '#ffffff' }),
   t('bHeroHit', '', 'top-left', 330, 20, '−7', 30, { color: '#e2483f', visible: 0 }),
   t('bHeroHeal', '', 'top-left', 330, 54, '+15', 26, { color: '#8fbf6a', visible: 0 }),
-  // The belt (#52): bandages and draughts, keys Q W E; gold — this exchange. 2026-12-02: centred over the «Размен» button (its x -120)
+  // The belt (#52): bandages and draughts, keys Q W E; gold — this exchange. 2026-12-02: centred right over the «Размен» button, above its timer bar
   ...[0, 1, 2].flatMap(k => [
-    p('bBelt' + k + 'Sel', '', 'bottom-center', -120 + (k - 1) * 88, 178, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
-    b('bBelt' + k, '', 'bottom-center', -120 + (k - 1) * 88, 180, 82, 40, '', { fontSize: 12, visible: 0 }),
+    p('bBelt' + k + 'Sel', '', 'bottom-center', (k - 1) * 88, 94, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
+    b('bBelt' + k, '', 'bottom-center', (k - 1) * 88, 96, 82, 40, '', { fontSize: 12, visible: 0 }),
   ]),
   t('bGymHint', '', 'top-left', 16, 110, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
@@ -676,30 +673,37 @@ const heroWin = [
 // wheel's catcher and «Новое: N». chrSet: the switches of the sources (copies of chrSetOpt / chrSetOptOn).
 const CHR_TABS = ['Всё', 'Место', 'Дела', 'Броски', 'Бой', 'Мир'];
 const CHR_COLORS = { place: ['#a8916a', '#e8c987'], deed: ['#a89a84', '#f0dcb4'], roll: ['#7d93a6', '#b3cde0'], fight: ['#a8695a', '#ec8f72'], world: ['#83927a', '#bdd0a8'] };
-const chronFrame = (P, h, size) => [
-  p(P, '', 'bottom-right', 16, 16, 520, h, { alpha: 1, visible: 0 }),   // opaque: the big one lies over the right column
-  t(P + 'Title', P, 'top-left', 28, 8, 'ХРОНИКА', 12, { color: '#c9a07a' }),
-  // 2026-12-02 the handle: drag it to widen or narrow, heighten or lower the frame (Chronicle.js; not less than CHRONICLE_MIN_W wide)
-  b(P + 'Grip', P, 'top-left', 4, 4, 18, 18, '', { fill: '#4e3e2a', border: '#a8803f', radius: 4 }),
-  b(P + 'Set', P, 'top-right', 104, 5, 90, 22, 'Настройки', { fontSize: 12 }),
-  b(P + 'Size', P, 'top-right', 8, 5, 90, 22, size, { fontSize: 12 }),
+// 2026-12-02 no title, no border, a see-through fill (in the colour: alpha would fade the text too); the tabs where the
+// title was, the handle at the corner. The settings and the size are two icons OUTSIDE it, above its top right corner
+// (chrGear, chrSize: a frame clips its children): Chronicle.js sets their y by the frame's height.
+const chronFrame = (P, h, w) => [
+  p(P, '', 'bottom-right', 16, 16, w, h, { fill: '#241f1c99', border: '', alpha: 1, visible: 0 }),
+  // the handle: drag it to widen or narrow, heighten or lower the frame (Chronicle.js; not less than CHRONICLE_MIN_W wide)
+  b(P + 'Grip', P, 'top-left', 4, 6, 18, 18, '', { fill: '#4e3e2a', border: '#a8803f', radius: 4 }),
   ...CHR_TABS.flatMap((name, k) => [
-    p(P + 'TabOn' + k, P, 'top-left', 8 + k * 84, 30, 82, 24, { fill: '#3a2c1c', border: '#e0a35a', radius: 6, visible: 0 }),
-    b(P + 'Tab' + k, P, 'top-left', 10 + k * 84, 32, 78, 20, name, { fontSize: 12, fill: '', border: '' }),
+    p(P + 'TabOn' + k, P, 'top-left', 30 + k * Math.floor((w - 36) / 6), 4, Math.floor((w - 36) / 6) - 2, 24, { fill: '#3a2c1c', border: '#e0a35a', radius: 6, visible: 0 }),
+    b(P + 'Tab' + k, P, 'top-left', 32 + k * Math.floor((w - 36) / 6), 6, Math.floor((w - 36) / 6) - 6, 20, name, { fontSize: 12, fill: '', border: '' }),
   ]),
-  p(P + 'List', P, 'top-left', 6, 58, 508, h - 64, { fill: '', border: '', radius: 0, alpha: 1 }),
+  p(P + 'List', P, 'top-left', 6, 34, w - 12, h - 40, { fill: '', border: '', radius: 0, alpha: 1 }),
   b(P + 'Wheel', P + 'List', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
   b(P + 'New', P + 'List', 'bottom-right', 8, 4, 110, 22, 'Новое: 0', { fontSize: 12, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 6, visible: 0 }),
 ];
+const chronIcon = (id, x, src) => [
+  b(id, '', 'bottom-right', x, 256, 26, 26, '', { fill: '#241f1c99', border: '', radius: 6, visible: 0 }),
+  img(id + 'Img', '', 'bottom-right', x + 3, 259, 20, 20, { src, visible: 0 }),
+];
 const chron = [
-  ...chronFrame('chrS', 236, 'Больше (C)'),
+  ...chronFrame('chrS', 236, 460),
   ...Object.entries(CHR_COLORS).flatMap(([type, [dim, bright]]) => [
     t('chrRow_' + type, 'chrSList', 'top-left', 8, 2, '', 11, { color: dim, visible: 0 }),
     t('chrRowB_' + type, 'chrSList', 'top-left', 8, 2, '', 11, { color: bright, visible: 0 }),
   ]),
   t('chrRow_sep', 'chrSList', 'top-center', 0, 2, '', 11, { color: '#8a7c6a', visible: 0 }),
   // the big one stops under the minimap of a 1280x720 screen (its 16 + 190 + a gap)
-  ...chronFrame('chrB', 488, 'Меньше (C)'),
+  ...chronFrame('chrB', 488, 520),
+  ...chronIcon('chrGear', 48, 'assets/ui/chron-gear.svg'),
+  ...chronIcon('chrSize', 16, 'assets/ui/chron-expand.svg'),
+  img('chrSizeImg2', '', 'bottom-right', 19, 259, 20, 20, { src: 'assets/ui/chron-collapse.svg', visible: 0 }),
   p('chrSet', '', 'bottom-right', 16, 16, 520, 440, { alpha: 1, visible: 0 }),
   t('chrSetTitle', 'chrSet', 'top-left', 16, 12, 'НАСТРОЙКИ ХРОНИКИ', 14, { color: '#c9a07a' }),
   t('chrSetHint', 'chrSet', 'top-left', 16, 36, 'Что писать в Хронику. Выключенное не пишется совсем.', 12, { color: '#8a7c6a' }),
