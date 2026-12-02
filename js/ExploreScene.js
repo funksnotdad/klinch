@@ -39,7 +39,7 @@ class ExploreScene {
         this.enemies = {};
         this.dungeon.dummies.forEach((f, k) => { const d = (level.dummies || [])[k]; if (d && d.room) this.enemies[d.room] = f; });
         // M17 (#66): the patrols — a figure each, sliding from cell to cell as the rules move them
-        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number, f0: number, f1: number, r0: boolean, r1: boolean, j: number, next?: Record<string, any>[], fast?: boolean }>} */
+        /** @type {Record<string, { fig: StandIn3D, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number, t: number, f0: number, f1: number, r0: boolean, r1: boolean, j: number, next?: Record<string, any>[], fast?: boolean, shape?: string }>} */
         this.walkers = {};
         for (const pt of this.world.patrols) {
             const ps = this.s.patrols[pt.id], p = this.dungeon.cellCenter(ps.i, ps.j), h = Dungeon3D.headingOf(ps.facing);
@@ -150,7 +150,10 @@ class ExploreScene {
         if (e.run && wk.t < 1) { (wk.next = wk.next || []).push(e); return; }
         const p = this.dungeon.cellCenter(e.i, e.j), r = wk.fig.root;
         const level = this.level, ramp = !!level.storeys && Storeys.isRamp(level, e.i, e.j);
-        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0, fast: !!e.run, f0: wk.f1, f1: p.h, r0: wk.r1, r1: ramp, j: e.j });
+        // relief: steps by an edge lift the feet at the steps, not over the whole cell (the cell it leaves is where it was going)
+        const pi = Math.floor(wk.x1 / this.dungeon.c.cell), pj = wk.j;
+        const shape = level.rise && pj != null && Math.abs(e.i - pi) + Math.abs(e.j - pj) === 1 ? Storeys.edgeShape(level, pi, pj, e.i, e.j) : 'flat';
+        Object.assign(wk, { x0: r.position.x, y0: r.position.z, x1: p.x, y1: p.y, h0: -r.rotation.y, h1: Dungeon3D.headingOf(e.facing), t: 0, fast: !!e.run, f0: wk.f1, f1: p.h, r0: wk.r1, r1: ramp, j: e.j, shape });
         // how far he sounds: over the plan, a floor counts as two cells
         const row = (j) => (level.storeys ? Storeys.fold(level, j) : j), lay = (j) => (level.storeys ? Storeys.layer(level, j) : 0);
         const d = Math.max(Math.abs(e.i - this.s.i), Math.abs(row(e.j) - row(this.s.j))) + 2 * Math.abs(lay(e.j) - lay(this.s.j));
@@ -514,6 +517,10 @@ class ExploreScene {
         const door = Explore.doorAhead(w, s);
         const ahead = Explore.next(w, s.i, s.j, s.facing), g = Explore.gate(w, s.i, s.j, ahead[0], ahead[1]);
         const lv = g && g.lever && g.lever.i === s.i && g.lever.j === s.j;
+        // Tier relief (2026-12-02): a ledge up, a channel with no bridge, an edge to jump off.
+        const flat = !way && w.relief && Explore.isFloor(w, ahead[0], ahead[1]);
+        const cut = flat ? Explore.edge(w, s.i, s.j, ahead[0], ahead[1]) : '';
+        const jump = flat && !cut && Explore.edge(w, ahead[0], ahead[1], s.i, s.j) === 'ledge';
         this.text('doorHint', g && !s.gates[g.id] ? (g.kind === 'bridge' ? (lv ? 'Мостки подняты. Рычаг в стене рядом' : 'Мостки подняты, через яму не перейти')
             : g.kind === 'grate' ? 'Решётка опущена' : g.kind === 'sluice' ? 'Доски держат воду. Её надо спустить' : g.kind === 'bolt' ? (lv ? 'Дверь на засове: клик по засову' : 'Дверь на засове с той стороны. Её можно открыть оттуда')
             : g.kind === 'ladder' ? (lv ? 'Лестница лежит у стены: клик, поставить к люку' : 'Люк в полу, лестницы под ним нет')
@@ -522,7 +529,9 @@ class ExploreScene {
             : door ? 'Дверь — клик, чтобы открыть'
             : way && way.kind === 'ladder' ? (way.need ? (way.up ? 'Лестница наверх: клик, чтобы подняться' : 'Лестница вниз: клик, чтобы спуститься') : way.up ? 'Скобы наверх: клик, чтобы подняться' : 'Скобы вниз: клик, чтобы спуститься')
             : way && way.kind === 'drop' ? (way.hole ? 'Провал в полу' : 'Парапет сломан') + '. Прыжок вниз: ' + way.hurt + ' HP, обратно не залезть'
-            : way && way.kind === 'stair' ? (way.up ? 'Ступени наверх' : 'Ступени вниз') : '');
+            : way && way.kind === 'stair' ? (way.up ? 'Ступени наверх' : 'Ступени вниз')
+            : cut === 'bank' ? 'Канал. Мостика тут нет' : cut === 'ledge' ? 'Уступ. Ступени в другом месте'
+            : jump ? 'Уступ вниз: можно спрыгнуть, обратно тут не залезть' : '');
         // Чутьё and the Шевеление warning.
         const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
         this.text('pressureTitle', 'Чутьё ' + s.pressure + ' / ' + max);
@@ -583,7 +592,8 @@ class ExploreScene {
             wk.fig.root.position.x = wk.x0 + (wk.x1 - wk.x0) * e;
             wk.fig.root.position.z = wk.y0 + (wk.y1 - wk.y0) * e;
             // M25: it walks in strides too — a bounce per stride, not a glide
-            const foot = wk.f0 === wk.f1 ? wk.f1 : Storeys.along(wk.f0, wk.r0, wk.f1, wk.r1, e);
+            const foot = wk.f0 === wk.f1 ? wk.f1 : wk.shape && wk.shape !== 'flat' && !wk.r0 && !wk.r1
+                ? Storeys.alongEdge(wk.f0, wk.f1, wk.shape, e, this.dungeon.c.cell) : Storeys.along(wk.f0, wk.r0, wk.f1, wk.r1, e);
             wk.fig.root.position.y = foot + (wk.t < 1 ? 3 * Math.abs(Math.sin(Math.PI * (this.hero.strides || 4) * e)) : 0);
             wk.fig.root.rotation.y = -(wk.h0 + dh * Math.min(1, e * 2));
         }
