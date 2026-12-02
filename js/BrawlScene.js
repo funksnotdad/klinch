@@ -678,13 +678,13 @@ class BrawlScene {
         if (gf.length) hero += '; враг ' + gf.join(', ');
         if (x.foe.caught) hero += '; подрезали, не уйдёт';
         // 2026-11-22: where each side put its guard, as before the D&D rules
-        hero += '. ' + (h.block && h.block.length ? 'Закрыли ' + this.zoneList(h.block, BRAWL_ZONE_COVER) : 'Без блока');
+        hero += '. ' + (h.block && h.block.length ? 'Закрыли ' + this.zoneList(h.block, BRAWL_ZONE_COVER) : 'Без блока') + '.';
         const blows = f.blows.map(b => BRAWL_ZONE_TO[b.zone] + ' ' + this.rollText(b.roll) + ': ' + out(b));
         if (!blows.length) blows.push(f.stopped ? 'не успел ударить' : plan && plan.act === 'windup' ? 'не бил, замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan && plan.act === 'back' ? 'не бил, пятится к выходу' : 'не бил');
         const gh = gained('hero');
         let foe = '     ' + e.short + ': ' + blows.join('; ');
         if (gh.length) foe += '; вы ' + gh.join(', ');
-        foe += '. ' + (f.block ? 'Закрыл ' + BRAWL_ZONE_COVER[f.block] : 'Не закрывался');
+        foe += '. ' + (f.block ? 'Закрыл ' + BRAWL_ZONE_COVER[f.block] : 'Не закрывался') + '.';
         return [hero, foe.trim()];
     }
 

@@ -626,7 +626,7 @@ const Sortie = {
     /** @type {string[]} */
     dice: [],
     diceNote(what, u, pct, ok) {
-        this.dice.push(what + ' ' + (Math.floor(u * 100) + 1) + ' из 100 (до ' + Math.round(pct) + '), ' + (ok ? 'есть' : 'нет'));
+        this.dice.push(what.charAt(0).toLowerCase() + what.slice(1) + ' ' + (Math.floor(u * 100) + 1) + ' из 100 (до ' + Math.round(pct) + '), ' + (ok ? 'есть' : 'нет'));
         return ok;
     },
     takeDice(name) {

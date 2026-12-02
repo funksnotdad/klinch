@@ -57,6 +57,10 @@ const Chronicle = {
     BLOCKERS: ['talkDim', 'mapPanel', 'tmDim', 'bInvDim', 'prolDim', 'prolWhite', 'tierCard'],
     /** Windows that lie over it with their own dim: C does nothing under them. */
     COVERS: ['hwDim', 'menuDim', 'devDim', 'reportDim', 'rsPanel'],
+    /** HUDs with no room for the big frame (the brawl's zones to strike stand there): only the small one. */
+    CRAMPED: ['brawlHud'],
+    /** The frame drawn last ('' hidden): a HUD coming up or going away redraws it. */
+    shownFrame: '',
     /** @type {any[]} */
     list: [],
     where: { tier: 0, moon: 0 },
@@ -249,10 +253,13 @@ const Chronicle = {
     },
 
     // Every frame (KlinchGame.update, the gyms' loop): hides it under a talk or a map, draws what changed.
-    tick() {
+    // away: the scene has no Chronicle at all (the prologue keeps its own Seal line).
+    tick(away) {
         if (!this.on) return;
-        const h = this.blocked();
+        const h = !!away || this.blocked();
         if (h !== this.hidden) { this.hidden = h; this.dirty = true; }
+        const f = h ? '' : this.frame();
+        if (f !== this.shownFrame) { this.shownFrame = f; this.dirty = true; }
         if (this.dirty) this.render();
     },
 
@@ -266,7 +273,9 @@ const Chronicle = {
 
     blocked() { return this.BLOCKERS.some(id => this.seen(id)); },
 
-    frame() { return this.prefsOf().big ? 'chrB' : 'chrS'; },
+    cramped() { return this.CRAMPED.some(id => this.seen(id)); },
+
+    frame() { return this.prefsOf().big && !this.cramped() ? 'chrB' : 'chrS'; },
 
     setTab(id) {
         this.prefsOf().tab = id;
@@ -305,7 +314,7 @@ const Chronicle = {
         if (this.COVERS.some(id => this.seen(id))) return;
         e.preventDefault();
         if (this.setOpen) this.openSet(false);
-        else this.toggleSize();
+        else if (!this.cramped()) this.toggleSize();
     },
 
     render() {
@@ -317,6 +326,7 @@ const Chronicle = {
         this.show('chrSet', live && this.setOpen);
         if (!live) return;
         if (this.setOpen) { this.renderSet(); return; }
+        this.show(P + 'Size', P === 'chrB' || !this.cramped());
         const tab = this.prefsOf().tab;
         CHRONICLE_TABS.forEach(([id], k) => this.show(P + 'TabOn' + k, id === tab));
         const box = UI.def(P + 'List'), t0 = UI.def('chrRow_deed'), step = this.params().step;

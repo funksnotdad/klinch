@@ -690,7 +690,7 @@ const heroWin = [
 const CHR_TABS = ['Всё', 'Место', 'Дела', 'Броски', 'Бой', 'Мир'];
 const CHR_COLORS = { place: ['#a8916a', '#e8c987'], deed: ['#a89a84', '#f0dcb4'], roll: ['#7d93a6', '#b3cde0'], fight: ['#a8695a', '#ec8f72'], world: ['#83927a', '#bdd0a8'] };
 const chronFrame = (P, h, size) => [
-  p(P, '', 'bottom-right', 16, 16, 520, h, { visible: 0 }),
+  p(P, '', 'bottom-right', 16, 16, 520, h, { alpha: 1, visible: 0 }),   // opaque: the big one lies over the right column
   t(P + 'Title', P, 'top-left', 12, 8, 'ХРОНИКА', 12, { color: '#c9a07a' }),
   b(P + 'Set', P, 'top-right', 114, 5, 100, 22, 'Настройки', { fontSize: 12 }),
   b(P + 'Size', P, 'top-right', 8, 5, 100, 22, size, { fontSize: 12 }),
@@ -709,8 +709,9 @@ const chron = [
     t('chrRowB_' + type, 'chrSList', 'top-left', 8, 2, '', 11, { color: bright, visible: 0 }),
   ]),
   t('chrRow_sep', 'chrSList', 'top-center', 0, 2, '', 11, { color: '#8a7c6a', visible: 0 }),
-  ...chronFrame('chrB', 640, 'Меньше (C)'),
-  p('chrSet', '', 'bottom-right', 16, 16, 520, 440, { visible: 0 }),
+  // the big one stops under the minimap of a 1280x720 screen (its 16 + 190 + a gap)
+  ...chronFrame('chrB', 488, 'Меньше (C)'),
+  p('chrSet', '', 'bottom-right', 16, 16, 520, 440, { alpha: 1, visible: 0 }),
   t('chrSetTitle', 'chrSet', 'top-left', 16, 12, 'НАСТРОЙКИ ХРОНИКИ', 14, { color: '#c9a07a' }),
   t('chrSetHint', 'chrSet', 'top-left', 16, 36, 'Что писать в Хронику. Выключенное не пишется совсем.', 12, { color: '#8a7c6a' }),
   p('chrSetOptOn', 'chrSet', 'top-left', 14, 62, 244, 30, { fill: '#3a2c1c', border: '#e0a35a', radius: 6, visible: 0 }),

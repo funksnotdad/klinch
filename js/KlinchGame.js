@@ -680,7 +680,7 @@ class KlinchGame {
         if (this.hero) this.hero.update(dt);
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);
-        Chronicle.tick();
+        Chronicle.tick(this.scene instanceof PrologueScene);
         window.__metrics = Object.assign(window.__metrics || {}, {
             mode: this.scene instanceof TownScene ? 'town:' + this.place : this.scene instanceof PrologueScene ? 'prologue:' + this.scene.kind : 'sortie',
             profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
