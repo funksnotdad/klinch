@@ -29,3 +29,11 @@ What it changes in tools/make-tier1.mjs:
    shows only when the hero faces it.
 5. House cellars are low (3.6 m vault); chambers and ravines keep the height; the big ravine and the
    store shrank.
+
+Relief (2026-12-02, author's decisions): the floor has steps of 60 and 120 cm (level.rise, made by
+tools/relief-tier1.mjs). Cellars and hall platforms sit higher, some rooms lower. Up only by the
+steps in their own places (level.treads), down by jumping off any edge with no damage. The water
+runs in a channel by one wall of each collector (level.channel), 120 cm wide (180 in the main
+one), its bed 80 cm down and the water 40 cm below the berm, flowing toward the sink and falling
+where the floor steps down. The channel blocks the way (level.banks): it is crossed only by a
+footbridge (level.footbridges), and a spoke with none past it is a dead end (B-w, B-e).
