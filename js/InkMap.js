@@ -285,6 +285,7 @@ class InkMap {
             const e = this.place(w.roomAt[j][i] ? 'mapRoom' : 'mapCorr', id, i, j, 0, 0);
             if (e) e.onClick(() => this.onPick(i, j));
         }
+        if (w.relief) this.drawRelief(s, cell);
         // Seen arches: a door mark on the wall line (brass — shut, outlined — open or no door). #59: no
         // omens of rooms not entered — a room is a surprise.
         for (const a of w.arches) {
@@ -343,6 +344,69 @@ class InkMap {
         this.toTop('mapHero');
         this.drawHero(s);
         this.slide();
+    }
+
+    // 2026-12-02 the relief over the inked cells (Explore.reliefOf), each mark made once: a cell a step up lighter (two
+    // steps: twice), a step down darker; steps as three strokes on the lower side of their edge; the channel as a line
+    // by its wall (an L round a turn's inner corner); a footbridge across it; where its water falls, a pale spot.
+    drawRelief(s, cell) {
+        const R = this.world.relief, D = Explore.DIRS;
+        const ink = (i, j) => this.onFloor(j) && !!s.inked[Explore.key(i, j)] && Explore.isFloor(this.world, i, j);
+        const put = (tpl, id, i, j, u, v, w, h) => { if (!this.made[id]) this.place(tpl, id, i, j, u, v, w, h); };
+        const rise = (i, j) => R.rise[i + ',' + j] || 0, T = 2, far = cell - T - 0.5;
+        const dirTo = (i, j, ni, nj) => D.findIndex(([dx, dy]) => i + dx === ni && j + dy === nj);
+        for (const key of Object.keys(s.inked)) {
+            const [i, j] = key.split(',').map(Number);
+            if (!ink(i, j)) continue;
+            const r = rise(i, j);
+            for (let n = 0; n < Math.round(Math.abs(r) / 60); n++) put(r > 0 ? 'mapUp' : 'mapDown', 'mapR_' + i + '_' + j + '_' + n, i, j, 0, 0, cell, cell);
+            const c = R.channel[key];
+            if (!c) continue;
+            // the line by the side d over [a, b] of it (shares of the cell, west to east or north to south)
+            const line = (d, a, b, n) => {
+                const id = 'mapW_' + i + '_' + j + '_' + n, len = cell * (b - a);
+                if (d % 2) put('mapWater', id, i, j, d === 1 ? far : 0.5, cell * a, T, len);
+                else put('mapWater', id, i, j, cell * a, d === 2 ? far : 0.5, len, T);
+            };
+            const half = (d) => (d === 1 || d === 2 ? [0.5, 1] : [0, 0.5]);          // the half of a side toward d
+            if (c.corner) {
+                const [d1, d2] = c.corner, h1 = half(d1), h2 = half(d2);
+                line(d2, h1[0], h1[1], 0);
+                line(d1, h2[0], h2[1], 1);
+                continue;
+            }
+            line(c.side, 0, 1, 0);
+            // the water falls over the edge it runs to, down to a lower stretch of the channel
+            const [fx, fy] = D[c.flow] || [0, 0];
+            if (c.flow >= 0 && R.channel[(i + fx) + ',' + (j + fy)] && rise(i + fx, j + fy) < r) {
+                const across = c.side === 1 || c.side === 2 ? cell - T / 2 - 0.5 : T / 2 + 0.5, at = fx > 0 || fy > 0 ? cell : 0;
+                const cx = fx ? at : across, cy = fy ? at : across, S = 5;
+                put('mapFall', 'mapF_' + i + '_' + j, i, j, Math.max(0, Math.min(cell - S, cx - S / 2)), Math.max(0, Math.min(cell - S, cy - S / 2)), S, S);
+            }
+        }
+        // steps: drawn once, in the lower cell of their edge
+        for (const e of R.treads) {
+            const [a, b] = e.split('>'), [i, j] = a.split(',').map(Number), [ni, nj] = b.split(',').map(Number), d = dirTo(i, j, ni, nj);
+            if (d < 0 || rise(i, j) >= rise(ni, nj) || !ink(i, j)) continue;
+            const len = cell * 0.6, from = (cell - len) / 2;
+            for (let n = 0; n < 3; n++) {
+                const off = 1.5 + n * 2.2, id = 'mapT_' + i + '_' + j + '_' + d + '_' + n;
+                if (d % 2) put('mapStep', id, i, j, d === 1 ? cell - off - 1 : off, from, 1, len);
+                else put('mapStep', id, i, j, from, d === 2 ? cell - off - 1 : off, len, 1);
+            }
+        }
+        // the footbridges: a plank across the line, in the middle of the side it crosses
+        for (const e of R.footbridges) {
+            const [a, b] = e.split('>');
+            for (const [from, to] of [[a, b], [b, a]]) {
+                const c = R.channel[from], [i, j] = from.split(',').map(Number), [ni, nj] = to.split(',').map(Number), d = dirTo(i, j, ni, nj);
+                if (!c || c.side !== d || !ink(i, j)) continue;
+                const W = 4, L = 6;
+                if (d % 2) put('mapBridge', 'mapB_' + i + '_' + j, i, j, d === 1 ? cell - L : 0, (cell - W) / 2, L, W);
+                else put('mapBridge', 'mapB_' + i + '_' + j, i, j, (cell - W) / 2, d === 2 ? cell - L : 0, W, L);
+                break;
+            }
+        }
     }
 
     // The hero: an arrow centered in his cell, over the ink (on another floor: not shown).

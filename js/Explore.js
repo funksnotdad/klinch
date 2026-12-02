@@ -185,11 +185,12 @@ const Explore = {
     },
 
     // Relief (2026-12-02, tier 1): cells a step above or below the rest (level.rise, px), the edges with steps
-    // (level.treads) and the edges a channel cuts with no bridge over it (level.banks), 'i,j>ni,nj' both ways.
+    // (level.treads) and the edges a channel cuts with no bridge over it (level.banks), 'i,j>ni,nj' both ways; the
+    // channel itself and its footbridges for the map (InkMap).
     reliefOf(level) {
         if (!level.rise && !level.banks) return null;
         const both = (list) => { const out = new Set(); for (const e of list || []) { out.add(e); out.add(e.split('>').reverse().join('>')); } return out; };
-        return { rise: level.rise || {}, treads: both(level.treads), banks: both(level.banks) };
+        return { rise: level.rise || {}, treads: both(level.treads), banks: both(level.banks), channel: level.channel || {}, footbridges: level.footbridges || [] };
     },
 
     // Cells dug later (a crack's hollow, a shortcut's crawl) stand at the height of the cell they open off.

@@ -156,6 +156,14 @@ const explore = [
   t('mapMark', 'mapMarks', 'top-left', 0, 0, '◉ мешок', 11, { color: CRIMSON, shadow: '', visible: 0 }),
   // 2026-11-28 (list 50) the player's own mark: the right button on a cell
   p('mapPin', 'mapMarks', 'top-left', 0, 0, 10, 10, { fill: '#2f6f62', border: INK, radius: 5, alpha: 0.95, visible: 0 }),
+  // 2026-12-02 the relief of tier 1: a cell a step up lighter, a step down darker, steps hatched, the channel a
+  // line by its wall, a footbridge across it, the water falling a pale spot
+  p('mapUp', 'mapMarks', 'top-left', 0, 0, 14, 14, { fill: PARCH, border: '', radius: 0, alpha: 0.22, visible: 0 }),
+  p('mapDown', 'mapMarks', 'top-left', 0, 0, 14, 14, { fill: '#000000', border: '', radius: 0, alpha: 0.38, visible: 0 }),
+  p('mapStep', 'mapMarks', 'top-left', 0, 0, 8, 1, { fill: PARCH, border: '', radius: 0, alpha: 0.9, visible: 0 }),
+  p('mapWater', 'mapMarks', 'top-left', 0, 0, 14, 2, { fill: '#5f97a6', border: '', radius: 1, alpha: 0.95, visible: 0 }),
+  p('mapBridge', 'mapMarks', 'top-left', 0, 0, 4, 5, { fill: '#b07a3e', border: '', radius: 0, alpha: 1, visible: 0 }),
+  p('mapFall', 'mapMarks', 'top-left', 0, 0, 4, 4, { fill: '#e6f0ee', border: '', radius: 2, alpha: 1, visible: 0 }),
   t('mapHero', 'mapMarks', 'top-left', 0, 0, '▲', 13, { color: SEAL, shadow: '' }),
   t('mapPan', 'mapPanel', 'bottom-center', 0, 106, 'Колесо: крупнее или мельче. Тяните мышью или W A S D. Правая кнопка: своя метка', 12, { color: '#6e5f4a', shadow: '' }),
   t('mapHint', 'mapPanel', 'bottom-center', 0, 74, 'Нажмите на клетку с тушью — проложу путь', 14, { color: INK, shadow: '' }),
