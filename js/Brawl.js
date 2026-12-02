@@ -114,6 +114,7 @@ const Brawl = {
             initDie: typeof BRAWL_INIT_DIE !== U ? BRAWL_INIT_DIE : 6,
             initKnife: typeof BRAWL_INIT_KNIFE !== U ? BRAWL_INIT_KNIFE : 1,
             initHeavy: typeof BRAWL_INIT_HEAVY !== U ? BRAWL_INIT_HEAVY : -1,
+            initReach: typeof BRAWL_INIT_REACH !== U ? BRAWL_INIT_REACH : 3,
             initCutPct: typeof BRAWL_INIT_CUT_PCT !== U ? BRAWL_INIT_CUT_PCT : 50,
             // PT 2026-11-20 the D&D 5 rules
             dnd: typeof BRAWL_DND !== U ? BRAWL_DND : 0,
@@ -420,14 +421,33 @@ const Brawl = {
     },
 
     // What the gear adds to the hero's initiative: a knife is quick, a two-handed weapon and heavy armour slow.
+    // (2026-12-02, #129) A spear or a polearm reaches first (the D&D rules: initReach on the d20).
     initBonus(s) {
         const p = this.params();
-        let knife = 0, heavy = 0;
+        let knife = 0, heavy = 0, reach = 0;
         for (const id of s.hero.items) {
             if (BRAWL_ITEMS[id] && BRAWL_ITEMS[id].group === 'knives') knife = p.initKnife;
             if (this.handsOf(id) === 2) heavy = p.initHeavy;
+            if (s.dnd && BRAWL_REACH_GROUPS.includes(this.groupOf(id))) reach = p.initReach;
         }
-        return knife + heavy - (s.hero.slow || 0) + (s.hero.initPlus || 0);
+        return knife + heavy + reach - (s.hero.slow || 0) + (s.hero.initPlus || 0);
+    },
+
+    // (2026-12-02, #129) What a weapon of its group does that no other does, in words (the D&D rules;
+    // '' — nothing of its own): the heavy hammers knock down with any blow that lands, the spears and the
+    // polearms reach first, the maces go through a helmet and mail.
+    weaponRule(id) {
+        const g = this.groupOf(id), p = this.params();
+        if (g === 'mauls') return 'Тяжёлый молот: каждый попавший удар сбивает с ног, если враг не устоит (спасбросок Силы)';
+        if (BRAWL_REACH_GROUPS.includes(g)) return 'Достаёт первым: +' + p.initReach + ' к инициативе' + (this.handsOf(id) === 2 ? ' (двуручное отнимает ' + -p.initHeavy + ')' : '');
+        if (g === 'maces') return 'Булава: шлем и кольчуга её не держат, удар идёт целиком';
+        return '';
+    },
+
+    // A mace's blow into a zone where the enemy wears metal (BRAWL_HARD_ARMOR): the armour takes none of it.
+    armorPierced(s, zone, w) {
+        const e = BRAWL_ENEMIES[s.enemyId];
+        return !!(w && s.dnd && e && e.armor[zone] && BRAWL_HARD_ARMOR.includes(e.armor[zone]) && this.groupOf(w) === 'maces');
     },
 
     // This exchange's initiative, rolled in secret before the choice: a die for each side plus the
@@ -649,10 +669,11 @@ const Brawl = {
             dmul: b.dmul != null ? b.dmul : b.mul == null ? 1 : b.mul };
     },
 
-    // % of a blow this enemy's zone takes (the Rotter's slimy belly — 50).
-    zonePct(s, zone) {
+    // % of a blow this enemy's zone takes (the Rotter's slimy belly — 50). w — the striking item: a mace
+    // goes through metal (armorPierced), not through slime or water.
+    zonePct(s, zone, w) {
         const e = BRAWL_ENEMIES[s.enemyId], pl = s.foe && s.foe.plan;
-        const base = e.armor[zone] ? this.params()[e.armor[zone]] : 100;
+        const base = e.armor[zone] && !this.armorPierced(s, zone, w) ? this.params()[e.armor[zone]] : 100;
         // this exchange's own softening (the Faceless sways away from the zones by his guard)
         return pl && pl.soft && pl.soft[zone] != null ? Math.round(base * pl.soft[zone] / 100) : base;
     },
@@ -662,9 +683,9 @@ const Brawl = {
         const x = this.blow(st || this.stance(s, ''), i || 0, s.hero.items);
         if (s.dnd) {
             const w = this.weapon(x.w, s.hero.items);
-            return Math.round((this.avgDice(w.dice) + w.mod) * x.dmul * this.zonePct(s, zone) / 100);
+            return Math.round((this.avgDice(w.dice) + w.mod) * x.dmul * this.zonePct(s, zone, x.w) / 100);
         }
-        return Math.round(x.dmg * this.zonePct(s, zone) / 100);
+        return Math.round(x.dmg * this.zonePct(s, zone, x.w) / 100);
     },
 
     // A stance in a few words with these items in the hands (the fight, the hero window): its blows (item
@@ -1034,7 +1055,7 @@ const Brawl = {
         } else {
         const allIn = atk.length > 0 && atk.every(z => z !== foeGuard);
         blows = atk.map((zone, i) => {
-            const b = this.blow(st, i, h.items), blocked = foeGuard === zone, sure = b.crit >= 100, pct = this.zonePct(s, zone);
+            const b = this.blow(st, i, h.items), blocked = foeGuard === zone, sure = b.crit >= 100, pct = this.zonePct(s, zone, b.w);
             let raw = b.dmg * pct / 100, crit = false;
             if (blocked) raw *= (sure ? b.critMul : 1) * b.cleave / 100;
             else if ((!st.critAll || allIn) && (sure || (b.crit > 0 && this.rand(s) * 100 < b.crit))) { crit = true; raw *= b.critMul; }
@@ -1075,7 +1096,7 @@ const Brawl = {
             toFoe += x.dmg;
             heroCost += x.cost;
             ev.push({ type: 'heroStrike', zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cost: x.cost, cut: x.cut,
-                miss: !!x.miss, roll: x.roll || null, opp: !!x.opp });
+                miss: !!x.miss, roll: x.roll || null, opp: !!x.opp, through: !!x.through });
         }
         const heroLanded = blows.some(x => !x.blocked && !x.miss);
         let toHero = 0, foeCost = 0;
@@ -1119,7 +1140,7 @@ const Brawl = {
             round: s.round, timeout, init: first,
             hero: { kit: h.kit, items: h.items.slice(), stance: st ? st.id : '', skip: skipped, reeling, use, healed, regen, spilled, atk, block: heroGuard, guard: guardQ, landed: heroLanded, dmg: toFoe, all,
                 cost: heroCost, stopped: heroStopped,
-                blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cut: x.cut, miss: !!x.miss, roll: x.roll || null, opp: !!x.opp })) },
+                blows: blows.map(x => ({ zone: x.zone, w: x.w, blocked: x.blocked, dmg: x.dmg, crit: x.crit, cleave: x.cleave, bonus: x.bonus, cut: x.cut, miss: !!x.miss, roll: x.roll || null, opp: !!x.opp, through: !!x.through })) },
             foe: { act: pl.act, atk: pl.strikes.map(k => k.zone), landed: foeLanded, dmg: toHero, block: foeGuard, caught, cost: foeCost, stopped: foeStopped,
                 blows: foeBlows.map(x => ({ zone: x.zone, blocked: x.blocked, dmg: x.dmg, cut: x.cut, miss: !!x.miss, roll: x.roll || null, parried: !!x.parried, crit: !!x.crit })) },
             dnd: !!s.dnd,
@@ -1223,8 +1244,9 @@ const Brawl = {
         // a knife's crit only when no blow went into his guard (a natural 20 always crits)
         if (st && st.critAll && res.some(x => !x.landed)) for (const x of res) if (!x.natCrit) x.crit = false;
         const all = !!(st && st.all && res.length >= 2 && res.every(x => x.landed)), vs = this.vsFactor(s);
+        let hammered = false;     // (#129) a heavy hammer: one save against its knock-down an exchange
         return res.map(x => {
-            const pct = this.zonePct(s, x.zone);
+            const pct = this.zonePct(s, x.zone, x.w), through = x.landed && this.armorPierced(s, x.zone, x.w);
             let raw = 0;
             if (x.landed || x.blocked) raw = Math.max(1, this.rollDice(s, x.wpn.dice, x.crit) + x.wpn.mod - (h.weak || 0)) * x.mul * vs * (all ? st.all : 1);
             // against an enemy with his own share of the kit's blows (BRAWL_DND_VS) the fraction is rolled
@@ -1236,12 +1258,15 @@ const Brawl = {
             // class factor counts: he takes that kit's blows lighter or heavier altogether)
             const base = x.mul > 0 ? raw / x.mul : raw;
             const stop = x.blocked ? base : x.landed ? base * (100 - Math.min(100, pct)) / 100 : 0;
-            // a crushing crit, or a blow with all one's weight, may knock him down: his save of Сила
-            if (x.landed && f.hp - dmg > 0 && ((x.crit && x.wpn.dtype === 'дробящий') || (st && st.skip && x.wpn.heavy))) {
+            // a crushing crit, or a blow with all one's weight, may knock him down: his save of Сила;
+            // (2026-12-02, #129) a heavy hammer — any blow of it that lands, once an exchange
+            const hammer = !hammered && this.groupOf(x.w) === 'mauls';
+            if (x.landed && f.hp - dmg > 0 && ((x.crit && x.wpn.dtype === 'дробящий') || (st && st.skip && x.wpn.heavy) || hammer)) {
+                if (hammer) hammered = true;
                 const sv = this.save(s, stats.save, 8 + p.prof + this.mod(p.str));
                 if (!sv.ok) ev.push({ type: 'gain', who: 'foe', cond: 'prone', n: 1, save: sv });
             }
-            return { zone: x.zone, w: x.w, blocked: x.blocked, miss: !x.landed && !x.blocked, dmg, crit: x.crit, cleave: false, bonus: all && x.landed, stop, cost: 0, cut: shaken, opp: x.opp, roll: x.roll };
+            return { zone: x.zone, w: x.w, blocked: x.blocked, miss: !x.landed && !x.blocked, dmg, crit: x.crit, cleave: false, bonus: all && x.landed, stop, cost: 0, cut: shaken, opp: x.opp, roll: x.roll, through };
         });
     },
 

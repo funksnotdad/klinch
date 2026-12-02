@@ -669,7 +669,7 @@ class BrawlScene {
     entryDnd(x, plan, timeout) {
         const e = BRAWL_ENEMIES[this.s.enemyId], h = x.hero, f = x.foe;
         const init = x.init === 'hero' ? 'Инициатива ваша.' : x.init === 'foe' ? 'Инициатива у врага.' : 'Удары разом.';
-        const out = (b) => (b.miss ? 'мимо' : b.parried ? 'парировали' : b.blocked ? 'в блок' : '−' + b.dmg + (b.crit ? ' крит' : '')) + (b.opp ? ' (вдогонку)' : '');
+        const out = (b) => (b.miss ? 'мимо' : b.parried ? 'парировали' : b.blocked ? 'в блок' : '−' + b.dmg + (b.crit ? ' крит' : '') + (b.through ? ' сквозь доспех' : '')) + (b.opp ? ' (вдогонку)' : '');
         const gained = (who) => (x.gains || []).filter(g => g.who === who).map(g => BRAWL_COND_NAMES[g.cond] + (g.save ? ' (спасбросок ' + g.save.total + ' против ' + g.save.dc + ')' : ''));
         let hero = x.round + '. ' + init + ' Вы: ';
         const heal = [h.regen ? 'снадобье +' + h.regen + ' хитов' : '', h.use ? (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + (BRAWL_ITEM_DB[h.use] && BRAWL_ITEM_DB[h.use].effect ? '' : ' +' + h.healed + ' хитов') : ''].filter(Boolean).join(', ');
@@ -854,7 +854,8 @@ class BrawlScene {
             this.text('bInvItem' + k, (id === 'fist' ? 'Пусто — кулак' : it.name + ((it.count || 1) > 1 ? '  ×' + it.count : '')) + '\n' + stats.join(' · '));
         }
         const shown = BRAWL_ITEMS[this.invInfo] || BRAWL_ITEMS[inv.r];
-        this.text('bInvDesc', shown ? this.wrap(shown.name + ': ' + (shown.desc || ''), 60, '').join('\n') : '');
+        const rule = shown && this.s && this.s.dnd ? Brawl.weaponRule(shown.id) : '';
+        this.text('bInvDesc', shown ? this.wrap(shown.name + ': ' + (shown.desc || '') + (rule ? ' ' + rule + '.' : ''), 60, '').join('\n') : '');
         const kit = BRAWL_KITS[Brawl.kitKey(inv.r, inv.l)];
         this.text('bInvKitName', kit.name);
         this.text('bInvKitTrait', this.wrap(kit.trait || '', 56, '').join('\n'));
@@ -949,9 +950,10 @@ class BrawlScene {
         if (atkSide && s.dnd) {
             // D&D: the roll against his armor class, the damage dice
             const i = Math.max(0, next.atk.indexOf(z)), b = Brawl.blow(nst, i, s.hero.items), w = Brawl.weapon(b.w, s.hero.items), ac = Brawl.foeAc(s, z);
-            const dice = w.dice + (w.mod > 0 ? '+' + w.mod : ''), pct = Brawl.zonePct(s, z);
+            const dice = w.dice + (w.mod > 0 ? '+' + w.mod : ''), pct = Brawl.zonePct(s, z, b.w);
             what = (nst.span ? 'Удар по ' + next.atk.length + ' соседним: ' + names(next.atk) + ', ' : 'Бить ' + BRAWL_ZONE_TO[z] + ': ')
-                + 'd20+' + w.hit + ' против КД ' + ac + ' (закроет: ' + (ac + Brawl.params().guardAc) + '), урон ' + dice + (pct < 100 ? ', зона берёт ' + pct + '%' : '');
+                + 'd20+' + w.hit + ' против КД ' + ac + ' (закроет: ' + (ac + Brawl.params().guardAc) + '), урон ' + dice + (pct < 100 ? ', зона берёт ' + pct + '%' : '')
+                + (Brawl.armorPierced(s, z, b.w) ? ', доспех булаву не держит' : '');
         } else if (!atkSide && s.dnd) {
             const g = nst.guard != null ? nst.guard : 100, ac = Brawl.heroAc(s, z);
             what = 'Закрыть ' + BRAWL_ZONE_COVER[z] + ': там ваш КД ' + (ac + Math.round(Brawl.params().guardAc * g / 100)) + ' вместо ' + ac;
@@ -1256,7 +1258,8 @@ class BrawlScene {
             ['heroPosture', 'Стойкость героя', 10, 100, 5], ['foePosturePct', 'Стойкость врага, % его HP', 10, 150, 5],
             ['postureCostPct', 'Удар в блок стоит Стойкости, % от остановленного', 0, 200, 10], ['postureRegen', 'Стойкость назад за спокойный размен', 0, 20, 1],
             ['finishBossPct', 'Добивание хозяина яруса, % HP', 10, 100, 5],
-            ['initDie', 'Кубик инициативы, граней', 2, 20, 1], ['initCutPct', 'Удар вторым после попадания, %', 0, 100, 5]
+            ['initDie', 'Кубик инициативы, граней', 2, 20, 1], ['initCutPct', 'Удар вторым после попадания, %', 0, 100, 5],
+            ['initReach', 'Копьё и древковое: к инициативе (D&D)', 0, 10, 1]
         ];
     }
 

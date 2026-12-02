@@ -17,6 +17,13 @@ const BRAWL_ZONE_NAMES = { head: 'Голова', arms: 'Руки', body: 'Кор
 /** «бить …»: where a blow goes. @type {Record<string, string>} */
 const BRAWL_ZONE_TO = { head: 'в голову', arms: 'по рукам', body: 'в корпус', legs: 'по ногам' };
 
+/** (2026-12-02, #129) the weapon groups that reach first (Brawl.initBonus, BRAWL_INIT_REACH). @type {string[]} */
+const BRAWL_REACH_GROUPS = ['spears', 'polearms'];
+
+/** (2026-12-02, #129) the enemies' armour of metal (their BRAWL_ENEMIES armor params): a mace goes through it
+ *  (Brawl.armorPierced); the Rotter's slimy belly and the water over the Drowned's legs it does not. @type {string[]} */
+const BRAWL_HARD_ARMOR = ['wardenHeadPct', 'wardenBodyPct', 'execBodyPct'];
+
 /** «закрыл …»: what a guard covers. @type {Record<string, string>} */
 const BRAWL_ZONE_COVER = { head: 'голову', arms: 'руки', body: 'корпус', legs: 'ноги' };
 
@@ -172,6 +179,8 @@ const BRAWL_DND_STATS = {
  *  kit in the hands (Brawl.vsFactor; none — 1): the user's ladder against the first tier. Written by
  *  tools/balance-dnd.mjs --write. (2026-12-02, #129) The kits with a shield strike about x1.16 for the deep
  *  tiers (ItemsData dmul); their factors here, Тибо's too, take it back: the first tier stays as it was.
+ *  The same for the weapons' own faces (#129): the spears and the polearms reach first, the hammers knock
+ *  down (and strike x0.8); their factors here keep the first tier's wins where they were (by the kit bots).
  *  @type {Record<string, Record<string, number>>} */
 const BRAWL_DND_VS = {
     shnyr: {
@@ -193,10 +202,10 @@ const BRAWL_DND_VS = {
         'swords2h': 0.75,
         'maces+fists': 0.65,
         'maces+shields': 0.64,
-        'spears+fists': 0.65,
-        'spears+shields': 0.62,
-        'polearms': 0.65,
-        'mauls': 0.75,
+        'spears+fists': 0.58,
+        'spears+shields': 0.54,
+        'polearms': 0.56,
+        'mauls': 0.58,
         'whips+fists': 0.71
     },
     rotter: {
@@ -218,10 +227,10 @@ const BRAWL_DND_VS = {
         'swords2h': 1.75,
         'maces+fists': 0.65,
         'maces+shields': 0.72,
-        'spears+fists': 0.65,
-        'spears+shields': 0.71,
-        'polearms': 1.19,
-        'mauls': 1.28,
+        'spears+fists': 0.58,
+        'spears+shields': 0.62,
+        'polearms': 1.06,
+        'mauls': 1.17,
         'whips+fists': 0.71
     },
     tibo: {
@@ -229,8 +238,10 @@ const BRAWL_DND_VS = {
         'axes+shields': 0.87,
         'knives+shields': 0.86,
         'maces+shields': 0.85,
-        'spears+shields': 0.88,
-        'shields+fists': 0.86
+        'spears+shields': 0.86,
+        'shields+fists': 0.86,
+        'spears+fists': 0.93,
+        'polearms': 0.94
     }
 };
 

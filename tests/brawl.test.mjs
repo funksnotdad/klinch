@@ -618,3 +618,29 @@ test('Гнилец (#129): после двух одинаковых приказ
   }
   assert.ok(spits >= 5, 'плевков после повтора: ' + spits);
 });
+
+// #129 (2026-12-02): the weapons' own faces under the D&D rules.
+test('оружие (#129): молот сбивает с ног любым попавшим ударом (одна попытка за размен), копьё и древковое бьют первыми, булава проходит шлем, но не брюхо', () => {
+  const { Brawl } = load({ dnd: true });
+  // a hammer: every landed blow — his save of Сила, once an exchange
+  let tries = 0, landed = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = Brawl.start('chained', { seed, kit: 'mauls', hands: ['maul'], init: 'hero' });
+    const ev = Brawl.resolve(s, { stance: 'a2b1', atk: ['arms', 'body'], block: ['head'] });
+    const hits = ev.filter(x => x.type === 'heroStrike' && !x.miss && !x.blocked).length;
+    const saves = ev.filter(x => x.type === 'gain' && x.who === 'foe' && x.cond === 'prone').length;
+    if (hits && s.foe.hp > 0) landed++;
+    assert.ok(saves <= 1, 'сбит дважды за размен');
+    tries += saves;
+  }
+  assert.ok(landed > 20 && tries > 3, 'попаданий ' + landed + ', сбит ' + tries);
+  // a spear reaches first: the hero's initiative bonus; a sword has none
+  const spear = Brawl.start('shnyr', { kit: 'spears+fists', hands: ['spear', 'fist'] }), sword = Brawl.start('shnyr', { kit: 'swords+fists' });
+  assert.equal(Brawl.initBonus(spear) - Brawl.initBonus(sword), Brawl.params().initReach);
+  assert.match(Brawl.weaponRule('pike'), /первым/);
+  // a mace through the Warden's helmet whole; the Rotter's belly still takes half
+  const warden = Brawl.start('warden', { kit: 'maces+fists', hands: ['mace', 'fist'] }), rotter = Brawl.start('rotter', { kit: 'maces+fists', hands: ['mace', 'fist'] });
+  assert.equal(Brawl.zonePct(warden, 'head', 'mace'), 100);
+  assert.ok(Brawl.zonePct(warden, 'head', 'iron_sword') < 100);
+  assert.ok(Brawl.zonePct(rotter, 'body', 'mace') < 100);
+});

@@ -911,6 +911,8 @@ class HeroWindow {
         const lines = [cat + ' · ' + s.w + '×' + s.h + (n === 2 ? ' · двуручное' : n ? ' · одноручное' : '')];
         const dnd = !!Brawl.params().dnd;
         if (n && it.dice && dnd) lines.push('Урон ' + it.dice + (it.dtype ? ' ' + it.dtype : '') + (it.vers ? ', свободной второй рукой ' + it.vers : ''));
+        // 2026-12-02 (#129): what this weapon's group does that no other does
+        if (n && dnd && Brawl.weaponRule(id)) lines.push(Brawl.weaponRule(id));
         if (n && dnd) lines.push(...this.compareHands(id, ref));
         if (n && it.dmg && !dnd) lines.push('Урон ' + it.dmg + (it.cleave ? ' · сквозь блок ' + it.cleave + '%' : '') + (it.critMul && it.critMul !== 2 ? ' · крит ×' + it.critMul : ''));
         // 2026-11-28 Радим's work, till the next sortie ends (Goods.js)

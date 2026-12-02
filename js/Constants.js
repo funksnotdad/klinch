@@ -405,6 +405,7 @@ const BRAWL_FINISH_BOSS_PCT = 30;       // %: of a master's HP the finishing blo
 const BRAWL_INIT_DIE = 6;               // sides of the initiative die
 const BRAWL_INIT_KNIFE = 1;             // a knife in a hand: added to the hero's roll
 const BRAWL_INIT_HEAVY = -1;            // a two-handed weapon: added to the hero's roll
+const BRAWL_INIT_REACH = 3;             // a spear or a polearm reaches first (#129, the D&D rules): added to the hero's roll
 const BRAWL_INIT_CUT_PCT = 50;          // %: the second striker's blows when the first one landed
 // PT 2026-11-20 the D&D 5 rules (SRD 5.1) of the fight: a blow is d20 + bonus against the armor class,
 // the damage is the weapon's die + the ability modifier, a natural 20 crits (the dice twice), a
