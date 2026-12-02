@@ -36,6 +36,7 @@
  * @typedef {Object} SoundOptions
  * @property {number} [volume] 0..1, 1 by default
  * @property {boolean} [loop]
+ * @property {number} [loopGap] seconds of rest after each complete playback of a looped sound
  * @property {string} [channel] 'sfx' (default) | 'music' | 'ambience'
  * @property {number} [fade] music() and ambience(): seconds of the crossfade (1.5 by default; 0 — a cut)
  * @property {number} [fadeIn] seconds the sound takes to rise from silence
@@ -181,7 +182,8 @@ const Sound3D = {
     /** @param {string} slot @param {string | null} src @param {SoundOptions} [opts] @returns {SoundHandle | null} */
     bed(slot, src, opts) {
         const cur = this._beds[slot] || null, o = opts || {};
-        if (cur && cur.playing && cur.src === src) {
+        const gap = Number.isFinite(o.loopGap) && o.loopGap > 0 ? o.loopGap : 0;
+        if (cur && cur.playing && cur.src === src && cur.loopGap === gap) {
             if (o.volume != null) cur.setVolume(o.volume);
             return cur;
         }
@@ -270,6 +272,7 @@ class SoundHandle {
         this.channel = opts.channel === 'music' || opts.channel === 'ambience' ? opts.channel : 'sfx';
         this.fadeIn = Number(opts.fadeIn) > 0 ? Number(opts.fadeIn) : 0;
         this.loop = !!opts.loop;
+        this.loopGap = this.loop && Number.isFinite(opts.loopGap) ? Math.max(0, opts.loopGap) : 0;
         this.volume = opts.volume == null ? 1 : Math.max(0, Math.min(1, Number(opts.volume) || 0));
         /** @type {{ x: number, y: number, h?: number } | null} */
         this.at = opts.at || (opts.x != null && opts.y != null ? { x: Number(opts.x) || 0, y: Number(opts.y) || 0, h: 0 } : null);
@@ -292,12 +295,7 @@ class SoundHandle {
     /** @param {AudioBuffer} buffer */
     _start(buffer) {
         const ctx = Sound3D.ctx;
-        const source = this.source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.loop = this.loop;
-        source.playbackRate.value = this.rate;
         this.gain = ctx.createGain();
-        source.connect(this.gain);
         /** @type {AudioNode} */
         let out = this.gain;
         if (this.at && ctx.createStereoPanner) {
@@ -313,13 +311,36 @@ class SoundHandle {
             g.setValueAtTime(0, t);
             g.linearRampToValueAtTime(this._level, t + this.fadeIn);
         }
-        source.onended = () => this.stop();
+        this._playBuffer(buffer, ctx.currentTime);
+    }
+
+    /** @param {AudioBuffer} buffer @param {number} when */
+    _playBuffer(buffer, when) {
+        const ctx = Sound3D.ctx;
+        const source = this.source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = this.loop && this.loopGap === 0;
+        source.playbackRate.value = this.rate;
+        source.connect(this.gain);
         let from = 0;
-        if (this.loop) {
+        if (source.loop) {
             const [a, e] = Sound3D.loopBounds(buffer);
             if (e - a > 0.5) { source.loopStart = a; source.loopEnd = e; from = a; }
         }
-        source.start(0, from);
+        const start = Math.max(when, ctx.currentTime);
+        source.onended = () => {
+            source.disconnect();
+            if (this.playing && this.loopGap > 0) {
+                this._playBuffer(buffer, start + buffer.duration / this.rate + this.loopGap);
+            } else {
+                this.playing = false;
+                Sound3D.playing.delete(this);
+                this.gain.disconnect();
+                this.panner?.disconnect();
+                this.source = this.gain = this.panner = null;
+            }
+        };
+        source.start(start, from);
     }
 
     // Where the sound stands, in world px: the node's own position when it has one (a location
@@ -368,7 +389,6 @@ class SoundHandle {
         Sound3D.playing.delete(this);
         const source = this.source, ctx = Sound3D.ctx;
         if (!source || !ctx) return;
-        source.onended = null;
         const g = this.gain.gain, t = ctx.currentTime, f = Number(fade) > 0 ? Number(fade) : 0;
         if (f) {
             g.cancelScheduledValues(t);

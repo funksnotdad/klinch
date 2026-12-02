@@ -26,6 +26,7 @@ const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const envPort = /^\d+$/.test(process.env.PORT || '') ? Number(process.env.PORT) : null;
 const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (envPort ?? 8080);
 const NO_OPEN = process.argv.includes('--no-open');
+const openScene = process.argv.find(arg => /^--scene=[a-z0-9-]+$/.test(arg))?.slice(8);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -172,29 +173,33 @@ const server = http.createServer(async (req, res) => {
 
 // port busy -> try the next one, up to +20
 function listen(port, attempt = 0) {
-  server.once('error', err => {
+  const onError = err => {
     if (err.code === 'EADDRINUSE' && attempt < 20) {
       console.log(`${C.dim}  порт ${port} занят, пробую ${port + 1}${C.r}`);
       return listen(port + 1, attempt + 1);
     }
     console.error(`${C.red}Не удалось поднять сервер: ${err.message}${C.r}`);
     process.exit(1);
-  });
-  server.listen(port, '127.0.0.1', async () => {
-    const addr = `http://localhost:${port}/`;
-    console.log(`\n${C.cyn}${C.b}  ArcEngine${C.r} ${C.dim}— dev server${C.r}`);
-    console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);
-    console.log(`  ${C.grn}${C.b}${addr}${C.r}`);
-    console.log(`${C.dim}  корень: ${ROOT}${C.r}`);
-    console.log(`${C.dim}  кэш: no-store — правку .js видно после F5, без Ctrl+Shift+R${C.r}`);
-    console.log(`${C.dim}  Ctrl+C — остановить${C.r}\n`);
-    await preflight().catch(e => console.log(`${C.ylw}  (проверка ассетов пропущена: ${e.message})${C.r}\n`));
-    if (!NO_OPEN) {
-      const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
-      const args = process.platform === 'win32' ? ['/c', 'start', '', addr] : [addr];
-      execFile(cmd, args, () => {});
-    }
-  });
+  };
+  server.once('error', onError);
+  server.listen(port, '127.0.0.1');
 }
+
+server.once('listening', async () => {
+  const port = server.address().port;
+  const addr = `http://localhost:${port}/` + (openScene ? '?scene=' + openScene : '');
+  console.log(`\n${C.cyn}${C.b}  ArcEngine${C.r} ${C.dim}— dev server${C.r}`);
+  console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);
+  console.log(`  ${C.grn}${C.b}${addr}${C.r}`);
+  console.log(`${C.dim}  корень: ${ROOT}${C.r}`);
+  console.log(`${C.dim}  кэш: no-store — правку .js видно после F5, без Ctrl+Shift+R${C.r}`);
+  console.log(`${C.dim}  Ctrl+C — остановить${C.r}\n`);
+  await preflight().catch(e => console.log(`${C.ylw}  (проверка ассетов пропущена: ${e.message})${C.r}\n`));
+  if (!NO_OPEN) {
+    const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
+    const args = process.platform === 'win32' ? ['/c', 'start', '', addr] : [addr];
+    execFile(cmd, args, () => {});
+  }
+});
 
 listen(PORT_BASE);

@@ -12,7 +12,7 @@ declare namespace BABYLON {
 interface Window {
     /** main.js: the running game — for the console and game code. The kit's sample used
      *  location/camera/game; the dungeon game uses dungeon/hero. */
-    app?: { location?: Location3D; camera?: CameraController; game?: Game | KlinchGame | null; dungeon?: Dungeon3D; hero?: FirstPerson; duel?: DuelScene; fight?: FightScene; brawl?: BrawlScene; explore?: ExploreScene };
+    app?: { location?: Location3D; camera?: CameraController; game?: Game | KlinchGame | null; dungeon?: Dungeon3D; hero?: FirstPerson; duel?: DuelScene; fight?: FightScene; brawl?: BrawlScene; explore?: ExploreScene; hungerMenu?: Awaited<ReturnType<typeof HungerMenuScene.open>> };
     /** Numbers for tools/capture.mjs (metrics.json, field "game"). */
     __metrics?: Record<string, any>;
     /** Set when the first frame of the game is ready (capture --wait). */

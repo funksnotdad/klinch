@@ -175,3 +175,83 @@ test('петля без щелчка: тишина кодировщика в н�
   const quiet = new Float32Array(2000);          // silence through and through: the whole buffer
   assert.deepEqual(Array.from(S.loopBounds(buf(quiet))), [0, 2]);
 });
+
+test('музыка меню повторяется через 30 секунд после последнего сэмпла, уход из меню отменяет повтор', () => {
+  const d = loadScripts(['js/Constants.js', 'js/Sound3D.js']);
+  const S = d.get('Sound3D'), Handle = d.get('SoundHandle'), sources = [];
+  const context = S.ctx = {
+    currentTime: 8,
+    createGain: () => ({
+      gain: { value: 1, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} },
+      connect() {}, disconnect() {}
+    }),
+    createBufferSource() {
+      const source = {
+        playbackRate: {}, connect() {}, disconnect() {},
+        start(when, offset) { this.startAt = when; this.offset = offset; },
+        stop(when) { this.stopAt = when; }
+      };
+      sources.push(source);
+      return source;
+    }
+  };
+  S.buses.music = {};
+  const handle = new Handle('menu.mp3', { channel: 'music', loop: true, loopGap: 30 });
+  S.playing.add(handle);
+  handle._start({ duration: 2 });
+  assert.equal(sources[0].startAt, 8);
+  assert.equal(sources[0].offset, 0);
+  assert.equal(sources[0].loop, false);
+
+  context.currentTime = 10.02;
+  sources[0].onended();
+  assert.equal(sources[1].startAt, 40);
+  assert.equal(sources[1].offset, 0);
+  assert.equal(handle.playing, true);
+
+  context.currentTime = 19;
+  handle.stop(0.35);
+  assert.ok(sources[1].stopAt < sources[1].startAt);
+  sources[1].onended();
+  assert.equal(sources.length, 2);
+  assert.equal(S.playing.has(handle), false);
+  assert.equal(handle.source, null);
+});
+
+test('петли жаровен вступают раздельно, дальний звук ждёт аудиочасов, при выходе все затихают', () => {
+  const d = loadScripts(['js/Constants.js', 'js/Sound3D.js', 'js/SoundData.js']);
+  const S = d.get('Sound3D'), sfx = d.get('Sfx'), handles = [], tracks = [];
+  const ctx = S.ctx = { state: 'suspended', currentTime: 0 };
+  S.play = (file, opts) => {
+    const handle = { file, opts, playing: true, stop() { this.playing = false; } };
+    handles.push(handle);
+    return handle;
+  };
+  S.music = (file, opts) => { tracks.push({ file, opts }); };
+  S.ambience = () => {};
+  S.load = () => {};
+  sfx.rand = (from) => from;
+  sfx.scene('menu');
+  assert.match(tracks[0].file, /mus_menu_hunger_below/);
+  assert.equal(tracks[0].opts.loopGap, 30);
+  sfx.menuAir([-1, -1]);
+  assert.equal(handles.length, 0);
+  sfx.menuAir([-1, 0.02]);
+  assert.match(handles[0].file, /brazier_r/);
+  sfx.menuAir([0.02, 0.56]);
+  assert.match(handles[1].file, /brazier_l/);
+  assert.ok(handles.every(h => h.opts.loop && h.opts.channel === 'ambience'));
+
+  ctx.state = 'running';
+  sfx.menuAir([1, 2]);
+  ctx.currentTime = 24.9;
+  sfx.menuAir([26, 27]);
+  assert.equal(handles.length, 2);
+  ctx.currentTime = 25;
+  sfx.menuAir([27, 28]);
+  assert.match(handles[2].file, /fx_menu_distant/);
+  assert.equal(handles[2].opts.channel, 'ambience');
+  sfx.leaveMenu();
+  assert.ok(handles.every(h => !h.playing));
+  assert.equal(tracks.at(-1).file, null);
+});

@@ -978,7 +978,7 @@ class BrawlScene {
         for (let k = 0; k < BRAWL_INV_TILES; k++) {
             on('bInvItem' + k, () => this.invItem(this.invTile(k)));
             const e = UI.get('bInvItem' + k);
-            if (e) e.el.addEventListener('mouseenter', () => { if (this.inv && BRAWL_ITEMS[this.invTile(k)]) { this.invInfo = this.invTile(k); this.refreshInv(); } }, { signal: this.ears.signal });
+            if (e) e.onHover(() => { if (!this.ears.signal.aborted && this.inv && BRAWL_ITEMS[this.invTile(k)]) { this.invInfo = this.invTile(k); this.refreshInv(); } });
         }
         on('bInvDone', () => this.closeInv());
     }

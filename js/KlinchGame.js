@@ -47,7 +47,13 @@ class KlinchGame {
         this.cardThen = null;
         this.greeted = false;              // the first talk with Ждан has opened (#58)
         this.gym = o.gym === 'hero';
-        this.inMenu = !this.gym;           // the start menu holds the town until a choice (M08)
+        this.inMenu = !this.gym;
+        /** @type {Awaited<ReturnType<typeof HungerMenuScene.open>> | null} */
+        this.menuView = null;
+        /** @type {Promise<void> | null} */
+        this.menuLoad = null;
+        /** @type {{ elapsed: number, first: number, delay: number, gap: number, startedAt: number | null, failed: boolean } | null} */
+        this.menuOpening = null;
         this.newConfirm = false;
         this.saveError = '';              // why the last write failed ('' — it did not)
         this.lastSaved = '';              // the last record written, without its time (not written twice)
@@ -56,10 +62,14 @@ class KlinchGame {
         this.heroWin = new HeroWindow(this);
         this.dev = new DevPanel(this);         // «~» — every cheat (PT 2026-11-20)
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud']) this.show(id, false);
-        this.toHub();
-        this.ready = this.dungeon.ready;
-        if (this.gym) this.heroWin.open('hero');
-        else this.showMenu();
+        if (this.gym) {
+            this.toHub();
+            this.ready = this.dungeon.ready;
+            this.heroWin.open('hero');
+        } else {
+            this.showMenu();
+            this.ready = Promise.resolve();
+        }
     }
 
     // --- Saves (M08, #64) ---------------------------------------------------------------------
@@ -109,25 +119,71 @@ class KlinchGame {
     showMenu() {
         const read = KlinchGame.readSave(), d = read.rec;
         this.inMenu = true;
-        Sfx.scene('menu');
+        this.releaseLevel();
+        if (!this.menuOpening) {
+            this.menuOpening = {
+                elapsed: 0, first: Math.random() < 0.5 ? 0 : 1,
+                delay: Sfx.rand(5, 5.2), gap: Sfx.rand(0.35, 0.75),
+                startedAt: null, failed: false
+            };
+            Sfx.scene('menu');
+        }
         this.newConfirm = false;
         this.show('hubHud', false);
         this.show('menuDim', true);
+        const title = UI.get('menuTitle')?.el;
+        title?.setAttribute('role', 'img');
+        title?.setAttribute('aria-label', 'Hungerdeep');
         const over = KlinchGame.isOver(d);
         this.show('menuContinue', !!d && !over);
+        UI.get('menuDim').el.dataset.primary = d && !over ? 'continue' : 'new';
         if (over && d.profile.ending === 'debt') this.text('menuInfo', 'Игра окончена: Луна прошла, а долг Печати не закрыт. Носитель снят с учёта.\n"Новая игра" начнёт заново.');
         else if (over) this.text('menuInfo', 'Игра окончена: ' + (d.profile.ending === 'break' ? '«Разорвать Печать» — дверь закрыта, Кромка живёт.' : '«Открыть Хранилище» — Кромку съели к утру.') + '\n«Новая игра» начнёт заново.');
-        else if (d) {
-            const p = KlinchGame.profileFrom(d.profile);
-            this.text('menuInfo', 'Луна ' + Klinch.roman(p.moon) + ' · серебро ' + Sortie.wallet(p) + ' · долг ' + p.debt
-                + (p.debt > 0 && p.cycle ? ' (срок: ' + p.cycle + ' из ' + Sortie.params().sealCycle + ')' : '') + ' · смертей ' + p.deaths
-                + (p.forgeLit ? ' · горн горит' : '') + (d.at === 'sortie' ? (d.run ? '\nВылазка не закончена — продолжите с того места, где прервались.' : '\nПоследняя вылазка не закончена — вы вернётесь в Кромку с тем, что брали вниз.') : '')
-                + (read.from === 'bak' ? '\nПоследняя запись повреждена — восстановлена предыдущая.' : '')
-                + (this.saveError ? '\nПоследняя запись не удалась — место в браузере могло кончиться.' : ''));
-        } else this.text('menuInfo', read.error === 'newer' ? 'Сохранение сделано более новой версией игры — эта его не читает. «Новая игра» его сотрёт.'
-            : read.error ? 'Сохранение повреждено и не читается. «Новая игра» начнёт заново.'
-            : 'Сохранения нет. Игра записывает себя сама: в Кромке и на каждом спуске.');
+        // 2026-12-02 (#142, the author): the menu says nothing of the moon, the debt or the town —
+        // only what the player must know before pressing a button (a lost save, the end of the game).
+        else if (d) this.text('menuInfo', (read.from === 'bak' ? 'Последняя запись повреждена, восстановлена предыдущая.' : '')
+            + (this.saveError ? (read.from === 'bak' ? '\n' : '') + 'Последняя запись не удалась: место в браузере могло кончиться.' : ''));
+        else this.text('menuInfo', read.error === 'newer' ? 'Сохранение сделано более новой версией игры, эта его не читает. "Новая игра" его сотрёт.'
+            : read.error ? 'Сохранение повреждено и не читается. "Новая игра" начнёт заново.' : '');
         this.text('menuNew', 'Новая игра');
+        if (this.menuView || this.menuLoad) return;
+        this.menuLoad = HungerMenuScene.open(World3D.canvas).then(view => {
+            if (!this.inMenu) {
+                view.scene.dispose();
+                return;
+            }
+            this.menuView = view;
+            UI.get('menuDim').el.dataset.portal = 'live';
+        }).catch(error => {
+            if (this.menuOpening) this.menuOpening.failed = true;
+            console.warn('Обитель Голода. Фон меню остался на кадре из сцены.', error);
+        }).finally(() => { this.menuLoad = null; });
+    }
+
+    leaveMenu() {
+        if (this.inMenu) Sfx.leaveMenu();
+        this.inMenu = false;
+        this.menuOpening = null;
+        this.show('menuDim', false);
+        delete UI.get('menuDim').el.dataset.portal;
+        this.menuView?.scene.dispose();
+        this.menuView = null;
+    }
+
+    /** @param {number} dt */
+    renderMenu(dt) {
+        const opening = this.menuOpening;
+        if (!opening) return;
+        if (document.getElementById('loading-screen').style.display === 'none') opening.elapsed += dt;
+        if (opening.startedAt === null && opening.elapsed >= opening.delay && (this.menuView || opening.failed)) {
+            opening.startedAt = opening.elapsed;
+            if (opening.failed) UI.get('menuDim').el.dataset.portal = 'fallback';
+        }
+        const age = opening.startedAt === null ? -Infinity : opening.elapsed - opening.startedAt;
+        const fireAges = [age - opening.gap, age - opening.gap];
+        fireAges[opening.first] = age;
+        Sfx.menuAir(fireAges);
+        this.menuView?.render(Math.min(dt, 0.1), fireAges);
     }
 
     // A save whose game has ended (the Door's two endings, or the debt's, 2026-11-22): only a new game.
@@ -154,8 +210,7 @@ class KlinchGame {
 
     // A sortie written mid-way (#79): the same layout, the same cell, the same fight with the same HP.
     resume(run) {
-        this.inMenu = false;
-        this.show('menuDim', false);
+        this.leaveMenu();
         this.show('hubHud', false);
         if (run.belt) this.profile.belt = run.belt.slice();
         if (run.fight && run.encounter) this.profile.duels[run.encounter] = run.fight;
@@ -255,8 +310,7 @@ class KlinchGame {
 
     // The cellars under the crypt: a new game starts there (and a reload before the first return).
     cellar() {
-        this.inMenu = false;
-        this.show('menuDim', false);
+        this.leaveMenu();
         for (const id of ['duelHud', 'brawlHud', 'exploreHud', 'sortieHud', 'hubHud']) this.show(id, false);
         const app = this.build(LEVEL_CELLAR);
         this.place = 'cellar';
@@ -289,8 +343,7 @@ class KlinchGame {
     }
 
     closeMenu(line) {
-        this.inMenu = false;
-        this.show('menuDim', false);
+        this.leaveMenu();
         this.toHub(line);
     }
 
@@ -330,11 +383,21 @@ class KlinchGame {
         if (!open && sc && sc.refresh) sc.refresh();
     }
 
-    // A new 3D scene for a level: the old one goes with everything in it.
-    build(level) {
+    releaseLevel() {
         if (this.scene && this.scene.dispose) this.scene.dispose();
         this.scene = null;
         if (this.dungeon) this.dungeon.view.dispose();
+        this.dungeon = null;
+        this.hero = null;
+        if (window.app?.game === this) {
+            delete window.app.dungeon;
+            delete window.app.hero;
+        }
+    }
+
+    // A new 3D scene for a level: the old one goes with everything in it.
+    build(level) {
+        this.releaseLevel();
         this.dungeon = new Dungeon3D(level);
         this.hero = new FirstPerson(this.dungeon, level.start);
         window.app = Object.assign(window.app || {}, { dungeon: this.dungeon, hero: this.hero, game: this });
@@ -627,6 +690,14 @@ class KlinchGame {
         m('menuContinue', () => { Sfx.play('start'); this.menuContinue(); });
         Sfx.init();
         m('menuNew', () => this.menuNew());
+        const settings = UI.get('menuSettings');
+        if (settings) settings.setEnabled(false);          // no settings screen yet: shown dim, does nothing
+        m('menuExit', () => {
+            GameLog.event('меню: выход', {});
+            window.close();
+            // A tab the player opened is not the game's to close: the browser keeps it.
+            setTimeout(() => { if (this.inMenu) this.text('menuInfo', 'Браузер не даёт игре закрыть вкладку. Закройте её сами: игра сохраняется сама.'); }, 300);
+        });
         window.addEventListener('keydown', (ev) => {
             if (this.inMenu && (ev.code === 'Enter' || ev.code === 'Space')) { ev.preventDefault(); if (KlinchGame.loadSave() && !KlinchGame.isOver(KlinchGame.loadSave())) this.menuContinue(); else this.menuNew(); }
         });
@@ -686,9 +757,10 @@ class KlinchGame {
         if (this.hero) this.hero.update(dt);
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);
-        Chronicle.tick(this.scene instanceof PrologueScene);
+        Chronicle.tick(this.inMenu || this.scene instanceof PrologueScene);
         window.__metrics = Object.assign(window.__metrics || {}, {
-            mode: this.scene instanceof TownScene ? 'town:' + this.place : this.scene instanceof PrologueScene ? 'prologue:' + this.scene.kind : 'sortie',
+            mode: this.inMenu ? 'menu' : this.scene instanceof TownScene ? 'town:' + this.place :
+                this.scene instanceof PrologueScene ? 'prologue:' + this.scene.kind : 'sortie',
             profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,
                 deaths: this.profile.deaths, iron: this.profile.iron, forgeLit: this.profile.forgeLit, contract: this.profile.contract,
                 shade: this.profile.shade ? this.profile.shade.items.length : 0, hands: Object.assign({}, this.profile.hands), belt: this.profile.belt.slice(),

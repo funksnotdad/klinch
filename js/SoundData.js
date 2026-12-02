@@ -20,6 +20,10 @@ const SOUND_FX = {
     lever: { files: ['assets/sounds/fx_lever.mp3'], volume: 0.7 },
     grate: { files: ['assets/sounds/fx_grate.mp3'], volume: 0.7 },
     rumble: { files: ['assets/sounds/fx_rumble.mp3'], volume: 0.7 },
+    menuDistant: {
+        files: ['assets/sounds/fx_menu_distant_drop.mp3', 'assets/sounds/fx_menu_distant_thump.mp3', 'assets/sounds/fx_menu_distant_stone.mp3'],
+        volume: 0.43, rate: [0.94, 1.04]
+    },
     shift: { files: ['assets/sounds/fx_shift.mp3'], volume: 0.85 },
     sense: { files: ['assets/sounds/fx_sense.mp3'], volume: 0.5 },
     hunt: { files: ['assets/sounds/fx_hunt.mp3'], volume: 0.7 },
@@ -115,7 +119,7 @@ const SOUND_ENEMY = {
 
 /** Music: one looped track at a time. */
 const SOUND_MUSIC = {
-    menu: 'assets/sounds/mus_menu.mp3',
+    menu: 'assets/sounds/mus_menu_hunger_below.mp3',
     town: 'assets/sounds/mus_town.mp3',
     tavern: 'assets/sounds/mus_tavern.mp3',
     road: 'assets/sounds/mus_road.mp3',
@@ -157,6 +161,8 @@ const SOUND_AMB = {
     t4: 'assets/sounds/env_t4.mp3',
     t5: 'assets/sounds/env_t5.mp3'
 };
+
+const SOUND_MENU_FIRES = ['assets/sounds/env_menu_brazier_l.wav', 'assets/sounds/env_menu_brazier_r.wav'];
 
 /** A place: [music, ambience, volume of the music]. Town places by TOWN_PLACES id, tiers by number. */
 const SOUND_SCENES = {
@@ -202,6 +208,12 @@ const Sfx = {
     fightTrack: '',
     dangerAt: 0,         // when the chase music came: it holds a while before the calm returns
     duckLevel: 1,
+
+    /** @type {Array<SoundHandle | null>} */
+    menuFires: [null, null],
+    /** @type {SoundHandle | null} */
+    menuDistant: null,
+    menuDistantAt: 0,
 
     rand(a, b) { return a + Math.random() * (b - a); },
 
@@ -278,6 +290,35 @@ const Sfx = {
         this.mode = 'calm';
         this.ground = key === 3 || key === '3' ? 'wet' : '';
         this.apply();
+        if (key === 'menu') {
+            for (const file of [...SOUND_MENU_FIRES, ...SOUND_FX.menuDistant.files]) Sound3D.load(file);
+        }
+    },
+
+    /** @param {readonly number[]} fireAges */
+    menuAir(fireAges) {
+        if (this.base !== 'menu') return;
+        SOUND_MENU_FIRES.forEach((file, i) => {
+            if (fireAges[i] < 0 || this.menuFires[i]) return;
+            this.menuFires[i] = Sound3D.play(file, {
+                loop: true, channel: 'ambience', volume: i ? 0.68 : 0.59, fadeIn: 0.55
+            });
+        });
+        const ctx = Sound3D.ctx;
+        if (!this.menuFires.every(Boolean) || ctx?.state !== 'running') return;
+        if (!this.menuDistantAt) this.menuDistantAt = ctx.currentTime + this.rand(25, 50);
+        if (ctx.currentTime < this.menuDistantAt || this.menuDistant?.playing) return;
+        this.menuDistant = this.play('menuDistant', { channel: 'ambience' });
+        this.menuDistantAt = ctx.currentTime + this.rand(25, 50);
+    },
+
+    leaveMenu() {
+        for (const fire of this.menuFires) fire?.stop(0.35);
+        this.menuDistant?.stop(0.35);
+        this.menuFires.fill(null);
+        this.menuDistant = null;
+        this.menuDistantAt = 0;
+        if (this.base === 'menu') Sound3D.music(null, { fade: 0.35 });
     },
 
     // A fight starts: the boss's or the Shade's own music, else the tier's battle; the ambience stays, lower.
@@ -308,7 +349,8 @@ const Sfx = {
         const track = this.mode === 'fight' ? this.fightTrack : this.mode === 'hunt' ? SOUND_MUSIC.hunt : this.mode === 'chase' ? SOUND_MUSIC.chase : SOUND_MUSIC[sc[0]];
         const vol = (this.mode === 'calm' ? sc[2] : 0.75) * this.duckLevel;
         try {
-            Sound3D.music(track || null, { volume: vol, fade: this.mode === 'fight' ? 0.8 : 2 });
+            Sound3D.music(track || null, { volume: vol, fade: this.base === 'menu' ? 0.35 : this.mode === 'fight' ? 0.8 : 2,
+                loopGap: track === SOUND_MUSIC.menu ? 30 : 0 });
             Sound3D.ambience(SOUND_AMB[sc[1]] || null, { volume: (this.mode === 'fight' ? 0.5 : 1) * this.duckLevel, fade: 2 });
         } catch (e) { /* no audio */ }
     },

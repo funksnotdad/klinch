@@ -38,20 +38,37 @@ function startGame() {
     // fall shaft, three floors, stairs, rungs, a jump, a sluice.
     const params = new URLSearchParams(window.location.search);
     const asked = params.get('scene') || 'game', scene = asked === 'shaft' ? 'explore' : asked;
+    if (scene === 'hunger-menu') {
+        HungerMenuScene.open(canvas, true).then(view => {
+            window.app = { hungerMenu: view };
+            const render = () => view.render(Math.min(World3D.engine.getDeltaTime() / 1000, 0.12));
+            view.scene.onDisposeObservable.addOnce(() => World3D.engine.stopRenderLoop(render));
+            World3D.engine.runRenderLoop(render);
+            window.__GAME__ = { ready: true };
+            hideLoader();
+        }).catch(error => showBootError('Обитель Голода. ' + error.message));
+        return;
+    }
     if (scene === 'game' || scene === 'hero') {
         UI.init(canvas);
         const game = new KlinchGame({ gym: scene === 'hero' ? 'hero' : '' });
+        window.app = Object.assign(window.app || {}, { game });
         Chronicle.init();                   // 2026-12-02 the message log, bottom right
         console.log('Клинч: игра — Кромка.');
         updateLoadingProgress(70);
         let t0 = performance.now();
         World3D.engine.runRenderLoop(() => {
-            const now = performance.now(), dt = Math.min(0.1, (now - t0) / 1000);
+            const now = performance.now(), dt = (now - t0) / 1000;
             t0 = now;
-            game.update(dt);
-            World3D.renderFrame();
+            game.update(Math.min(dt, 0.1));
+            if (game.inMenu) game.renderMenu(document.hidden ? 0 : dt);
+            else World3D.renderFrame();
         });
-        window.addEventListener('resize', () => World3D.resize());
+        document.addEventListener('visibilitychange', () => { t0 = performance.now(); });
+        window.addEventListener('resize', () => {
+            if (game.menuView) game.menuView.resize();
+            else World3D.resize();
+        });
         game.ready.then(() => { hideLoader(); window.__GAME__ = { ready: true, game }; });      // game: for the console and the Browser pane checks
         return;
     }

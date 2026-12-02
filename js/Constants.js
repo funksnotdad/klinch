@@ -58,6 +58,14 @@ const TERRAIN_CELL = 8;                 // px: terrain grid step (mobile — no 
 const MODEL_CLIP_BLEND_SEC = 0.2;       // s: cross-fade between animation clips of a .glb model (idle -> run); 0 — instant
 const UI_REF_HEIGHT = 720;              // px: the screen height the UI layout (UILayout.js) is drawn for; the UI scales with the screen height, 0 — no scaling
 const UI_REF_WIDTH = 1280;              // px: its width; a landscape screen narrower than that shape (16:10, 4:3) scales the UI by the width, 0 — by the height only
+// 2026-12-02 decision #142: the thin Nordic look of the Babylon GUI layer (Theme.js, UIGui.js)
+const UI_GUI_IDLE = 0.65;               // 0..1: brightness of a button nobody points at
+const UI_GUI_OFF = 0.3;                 // 0..1: brightness of a disabled button
+const UI_GUI_FADE_SEC = 0.15;           // s: a button lighting up, an element showing or hiding
+const UI_GUI_LINE = 1.5;                // px: every line of the interface (underline, bar, marker)
+const UI_GUI_UNDERLINE = 0.6;           // 0..1: the underline of a chosen button as a share of its width
+const UI_GUI_TRACK = 0.16;              // 0..1: brightness of an empty bar track
+const UI_GUI_LOW = 0.3;                 // 0..1: a health bar below this share turns red
 
 // --- SOUND (Sound3D.js): channel volumes; a sound with a place on the map is heard from where
 // the CAMERA is — its audible region is a sphere of AUDIO_FALLOFF_MAX around it ---

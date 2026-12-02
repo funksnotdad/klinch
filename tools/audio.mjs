@@ -124,8 +124,17 @@ async function index() {
 
 // Loudness of the long beds in two passes (measure, then a linear gain); effects by their peak.
 // max (s): the effect cut there with a short fade (a long tail of a door, a whisper).
-async function encode(src, dest, kind, max) {
-    const k = KIND[kind] || KIND.sfx, input = path.join(LIB, src), cut = max ? ['-t', String(max)] : [];
+async function encode(dest, pick) {
+    const { src, kind, max } = pick, input = path.join(LIB, src), output = path.join(ROOT, dest);
+    if (pick.copy) {
+        fs.copyFileSync(input, output);
+        return;
+    }
+    if (pick.encodeArgs) {
+        await run('ffmpeg', ['-hide_banner', '-y', '-i', input, ...pick.encodeArgs, output], { maxBuffer: 1 << 24 });
+        return;
+    }
+    const k = KIND[kind] || KIND.sfx, cut = max ? ['-t', String(max)] : [];
     let filter = '';
     if (k.lufs != null) {
         const { stderr } = await run('ffmpeg', ['-hide_banner', '-i', input, '-af', 'loudnorm=I=' + k.lufs + ':TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], { maxBuffer: 1 << 24 });
@@ -137,7 +146,7 @@ async function encode(src, dest, kind, max) {
         filter = 'volume=' + (k.peak - peak).toFixed(1) + 'dB';
     }
     if (max) filter += ',afade=t=out:st=' + Math.max(0, max - 0.2).toFixed(2) + ':d=0.2';
-    await run('ffmpeg', ['-hide_banner', '-y', '-i', input, ...cut, '-af', filter, '-map_metadata', '-1', '-c:a', 'libmp3lame', ...k.args, path.join(ROOT, dest)], { maxBuffer: 1 << 24 });
+    await run('ffmpeg', ['-hide_banner', '-y', '-i', input, ...cut, '-af', filter, '-map_metadata', '-1', '-c:a', 'libmp3lame', ...k.args, output], { maxBuffer: 1 << 24 });
 }
 
 async function importPicks(force) {
@@ -148,7 +157,7 @@ async function importPicks(force) {
     fs.mkdirSync(OUT, { recursive: true });
     await pool(all, 6, async ([dest, p]) => {
         if (!force && fs.existsSync(path.join(ROOT, dest))) { skipped++; return; }
-        await encode(p.src, dest, p.kind, p.max);
+        await encode(dest, p);
         done++;
     });
     const kb = all.reduce((a, [d]) => a + fs.statSync(path.join(ROOT, d)).size / 1024, 0);

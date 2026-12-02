@@ -50,7 +50,7 @@ const UI = {
     canvas: null,
     /** @type {UIRecord[]} */
     layout: [],
-    /** @type {Map<string, UIElement>} */
+    /** @type {Map<string, UIElement | GuiElement>} */
     elements: new Map(),
     editing: false,          // the editor's UI tab: every element catches the pointer, buttons do not fire
     /** @type {ResizeObserver | null} */
@@ -76,6 +76,7 @@ const UI = {
     dispose() {
         if (this._observer) this._observer.disconnect();
         if (this.root) this.root.remove();
+        if (typeof UIGui !== 'undefined') UIGui.clear();
         this._observer = null;
         this.root = null;
         this.canvas = null;
@@ -99,8 +100,13 @@ const UI = {
         const old = this.elements;
         this.elements = new Map();
         this.root.textContent = '';
+        // 2026-12-02 (#142): records under UI_THEME.ROOTS are drawn by the Babylon GUI layer
+        // (UIGui.js) — not in the editor, which keeps the DOM so it can drag them.
+        const gui = this._gui();
+        if (gui) gui.clear();
+        const byId = new Map(this.layout.map(d => [d.id, d]));
         // All elements first, then the nesting: a child may stand before its parent in the file.
-        for (const def of this.layout) this.elements.set(def.id, new UIElement(def, old.get(def.id)));
+        for (const def of this.layout) this.elements.set(def.id, gui && gui.owns(def, byId) ? new GuiElement(def, old.get(def.id)) : new UIElement(def, old.get(def.id)));
         for (const def of this.layout) this._attach(this.elements.get(def.id));
         for (const def of this.layout) this.elements.get(def.id).apply();
         this.resize();
@@ -110,7 +116,8 @@ const UI = {
     add(def) {
         if (!this.root || !def || !def.id) return null;
         this.remove(def.id);
-        const e = new UIElement(def, null);
+        const gui = this._gui(), byId = new Map([...this.elements.values()].map(c => [c.def.id, c.def]));
+        const e = gui && gui.owns(def, byId) ? new GuiElement(def, null) : new UIElement(def, null);
         this.elements.set(def.id, e);
         this._attach(e);
         e.apply();
@@ -122,9 +129,18 @@ const UI = {
         const e = this.elements.get(id);
         if (!e) return;
         const inside = [...this.elements.values()].filter(c => this.isInside(c.def, id));
-        for (const c of inside) this.elements.delete(c.def.id);
-        e.el.remove();
+        for (const c of inside) {
+            if (!c.el) /** @type {any} */ (c).dispose();          // a GuiElement has no DOM
+            this.elements.delete(c.def.id);
+        }
+        if (!e.el) /** @type {any} */ (e).dispose();
+        else e.el.remove();
         this.elements.delete(id);
+    },
+
+    // The Babylon GUI layer, when this page has it and the editor is not on.
+    _gui() {
+        return !this.editing && typeof UIGui !== 'undefined' && UIGui.ensure() ? UIGui : null;
     },
 
     // The element def sits in (def.parent), null — the screen. A missing parent or a cycle in
@@ -148,7 +164,9 @@ const UI = {
 
     _attach(e) {
         const parent = this.parentOf(e.def);
-        (parent ? parent.el : this.root).appendChild(e.el);
+        if (!e.el) UIGui.attach(/** @type {any} */ (e), parent);     // a GuiElement has no DOM
+        else if (parent && parent.el) parent.el.appendChild(e.el);
+        else this.root.appendChild(e.el);
     },
 
     // UI px per CSS px: screen height / UI_REF_HEIGHT. A landscape screen narrower than
@@ -229,12 +247,21 @@ class UIElement {
         this._shown = prev ? prev._shown : null;
         this._click = prev ? prev._click : null;
         this._src = prev ? prev._src : null;
+        this._hover = prev ? prev._hover : null;
+        this.enabled = !(prev && prev.enabled === false);
         this.el.addEventListener('click', (e) => {
-            if (UI.editing || this.def.kind !== 'button' || !this._click) return;
+            if (UI.editing || this.def.kind !== 'button' || !this._click || !this.enabled) return;
             e.stopPropagation();
             this._click(this);
         });
+        this.el.addEventListener('mouseenter', () => { if (this._hover && !UI.editing) this._hover(this); });
     }
+
+    // The pointer came over the element (a button, or any element once it has a handler).
+    onHover(fn) { this._hover = fn || null; this.apply(); return this; }
+
+    // A disabled button is dim and does not fire.
+    setEnabled(on) { this.enabled = on !== false; this.apply(); return this; }
 
     setText(text) { this._text = String(text); this.apply(); return this; }
 
@@ -272,7 +299,8 @@ class UIElement {
         s.opacity = String(d.alpha == null ? 1 : Math.max(0, Math.min(1, Number(d.alpha))));
         s.display = this.visible || UI.editing ? 'block' : 'none';
         if (UI.editing && !this.visible) s.opacity = String(Number(s.opacity) * 0.35);
-        s.pointerEvents = UI.editing || d.kind === 'button' ? 'auto' : 'none';
+        if (!this.enabled) s.opacity = String(Number(s.opacity) * (typeof UI_GUI_OFF !== 'undefined' ? UI_GUI_OFF : 0.3));
+        s.pointerEvents = UI.editing || d.kind === 'button' || this._hover ? 'auto' : 'none';
         s.cursor = UI.editing ? 'move' : d.kind === 'button' ? 'pointer' : '';
 
         if (sized) {
