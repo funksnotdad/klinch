@@ -28,6 +28,7 @@ class KlinchGame {
         Talk.load();                       // the talks (Ink, #73) compile while the menu is up
         Flipbook3D.preload();              // the fire sheets, once for all rooms
         this.profile = Sortie.newProfile();
+        Chronicle.bind(this.profile.chronicle);
         /** @type {any} */
         this.sortie = null;
         /** @type {any} TownScene | SortieScene */
@@ -99,6 +100,7 @@ class KlinchGame {
         const slots = Inventory.params().belt;
         if (!Array.isArray(p.belt)) p.belt = new Array(slots).fill('');
         while (p.belt.length < slots) p.belt.push('');
+        if (!Array.isArray(p.chronicle)) p.chronicle = [];
         return p;
     }
 
@@ -139,6 +141,7 @@ class KlinchGame {
         if (!d || KlinchGame.isOver(d)) return;
         GameLog.event('меню: продолжить', { at: d.at, run: !!d.run, tier: d.run && d.run.sortie ? d.run.sortie.tier || 1 : 0 });
         this.profile = KlinchGame.profileFrom(d.profile);
+        Chronicle.bind(this.profile.chronicle);
         this.greeted = true;
         // what was said before — at once when the talks are in: a talk the resumed scene opens must not be
         // wound back under the hero's hand
@@ -159,6 +162,7 @@ class KlinchGame {
         this.sortie = Object.assign({ tier: 1 }, run.sortie);
         const level = this.sortieLevel(this.sortie.tier);
         const app = this.build(level);
+        this.chronWhere(this.sortie.tier);
         this.scene = new SortieScene(app, level, this, run);
     }
 
@@ -198,6 +202,7 @@ class KlinchGame {
         if (n >= 2) this.profile.depthOpen = true;
         const level = this.sortieLevel(n);
         const app = this.build(level);
+        this.chronWhere(n);
         this.scene = new SortieScene(app, level, this, null, way);
         this.scene.checkpoint();
     }
@@ -232,6 +237,7 @@ class KlinchGame {
         Save.clear(Store, KLINCH_SAVE_KEY);
         Sfx.play('start');
         this.profile = Sortie.newProfile();
+        Chronicle.bind(this.profile.chronicle);
         Talk.load().then(() => Talk.restore(''));                   // the talks start afresh
         this.greeted = false;
         Inventory.add(this.profile, 'ribbon');                         // M24: in his fist when he wakes
@@ -334,6 +340,13 @@ class KlinchGame {
         this.toTown('crypt', line || HUB_LINES.sealWake);
     }
 
+    // 2026-12-02 the Chronicle's separator: the hero is on another tier, in Кромка, or the Moon is new.
+    chronWhere(tier) {
+        const p = this.profile;
+        Chronicle.at({ tier, moon: p.moon });
+        Chronicle.state('where', tier + ':' + p.moon, (tier ? 'Ярус ' + Klinch.roman(tier) : 'Кромка') + ', Луна ' + Klinch.roman(p.moon), 'sep');
+    }
+
     // A place of Кромка (#69): its room, its person; the plan between places.
     toTown(place, line) {
         GameLog.event('Кромка: ' + place);
@@ -341,6 +354,7 @@ class KlinchGame {
         const app = this.build(LEVEL_TOWN[place] || LEVEL_TOWN.crypt);
         this.sortie = null;
         this.place = place;
+        this.chronWhere(0);
         this.scene = new TownScene(app, this, place);
         if (line) this.scene.seal(line);
         if (this.inMenu) this.show('hubHud', false);
@@ -357,6 +371,7 @@ class KlinchGame {
         if (this.sortie.tier >= 2) Diary.think(this.profile, 'tier' + this.sortie.tier);
         const level = this.sortieLevel(this.sortie.tier);
         const app = this.build(level);
+        this.chronWhere(this.sortie.tier);
         this.scene = new SortieScene(app, level, this);
         this.scene.checkpoint();            // written from the first step: a reload continues the sortie (#79)
     }
@@ -665,6 +680,7 @@ class KlinchGame {
         if (this.hero) this.hero.update(dt);
         if (this.scene) this.scene.update(dt);
         if (this.dungeon) this.dungeon.update(dt);
+        Chronicle.tick();
         window.__metrics = Object.assign(window.__metrics || {}, {
             mode: this.scene instanceof TownScene ? 'town:' + this.place : this.scene instanceof PrologueScene ? 'prologue:' + this.scene.kind : 'sortie',
             profile: { silver: Sortie.wallet(this.profile), debt: this.profile.debt, moon: this.profile.moon, layout: this.profile.layout,

@@ -37,9 +37,6 @@ const BRAWL_KEYS_BELT = ['KeyQ', 'KeyW', 'KeyE'];
 const BRAWL_BELT_LETTERS = ['Q', 'W', 'E'];
 /** Seconds a skipped turn (after «Всем весом») shows before it passes by itself. */
 const BRAWL_SKIP_SEC = 1.1;
-/** The log panel's lines (the HUD has bLog1..8 / bLogB1..8) and how many characters one holds. */
-const BRAWL_LOG_LINES = 10;
-const BRAWL_LOG_WIDTH = 86;
 /** Item tiles in the inventory (the HUD has bInvItem0..35: every weapon of D&D 5). */
 const BRAWL_INV_TILES = 36;
 /** D&D conditions in words (PT 2026-11-20). @type {Record<string, string>} */
@@ -445,8 +442,7 @@ class BrawlScene {
     // falls, a master of a tier reels and gets up for the next exchange.
     playFinisher(ev) {
         const s = this.s, v = this.view, k = Brawl.params().revealSec / 1.4, x = ev.find(e => e.type === 'finisher');
-        this.entries.push(this.entry(s.history[s.history.length - 1], null, false));
-        this.refreshLog();
+        this.logEntry(this.entry(s.history[s.history.length - 1], null, false));
         if (v.figure) v.figure.setPose('broken', 0.2);
         v.windup('', '', 0.55 * k);
         this.later(0.45 * k, () => Sfx.voice('hero', 'attack'));
@@ -501,8 +497,7 @@ class BrawlScene {
         // His order revealed beside yours: brass — what he covered, red — where he struck.
         if (last.foe.block) this.show('bA' + BRAWL_ZONE_ID[last.foe.block] + 'Foe', true);
         for (const z of last.foe.atk) this.show('bD' + BRAWL_ZONE_ID[z] + 'Foe', true);
-        this.entries.push(this.entry(last, plan, !!timeout));
-        this.refreshLog();
+        this.logEntry(this.entry(last, plan, !!timeout));
         if (timeout) this.seal(timeout.n >= 2 ? BRAWL_SEAL_LINES.timeout2 : BRAWL_SEAL_LINES.timeout);
         if (ev.some(x => x.type === 'skip')) this.seal('Пропуск хода: отдышались после удара всем весом.');
         // 2026-11-28 the townsfolk's goods at work (Goods.js): the powder, the scrolls, Карма's sbiten
@@ -638,30 +633,30 @@ class BrawlScene {
     }
 
     // The log's lines for one exchange: each of your blows (−N, a crit, into his guard, cut through)
-    // and what you covered, then the same for him; long lines wrap.
+    // and what you covered, then the same for him. 2026-12-02 two plain lines: the Chronicle wraps them.
     entry(x, plan, timeout) {
         const e = BRAWL_ENEMIES[this.s.enemyId], h = x.hero;
-        if (x.finisher) return this.wrap(x.round + '. Добивание: ' + (this.s.foe.hp > 0 ? '−' + h.dmg + ' HP, хозяин яруса поднимается' : 'бой окончен'), BRAWL_LOG_WIDTH);
+        if (x.finisher) return [x.round + '. Добивание: ' + (this.s.foe.hp > 0 ? '−' + h.dmg + ' HP, хозяин яруса поднимается' : 'бой окончен')];
         if (x.dnd) return this.entryDnd(x, plan, timeout);
-        const all = h.all ? ' ×' + this.num(Brawl.stance(this.s, h.stance).all) : '';
+        const all = h.all ? ' (x' + this.num(Brawl.stance(this.s, h.stance).all) + ')' : '';
         const init = x.init === 'hero' ? 'Инициатива ваша.' : x.init === 'foe' ? 'Инициатива у врага.' : 'Удары разом.';
         let hero = x.round + '. ' + init + ' Вы: ';
         if (h.reeling) hero += 'шатает, не били';
         else if (h.stopped) hero += 'не успели ударить';
-        else if (h.skip) hero += 'пропуск хода — не били';
-        else if (h.use) hero += (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' HP — не били';
-        else if (!h.blows.length) hero += timeout ? 'время вышло — не били' : 'не били';
-        else hero += h.blows.map(b => BRAWL_ZONE_TO[b.zone] + (b.blocked ? ' — в его блок' + (b.dmg ? ', сквозь −' + b.dmg : '')
+        else if (h.skip) hero += 'пропуск хода, не били';
+        else if (h.use) hero += (BRAWL_ITEM_DB[h.use] ? BRAWL_ITEM_DB[h.use].name.toLowerCase() : h.use) + ' +' + h.healed + ' HP, не били';
+        else if (!h.blows.length) hero += timeout ? 'время вышло, не били' : 'не били';
+        else hero += h.blows.map(b => BRAWL_ZONE_TO[b.zone] + (b.blocked ? ' в его блок' + (b.dmg ? ', сквозь −' + b.dmg : '')
             : ' −' + b.dmg + (b.crit ? ' крит' : '') + (b.bonus ? all : '')) + (b.cut ? ' (вполсилы)' : '')).join(', ');
         if (h.spilled && h.spilled.length) hero += ', ' + this.spilledText(h.spilled);
         if (h.cost) hero += ', Стойкость −' + h.cost;
-        if (x.foe.caught) hero += ', подрезали — не уйдёт';
-        hero += ' · ' + (h.block.length ? 'закрыли ' + this.zoneList(h.block, BRAWL_ZONE_COVER) : 'без блока');
-        const blows = x.foe.blows.map(b => BRAWL_ZONE_TO[b.zone] + (b.blocked ? ' — в ваш блок' + (b.dmg ? ', прошло −' + b.dmg : '') : ' −' + b.dmg) + (b.cut ? ' (вполсилы)' : ''));
-        if (!blows.length) blows.push(x.foe.stopped ? 'не успел ударить' : plan.act === 'windup' ? 'не бил — замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan.act === 'back' ? 'не бил — пятится к выходу' : 'не бил');
+        if (x.foe.caught) hero += ', подрезали, не уйдёт';
+        hero += '. ' + (h.block.length ? 'закрыли ' + this.zoneList(h.block, BRAWL_ZONE_COVER) : 'без блока');
+        const blows = x.foe.blows.map(b => BRAWL_ZONE_TO[b.zone] + (b.blocked ? ' в ваш блок' + (b.dmg ? ', прошло −' + b.dmg : '') : ' −' + b.dmg) + (b.cut ? ' (вполсилы)' : ''));
+        if (!blows.length) blows.push(x.foe.stopped ? 'не успел ударить' : plan.act === 'windup' ? 'не бил, замах ' + (plan.half === 'high' ? 'вверх' : 'вниз') : plan.act === 'back' ? 'не бил, пятится к выходу' : 'не бил');
         if (x.foe.cost) blows.push('Стойкость −' + x.foe.cost);
-        const foe = '     ' + e.short + ': ' + blows.join(', ') + ' · ' + (x.foe.block ? 'закрыл ' + BRAWL_ZONE_COVER[x.foe.block] : 'не закрывался');
-        return [...this.wrap(hero, BRAWL_LOG_WIDTH), ...this.wrap(foe, BRAWL_LOG_WIDTH)];
+        const foe = '     ' + e.short + ': ' + blows.join(', ') + '. ' + (x.foe.block ? 'закрыл ' + BRAWL_ZONE_COVER[x.foe.block] : 'не закрывался');
+        return [hero, foe.trim()];
     }
 
     // The log under the D&D rules (PT 2026-11-20): each blow with its roll against the armor class and
@@ -690,22 +685,13 @@ class BrawlScene {
         let foe = '     ' + e.short + ': ' + blows.join('; ');
         if (gh.length) foe += '; вы ' + gh.join(', ');
         foe += '. ' + (f.block ? 'Закрыл ' + BRAWL_ZONE_COVER[f.block] : 'Не закрывался');
-        return [...this.wrap(hero, BRAWL_LOG_WIDTH), ...this.wrap(foe, BRAWL_LOG_WIDTH)];
+        return [hero, foe.trim()];
     }
 
-    // The log panel: the newest lines at the bottom, the last exchange bright (bLogB*), older dim.
-    refreshLog() {
-        /** @type {{ text: string, bright: boolean }[]} */
-        const lines = [];
-        this.entries.forEach((x, i) => { for (const text of x) lines.push({ text, bright: i === this.entries.length - 1 }); });
-        const tail = lines.slice(-BRAWL_LOG_LINES);
-        while (tail.length < BRAWL_LOG_LINES) tail.unshift({ text: '', bright: false });
-        tail.forEach((x, i) => {
-            this.text('bLog' + (i + 1), x.bright ? '' : x.text);
-            this.text('bLogB' + (i + 1), x.bright ? x.text : '');
-            this.show('bLog' + (i + 1), !x.bright);
-            this.show('bLogB' + (i + 1), x.bright);
-        });
+    // 2026-12-02 an exchange's lines go to the Chronicle (type "Бой"); entries stay for dumpTuning.
+    logEntry(lines) {
+        this.entries.push(lines);
+        for (const line of lines) Chronicle.add('fight', line);
     }
 
     // A click or a key while the exchange plays: play the rest at once.
@@ -1010,7 +996,8 @@ class BrawlScene {
     text(id, value) { const e = UI.get(id); if (e) e.setText(value); }
     bar(id, value) { const e = UI.get(id); if (e) e.setValue(value); }
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
-    seal(line) { this.text('bSeal', line ? 'Печать: ' + line : ''); }
+    // 2026-12-02 the Seal's remarks go to the Chronicle (the bSeal line is gone)
+    seal(line, src) { if (line) Chronicle.add(src || 'seal', line); }
 
     // A number over the figure or by the hero panel for a moment.
     flash(id, value) {
@@ -1069,7 +1056,6 @@ class BrawlScene {
     refresh() {
         const s = this.s, live = this.mode === 'window' && s.phase === 'choose';
         this.refreshNumbers();
-        this.refreshLog();
         // What his body shows: frozen while an exchange plays — the next order is already fixed,
         // its tell belongs to the next choice.
         if (this.mode === 'window') {

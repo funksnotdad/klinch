@@ -150,6 +150,8 @@ const Sortie = {
     newProfile() {
         return {
             debt: 0, deaths: 0,
+            /** @type {any[]} 2026-12-02 the Chronicle's entries (Chronicle.js): saved with the profile, the last CHRONICLE_MAX */
+            chronicle: [],
             cycle: 0,                          // the Moons in a row the debt outlived: deaths and nights (the cycle's end — the game's)
             /** @type {number | null} HP between the sorties; null — full (a death returns him whole) */
             hp: null,
@@ -619,12 +621,27 @@ const Sortie = {
         return !!profile.containers[source];
     },
 
+    // 2026-12-02 the throws of the container opened last, in words for the Chronicle: diceNote() writes one and
+    // returns ok as it was; the scene takes them once (takeDice). pct: the roll of 1..100 wins up to it.
+    /** @type {string[]} */
+    dice: [],
+    diceNote(what, u, pct, ok) {
+        this.dice.push(what + ' ' + (Math.floor(u * 100) + 1) + ' из 100 (до ' + Math.round(pct) + '), ' + (ok ? 'есть' : 'нет'));
+        return ok;
+    },
+    takeDice(name) {
+        const d = this.dice;
+        this.dice = [];
+        return d.length ? 'Броски, ' + name + ': ' + d.join('; ') + '.' : '';
+    },
+
     // The container of a source, opened now if it was not: its things laid out in its grid. The
     // contract crate is empty once the pack has left it (any Moon).
     box(profile, source) {
         if (profile.containers[source]) return profile.containers[source];
         const src = SORTIE_SOURCES[source];
         if (!src) return null;
+        this.dice = [];
         const box = src.type ? this.typedBox(profile, source, src) : this.plainBox(profile, source, src);
         // 2026-11-26 (list 42, 44) a chain's thing in its marked chest, now and then a book
         if (box && typeof Quests !== 'undefined') Quests.fill(profile, source, box);
@@ -637,17 +654,19 @@ const Sortie = {
         if (!(src.item === 'contract' && profile.contract !== 'open')) {
             // 2026-11-28 (decision 128) the silver at its share, a remedy only now and then (the Moon's dice)
             src.items.forEach((x, k) => {
-                if (this.isRemedy(x.id) && this.roll(profile, source, 30 + k) >= this.lootShare().remedy) return;
+                const u = this.isRemedy(x.id) ? this.roll(profile, source, 30 + k) : 0, share = this.lootShare().remedy;
+                if (this.isRemedy(x.id) && !this.diceNote(Inventory.name(x.id), u, share * 100, !(u >= share))) return;
                 Inventory.addIn(profile, g, x.id, Object.assign({ source }, x.coins ? { coins: this.coinShare(x.coins) } : {}, x.bound ? { bound: true } : {}));
             });
             // #56: a boss's stash — his own item, more often; any other chest — rarely a base weapon or shield
             const U = 'undefined', r = this.roll(profile, source, 1);
             const bossChance = typeof SORTIE_BOSS_CHANCE !== U ? SORTIE_BOSS_CHANCE : 0.35, rare = typeof SORTIE_RARE_CHANCE !== U ? SORTIE_RARE_CHANCE : 0.05;
-            if (src.boss && r < bossChance) Inventory.addIn(profile, g, src.boss, { source });
-            else if (!src.boss && !src.item && r < rare) Inventory.addIn(profile, g, SORTIE_RARE_POOL[Math.floor(this.roll(profile, source, 2) * SORTIE_RARE_POOL.length)], { source });
+            if (src.boss && this.diceNote('вещь хозяина', r, bossChance * 100, r < bossChance)) Inventory.addIn(profile, g, src.boss, { source });
+            else if (!src.boss && !src.item && this.diceNote('редкое оружие', r, rare * 100, r < rare)) Inventory.addIn(profile, g, SORTIE_RARE_POOL[Math.floor(this.roll(profile, source, 2) * SORTIE_RARE_POOL.length)], { source });
             // 2026-11-25 armour lies in the Vault only, and rarely
             const armor = typeof SORTIE_ARMOR_CHANCE !== U ? SORTIE_ARMOR_CHANCE : 0.03;
-            if (src.look === 'chest' && this.roll(profile, source, 5) < armor) Inventory.addIn(profile, g, this.armorPick(profile, source), { source });
+            const ua = src.look === 'chest' ? this.roll(profile, source, 5) : 1;
+            if (src.look === 'chest' && this.diceNote('доспех', ua, armor * 100, ua < armor)) Inventory.addIn(profile, g, this.armorPick(profile, source), { source });
         }
         profile.containers[source] = box;
         return box;
@@ -686,9 +705,13 @@ const Sortie = {
         const t = this.containerType(src.type);
         if (!t) return null;
         const box = { name: src.name || t.name, look: t.look, w: t.w, h: t.h, items: [] }, g = Inventory.boxGrid(box);
-        const coins = this.coinShare(this.coinRoll(t, this.roll(profile, source, 1))), R = this.lootShare().remedy;
+        const uc = this.roll(profile, source, 1), coins = this.coinShare(this.coinRoll(t, uc)), R = this.lootShare().remedy;
+        if (t.coinsMax > 0) this.diceNote('серебро', uc, t.minChance, coins > 0);
         if (coins > 0) Inventory.addIn(profile, g, 'silver_pouch', { source, coins });
-        (t.items || []).forEach((x, k) => { if (this.roll(profile, source, 3 + k) * 100 < x.chance * (this.isRemedy(x.id) ? R : 1)) Inventory.addIn(profile, g, x.id, { source }); });
+        (t.items || []).forEach((x, k) => {
+            const u = this.roll(profile, source, 3 + k), pct = x.chance * (this.isRemedy(x.id) ? R : 1);
+            if (this.diceNote(Inventory.name(x.id), u, pct, u * 100 < pct)) Inventory.addIn(profile, g, x.id, { source });
+        });
         profile.containers[source] = box;
         return box;
     },

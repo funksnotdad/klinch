@@ -41,6 +41,7 @@ function startGame() {
     if (scene === 'game' || scene === 'hero') {
         UI.init(canvas);
         const game = new KlinchGame({ gym: scene === 'hero' ? 'hero' : '' });
+        Chronicle.init();                   // 2026-12-02 the message log, bottom right
         console.log('Клинч: игра — Кромка.');
         updateLoadingProgress(70);
         let t0 = performance.now();
@@ -72,6 +73,7 @@ function startGame() {
         hero.attach(canvas);
     }
     const gym = window.app.fight || window.app.brawl || window.app.explore || null;
+    if (window.app.brawl || window.app.explore) Chronicle.init();     // the duel gym keeps its own log (and its C)
     console.log('Клинч: сцена «' + level.name + '», ' + dungeon.w + '×' + dungeon.h + ' клеток.');
     updateLoadingProgress(70);
 
@@ -82,6 +84,7 @@ function startGame() {
         hero.update(dt);
         if (gym) gym.update(dt);
         dungeon.update(dt);
+        Chronicle.tick();
         World3D.renderFrame();
     });
     window.addEventListener('resize', () => World3D.resize());

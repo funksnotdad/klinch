@@ -1065,22 +1065,35 @@ class TownScene {
 
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
-    seal(line) { this.text('hubSeal', line ? 'Печать: ' + line : ''); }
+    // 2026-12-02 the Seal's word (its bookkeeping voice in Кромка) goes to the Chronicle.
+    seal(line) { if (line) Chronicle.add('deed', 'Печать: ' + line); }
 
     // While someone talks, the room's buttons step aside.
     showChrome(on) {
-        for (const id of ['hubStatus', 'hubSeal', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn', 'hubDiaryBtn', 'hubMapBtn', 'hubAct', 'hubHint']) this.show(id, on);
+        for (const id of ['hubStatus', 'hubHeroBtn', 'hubQuestBtn', 'hubStashBtn', 'hubDiaryBtn', 'hubMapBtn', 'hubAct', 'hubHint']) this.show(id, on);
         for (let n = 2; n <= 5; n++) this.show('hubLift' + n, on && this.place === 'descent' && this.profile.depth >= n);
         if (on) this.show('hubAct', !!this.placeAct());
+    }
+
+    // 2026-12-02 the place, the Moon, HP and wounds, the meal, the forge, the debt: to the Chronicle when they change
+    // (the title and the line under it are gone). A meal or the forge is written once it has been there.
+    chronicle(info) {
+        const p = this.profile, sp = Sortie.params(), hp = Sortie.hpOf(p), hurt = Sortie.hurtWords(p), C = Chronicle;
+        this.game.chronWhere(0);
+        C.state('moon', p.moon, 'Луна ' + Klinch.roman(p.moon) + '.', 'moon');
+        C.state('street', this.place, info.name + '. ' + info.sub + '.', 'street');
+        C.state('hp', hp + '|' + hurt, 'HP ' + hp + ' из ' + sp.heroHp + (hp < sp.heroHp ? ', ранен' : '') + (hurt ? ', раны: ' + hurt : '') + '.', 'hp');
+        const fed = !!(Goods.meal(p).dish || Goods.meal(p).drink);
+        if (fed || C.known('fed') != null) C.state('fed', fed ? 1 : 0, fed ? 'Сыты.' : 'Сытость прошла.', 'fed');
+        if (p.forgeLit || C.known('forge') != null) C.state('forge', p.forgeLit ? 1 : 0, p.forgeLit ? 'Горн горит.' : 'Горн погас.', 'fed');
+        C.state('debt', p.debt + '|' + p.echo, 'Долг Печати: ' + p.debt + ' из ' + sp.debtMax + (p.echo ? ', Эхо ' + p.echo : '') + '.', 'debt');
     }
 
     refresh() {
         this.game.save('town');             // M08: every deed in the town is written
         const p = this.profile, sp = Sortie.params(), info = this.info;
-        this.text('hubTitle', info.name);
         if (this.game.heroWin) this.game.heroWin.badge();
-        const hp = Sortie.hpOf(p);
-        this.text('hubSub', info.sub + ' · Луна ' + Klinch.roman(p.moon) + (p.forgeLit ? ' · горн горит' : '') + ', HP ' + hp + ' / ' + sp.heroHp + (hp < sp.heroHp ? ' (ранен)' : '') + (Sortie.hurtWords(p) ? ', раны: ' + Sortie.hurtWords(p) : '') + (Goods.meal(p).dish || Goods.meal(p).drink ? ', сыт' : ''));
+        this.chronicle(info);
         this.text('hubSilver', 'Серебро: ' + Sortie.wallet(p) + ' (мешок ' + Inventory.coins(p) + ' · кладовая ' + Sortie.stashCoins(p) + ')');
         this.text('hubDebt', 'Долг Печати: ' + p.debt + ' / ' + sp.debtMax + (p.debt > 0 && p.cycle ? ', срок: ' + p.cycle + ' из ' + sp.sealCycle : '') + (p.deaths ? ' · смертей ' + p.deaths : ''));
         const keys = ['word', 'gold', 'iron'].filter(k => p.keys[k]).length;

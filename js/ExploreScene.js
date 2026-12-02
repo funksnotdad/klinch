@@ -180,10 +180,10 @@ class ExploreScene {
     rest() {
         if (!this.canAct()) return;
         const can = Explore.canRest(this.world, this.s);
-        if (!can.ok) { this.seal('Привал нельзя: ' + can.reason + '.'); return; }
+        if (!can.ok) { this.seal('Привал нельзя: ' + can.reason + '.', 'rest'); return; }
         const ev = Explore.rest(this.world, this.s);
         this.stats.rests++;
-        this.seal('Привал. Огонь погас до следующей Луны. Чутьё растёт.');
+        this.seal('Привал. Огонь погас до следующей Луны. Чутьё растёт.', 'rest');
         this.handle(ev);
         this.refresh();
         this.encounterIn(ev);
@@ -194,20 +194,20 @@ class ExploreScene {
         const w = this.world, sh = w.shift;
         for (const e of ev) {
             if (e.type === 'patrolMove') this.walk(e);
-            if (e.type === 'chase' && !e.hunt) this.seal((typeof BRAWL_ENEMIES !== 'undefined' && BRAWL_ENEMIES[e.kind] ? BRAWL_ENEMIES[e.kind].short : 'Шнырь') + (e.heard ? ' услышал вас и идёт на звук.' : ' заметил вас — идёт следом.'));
-            if (e.type === 'hunt') { Sfx.play('hunt'); this.seal('Хранилище проснулось: все, кто жив на ярусе, идут к вам.'); }
+            if (e.type === 'chase' && !e.hunt) this.seal((typeof BRAWL_ENEMIES !== 'undefined' && BRAWL_ENEMIES[e.kind] ? BRAWL_ENEMIES[e.kind].short : 'Шнырь') + (e.heard ? ' услышал вас и идёт на звук.' : ' заметил вас и идёт следом.'), 'foes');
+            if (e.type === 'hunt') { Sfx.play('hunt'); this.seal('Хранилище проснулось: все, кто жив на ярусе, идут к вам.', 'foes'); }
             // the Shade opens a door as she goes (PT 2026-11-20)
             if (e.type === 'walkerDoor') { this.arches.open(e.arch); Sfx.play('doorSmall', { volume: 0.6 }); }
             if (e.type === 'pressure' && e.pressure === 3) Sfx.play('sense');
-            if (e.type === 'pressure') this.seal(e.by === 'fight' ? 'Новый бой — Чутьё ' + e.pressure + '.' : e.by === 'rest' ? 'Привал — Чутьё ' + e.pressure + '.' : 'Чутьё ' + e.pressure + '.');
+            if (e.type === 'pressure') this.seal(e.by === 'fight' ? 'Новый бой, Чутьё ' + e.pressure + '.' : e.by === 'rest' ? 'Привал, Чутьё ' + e.pressure + '.' : 'Чутьё ' + e.pressure + '.', 'pressure');
             if (e.type === 'shiftWarn') {
                 this.queue = [];
                 this.arches.setDust(0.3);
                 this.rumble(0.6);
-                this.seal('Камень стонет. Где-то в Хранилище сыплется песок.');
+                this.seal('Камень стонет. Где-то в Хранилище сыплется песок.', 'shift');
             }
             if (e.type === 'shiftTick') this.arches.setDust(1 - (e.left - 1) / Math.max(1, sh.countdown));
-            if (e.type === 'shiftHeld') this.seal('Шов ждёт: вы стоите в проходе, который закроется.');
+            if (e.type === 'shiftHeld') this.seal('Шов ждёт: вы стоите в проходе, который закроется.', 'shift');
             if (e.type === 'shift') {
                 this.queue = [];
                 for (const id of e.closed) this.arches.setSeam(id, false);
@@ -217,7 +217,7 @@ class ExploreScene {
                 this.hero.shake(7, 0.35);
                 this.stats.shifts++;
                 this.shiftShownT = 4;
-                this.seal('Шевеление: где-то сдвинулся камень.');
+                this.seal('Шевеление: где-то сдвинулся камень.', 'shift');
                 // GDD §8.4 invariant: every floor cell still leads to the entrance.
                 let floor = 0;
                 for (const row of w.rows) for (const ch of row) if ('.,:;=/'.includes(ch)) floor++;
@@ -237,8 +237,7 @@ class ExploreScene {
         for (const e of ev) {
             if (e.type === 'step' && e.way === 'drop') this.landed(e);
             if (e.type === 'enterRoom') {
-                const r = this.world.rooms[e.room];
-                this.seal(e.first ? 'Новое помещение: ' + r.name + '.' : '');
+                this.chronRoom(this.world.rooms[e.room], e.first);
             }
             if (e.type === 'encounter') this.showEncounter(e.room, e.enemy);
         }
@@ -486,21 +485,32 @@ class ExploreScene {
 
     text(id, v) { const e = UI.get(id); if (e) e.setText(v); }
     show(id, on) { const e = UI.get(id); if (e) e.show(on); }
-    seal(line) { this.text('exSeal', line ? 'Печать: ' + line : ''); }
+    // 2026-12-02 what used to be the Seal's line goes to the Chronicle: src — its source (Chronicle.js),
+    // the hero's deeds by default.
+    seal(line, src) { Chronicle.add(src || 'deed', line); }
+
+    // The Chronicle: the room the hero is in, once per change (a corridor is its own source, off at first);
+    // the landmark's side after a room's name.
+    chronRoom(room, first) {
+        const s = this.s, key = (this.level.tier || 1) + ':' + (room ? s.room : 'corr');
+        if (room) Chronicle.state('room', key, (first ? 'Новое помещение: ' : '') + room.name, 'room');
+        else Chronicle.state('room', key, 'Коридор', 'corridor');
+        if (this.chronAt === key) return;
+        this.chronAt = key;
+        const v = room ? Vistas.line(this.world, this.level, s) : '';
+        if (v) Chronicle.add('landmark', v);
+    }
 
     omenLine(kinds) {
         return kinds.map(k => EXPLORE_OMENS[k].glyph + ' ' + EXPLORE_OMENS[k].name).join(' · ');
     }
 
     refresh() {
-        const s = this.s, w = this.world;
-        const room = w.rooms[s.room];
-        this.text('roomName', room ? room.name : 'Коридор');
+        const s = this.s, w = this.world, room = w.rooms[s.room];
+        this.chronRoom(room, false);
         // #59: no omens — what lies ahead is seen, not read.
         const [dx, dy] = Explore.DIRS[s.facing];
         const way = Explore.link(w, s.i, s.j, s.facing);
-        // 2026-11-26 the landmark (Vistas.js): where it is, once seen and while heard
-        this.text('roomOmens', Vistas.line(w, this.level, s));
         const door = Explore.doorAhead(w, s);
         const ahead = Explore.next(w, s.i, s.j, s.facing), g = Explore.gate(w, s.i, s.j, ahead[0], ahead[1]);
         const lv = g && g.lever && g.lever.i === s.i && g.lever.j === s.j;

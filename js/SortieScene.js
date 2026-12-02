@@ -443,7 +443,13 @@ class SortieScene extends ExploreScene {
         this.map.close();
         const P = this.escapeParams(), s = this.s;
         let hit = null;
-        for (const x of e.risks) if (Math.random() * 100 < x.p) { hit = x; break; }
+        const rolls = [];
+        for (const x of e.risks) {
+            const d = Math.random() * 100;
+            rolls.push('шанс встречи ' + x.p + '%, выпало ' + (Math.floor(d) + 1) + (d < x.p ? ', встреча' : ', мимо'));
+            if (d < x.p) { hit = x; break; }
+        }
+        if (rolls.length) Chronicle.add('roll', 'Путь к выходу: ' + rolls.join('; ') + '.');
         const upto = hit ? hit.k : e.path.length - 1;
         // the cells walked are known now; the steps count as world actions
         for (let k = 0; k <= upto; k++) s.inked[e.path[k][0] + ',' + e.path[k][1]] = true;
@@ -928,6 +934,8 @@ class SortieScene extends ExploreScene {
         if (!now && !seen && (l.look || (box && box.look)) === 'body' && this.canAct()) { this.actStart(typeof ACT_SEARCH_SEC !== 'undefined' ? ACT_SEARCH_SEC : 0.8, () => this.takeLoot(l, true), 'обыск'); return; }
         if (this.bitten(l)) return;
         if (!this.game.heroWin.openBox(l.source)) return;
+        const dice = Sortie.takeDice((this.profile.containers[l.source] || {}).name || 'ящик');
+        if (dice) Chronicle.add('roll', dice);
         if (!this.arches.loot[l.source] || !this.arches.loot[l.source].opened) {
             this.arches.openLoot(l.source);
             Sfx.play(l.look === 'chest' ? 'chest' : l.look === 'barrel' ? 'barrel' : l.look === 'box' || l.look === 'crate' ? 'crate' : 'sack');
@@ -1204,7 +1212,7 @@ class SortieScene extends ExploreScene {
         const what = L.kind === 'door' ? 'Дверь' : 'Сундук';
         this.seal(r.how === 'key' ? 'Ключ провернулся. ' + what + ' открыт' + (L.kind === 'door' ? 'а' : '') + ', ключ остался в замке.'
             : r.ok ? 'Щелчок. Отмычка взяла замок (' + (r.roll + Locks.bonus()) + ' против ' + L.dc + ').'
-            : 'Отмычка сорвалась (' + (r.roll + Locks.bonus()) + ' против ' + L.dc + ')' + (r.broke ? ' и сломалась' : '') + '. Скрежет слышно за ' + r.heard + ' клеток.');
+            : 'Отмычка сорвалась (' + (r.roll + Locks.bonus()) + ' против ' + L.dc + ')' + (r.broke ? ' и сломалась' : '') + '. Скрежет слышно за ' + r.heard + ' клеток.', r.how === 'key' ? 'deed' : 'roll');
         this.setHover('');
         this.refresh();
         if (ev.some(e => e.type === 'encounter')) { this.encounterIn(ev); return; }
@@ -1261,7 +1269,7 @@ class SortieScene extends ExploreScene {
     restHere() {
         if (!this.canAct() || this.encounter) return;
         const can = Fires.canRest(this.sortie, this.world, this.s);
-        if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.'); return; }
+        if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.', 'rest'); return; }
         const h = this.hero, yaw = h.yaw || 0;
         GameLog.event('отдых: сел', { hp: this.sortie.hp, cell: this.s.i + ',' + this.s.j });
         this.queue = [];
@@ -1269,14 +1277,14 @@ class SortieScene extends ExploreScene {
         h.sit({ x: h.x + Math.sin(yaw) * 400, y: h.y - Math.cos(yaw) * 400 });
         this.setHover('');
         this.stats.rests++;
-        this.seal('Вы садитесь отдохнуть. Каждые ' + Fires.params().restTurnHp + ' HP мир делает ход.');
+        this.seal('Вы садитесь отдохнуть, HP ' + this.sortie.hp + ' из ' + this.sortie.hpMax + '. Каждые ' + Fires.params().restTurnHp + ' HP мир делает ход.', 'rest');
         this.refresh();
     }
 
     sitBy(id) {
         if (!this.canAct()) return;
         const f = (this.level.fires || []).find(x => x.id === id), can = Fires.canSit(this.profile, this.sortie, this.level, this.world, this.s, id);
-        if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.'); return; }
+        if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.', 'rest'); return; }
         const c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell;
         GameLog.event('костёр: сел', { id, hp: this.sortie.hp, left: Fires.left(this.profile, id) });
         this.queue = [];
@@ -1287,7 +1295,7 @@ class SortieScene extends ExploreScene {
         const ev = Explore.wait(this.world, this.s, false);
         this.handle(ev);
         Sfx.play('fire', { volume: 0.5 });
-        this.seal('Вы садитесь к огню.');
+        this.seal('Вы садитесь к огню, HP ' + this.sortie.hp + ' из ' + this.sortie.hpMax + '.', 'rest');
         this.refresh();
         if (ev.some(e => e.type === 'encounter')) { this.standFromFire(''); this.encounterIn(ev); }
     }
@@ -1300,7 +1308,9 @@ class SortieScene extends ExploreScene {
         this.hero.sit(null);
         if (st.free) GameLog.event('отдых: встал', { hp: this.sortie.hp });
         else GameLog.event('костёр: встал', { id: st.id, hp: this.sortie.hp, left: Fires.left(this.profile, st.id) });
-        if (line) this.seal(line);
+        // 2026-12-02 getting up goes to the Chronicle with the HP it ended at
+        const hp = 'HP ' + this.sortie.hp + ' из ' + this.sortie.hpMax + '.';
+        this.seal(!line ? 'Вы встаёте. ' + hp : /HP/.test(line) ? line : line + ' ' + hp, 'rest');
         this.checkpoint();
         this.refresh();
     }
@@ -1585,7 +1595,7 @@ class SortieScene extends ExploreScene {
                 const b = this.sortie.boons || {};
                 this.seal(b.hushBy === 'quiet' ? 'Чутьё не выросло: настойка тишины держит ещё ' + (b.quiet || 0) + ' действий.'
                     : b.hushBy === 'bread' ? 'Чутьё не выросло: хлеб Кармы ещё держит. Осталось ' + (b.bread || 0) + '.'
-                        : 'Чутьё не выросло: кровь в чаше ещё держит. Осталось ' + (b.hush || 0) + '.');
+                        : 'Чутьё не выросло: кровь в чаше ещё держит. Осталось ' + (b.hush || 0) + '.', 'pressure');
             }
             if (e.type !== 'snared') continue;
             const p = this.dungeon.cellCenter(e.i, e.j), so = this.dungeon.cellCenter(this.s.i, this.s.j);
@@ -1664,7 +1674,7 @@ class SortieScene extends ExploreScene {
             : t.kind === 'mimic' ? (r.hit ? 'Крышка сомкнулась на руке' + hp : worn ? 'Зубы скрежетнули по наручу.' : 'Зубы щёлкнули, руку вы отдёрнули.') + roll + ' Клин в пасть, теперь можно брать.'
             : t.kind === 'bell' ? 'Шнур дёрнул колокольчик. Звон по всему ходу, Чутьё ' + this.s.pressure + '.'
             : t.kind === 'hazard' ? (HAZARD_KINDS[t.hz] || HAZARD_KINDS.gas).hurt + hp
-            : 'Доски под ногами разошлись. Падение' + hp);
+            : 'Доски под ногами разошлись. Падение' + hp, r.roll ? 'roll' : 'deed');
         if (f.dead) {
             Sfx.voice('hero', 'death');
             this.text('sHpText', 'HP 0 / ' + this.sortie.hpMax);
@@ -1702,7 +1712,7 @@ class SortieScene extends ExploreScene {
         if (!L || s.seen['vista:' + L.room] || !Vistas.sees(this.world, this.level, s)) return;
         s.seen['vista:' + L.room] = true;
         this.vistaMark();
-        this.seal('Впереди виден ориентир: ' + L.name + '. Он отмечен на карте.');
+        this.seal('Впереди виден ориентир: ' + L.name + '. Он отмечен на карте.', 'landmark');
     }
 
     vistaMark() {
@@ -1721,6 +1731,10 @@ class SortieScene extends ExploreScene {
         if (v <= 0.02) return;
         const cue = { well: ['splash', 1.25], shaft: ['chain', 0.8], candles: ['splash', 0.6], scales: ['lever', 0.55], door: ['rumble', 0.8] }[L.kind];
         if (cue) Sfx.play(cue[0], { volume: (typeof VISTA_BEACON_VOLUME !== 'undefined' ? VISTA_BEACON_VOLUME : 0.5) * v, rate: cue[1] });
+        // 2026-12-02 the same sound in the Chronicle, once a room
+        const at = (this.tier || 1) + ':' + (this.s.room || 'corr');
+        const what = { well: 'плеск воды', shaft: 'лязг цепи', candles: 'тихий плеск', scales: 'скрип рычага', door: 'гул за камнем' }[L.kind];
+        if (what && this.beaconAt !== at) { this.beaconAt = at; Chronicle.add('noise', (v >= 0.5 ? 'Рядом' : 'Издалека') + ' слышен ' + what + '.'); }
     }
 
     // 2026-11-26 the world actions taken since the last look, each in a stretch that hurts, cost its HP (Hazards.js);
@@ -1851,7 +1865,9 @@ class SortieScene extends ExploreScene {
         const coins = Sortie.bagCoins(p), ip = Inventory.params();
         this.text('sBagText', 'Мешок ' + Inventory.used(p) + '/' + ip.w * ip.h + (coins ? ' · ' + coins + ' сер.' : ''));
         this.text('sBagText2', Sortie.carried(p) ? '✉ пакет железа (контракт)' : p.shade ? '◉ ваш мешок — у Тени' : '');
-        this.text('sMoon', 'Ярус ' + Klinch.roman(this.tier || 1) + ' · Луна ' + Klinch.roman(p.moon) + ' · долг ' + p.debt + (p.echo ? ' · Эхо ' + p.echo : ''));
+        // 2026-12-02 the tier, the Moon and the debt went from the HUD line to the Chronicle (the same keys as the town)
+        Chronicle.state('moon', p.moon, 'Луна ' + Klinch.roman(p.moon) + '.', 'moon');
+        Chronicle.state('debt', p.debt + '|' + p.echo, 'Долг Печати: ' + p.debt + ' из ' + Sortie.params().debtMax + (p.echo ? ', Эхо ' + p.echo : '') + '.', 'debt');
         // M21: the tracked quest's current step in the corner
         const tl = this.game.heroWin ? this.game.heroWin.trackLine() : null;
         if (this.game.heroWin) this.game.heroWin.badge();
@@ -1891,7 +1907,7 @@ class SortieScene extends ExploreScene {
     bindUI() {
         super.bindUI();
         // sitting by a fire: a click or a key of movement gets him up
-        const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire('Вы встаёте от огня. Костёр ещё горит, в нём ' + Fires.left(this.profile, this.sitting.id) + ' HP.'); };
+        const up = () => { if (this.sitting && this.hero.seatK > 0.5) this.standFromFire(this.sitting.free ? '' : 'Вы встаёте от огня. Костёр ещё горит, в нём ' + Fires.left(this.profile, this.sitting.id) + ' HP.'); };
         const canvas = this.dungeon.scene.getEngine().getRenderingCanvas(), own = { signal: this.ears.signal };
         if (canvas) {
             canvas.addEventListener('pointerdown', (e) => {

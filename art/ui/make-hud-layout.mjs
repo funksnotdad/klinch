@@ -106,10 +106,8 @@ const duel = [
 const INK = '#2a211b', CORR = '#55473b', PARCH = '#cdbb98', BRASS = '#a8803f', CRIMSON = '#8e1a1f', SEAL = '#e2483f';
 const cellBtn = (id, parent, x, y, size, fill) =>
   b(id, parent, 'top-left', x, y, size, size, '', { fill, border: '', radius: 0, alpha: 1, visible: 0 });
+// 2026-12-02 the room's name and the landmark, the Seal's line: in the Chronicle now (Chronicle.js).
 const explore = [
-  p('roomPlate', '', 'top-center', 0, 16, 460, 68),
-  t('roomName', 'roomPlate', 'top-center', 0, 8, 'Вход', 22, { color: '#f0dcb4' }),
-  t('roomOmens', 'roomPlate', 'top-center', 0, 42, '⌂ Выход', 14, { color: '#e0a35a' }),
   t('exHint', '', 'top-center', 0, 92, 'ГИМ M03–M04 · клик в середину — шаг · по краям — поворот · внизу — назад · по сундуку — открыть · W/S шаг · A/D поворот · M карта · Пробел стоп · G +1 Чутьё · K сдвиг · R заново', 11, { color: '#8a7c6a' }),
   // M04: Чутьё and the Шевеление warning: which pair, in how many actions, where the exit is.
   p('pressurePanel', '', 'top-left', 16, 16, 250, 66),
@@ -120,9 +118,9 @@ const explore = [
   t('shiftTitle', 'shiftPanel', 'top-center', 0, 8, 'Шевеление через 3 действия', 19, { color: '#f0dcb4' }),
   t('shiftText', 'shiftPanel', 'top-center', 0, 38, '', 14, { color: '#e0a35a' }),
   t('shiftExit', 'shiftPanel', 'top-center', 0, 64, '', 13, { color: '#bfae90' }),
-  b('restBtn', '', 'bottom-right', 24, 96, 170, 50, 'Привал · +1 Чутьё', { fontSize: 15, visible: 0 }),
+  // left of the Chronicle (bottom right, 520 wide)
+  b('restBtn', '', 'bottom-right', 548, 16, 170, 50, 'Привал · +1 Чутьё', { fontSize: 15, visible: 0 }),
   t('doorHint', '', 'bottom-center', 0, 164, '', 15, { color: '#e0a35a' }),
-  t('exSeal', '', 'bottom-left', 16, 112, '', 14, { color: '#c9a07a' }),
   // Movement (PT 2026-11-19, as in the prologue): the screen's sides turn, its bottom steps back,
   // the rest steps forward — no buttons; a faint arrow shows the zone under the cursor.
   t('tapLeft', '', 'middle-left', 28, 0, '◄', 40, { color: '#e0a35a', alpha: 0.45, visible: 0 }),
@@ -192,7 +190,6 @@ const sortie = [
   p('sBag', '', 'top-right', 16, 214, 190, 58, { border: '#e0a35a' }),
   t('sBagText', 'sBag', 'top-left', 10, 8, 'Мешок: пусто', 14, { color: '#f0dcb4' }),
   t('sBagText2', 'sBag', 'top-left', 10, 32, '', 11, { color: '#e0a35a' }),
-  t('sMoon', '', 'top-left', 16, 90, 'Луна I', 12, { color: '#bfae90' }),
   // M21: the tracked quest; M20: the hero window and the journal
   p('sQuest', '', 'top-right', 16, 280, 190, 56, { border: '#6b5434', alpha: 0.85 }),
   t('sQuestT', 'sQuest', 'top-left', 10, 6, '', 12, { color: '#e0a35a' }),
@@ -200,16 +197,15 @@ const sortie = [
   b('sHeroBtn', '', 'top-right', 16, 344, 190, 32, 'Снаряжение · I', { fontSize: 13 }),
   b('sQuestBtn', '', 'top-right', 16, 382, 190, 32, 'Журнал · J', { fontSize: 13 }),
   b('sDiaryBtn', '', 'top-right', 16, 420, 190, 32, 'Дневник (N)', { fontSize: 13 }),
-  b('sAct', '', 'bottom-right', 24, 96, 300, 50, 'Взять', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
+  b('sAct', '', 'bottom-right', 548, 16, 300, 50, 'Взять', { fontSize: 15, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8, visible: 0 }),
 ];
 
 // Кромка (#69): a place's room — its name on top, the status, the windows' buttons; «Выйти в Кромку»
 // opens the plan (tmDim): the drawn plan (TownMap), a label per place (copies of tmNode / tmNodeHere /
 // tmNodeShut over the picture), the hero's mark (a copy of tmHero, walking). hubAct — the room's own
 // way: out to the cemetery, into the crypt, down the stairs.
+// 2026-12-02 the place's name, its line (the Moon, HP, wounds) and the Seal's line: in the Chronicle now.
 const hub = [
-  t('hubTitle', '', 'top-center', 0, 14, 'Кромка', 30, { color: '#f0dcb4' }),
-  t('hubSub', '', 'top-center', 0, 54, '', 13, { color: '#bfae90' }),
   p('hubStatus', '', 'top-left', 16, 16, 300, 86),
   t('hubSilver', 'hubStatus', 'top-left', 12, 8, 'Серебро: 0', 15, { color: '#f0dcb4' }),
   t('hubDebt', 'hubStatus', 'top-left', 12, 34, 'Долг Печати: 0 / 120', 13, { color: '#c9a07a' }),
@@ -221,9 +217,8 @@ const hub = [
   b('hubMapBtn', '', 'bottom-center', 0, 24, 320, 52, 'Выйти в Кромку · M', { fontSize: 18, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 8 }),
   b('hubAct', '', 'bottom-center', 0, 86, 320, 44, '', { fontSize: 15, visible: 0 }),
   // #82 the Order's lift by the Пролом: one button per tier reached (shown at the descent)
-  ...[2, 3, 4, 5].map((n, k) => b('hubLift' + n, '', 'bottom-right', 24, 24 + (3 - k) * 50, 380, 42, 'Подъёмник Ордена · ярус ' + n, { fontSize: 14, visible: 0 })),
+  ...[2, 3, 4, 5].map((n, k) => b('hubLift' + n, '', 'bottom-left', 24, 24 + (3 - k) * 50, 380, 42, 'Подъёмник Ордена · ярус ' + n, { fontSize: 14, visible: 0 })),
   t('hubHint', '', 'bottom-center', 0, 142, '', 13, { color: '#bfae90' }),
-  t('hubSeal', '', 'bottom-left', 20, 30, '', 14, { color: '#c9a07a' }),
   // the plan of the town
   p('tmDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible: 0 }),
   p('tmShade', 'tmDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.82 }),
@@ -439,10 +434,6 @@ const zoneRow = (side, k) => {
     t('b' + side + Z + 'Ac', 'bChoose', 'middle-center', x + 60, ZY(k), '', 11, { color: '#b9c4cc' }),
   ];
 };
-// The log's lines: a dim copy (older exchanges) and a bright one (the last) at each place.
-const LOG_N = 10, LOG_Y = (k) => 26 + (k - 1) * 20;   // PT 2026-11-20: ten lines, the D&D rolls are long
-const logLine = (k) => [t('bLog' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 11, { color: '#9a8c78' }),
-  t('bLogB' + k, 'bLogPanel', 'top-left', 12, LOG_Y(k), '', 11, { color: '#f0dcb4', visible: 0 })];
 // The inventory's item tiles: twelve places in three columns, filled at run time from ItemsData.js
 // (the items that go into a hand); the frame behind — the item is in a hand.
 const INV_TILES = 36;          // PT 2026-11-20: every melee weapon of D&D 5, four columns
@@ -479,10 +470,7 @@ const brawl = [
   t('bTell2', 'bTellPanel', 'top-center', 0, 54, '', 13, { color: '#e2483f' }),
   // PT 2026-11-20: whose blow comes first this exchange (the hidden roll of initiative)
   t('bInit', '', 'top-center', 60, 106, '', 15, { color: GOLD }),
-  // The log of exchanges (bottom-right): the last lines — you, then him; the last exchange bright
-  p('bLogPanel', '', 'bottom-right', 16, 16, 520, 236, { alpha: 0.88 }),
-  t('bLogTitle', 'bLogPanel', 'top-left', 12, 6, 'ЖУРНАЛ РАЗМЕНОВ · последний внизу', 11, { color: '#8a7c6a' }),
-  ...Array.from({ length: LOG_N }, (_, i) => i + 1).flatMap(logLine),
+  // 2026-12-02 the log of exchanges (bottom right) and the Seal's line: in the Chronicle now (gameHud)
   // In the hands (middle-left): the kit and the inventory button (I) — its combinations are there
   p('bKitPanel', '', 'middle-left', 16, 14, 270, 96),
   t('bKitTitle', 'bKitPanel', 'top-left', 12, 8, 'В РУКАХ', 11, { color: '#8a7c6a' }),
@@ -519,7 +507,6 @@ const brawl = [
     p('bBelt' + k + 'Sel', '', 'bottom-left', 14 + k * 88, 104, 86, 44, { fill: GOLD, border: '#f0dcb4', radius: 7, alpha: 0.95, visible: 0 }),
     b('bBelt' + k, '', 'bottom-left', 16 + k * 88, 106, 82, 40, '', { fontSize: 12, visible: 0 }),
   ]),
-  t('bSeal', '', 'bottom-left', 16, 166, '', 14, { color: '#c9a07a' }),
   t('bGymHint', '', 'top-left', 16, 170, 'ГИМ M19 · 1 Шнырь · 2 Гнилец · 3 Тень · 4 серия · R заново · I снаряжение · G следующий набор · Q W E пояс · Tab числа · O отладка', 11, { color: '#8a7c6a' }),
   // Result
   p('bResultDim', '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.72, visible: 0 }),
@@ -695,11 +682,46 @@ const heroWin = [
 // Every scene shows its own container: the fight — fightHud, the old duel (still in the sortie
 // until M18 is embedded) — duelHud, walking — exploreHud (+ sortieHud in the game), the town —
 // hubHud; gameHud holds the reports over all of them.
+// 2026-12-02 the Chronicle (Chronicle.js): one log of every message, bottom right in Кромка, a sortie and a
+// fight, first in gameHud (a talk, the hero window, the reports lie over it). Two frames alike: chrS, the
+// usual one, and chrB, tall (C); each with its tabs, its list (the lines are run-time copies of the
+// chrRow_* templates: a dim and a bright colour per type, the bright one for the last batch), the
+// wheel's catcher and «Новое: N». chrSet: the switches of the sources (copies of chrSetOpt / chrSetOptOn).
+const CHR_TABS = ['Всё', 'Место', 'Дела', 'Броски', 'Бой', 'Мир'];
+const CHR_COLORS = { place: ['#a8916a', '#e8c987'], deed: ['#a89a84', '#f0dcb4'], roll: ['#7d93a6', '#b3cde0'], fight: ['#a8695a', '#ec8f72'], world: ['#83927a', '#bdd0a8'] };
+const chronFrame = (P, h, size) => [
+  p(P, '', 'bottom-right', 16, 16, 520, h, { visible: 0 }),
+  t(P + 'Title', P, 'top-left', 12, 8, 'ХРОНИКА', 12, { color: '#c9a07a' }),
+  b(P + 'Set', P, 'top-right', 114, 5, 100, 22, 'Настройки', { fontSize: 12 }),
+  b(P + 'Size', P, 'top-right', 8, 5, 100, 22, size, { fontSize: 12 }),
+  ...CHR_TABS.flatMap((name, k) => [
+    p(P + 'TabOn' + k, P, 'top-left', 8 + k * 84, 30, 82, 24, { fill: '#3a2c1c', border: '#e0a35a', radius: 6, visible: 0 }),
+    b(P + 'Tab' + k, P, 'top-left', 10 + k * 84, 32, 78, 20, name, { fontSize: 12, fill: '', border: '' }),
+  ]),
+  p(P + 'List', P, 'top-left', 6, 58, 508, h - 64, { fill: '', border: '', radius: 0, alpha: 1 }),
+  b(P + 'Wheel', P + 'List', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0 }),
+  b(P + 'New', P + 'List', 'bottom-right', 8, 4, 110, 22, 'Новое: 0', { fontSize: 12, color: '#1a1310', fill: '#e0a35a', border: '#f0dcb4', radius: 6, visible: 0 }),
+];
+const chron = [
+  ...chronFrame('chrS', 236, 'Больше (C)'),
+  ...Object.entries(CHR_COLORS).flatMap(([type, [dim, bright]]) => [
+    t('chrRow_' + type, 'chrSList', 'top-left', 8, 2, '', 11, { color: dim, visible: 0 }),
+    t('chrRowB_' + type, 'chrSList', 'top-left', 8, 2, '', 11, { color: bright, visible: 0 }),
+  ]),
+  t('chrRow_sep', 'chrSList', 'top-center', 0, 2, '', 11, { color: '#8a7c6a', visible: 0 }),
+  ...chronFrame('chrB', 640, 'Меньше (C)'),
+  p('chrSet', '', 'bottom-right', 16, 16, 520, 440, { visible: 0 }),
+  t('chrSetTitle', 'chrSet', 'top-left', 16, 12, 'НАСТРОЙКИ ХРОНИКИ', 14, { color: '#c9a07a' }),
+  t('chrSetHint', 'chrSet', 'top-left', 16, 36, 'Что писать в Хронику. Выключенное не пишется совсем.', 12, { color: '#8a7c6a' }),
+  p('chrSetOptOn', 'chrSet', 'top-left', 14, 62, 244, 30, { fill: '#3a2c1c', border: '#e0a35a', radius: 6, visible: 0 }),
+  b('chrSetOpt', 'chrSet', 'top-left', 16, 64, 240, 26, '', { fontSize: 12, fill: '#1a1512', border: '#4e3e2a', radius: 5, visible: 0 }),
+  b('chrSetDone', 'chrSet', 'bottom-center', 0, 14, 220, 38, 'Готово (C)', { fontSize: 14 }),
+];
 const scene = (id, visible) => p(id, '', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '', border: '', radius: 0, alpha: 1, visible });
 const inScene = (list, id) => list.map(e => (e.parent ? e : Object.assign({}, e, { parent: id })));
 const elements = [scene('fightHud', 0), ...inScene(fight, 'fightHud'), scene('brawlHud', 0), ...inScene(brawl, 'brawlHud'),scene('duelHud', 0), ...inScene(duel, 'duelHud'), scene('exploreHud', 0), ...inScene(explore, 'exploreHud'),
   scene('sortieHud', 0), ...inScene(sortie, 'sortieHud'), scene('hubHud', 0), ...inScene(hub, 'hubHud'),
-  scene('gameHud', 1), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(worldTip, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud'), ...inScene(dev, 'gameHud')];
+  scene('gameHud', 1), ...inScene(chron, 'gameHud'), ...inScene(prol, 'gameHud'), ...inScene(talk, 'gameHud'), ...inScene(worldTip, 'gameHud'), ...inScene(heroWin, 'gameHud'), ...inScene(report, 'gameHud'), ...inScene(menu, 'gameHud'), ...inScene(dev, 'gameHud')];
 
 const r = await saveUI(ROOT, elements);
 if (!r.ok) {
