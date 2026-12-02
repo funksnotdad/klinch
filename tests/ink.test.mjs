@@ -16,7 +16,7 @@ const source = () => fs.readFileSync(INK, 'utf8') + '\n' + fs.readFileSync(VAULT
 // the knots TownScene starts (talkTo) and the deeds TownScene.deed does
 const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma', 'karma_food',
   // M24 the prologue
-  'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning',
+  'zhdan_slab', 'zhdan_wait', 'zhdan_back', 'ulrich', 'karma_night', 'night', 'karma_morning', 'karma_day',
   // 2026-11-25 the rest of the author's map
   'beppo', 'kaspar', 'tilda', 'borislav', 'veda', 'ida', 'yoost', 'kornelis', 'marten',
   // #82 the Vault (SortieScene)
@@ -26,7 +26,7 @@ const KNOTS = ['zhdan_first', 'zhdan', 'radim', 'radim_lit', 'karma', 'karma_foo
   // 2026-11-26 (list 43) the Seal's orders at the Пролом
   'seal_orders'];
 const DEEDS = ['zhdanGift', 'shop:zhdan', 'shop:radim', 'shop:veda', 'repay', 'forge', 'take:down', 'take:fire',
-  'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake',
+  'stage:road', 'stage:night', 'stage:done', 'road', 'sleep', 'wake', 'flag:prolog_radim', 'flag:prolog_karma',
   'echo:1', 'echo:2', 'silence:1', 'key:word', 'key:gold', 'key:iron', 'flag:gate_freed', 'flag:gate_kept', 'flag:fox_exposed',
   'silver:60', 'cleardebt', 'heal', 'end:break', 'end:accept', 'end:open',
   'follow:janek', 'follow:senna', 'karmaGift', 'flag:karma_thanked', 'flag:karma_chalk', 'take:janek',

@@ -9,6 +9,25 @@
 const PROLOGUE_STAGES = ['cellar', 'slab', 'road', 'back', 'night', 'morning', 'done'];
 const prologuePast = (p, st) => PROLOGUE_STAGES.indexOf(p.prologue || 'done') > PROLOGUE_STAGES.indexOf(st);
 
+// 2026-12-02 (the author's list of 29.11, item 7) the prologue opens Кромка step by step: the square
+// with Радим and the tavern, then only the Western gate, then only the tavern for the night, then all
+// of it. Steps 2 and 3 live inside the stage 'road' as story flags the talks set (prolog_radim,
+// prolog_karma). Why a place of the plan is shut now ('' if open); the crypt and the cemetery (the
+// stash, the slab, Ждан) are never shut. TownScene.shutWhy asks it for the map and the doors.
+const prologueShut = (p, id) => {
+    const st = p.prologue || 'done';
+    if (st === 'done' || id === 'crypt' || id === 'cemetery') return '';
+    if (st === 'road') {
+        const s = p.story || {};
+        if (s.prolog_radim && s.prolog_karma) return id === 'gate' ? '' : 'не сейчас. Ждан велел сходить к Западным воротам.';
+        if (id === 'square' || id === 'tavern') return '';
+        return id === 'forge' ? 'заперто. Радим на площади, грузит телегу.' : 'не сейчас. Сперва площадь у разлома: Радим и таверна.';
+    }
+    if (st === 'night') return id === 'tavern' ? '' : 'не сейчас. Ждан отправил к Карме, в таверну.';
+    if (st === 'morning') return id === 'tavern' ? '' : 'сперва поговорить с Кармой.';
+    return 'не сейчас: Ждан ещё не договорил.';
+};
+
 /** @type {{ id: string, title: string, giver: string, main?: boolean, take?: boolean, text: string, when?: (p: any) => boolean, steps: { text: string | ((p: any) => string), done: (p: any) => boolean, count?: (p: any) => string, when?: (p: any) => boolean }[], reward: string | ((p: any) => string) }[]} */
 const QUESTS = [
     // The prologue (M24, Lore/quests q-prolog-*: game_id awake, leave, voice).
@@ -26,6 +45,8 @@ const QUESTS = [
         text: 'Ждан велел посмотреть Кромку и сходить к Западным воротам. За воротами — дорога прочь.',
         when: (p) => prologuePast(p, 'slab'),
         steps: [
+            { text: 'Поговорить с Радимом на площади', done: (p) => !!(p.story && p.story.prolog_radim) || prologuePast(p, 'road') },
+            { text: 'Поговорить с Кармой в таверне', done: (p) => !!(p.story && p.story.prolog_karma) || prologuePast(p, 'road') },
             { text: 'Уйти по Западной дороге', done: (p) => !!p.roadTried || prologuePast(p, 'back') },
             { text: 'Узнать у Ждана, где снимают Печать', done: (p) => prologuePast(p, 'back') }
         ],

@@ -66,6 +66,9 @@ class TownScene {
         const st = this.stage, atSlab = st === 'slab' || st === 'back';
         if (this.place === 'crypt') return atSlab ? ['zhdan'] : [];
         if (this.place === 'cemetery') return atSlab ? [] : ['zhdan'];
+        // until the prologue ends Радим loads his cart on the square, his forge stays shut (prologueShut)
+        if (this.place === 'square' && st !== 'done') return ['radim'];
+        if (this.place === 'forge' && st !== 'done') return [];
         return this.info.npc;
     }
 
@@ -204,21 +207,28 @@ class TownScene {
         const an = this.at(4, 2, -80, 40);
         this.put(M.CreateBox('anvil', { width: 80, height: 22, depth: 36 }, s), this.m.iron, an.x, 70, an.y);
         this.put(M.CreateBox('anvil-foot', { width: 34, height: 60, depth: 30 }, s), this.m.iron, an.x, 30, an.y);
-        // the cart, packed to leave: gone once the forge burns
+        // the cart, packed to leave: gone once the forge burns (in the prologue it stands on the square)
         const ca = this.at(4, 1, 130, 40);
-        this.cart = [
-            this.put(M.CreateBox('cart-bed', { width: 200, height: 26, depth: 110 }, s), this.m.wood, ca.x, 60, ca.y),
-            this.put(M.CreateBox('cart-load', { width: 130, height: 70, depth: 90 }, s), this.m.cloth, ca.x - 20, 108, ca.y)
-        ];
-        for (const [dx, dz] of [[-70, -60], [70, -60], [-70, 60], [70, 60]]) {
-            const wh = this.put(M.CreateCylinder('cart-wheel', { height: 8, diameter: 66, tessellation: 16 }, s), this.m.wood, ca.x + dx, 33, ca.y + dz);
-            wh.rotation.x = Math.PI / 2;
-            this.cart.push(wh);
-        }
+        this.cart = this.stage === 'done' ? this.packedCart(ca.x, ca.y) : [];
         // tools on the wall
         for (let k = 0; k < 4; k++) { const t = this.at(3, 1, -90 + k * 60, -180); this.put(M.CreateBox('tool', { width: 8, height: 70, depth: 6 }, s), this.m.iron, t.x, 180, t.y); }
         this.npcAt = this.at(3, 1, 30, 40);
         this.applyForge();
+    }
+
+    // Радим's cart packed to leave: its meshes (the forge hides them once it burns).
+    packedCart(x, z) {
+        const M = BABYLON.MeshBuilder, s = this.scene;
+        const cart = [
+            this.put(M.CreateBox('cart-bed', { width: 200, height: 26, depth: 110 }, s), this.m.wood, x, 60, z),
+            this.put(M.CreateBox('cart-load', { width: 130, height: 70, depth: 90 }, s), this.m.cloth, x - 20, 108, z)
+        ];
+        for (const [dx, dz] of [[-70, -60], [70, -60], [-70, 60], [70, 60]]) {
+            const wh = this.put(M.CreateCylinder('cart-wheel', { height: 8, diameter: 66, tessellation: 16 }, s), this.m.wood, x + dx, 33, z + dz);
+            wh.rotation.x = Math.PI / 2;
+            cart.push(wh);
+        }
+        return cart;
     }
 
     // The forge's state on screen: fire, its light (the room's last candle) and the cart.
@@ -410,7 +420,13 @@ class TownScene {
         this.put(M.CreateBox('stall-roof', { width: 260, height: 8, depth: 150 }, s), this.m.cloth, st.x, 206, st.y).rotation.x = 0.2;
         const l = this.at(5, 2, -60, 120);
         this.lantern(l.x, l.y);
-        this.crowd = [[2, 3, 120, -70, 2.4], [5, 2, 100, 40, 1.2]].map(([i, j, dx, dy, a]) => { const p = this.at(i, j, dx, dy); return new NpcFigure(this.dungeon.view, 'dull', p.x, p.y, a); });
+        // the prologue: Радим loads his cart by the forge's door (the forge itself is shut till it ends)
+        if (this.stage !== 'done') {
+            const ca = this.at(5, 2, -140, -60);
+            this.packedCart(ca.x, ca.y);
+            this.npcAt = this.at(5, 2, 10, -10);
+        }
+        this.crowd = [[2, 3, 120, -70, 2.4], [5, 2, 100, 40, 1.2]].filter((c, k) => k === 0 || this.stage === 'done').map(([i, j, dx, dy, a]) => { const p = this.at(i, j, dx, dy); return new NpcFigure(this.dungeon.view, 'dull', p.x, p.y, a); });
     }
 
     // The street along the rift: thrown-open houses on the left, the steps up to the bridge ahead, the
@@ -621,7 +637,7 @@ class TownScene {
             if (st === 'road' || st === 'night' || st === 'morning') return 'zhdan_wait';
             return p.met.zhdan ? 'zhdan' : 'zhdan_first';
         }
-        if (who === 'karma') return st === 'night' ? 'karma_night' : st === 'morning' ? 'karma_morning' : 'karma';
+        if (who === 'karma') return st === 'road' ? 'karma_day' : st === 'night' ? 'karma_night' : st === 'morning' ? 'karma_morning' : 'karma';
         if (who === 'radim') return p.forgeLit ? 'radim_lit' : 'radim';
         return who;
     }
@@ -938,6 +954,8 @@ class TownScene {
         if (this.place === 'descent' && hp < max / 2) return 'Вы ранены: HP ' + hp + ' / ' + max + '. Снадобье (I) или кровать в таверне';
         // 2026-11-26 the wounds a heavy blow left: a bed does not close them (list 26)
         if (Sortie.hurtWords(this.profile) && (this.place === 'descent' || this.place === 'veda')) return 'Раны: ' + Sortie.hurtWords(this.profile) + '. Сами не заживут, шьёт Веда (' + Sortie.mendPrice(this.profile) + ' серебра)';
+        // the prologue: of the square's doors only the tavern's opens (prologueShut)
+        if (this.place === 'square' && this.stage !== 'done') return 'Радим грузит телегу у кузни. ' + (this.shutWhy('tavern') ? 'Пора к Западным воротам' : 'Из дверей открыта только таверна');
         if (this.info.hint) return this.info.hint;
         return p ? 'Щёлкните по человеку, чтобы поговорить. "Выйти в Кромку" открывает карту города' : this.place === 'crypt' ? 'Сундук — кладовая · дверь — на кладбище' : this.place === 'descent' ? 'Ступени — вниз, в Хранилище' : '';
     }
@@ -1006,13 +1024,10 @@ class TownScene {
     // Px of the layout per px of the map picture.
     mapK() { return UI.def('tmImg').w / TOWN_MAP_SIZE.w; }
 
-    // Why a place of the plan is shut now ('' — open): in the prologue (M24) the
-    // descent until the morning after the night, the gate until Ждан has let the hero go.
+    // Why a place of the plan is shut now ('' if open): the prologue opens Кромка step by step
+    // (QuestData prologueShut, the author's list of 29.11, item 7).
     shutWhy(id) {
-        const st = this.stage;
-        if (id === 'descent' && st !== 'done') return 'не сейчас. Сперва Кромка, её люди и первая ночь.';
-        if (id === 'gate' && (st === 'cellar' || st === 'slab')) return 'не сейчас: Ждан ещё не договорил.';
-        return '';
+        return prologueShut(this.profile, id);
     }
 
     closeMap() {

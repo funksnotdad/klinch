@@ -131,7 +131,7 @@ EXTERNAL take_order(k)          // it is taken
 
 // Ждан on the cemetery while the prologue goes on: a word on where to go.
 === zhdan_wait ===
-{stage_is("road"): Ворота — на западе, под холмом. Сходи. Потом поговорим.}
+{stage_is("road"): {flag_is("prolog_radim") && flag_is("prolog_karma"): Ворота — на западе, под холмом. Сходи. Потом поговорим.|Сперва на площадь. Радим у телеги, Карма в таверне. Потом к воротам.}}
 {stage_is("night"): К Карме иди. Поешь, поспи у печи. Скажи — Ждан прислал.}
 {stage_is("morning"): Карма тебя искала. Иди в «Старину Имп».}
 + [Иду.] -> END
@@ -193,6 +193,19 @@ EXTERNAL take_order(k)          // it is taken
 + [(Лечь у печи.)]
     ~ sleep()
     -> END
+
+// 2026-12-02 (the author's list of 29.11, item 7) Карма by day, before the gate: no bed and no
+// Shade yet, a word on the town and out. The prologue's step on the road (prolog_karma).
+=== karma_day ===
+~ set_flag("prolog_karma")
+Новый, с плиты? Ждан говорил. Днём у меня не спят и в долг не наливают. Чего тебе?
++ [Что тут за город?] -> town
++ [Пойду.] -> END
+
+= town
+Кромка. Что от неё осталось. Кто мог, уехал. Остались те, кому некуда: я вот. Радим тоже, пока телегу не догрузил.
+Вечером приходи. Голодным не отпущу.
++ [Пойду.] -> END
 
 // The night (over the black): a child's voice from the fissure.
 === night ===
@@ -373,6 +386,7 @@ EXTERNAL take_order(k)          // it is taken
 + [Ясно.] -> END
 
 === radim ===
+~ set_flag("prolog_radim")
 Без железа горн — просто печь. Телега собрана: не будет железа — уеду.
 + [Что нужно, чтобы ты остался?] -> need
 + {can_light_forge()} [Вот железо и серебро — разжигай]

@@ -220,3 +220,33 @@ test('журнал: у цепочки видно только сданное и 
   Sortie.newMoon(p);
   assert.ok(!o.when(p));
 });
+
+// 2026-12-02 (the author's list of 29.11, item 7): the prologue opens Кромка step by step. A place shut
+// where the next step waits locks the new game for good, and nothing says so.
+test('пролог открывает Кромку по шагам: площадь и таверна, ворота, таверна на ночь, потом всё; тупиков нет', () => {
+  const { g, Sortie, QUESTS } = load();
+  const shut = g.get('prologueShut'), stages = g.get('PROLOGUE_STAGES');
+  const places = Object.keys(loadScripts(['js/TownData.js']).get('TOWN_PLACES')).sort();
+  const at = (stage, story) => Object.assign(Sortie.newProfile(), { prologue: stage, story: story || {} });
+  const open = (stage, story) => places.filter(id => !shut(at(stage, story), id));
+  const base = ['cemetery', 'crypt'];                     // the stash and the slab: never shut
+  const want = { cellar: base, slab: base, back: base, road: [...base, 'square', 'tavern'], night: [...base, 'tavern'], morning: [...base, 'tavern'] };
+  for (const st of stages) if (st !== 'done') assert.deepEqual(open(st), [...want[st]].sort(), st);
+  assert.deepEqual(open('road', { prolog_radim: true }), [...want.road].sort(), 'Радим есть, Кармы нет: таверна открыта');
+  assert.deepEqual(open('road', { prolog_karma: true }), [...want.road].sort(), 'Карма есть, Радима нет: площадь открыта');
+  assert.deepEqual(open('road', { prolog_radim: true, prolog_karma: true }), [...base, 'gate'].sort(), 'оба разговора: только ворота');
+  assert.ok(open('road').indexOf('gate') < 0, 'без разговоров ворота закрыты');
+  assert.deepEqual(open('done'), places, 'после ночи открыто всё');
+  assert.deepEqual(places.filter(id => !shut({ prologue: undefined }, id)), places, 'игра до пролога: всё открыто');
+  for (const st of stages) for (const id of places) {
+    const w = shut(at(st, {}), id);
+    assert.ok(!w || (w.length > 10 && !/[—–«»]/.test(w)), st + ' ' + id + ': ' + w);
+  }
+  // the journal: talk to Радим and Карма before the road
+  const leave = QUESTS.find(q => q.id === 'leave');
+  const steps = (stage, story) => [...leave.steps].map(s => s.done(at(stage, story)));
+  assert.deepEqual(steps('road'), [false, false, false, false]);
+  assert.deepEqual(steps('road', { prolog_karma: true }), [false, true, false, false]);
+  assert.deepEqual(steps('back').slice(0, 2), [true, true], 'сохранение после дороги без флагов: оба шага закрыты');
+  assert.ok(steps('done').every(Boolean));
+});
