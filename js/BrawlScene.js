@@ -1206,6 +1206,8 @@ class BrawlScene {
     bindKeys() {
         window.addEventListener('keydown', (e) => {
             const t = /** @type {HTMLElement} */ (e.target);
+            // 2026-12-02 the enemy's panel (Tab) closes by Tab or Esc even from a field of it
+            if (this.embedded && this.panel && !e.repeat && (e.code === 'Tab' || e.code === 'Escape')) { e.preventDefault(); this.toggleFoePanel(); return; }
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
             if (e.repeat || !this.active) return;
             // The inventory takes the keyboard while it is open: I, Esc, Enter or Space close it.
@@ -1213,7 +1215,7 @@ class BrawlScene {
                 if (['KeyI', 'Escape', 'Enter', 'NumpadEnter', 'Space'].includes(e.code)) { e.preventDefault(); this.closeInv(); }
                 return;
             }
-            const gym = this.embedded ? { KeyI: () => this.openInv(), Backspace: () => this.retreat() } : {
+            const gym = this.embedded ? { KeyI: () => this.openInv(), Backspace: () => this.retreat(), Tab: () => this.toggleFoePanel() } : {
                 KeyR: () => this.restart(),
                 Digit1: () => this.restart('shnyr'),
                 Digit2: () => this.restart('rotter'),
@@ -1298,6 +1300,86 @@ class BrawlScene {
             row.append(label, val, input);
             d.appendChild(row);
         }
+        this.foeFields(d);
+        document.body.appendChild(d);
+        this.panel = d;
+    }
+
+    // 2026-12-02 the numbers of THIS enemy under the D&D rules: BRAWL_DND_STATS[enemyId] (hp, ac, atk, dex, save, dmg).
+    // They act at once (the stat block is read every exchange; the hit points of the fight in progress change too);
+    // «Скопировать» puts the row in the clipboard to carry into BrawlData.js.
+    /** @returns {[string, string, number, number, number][]} key, label, min, max, step */
+    static foeRanges() {
+        return [['hp', 'HP', 1, 200, 1], ['ac', 'КД', 5, 22, 1], ['atk', 'Меткость', -2, 12, 1], ['dex', 'Ловкость (инициатива)', -5, 6, 1],
+            ['save', 'Спасбросок', -3, 10, 1], ['dmg', 'Урон, множитель', 0.2, 10, 0.1]];
+    }
+
+    /** @param {HTMLElement} d the panel to add the enemy's block to */
+    foeFields(d) {
+        const s = this.s, id = s && s.enemyId, box = document.createElement('div');
+        box.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid #a8803f;';
+        d.appendChild(box);
+        const head = document.createElement('div');
+        head.style.marginBottom = '6px';
+        box.appendChild(head);
+        if (!id) { head.textContent = 'Врага нет.'; return; }
+        if (!s.dnd) { head.textContent = 'Правила Зоны (BRAWL_DND 0): таблица D&D не действует.'; return; }
+        if (s.foe && s.foe.mirror) { head.textContent = 'Тень: берёт числа героя, таблицы у неё нет.'; return; }
+        head.textContent = 'Враг: ' + id + ' (BRAWL_DND_STATS). Числа действуют сразу.';
+        /** @type {Record<string, any>} */
+        const own = typeof BRAWL_DND_STATS !== 'undefined' ? BRAWL_DND_STATS : {};
+        const was = Object.assign({}, Brawl.statsOf(id));
+        if (!own[id]) own[id] = Object.assign({}, was);
+        const row = own[id], inputs = /** @type {Record<string, HTMLInputElement>} */ ({});
+        const set = (key, v) => {
+            row[key] = v;
+            if (key === 'hp' && s.foe) { const d = v - s.foe.hpMax; s.foe.hpMax = v; s.foe.hp = Math.max(1, Math.min(v, s.foe.hp + d)); this.refresh(); }
+        };
+        for (const [key, label, min, max, step] of BrawlScene.foeRanges()) {
+            const lab = document.createElement('label'), val = document.createElement('span'), input = document.createElement('input');
+            lab.style.cssText = 'display:block;margin:4px 0;';
+            if (row[key] == null) row[key] = key === 'dmg' ? 1 : 0;
+            val.textContent = ' ' + row[key];
+            input.type = 'range';
+            input.min = String(min); input.max = String(max); input.step = String(step);
+            input.value = String(row[key]);
+            input.style.width = '100%';
+            input.addEventListener('input', () => { set(key, Number(input.value)); val.textContent = ' ' + input.value; });
+            inputs[key] = input;
+            lab.append(label, val, input);
+            box.appendChild(lab);
+        }
+        const line = () => id + ': { ac: ' + row.ac + ', hp: ' + row.hp + ', atk: ' + row.atk + ', dex: ' + row.dex + ', save: ' + row.save + ', dmg: ' + Number(row.dmg).toFixed(1).replace(/\.0$/, '') + ' },';
+        const out = document.createElement('textarea');
+        out.style.cssText = 'width:100%;height:42px;margin-top:6px;background:#1b1614;color:#e6d5b8;border:1px solid #a8803f;font:11px monospace;';
+        out.readOnly = true;
+        out.value = line();
+        const btn = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'margin:6px 6px 0 0;padding:4px 10px;background:#2c2420;color:#f0dcb4;border:1px solid #a8803f;cursor:pointer;'; b.addEventListener('click', fn); return b; };
+        box.append(out,
+            btn('Скопировать', () => {
+                out.value = line();
+                console.log('TUNING FOE ' + out.value);
+                try { navigator.clipboard.writeText(out.value).catch(() => {}); } catch (e) { /* no clipboard */ }
+                this.seal('Числа врага скопированы (консоль и буфер обмена).');
+            }),
+            btn('Сбросить', () => {
+                for (const key of Object.keys(was)) if (inputs[key]) { inputs[key].value = String(was[key]); inputs[key].dispatchEvent(new Event('input')); }
+                out.value = line();
+            }));
+        box.addEventListener('input', () => { out.value = line(); });
+    }
+
+    // The enemy's panel alone (the fight of the main game; Tab). Holds a timed window like the other panel.
+    toggleFoePanel() {
+        if (this.panel) { this.togglePanel(); return; }
+        if (this.mode === 'window' && this.deadline && !this.inv) this.pausedAt = performance.now();
+        const d = document.createElement('div');
+        d.style.cssText = 'position:fixed;right:12px;top:130px;width:300px;max-height:66vh;overflow:auto;z-index:2000;' +
+            'background:rgba(12,10,11,.93);border:1px solid #a8803f;color:#e6d5b8;font:12px system-ui;padding:10px;';
+        const head = document.createElement('div');
+        head.textContent = 'Тюнинг врага. Tab или Esc: закрыть.';
+        d.appendChild(head);
+        this.foeFields(d);
         document.body.appendChild(d);
         this.panel = d;
     }
