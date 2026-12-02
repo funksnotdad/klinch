@@ -455,7 +455,8 @@ class KlinchGame {
         }
         if (this.scene) this.scene.over = true;
         const carried = Sortie.carried(this.profile);
-        const d = Sortie.die(this.profile, this.sortie);
+        const sc = this.scene instanceof SortieScene ? this.scene : null;
+        const d = Sortie.die(this.profile, this.sortie, sc && sc.s ? { tier: sc.tier, i: sc.s.i, j: sc.s.j } : null);
         Diary.think(this.profile, 'death');
         this.save('town');
         return { d, carried };

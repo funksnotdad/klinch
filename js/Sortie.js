@@ -224,7 +224,7 @@ const Sortie = {
             depthOpen: false,
             /** @type {Record<string, boolean>} 2026-11-28 barred stairs opened for good ('tier:room', Sortie.barred) */
             unbarred: {},
-            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number, hands?: { r: string, l: string }, armor?: Record<string, string> } | null} his bag (he carries it until beaten; PT 2026-11-20: always on the first tier, with the hands the hero died with) */
+            /** @type {{ coins: number, items: Record<string, any>[], moon: number, tier?: number, i?: number, j?: number, hands?: { r: string, l: string }, armor?: Record<string, string> } | null} his bag (he carries it until beaten; PT 2026-11-20: always on the first tier, with the hands the hero died with) */
             shade: null,
             /** @type {Record<string, boolean>} PT 2026-11-20: the enemies met in the Vault (Орса can tell of them) */
             foesMet: {},
@@ -782,7 +782,7 @@ const Sortie = {
     // written off the stash, as much as there is (the bag is the Shade's already); what is left stays
     // debt. A death the debt outlives is one more of the Moon's cycle; the cycle's last (sealCycle) ends
     // the game (profile.ending 'debt'). A debt cleared before the death — the cycle starts again.
-    die(profile, sortie) {
+    die(profile, sortie, at) {
         const p = this.params();
         if (typeof Goods !== 'undefined') Goods.sortieOver(profile);
         const debtBefore = profile.debt;
@@ -796,8 +796,9 @@ const Sortie = {
         const insured = typeof Trade !== 'undefined' ? Trade.rescue(profile) : [];       // 2026-11-26 (list 41) Каспар's
         const gone = profile.bag.filter(x => !x.bound), coins = gone.reduce((a, x) => a + (x.coins || 0), 0);
         const lostOld = profile.shade ? profile.shade.coins : 0;
-        // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with
-        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l }, armor: Object.assign({}, Inventory.armorOf(profile)) } : null;
+        // 2026-12-02: the Shade stands where the hero fell (the tier and the cell, `at`), with the weapons he died with
+        profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: (at && at.tier) || (sortie && sortie.tier) || 1, hands: { r: profile.hands.r, l: profile.hands.l }, armor: Object.assign({}, Inventory.armorOf(profile)) } : null;
+        if (profile.shade && at && at.i != null) Object.assign(profile.shade, { i: at.i, j: at.j });
         profile.bag = profile.bag.filter(x => x.bound);
         // 2026-12-02: the weapons in the hands and the worn armour are lost with him too (the Shade carries them)
         const arm = Inventory.armorOf(profile);
@@ -862,7 +863,7 @@ const Sortie = {
             }
             if (ok) box = b;
         }
-        if (box) box.tier = 1;                    // PT 2026-11-20: the Shade is beaten on the first tier, always
+        if (box) box.tier = m.tier || 1;          // 2026-12-02: the sack lies on the tier where the Shade stood
         profile.containers.shade_sack = box;
         profile.shade = null;
         return box;

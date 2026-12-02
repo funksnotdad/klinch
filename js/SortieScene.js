@@ -124,12 +124,12 @@ class SortieScene extends ExploreScene {
                 if (wk) Object.assign(wk, { x0: at.x, y0: at.y, x1: at.x, y1: at.y, h0: at.h, h1: at.h, t: 1, f0: f.root.position.y, f1: f.root.position.y });
             }
         }
-        // PT 2026-11-20: the Shade is always on the first tier, wherever the hero fell
-        const mar = this.profile.shade, G = this.lair;
-        if (mar && this.tier === 1 && this.enemies[G] && !this.profile.defeated[G]) {
+        // 2026-12-02: the Shade stands on the tier and in the cell where the hero fell, and runs from him
+        const mar = this.profile.shade, G = this.lair, shadeHere = !!mar && this.tier === (mar.tier || 1);
+        if (shadeHere && this.enemies[G] && !this.profile.defeated[G]) {
             const old = this.enemies[G], d = (level.dummies || []).find(x => x.room === G);
             old.root.setEnabled(false);
-            const p = this.dungeon.cellCenter(d.i, d.j);
+            const sp = this.s.patrols[G], p = this.dungeon.cellCenter(sp ? sp.i : d.i, sp ? sp.j : d.j);
             const m = new StandIn3D(this.dungeon.view, 'shnyr', p.x, p.y, Dungeon3D.headingOf(d.facing), 'shade');
             m.setPose(d.pose || 'overhead', 0);
             m.root.position.y = p.h;
@@ -137,10 +137,8 @@ class SortieScene extends ExploreScene {
             this.enemies[G] = m;
             if (this.walkers[G]) this.walkers[G].fig = m;          // he walks — and runs (#68)
             if (this.s.patrols[G]) this.s.patrols[G].flee = true;
-            this.shadeWanders(G);
+            this.shadeStands(G, !run);
             Diary.think(this.profile, 'shade');
-            const r = this.world.rooms[G];
-            this.map.marks = this.map.marks.concat([{ i: r.i, j: r.j, text: '◉ мешок' }]);
         }
         // PT 2026-11-20 loot spots (tools/level-kit.mjs): crates, barrels and rich chests. Whether one
         // stands there this Moon is its kind's spawn chance (the Moon's dice); a spot of a crate or a
@@ -169,9 +167,9 @@ class SortieScene extends ExploreScene {
         for (const l of this.world.loot) if (Locks.chestLocked(this.profile, level, l)) this.locks.padlock(l.source);
         this.show('sortieHud', true);
         const sack = this.profile.containers.shade_sack;
-        const here = mar && this.tier === 1, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
-        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : here ? 'Ваш мешок у Тени. Она бродит по первому ярусу и открывает двери; увидит вас и побежит. Загоните её в тупик.'
-            : sack && sack.items.length && this.tier === 1 ? 'Ваш мешок на теле Тени: кликните по телу.'
+        const here = shadeHere, T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS[this.tier] : null;
+        this.seal(run ? 'Вылазка продолжается с того места, где прервалась.' : here ? 'Ваш мешок у Тени. Она стоит там, где вы погибли, а увидев вас, побежит. Загоните её в тупик.'
+            : sack && sack.items.length && this.tier === (sack.tier || 1) ? 'Ваш мешок на теле Тени: кликните по телу.'
             : this.tier > 1 ? 'Ярус ' + Klinch.roman(this.tier) + ' — ' + (T ? T.name + ', «' + T.short + '»' : '') + '. Наверх — лестница или подъёмник Ордена. Расчёт — наверху.'
             : 'Спуск. Выходы наверх: ступени Пролома, погреба Земляных под склепом, лаз Мартена на Обозный двор. Расчёт — наверху.');
         this.refresh();
@@ -180,24 +178,20 @@ class SortieScene extends ExploreScene {
         else if (!this.tierCard()) this.echoHere(this.s.room);            // #82: a memory where the hero arrives
     }
 
-    // PT 2026-11-20: the Shade does not wait in the lair: she wanders the first tier — her lair and four
-    // rooms near and far — and opens the doors on her way (the patrol has `doors`).
-    shadeWanders(G) {
-        const w = this.world, pt = w.patrols.find(p => p.id === G), ps = this.s.patrols[G];
+    // 2026-12-02: the Shade stands where the hero fell (profile.shade.i, j; an older one — in its lair's cell) and
+    // does not walk a round: Explore.patrolTurn runs it from the hero (flee) as soon as he comes near.
+    // fresh: a new descent puts her there; a reloaded sortie keeps where she has run to.
+    shadeStands(G, fresh) {
+        const w = this.world, pt = w.patrols.find(p => p.id === G), ps = this.s.patrols[G], mar = this.profile.shade;
         if (!pt || !ps) return;
-        const lair = w.rooms[G], at = (r) => [r.i + Math.floor((r.w - 1) / 2), r.j + Math.floor((r.h - 1) / 2)], home = at(lair);
-        const dist = (r) => Math.abs(at(r)[0] - home[0]) + Math.abs(at(r)[1] - home[1]);
-        const shut = new Set((this.level.locks || []).filter(L => L.kind === 'door').map(L => L.room));      // she has no key either
-        const rooms = Object.values(w.rooms).filter(r => r.id !== G && !r.secret && !shut.has(r.id) && !Explore.offLimits(w, r.id)).sort((a, b) => dist(a) - dist(b));
-        const pick = [1, 4, 8, 12].map(k => rooms[Math.min(k, rooms.length - 1)]).filter(Boolean);
-        pt.doors = true;
-        pt.via = [home, ...pick.map(at)];
-        pt.route = Explore.viaRoute(w, pt.via, true);
-        if (pt.route.length < 2) return;
-        // on her round from the nearest cell of it
-        let k = 0, best = Infinity;
-        pt.route.forEach(([i, j], n) => { const d = Math.abs(i - ps.i) + Math.abs(j - ps.j); if (d < best) { best = d; k = n; } });
-        Object.assign(ps, { k, dir: 1 });
+        const ok = mar.i != null && Explore.isFloor(w, mar.i, mar.j);
+        const home = ok ? [mar.i, mar.j] : pt.route[0];
+        pt.route = [home];
+        pt.loop = false;
+        pt.doors = false;
+        if (fresh) Object.assign(ps, { k: 0, dir: 1, i: home[0], j: home[1], mode: 'idle', lost: 0 });
+        const wk = this.walkers[G];
+        if (wk) { const c = this.dungeon.cellCenter(ps.i, ps.j); Object.assign(wk, { x0: c.x, y0: c.y, x1: c.x, y1: c.y, t: 1, f0: c.h, f1: c.h, j: ps.j }); Object.assign(wk.fig.root.position, { x: c.x, y: c.h, z: c.y }); }
     }
 
     // --- Writing itself (#79): a reload continues from here -----------------------------------------
@@ -579,7 +573,7 @@ class SortieScene extends ExploreScene {
             p.defeated[id] = true;
             const f = this.enemies[id];
             if (f) { f.setPose('dead', 0.4); p.fallen[id] = { x: f.root.position.x, y: f.root.position.z, h: -f.root.rotation.y, f: f.root.position.y }; }
-            if (id === this.lair && p.shade && (p.shade.tier || 1) === this.tier) { Sortie.dropBag(p); this.map.marks = this.map.marks.filter(x => x.text !== '◉ мешок'); this.makeBody(id, f, 'shade_sack'); }
+            if (id === this.lair && p.shade && (p.shade.tier || 1) === this.tier) { Sortie.dropBag(p); this.makeBody(id, f, 'shade_sack'); }
             n++;
         }
         this.refresh();
@@ -768,7 +762,7 @@ class SortieScene extends ExploreScene {
         }
         const dummy = this.enemies[room];
         if (dummy) dummy.root.setEnabled(false);
-        const so = this.sortie, shade = room === this.lair && this.tier === 1 && !!this.profile.shade;
+        const so = this.sortie, shade = room === this.lair && !!this.profile.shade && this.tier === (this.profile.shade.tier || 1);
         // PT 2026-11-20 the diary: met once, Орса can be asked about it; the hero's first thought of it
         Diary.meet(this.profile, shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr');
         Sfx.fight(shade ? 'shade' : BRAWL_ENEMIES[enemy] ? enemy : 'shnyr', this.tier);
@@ -839,7 +833,6 @@ class SortieScene extends ExploreScene {
             let line = this.world.rooms[room] ? 'Победа. ' + this.world.rooms[room].name + ' свободен.' : 'Победа. Патруль больше не ходит.';
             if (room === this.lair && this.profile.shade && (this.profile.shade.tier || 1) === this.tier) {
                 Sortie.dropBag(this.profile);
-                this.map.marks = this.map.marks.filter(x => x.text !== '◉ мешок');
                 this.makeBody(room, body, 'shade_sack');
                 line = 'Тень повержена. Ваш мешок — на ней: кликните по телу.';
                 this.jingle(1);
