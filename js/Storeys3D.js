@@ -53,14 +53,18 @@ const Storeys3D = {
         for (let L = 0; L < floors; L++) for (let k = 0; k < st.rows; k++) for (let i = 0; i < d.w; i++) {
             const j = L * st.rows + k, q = ch(i, j), y0 = Storeys.elevation(level, L), p = d.cellCenter(i, j), up = Storeys.over(level, j), above = level.map[up] ? ch(i, up) : '#';
             const built = under && L === 0, lowest = under ? L === floors - 1 : L === 0;
+            // 2026-12-02 a second floor dug under (the pit under the pool): the floor over it is this file's, its slabs
+            // and its rock close this one from above; rock stays under a slab
+            const deeper = under && L >= 2, slabOver = deeper && (walk(above) || above === '!') && above !== '=';
             if (q === '#') {
-                if (!built && d.touchesFloor(i, j)) box(lists.stone, cell, H, cell, p.x, y0 + H / 2, p.y);
+                const h = slabOver ? H - SL - 2 : H;
+                if (!built && d.touchesFloor(i, j)) box(lists.stone, cell, h, cell, p.x, y0 + h / 2, p.y);
                 continue;
             }
             // the floor and the vault (the slab of the floor above is the vault; over rock — a slab of its own)
             if (!built) {
                 if ((walk(q) || q === '!') && q !== '=') box(lists.floor, cell, SL, cell, p.x, y0 - SL / 2, p.y);
-                if (under ? above !== 'o' : above === '#') box(lists.stone, cell, under ? SL - 2 : 8, cell, p.x, under ? y0 + H - SL / 2 - 1 : y0 + H + 4, p.y);
+                if (under ? (deeper ? above === '#' && !d.touchesFloor(i, up) : above !== 'o') : above === '#') box(lists.stone, cell, under ? SL - 2 : 8, cell, p.x, under ? y0 + H - SL / 2 - 1 : y0 + H + 4, p.y);
                 if (d.tunnelAt(i, j)) for (const b of d.narrowBoxes(i, j, under ? H - 2 : 0)) { b.position.y += y0; (d.tunnelAt(i, j).brick ? lists.brick : lists.stone).push(b); }
             }
             if (isFloorCell(q)) {
@@ -353,6 +357,13 @@ const Storeys3D = {
             d.waters[id] = [{ mesh: sheet(f.cells, 0), y0: Storeys.baseY(level, f.cells[0][1]) + f.y, y1: Storeys.baseY(level, f.cells[0][1]) - 30, dry: true }];
         }
         if (pool.length) (d.waters[ids[0] || ''] = d.waters[ids[0] || ''] || []).push({ mesh: sheet(pool, 0), y0: base - 46, y1: base - this.POOL + 26, dry: false });
+        // 2026-12-02 a pit a whole floor deep under the void (level.pool): full to under the floor above, let out by
+        // its gate down to the bottom, and gone
+        const P = level.pool;
+        if (P && P.cells.length) {
+            const y = Storeys.baseY(level, P.cells[0][1]);
+            (d.waters[P.gate] = d.waters[P.gate] || []).push({ mesh: sheet(P.cells, 0), y0: y + st.height - 46, y1: y - 30, dry: true });
+        }
         for (const id in d.waters) this.setWater(d, id, 0);
     },
 

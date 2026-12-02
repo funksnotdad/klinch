@@ -23,7 +23,7 @@ const LEVEL_CATALOG = [
     }],
     ['Вода и пол', {
         channel: 'Канал с водой', culvert: 'Сток', footbridge: 'Мостки через канал', puddle: 'Лужа', mud: 'Грязь', straw: 'Солома', hay: 'Сено', leaves: 'Листья', rubble: 'Щебень',
-        bricks: 'Битый кирпич', planks: 'Доски на полу', chalk: 'Меловые знаки', nest: 'Гнездо'
+        cavein: 'Завал над спуском', bricks: 'Битый кирпич', planks: 'Доски на полу', chalk: 'Меловые знаки', nest: 'Гнездо'
     }],
     ['Прочее', {
         books: 'Стопка книг', paper: 'Бумаги', candles: 'Свечи', urn: 'Урна', bones: 'Кости', rope: 'Моток верёвки', bucket: 'Ведро', bucket_spill: 'Опрокинутое ведро',

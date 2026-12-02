@@ -991,8 +991,7 @@ class Arch3D {
         const had = this.stairBars[r.id];
         if (!on) { if (had) { for (const m of had) m.dispose(); delete this.stairBars[r.id]; } return; }
         if (had) return;
-        const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
-        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j, r.i);
+        const s = this.scene, M = BABYLON.MeshBuilder, { x: cx, y: cy } = this.stairsAt(r), y0 = this.dungeon.baseY(r.j, r.i);
         const list = this.stairBars[r.id] = [];
         for (let k = -3; k <= 3; k++) for (const across of [false, true]) {
             const bar = M.CreateCylinder('stairs-bar', { height: 250, diameter: 12, tessellation: 6 }, s);
@@ -1001,6 +1000,15 @@ class Arch3D {
             bar.position.set(cx + (across ? 0 : k * 32), y0 + (across ? 28 : 21), cy + (across ? k * 32 : 0));   // above the rim (16)
             list.push(this.register(bar));
         }
+    }
+
+    // The middle of the way down of a stairs room: its hatch's cell (2026-12-02, the pit under the pool: room.hatch,
+    // from the room's corner), else the room's middle.
+    /** @returns {{ x: number, y: number }} */
+    stairsAt(r) {
+        const cell = this.dungeon.c.cell, at = this.dungeon.cellCenter(r.i, r.j);
+        if (r.hatch) { const h = this.dungeon.cellCenter(r.i + r.hatch[0], r.j + r.hatch[1]); return { x: h.x, y: h.y }; }
+        return { x: (r.i + r.w / 2) * cell, y: at.y + (r.h - 1) / 2 * cell };
     }
 
     register(m) {
@@ -1031,9 +1039,10 @@ class Arch3D {
         }
         if (r.kind === 'exit') this.addExitGate(r);
         if (r.kind === 'stairs') {
-            put(M.CreateGround('stairs-pit', { width: 220, height: 220 }, s), this.mats.pit, cx, 1, cy);
+            const h = this.stairsAt(r);
+            put(M.CreateGround('stairs-pit', { width: 220, height: 220 }, s), this.mats.pit, h.x, 1, h.y);
             for (const [u, v, w, d] of [[0, -118, 256, 16], [0, 118, 256, 16], [-118, 0, 16, 220], [118, 0, 16, 220]]) {
-                put(M.CreateBox('stairs-rim', { width: w, height: 16, depth: d }, s), this.dungeon.wallMat, cx + u, 8, cy + v);
+                put(M.CreateBox('stairs-rim', { width: w, height: 16, depth: d }, s), this.dungeon.wallMat, h.x + u, 8, h.y + v);
             }
         }
     }

@@ -103,7 +103,9 @@ test('нижние стоки: верх на месте, всё внизу до�
     const changed = [];
     base.map.forEach((row, j) => [...row].forEach((c, i) => { if (l.map[j][i] !== c) changed.push(i + ',' + j); }));
     assert.deepEqual(changed, ['26,16', '23,18']);
-    const was = new Set(Ed.keysOf(base.props, Ed.key)), now = Ed.keysOf(l.props.filter(p => p.j < base.map.length), Ed.key);
+    // (the cave-in of the gravediggers' stair is added: top.props)
+    const added = g.get('LEVEL_TIER1_LOW').top.props;
+    const was = new Set(Ed.keysOf(base.props, Ed.key)), now = Ed.keysOf(l.props.filter(p => p.j < base.map.length && !added.includes(p)), Ed.key);
     assert.ok([...now].every(k => was.has(k)), v + ': ключи предметов прежние');
     const edits = EDITS[1];
     for (const k of Object.keys(edits.mod).concat(edits.del)) if (was.has(k)) assert.ok([...now].includes(k), v + ': правка автора нашла свой предмет ' + k);
@@ -135,4 +137,49 @@ test('нижние стоки: верх на месте, всё внизу до�
   }
   const ids = Object.values(T).flatMap(x => x.A.rooms.map(r => r.id));
   assert.equal(new Set(ids).size, ids.length, 'имена комнат не совпадают');
+});
+
+// 2026-12-02 (the author's list 4) the pit under the pool, a floor under the lower drains: shut while the water
+// stands (the wheel of the pump room lets it out), in by the jump or the rungs, back up by the rungs; nobody
+// else goes there; the hatch to tier 2 is in it.
+test('яма под бассейном: третий этаж, вода держит прыжок и скобы, после колеса вниз и обратно по скобам', () => {
+  const g = loadScripts(['js/Constants.js', 'js/Levels.js', 'js/LevelsTier1.js', 'js/LevelsDeep.js', 'js/Storeys.js', 'js/LevelsTier1Low.js', 'js/Explore.js']);
+  const St = g.get('Storeys'), Ex = g.get('Explore'), T = g.get('LEVEL_TIERS');
+  for (const v of ['A', 'B']) {
+    const l = T[1][v], rows = l.storeys.rows, w = Ex.build(l), at = (i, j, f) => [i, j + f * rows];
+    assert.equal(St.count(l), 3, v);
+    assert.equal(St.elevation(l, 2), -2 * l.storeys.height, v + ': яма глубиной в этаж под нижними стоками');
+    const qw = w.rooms.QW, hatch = [qw.i + qw.hatch[0], qw.j + qw.hatch[1]];
+    assert.ok(Ex.isFloor(w, ...hatch) && w.roomAt[hatch[1]][hatch[0]] === 'QW', v + ': люк на полу ямы');
+    assert.equal(St.layer(l, hatch[1]), 2);
+    const pit = [];
+    for (let j = 2 * rows; j < 3 * rows; j++) for (let i = 0; i < w.w; i++) if (Ex.isFloor(w, i, j)) pit.push(i + ',' + j);
+    // the cells of the water are the pit's
+    assert.deepEqual([...l.pool.cells.map(c => c.join(',')).filter(k => !pit.includes(k))], []);
+    // while the water stands the pit is out of reach; with the levers pulled, all of it
+    const shut = Ex.reachable(w, { t1lowS: false }), all = Ex.reachableAll(w, {});
+    assert.ok(pit.every(k => !shut[k]), v + ': пока вода стоит, в яму не попасть');
+    assert.ok(pit.every(k => all[k]), v + ': после колеса яма вся достижима');
+    // the jump over the broken parapet: shut by the water, then 4 HP, one way
+    const s = Ex.start(w, l);
+    for (const p of w.patrols) s.defeated[p.id] = true;
+    Object.assign(s, { i: 27, j: at(27, 14, 1)[1], facing: 2 });
+    assert.equal(Ex.canStep(w, s, false).reason, 'внизу вода, её держит заслонка');
+    s.gates.t1lowS = true;
+    const jump = Ex.canStep(w, s, false);
+    assert.ok(jump.ok && jump.link.kind === 'drop' && jump.link.hurt === 4, v + ': прыжок в яму');
+    assert.deepEqual([jump.ni, jump.nj], at(27, 15, 2));
+    // the rungs: from the hatch in the walk down to the alcove and back up; a walker does not climb them
+    Object.assign(s, { i: 24, j: at(24, 15, 1)[1], facing: 3 });
+    const down = Ex.canStep(w, s, false);
+    assert.ok(down.ok && down.link.kind === 'ladder' && !down.link.up, v + ': скобы вниз');
+    Object.assign(s, { i: 24, j: at(24, 15, 2)[1], facing: 3 });
+    const up = Ex.canStep(w, s, false);
+    assert.ok(up.ok && up.link.kind === 'ladder' && up.link.up, v + ': скобы наверх');
+    assert.deepEqual([up.ni, up.nj], at(24, 15, 1));
+    s.gates.t1lowS = false;
+    assert.equal(Ex.canStep(w, s, false).ok, false, v + ': вода вернулась, скобы под водой');
+    assert.ok(!Ex.near(w, ...at(24, 15, 2), true).some(([i, j]) => j < 2 * rows), v + ': враг по скобам не лезет');
+    for (const p of w.patrols) for (const [i, j] of p.route) assert.ok(St.layer(l, j) < 2, p.id + ': в яме никто не ходит');
+  }
 });

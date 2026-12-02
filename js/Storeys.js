@@ -9,6 +9,7 @@
 //   ladder — iron rungs in the wall dir of (i, j) up to (ni, nj), the cell right over it; the hero faces that
 //            wall to climb and to come down; nobody else climbs;
 //   drop   — a broken parapet: forward from (i, j) toward dir, down to (ni, nj); one way, it costs `hurt` HP.
+// A way with `water` leads into a pit the water of that gate fills: shut as the gate is (Explore.build).
 // Cells: '/' a ramp, '=' a plank walk over the void, 'o' the void (no floor: looked down into, not walked).
 
 /** @satisfies {Record<string, any>} */
@@ -91,10 +92,11 @@ const Storeys = {
 
     // 'i,j:dir' -> where a step that way leads: { ni, nj, kind, oneWay, hurt }.
     links(level) {
-        /** @type {Record<string, { ni: number, nj: number, kind: string, oneWay: boolean, hurt: number, up: boolean, need?: string }>} */
+        /** @type {Record<string, { ni: number, nj: number, kind: string, oneWay: boolean, hurt: number, up: boolean, need?: string, water?: string }>} */
         const out = {};
-        // need: the gate (Shortcuts.js, a ladder to set up) that keeps the way shut till it is open
-        const put = (i, j, dir, ni, nj, w, up) => { out[i + ',' + j + ':' + dir] = Object.assign({ ni, nj, kind: w.kind, oneWay: w.kind === 'drop', hurt: w.hurt || 0, up }, w.need ? { need: w.need } : {}); };
+        // need: the gate (Shortcuts.js, a ladder to set up) that keeps the way shut till it is open; water: the gate
+        // that holds the water in the pit the way leads into (attach)
+        const put = (i, j, dir, ni, nj, w, up) => { out[i + ',' + j + ':' + dir] = Object.assign({ ni, nj, kind: w.kind, oneWay: w.kind === 'drop', hurt: w.hurt || 0, up }, w.need ? { need: w.need } : {}, w.water ? { water: w.water } : {}); };
         for (const w of level.ways || []) {
             put(w.i, w.j, w.dir, w.ni, w.nj, w, w.kind !== 'drop');
             if (w.kind === 'stair') put(w.ni, w.nj, (w.dir + 2) % 4, w.i, w.j, w, false);
@@ -112,34 +114,46 @@ const Storeys = {
 
     // A floor dug under a level (js/LevelsTier1Low.js): the level with the floor's rows after its own, so that its
     // own cells, its props' keys and the hand edits of them stay as they were. `low` is written in the plan's own
-    // rows: carve — [ch, i0, j0, i1, j1] rects of floor; rooms, gates, dummies, patrols, loot, spots, lights, props,
-    // flood, doorsAt, secretAt; ways — a and b as [i, j, floor] (0 — the level, 1 — the floor under it); top — what
-    // changes above: cells, rooms, and the functions prop, light, place (a record in, a record or null out).
+    // rows. carve: [ch, i0, j0, i1, j1, floor] rects of floor; rooms, gates, dummies, patrols, loot, spots, lights,
+    // props, flood, doorsAt, secretAt; ways: a and b as [i, j, floor] (floor 0 is the level, 1 the floor under it, 2
+    // the one under that: 2026-12-02, the pit under the pool); a record with f: 2 is on that floor (on 1 without f);
+    // landings: { stairs room: a place }, landing: the room whose place is the level's own; pool: { gate, f, cells },
+    // a pit the water fills till that gate lets it out. top: what changes above: cells, rooms, props and lights
+    // (added), and the functions prop, light, place (a record in, a record or null out).
     attach(level, low) {
-        const rows = level.map.length, W = level.map[0].length, grid = Array.from({ length: rows }, () => new Array(W).fill('#'));
-        for (const [ch, i0, j0, i1, j1] of low.carve) for (let j = j0; j <= (j1 == null ? j0 : j1); j++) for (let i = i0; i <= (i1 == null ? i0 : i1); i++) grid[j][i] = ch;
+        const rows = level.map.length, W = level.map[0].length, deepest = Math.max(1, ...low.carve.map(c => c[5] || 1));
+        const grid = Array.from({ length: rows * deepest }, () => new Array(W).fill('#'));
+        for (const [ch, i0, j0, i1, j1, f] of low.carve) for (let j = j0; j <= (j1 == null ? j0 : j1); j++) for (let i = i0; i <= (i1 == null ? i0 : i1); i++) grid[j + ((f || 1) - 1) * rows][i] = ch;
         const top = low.top || {}, upper = level.map.map(r => r.split(''));
         for (const k of Object.keys(top.cells || {})) { const [i, j] = k.split(',').map(Number); upper[j][i] = top.cells[k]; }
-        const down = (o) => Object.assign({}, o, { j: o.j + rows }), both = (s) => s.split('>').map(c => { const [i, j] = c.split(',').map(Number); return i + ',' + (j + rows); }).join('>');
+        const deep = (o) => (o.f || 1) * rows;
+        const down = (o) => { const out = Object.assign({}, o, { j: o.j + deep(o) }); delete out.f; return out; };
+        const both = (s) => s.split('>').map(c => { const [i, j] = c.split(',').map(Number); return i + ',' + (j + rows); }).join('>');
         const kept = (list, fn) => (fn ? (list || []).map(fn).filter(Boolean) : list || []);
         const route = (r) => r.map(([i, j]) => [i, j + rows]);
-        return Object.assign({}, level, {
+        const landings = Object.fromEntries(Object.entries(low.landings || {}).map(([id, l]) => [id, down(l)]));
+        const out = Object.assign({}, level, {
             map: upper.concat(grid).map(r => r.join('')),
             storeys: { rows, height: low.height, down: true },
-            ways: low.ways.map(w => ({ kind: w.kind, i: w.a[0], j: w.a[1] + w.a[2] * rows, dir: w.dir, ni: w.b[0], nj: w.b[1] + w.b[2] * rows, hurt: w.hurt })),
+            // water: the gate whose water fills the way (shut till it is let out, Explore.build)
+            ways: low.ways.map(w => Object.assign({ kind: w.kind, i: w.a[0], j: w.a[1] + w.a[2] * rows, dir: w.dir, ni: w.b[0], nj: w.b[1] + w.b[2] * rows, hurt: w.hurt }, w.water ? { water: w.water } : {})),
             flood: Object.fromEntries(Object.entries(low.flood || {}).map(([id, f]) => [id, { y: f.y, cells: route(f.cells) }])),
             oculus: low.oculus || [],
             rooms: (level.rooms || []).map(r => (top.rooms && top.rooms[r.id] ? Object.assign({}, r, top.rooms[r.id]) : r)).concat((low.rooms || []).map(down)),
             doorsAt: (level.doorsAt || []).concat((low.doorsAt || []).map(both)),
             secretAt: (level.secretAt || []).concat((low.secretAt || []).map(both)),
-            gates: (level.gates || []).concat((low.gates || []).map(g => Object.assign(down(g), { nj: g.nj + rows, lever: down(g.lever) }))),
+            gates: (level.gates || []).concat((low.gates || []).map(g => Object.assign(down(g), { nj: g.nj + deep(g), lever: down(Object.assign({ f: g.f }, g.lever)) }))),
             dummies: (level.dummies || []).concat((low.dummies || []).map(down)),
             patrols: (level.patrols || []).concat((low.patrols || []).map(p => Object.assign({}, p, { via: route(p.via), route: route(p.via.slice(0, 1)) }))),
             loot: kept(level.loot, top.place).concat((low.loot || []).map(down)),
             spots: kept(level.spots, top.place).concat((low.spots || []).map(down)),
             lights: kept(level.lights, top.light).concat((top.lights || []), (low.lights || []).map(down)),
-            props: kept(level.props, top.prop).concat((low.props || []).map(down))
+            props: kept(level.props, top.prop).concat((top.props || []), (low.props || []).map(down)),
+            landings: Object.assign({}, level.landings, landings),
+            landing: (low.landing && landings[low.landing]) || level.landing
         });
+        if (low.pool) out.pool = { gate: low.pool.gate, cells: low.pool.cells.map(([i, j]) => [i, j + deep(low.pool)]) };
+        return out;
     },
 
     // What is wrong with a level of floors; [] — all right.

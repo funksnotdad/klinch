@@ -392,6 +392,19 @@ const Props3D = {
             straw: (p) => { const r = rnd(p); for (let q = 0; q < 40; q++) box(2, 1.5, 18 + r() * 26, (r() - 0.5) * 170 * (0.4 + r()), 0.8 + r() * 2, (r() - 0.5) * 130 * (0.4 + r()), mt.straw, (r() - 0.5) * 0.3, r() * 3, 0); },
             bricks: (p) => { const r = rnd(p); for (let q = 0; q < 9; q++) box(22, 12, 11, (r() - 0.5) * 160, 6 + (q > 6 ? 12 : 0), (r() - 0.5) * 120, mt.brick, 0, r() * 3, 0); },
             rubble: (p) => { const r = rnd(p); ball(130, 0, 0, 30, mt.earth, 0.22); for (let q = 0; q < 10; q++) box(18 + r() * 20, 12 + r() * 10, 14 + r() * 16, (r() - 0.5) * 140, 8 + r() * 20, 20 + (r() - 0.5) * 80, q % 3 ? mt.brick : mt.stone, r(), r() * 3, 0); },
+            // 2026-12-02 a stair down filled in (the gravediggers' stair of tier I): a broad heap of earth over the
+            // pit, broken brick and stone on its slopes, a beam's end sticking out
+            cavein: (p) => {
+                const r = rnd(p);
+                ball(460, 0, 0, 0, mt.earth, 0.3);
+                ball(280, 70, 30, -50, mt.earth, 0.5);
+                ball(200, -90, 10, 80, mt.stone, 0.4);
+                for (let q = 0; q < 22; q++) {
+                    const a = r() * 2 * P, d = 50 + r() * 170;
+                    box(24 + r() * 22, 12 + r() * 10, 16 + r() * 16, Math.cos(a) * d, 10 + Math.max(0, 230 - d) * 0.45, Math.sin(a) * d, q % 3 ? mt.brick : mt.stone, r(), r() * 3, r());
+                }
+                box(300, 22, 26, 20, 80, -30, mt.darkWood, 0, 0.6, 0.38);
+            },
             leaves: (p) => { const r = rnd(p); for (let q = 0; q < 16; q++) cyl(10 + r() * 6, 10 + r() * 6, 1.2, (r() - 0.5) * 200, 1 + r(), (r() - 0.5) * 160, mt.leaf); },
             shoe: () => { box(14, 10, 30, 0, 5, 0, mt.darkWood, 0, 0.6, 0); box(12, 14, 12, -6, 12, -8, mt.darkWood, 0, 0.6, 0); },
             bucket_spill: () => { cyl(36, 30, 36, 0, 16, 0, mt.tin, P / 2 - 0.15, 0.6); cyl(120, 120, 1, 30, 0.8, -50, mt.puddle).scaling.z = 0.55; },

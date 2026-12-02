@@ -75,6 +75,11 @@ const Explore = {
         const gateAt = {};
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
+        // 2026-12-02 a way into a pit the water fills (Storeys: way.water) is shut as the gate that holds the water
+        for (const w of level.ways || []) {
+            const g = w.water && gates.find(x => x.id === w.water);
+            if (g) { gateAt[w.i + ',' + w.j + '>' + w.ni + ',' + w.nj] = g; gateAt[w.ni + ',' + w.nj + '>' + w.i + ',' + w.j] = g; }
+        }
         const exits = (level.rooms || []).filter(r => r.kind === 'exit');
         const world = { storeys: level.storeys || null, links: typeof Storeys !== 'undefined' ? Storeys.links(level) : {}, relief: this.reliefOf(level), w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
             /** @type {Record<string, any>[]} M17: enemies walking their routes */
@@ -539,7 +544,7 @@ const Explore = {
         if (cut) return { ok: false, reason: cut === 'bank' ? 'канал, мостика тут нет' : 'уступ, ступени в другом месте', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
         const g = this.gate(world, s.i, s.j, ni, nj);
-        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : g.kind === 'bolt' ? 'дверь на засове с той стороны' : g.kind === 'ladder' ? (s.i === g.lever.i && s.j === g.lever.j ? 'лестница лежит у стены, её надо поставить' : 'под люком нет лестницы') : g.kind === 'crack' ? 'стена в трещинах, её можно проломить' : 'проход замурован', ni, nj, arch };
+        if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? (link && link.water ? 'внизу вода, её держит заслонка' : 'заслонка держит воду') : g.kind === 'bolt' ? 'дверь на засове с той стороны' : g.kind === 'ladder' ? (s.i === g.lever.i && s.j === g.lever.j ? 'лестница лежит у стены, её надо поставить' : 'под люком нет лестницы') : g.kind === 'crack' ? 'стена в трещинах, её можно проломить' : 'проход замурован', ni, nj, arch };
         if (arch && arch.door && !s.open[arch.id]) return { ok: false, reason: 'дверь закрыта', ni, nj, arch };
         return { ok: true, reason: '', ni, nj, arch, link };
     },

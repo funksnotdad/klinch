@@ -311,7 +311,7 @@ class SortieScene extends ExploreScene {
                     f.mode = 'gone';
                     this.profile.story.janek_lost = true;
                     if (this.walkers.follower) this.walkers.follower.fig.root.setEnabled(false);
-                    this.seal('Где-то у лестницы Земляных — меловая черта на ступени. Кто-то прошёл вниз.');
+                    this.seal('У лестницы Земляных меловая черта на завале. Между камней щель, взрослому не пролезть. Кто-то маленький ушёл вниз.');
                     return;
                 }
             }
@@ -916,9 +916,12 @@ class SortieScene extends ExploreScene {
         if (r.kind === 'exit') return { label: r.out || 'Подняться в Кромку · расчёт', fn: () => this.game.exitSortie() };
         // #82 the stairs: down to the next tier (the same sortie goes on), up to the one above
         const T = typeof LEVEL_TIERS !== 'undefined' ? LEVEL_TIERS : {};
+        // 2026-12-02 the gravediggers' stair has caved in; the pit's hatch is its one cell (room.hatch, from the corner)
+        if (r.caved) return { label: 'Завал на лестнице', fn: () => this.seal('Ступени засыпаны землёй и битым кирпичом. Между камней щель, взрослому не пролезть. Вниз теперь ведёт водосброс под площадью.') };
+        if (r.kind === 'stairs' && r.hatch && (this.s.i !== r.i + r.hatch[0] || this.s.j !== r.j + r.hatch[1])) return null;
         if (r.kind === 'stairs' && T[this.tier + 1] && Sortie.barred(this.profile, this.tier, r.id)) {
             if (Sortie.hasStairsKey(this.profile, this.tier, r.id)) return { label: 'Отпереть решётку ключом', fn: () => this.actStart(typeof ACT_KEY_SEC !== 'undefined' ? ACT_KEY_SEC : 0.5, () => this.openGrate(r), 'ключ') };
-            return { label: 'Решётка на водосбросе', fn: () => this.seal('Решётка на сливе заперта на замок, замок в муке. Ключ носит тот, кто ходит кругом под площадью.') };
+            return { label: 'Решётка на люке', fn: () => this.seal('Решётка на люке заперта на замок, на замке мука. Ключ носит тот, кто ходит кругом под площадью.') };
         }
         if (r.kind === 'stairs' && T[this.tier + 1]) return { label: 'Спуститься · ярус ' + Klinch.roman(this.tier + 1) + ' — ' + T[this.tier + 1].short, fn: () => this.game.changeTier(this.tier + 1, 'down') };
         if (r.kind === 'up' && T[this.tier - 1]) return { label: 'Подняться · ярус ' + Klinch.roman(this.tier - 1) + ' — ' + T[this.tier - 1].short, fn: () => this.game.changeTier(this.tier - 1, 'up') };
@@ -1051,7 +1054,7 @@ class SortieScene extends ExploreScene {
         const res = Sortie.unbar(this.profile, this.tier, r.id);
         if (!res.ok) { this.seal('Нельзя: ' + res.reason + '.'); return; }
         Sfx.play('key', { volume: 0.7 });
-        this.seal('Ключ провернулся туго, решётка ушла вверх. Ключ остался в замке. Путь вниз открыт.');
+        this.seal('Ключ провернулся туго, решётка ушла вверх, ключ остался в замке. Теперь вода не застоится, вся уйдёт в люк. Путь вниз открыт.');
         this.refresh();
         this.checkpoint();
     }

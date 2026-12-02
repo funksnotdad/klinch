@@ -53,7 +53,9 @@ const SORTIE_SOURCES = {
     low_island: { room: 'QH', name: 'Сундук на островке', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 22 }, { id: 'draught' }] },
     low_flood: { room: 'QV', name: 'Сундук из воды', look: 'chest', w: 6, h: 4, boss: 'mace', items: [{ id: 'silver_pouch', coins: 16 }] },
     low_crypt: { room: 'QK', name: 'Ларь костницы', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 18 }, { id: 'bandage' }] },
-    low_den: { room: 'QD', name: 'Мешок беглых', look: 'sack', w: 4, h: 3, items: [{ id: 'silver_pouch', coins: 9 }, { id: 'bandage' }] }
+    low_den: { room: 'QD', name: 'Мешок беглых', look: 'sack', w: 4, h: 3, items: [{ id: 'silver_pouch', coins: 9 }, { id: 'bandage' }] },
+    // 2026-12-02 what the water hid: on the dry bottom of the pool
+    low_pool: { room: 'QW', name: 'Сундук со дна', look: 'chest', w: 6, h: 4, items: [{ id: 'silver_pouch', coins: 26 }, { id: 'bandage' }, { id: 'draught' }] }
 };
 
 // #82 the deep tiers' containers (generated with their levels, LevelsDeep.js)
@@ -91,8 +93,11 @@ const SORTIE_ARMOR_WEIGHTS = { 1: [6, 2.5, 0.6], 2: [5, 3, 1], 3: [4, 3, 1.5], 4
 
 /** 2026-11-28 stairs barred from below: tier -> { stairs room: { by: the enemy whose body carries the key, what: the
  *  key's words } } (Sortie.barred). Tier I: the drain "Водосброс в глубину", the key on пекарь Тибо (the author).
- *  @type {Record<number, Record<string, { by: string, what: string }>>} */
-const SORTIE_BARRED_STAIRS = { 1: { H2: { by: 'tibo', what: 'решётку водосброса в глубину' } } };
+ *  2026-12-02 (the author's list 4) the drain is the hatch at the bottom of the pool under the square (QW,
+ *  LevelsTier1Low.js), the tier's only way down. was: the room it took over from (an old save's key and lock count);
+ *  drains: the gate whose water goes into the hatch once it is open (Sortie.drained).
+ *  @type {Record<number, Record<string, { by: string, what: string, was?: string, drains?: string }>>} */
+const SORTIE_BARRED_STAIRS = { 1: { QW: { by: 'tibo', what: 'решётку люка на дне Отстойного зала', was: 'H2', drains: 't1lowS' } } };
 
 /** PT 2026-11-20: a beaten enemy's body is searched like a chest — what each carries: silver
  *  [min, max] and items with their chance. @type {Record<string, { coins: number[], extra?: [string, number][] }>} */
@@ -488,26 +493,55 @@ const Sortie = {
     // 2026-11-28 (author: the drain must not give the way down for free) stairs barred from below: the key is on a
     // tier's master (SORTIE_BARRED_STAIRS); once unlocked they stay open for the rest of the game.
     barred(profile, tier, room) {
-        return !!(SORTIE_BARRED_STAIRS[tier] || {})[room] && !(profile.unbarred || {})[tier + ':' + room];
+        const marks = this.stairsMarks(tier, room), un = profile.unbarred || {};
+        return marks.length > 0 && !marks.some(k => un[k]);
+    },
+
+    // 'tier:room' of barred stairs and of the room they took over from (an old save opened that one); none: not barred.
+    stairsMarks(tier, room) {
+        const b = (SORTIE_BARRED_STAIRS[tier] || {})[room];
+        return b ? [tier + ':' + room].concat(b.was ? [tier + ':' + b.was] : []) : [];
     },
 
     // The key of barred stairs into the body of the one who carries it (made at the victory). true: it is there.
     stairsKey(profile, enemyId, box) {
         let put = false;
         for (const [tier, rooms] of Object.entries(SORTIE_BARRED_STAIRS)) for (const [room, b] of Object.entries(rooms)) {
-            const lock = 'stairs:' + tier + ':' + room;
-            if (b.by !== enemyId || !box || !this.barred(profile, Number(tier), room) || box.items.some(x => x.lock === lock) || profile.bag.some(x => x.lock === lock)) continue;
+            const lock = 'stairs:' + tier + ':' + room, held = this.stairsMarks(Number(tier), room).map(k => 'stairs:' + k);
+            if (b.by !== enemyId || !box || !this.barred(profile, Number(tier), room) || box.items.some(x => held.includes(x.lock)) || profile.bag.some(x => held.includes(x.lock))) continue;
             if (Inventory.addIn(profile, Inventory.boxGrid(box), 'key', { lock, label: 'Открывает: ' + b.what })) put = true;
         }
         return put;
     },
 
-    hasStairsKey(profile, tier, room) { return profile.bag.some(x => x.id === 'key' && x.lock === 'stairs:' + tier + ':' + room); },
+    hasStairsKey(profile, tier, room) { return !!this.stairsKeyOf(profile, tier, room); },
+
+    // The key in the bag that opens barred stairs (an old save's key of the room they took over from too).
+    stairsKeyOf(profile, tier, room) {
+        const held = this.stairsMarks(tier, room).map(k => 'stairs:' + k);
+        return profile.bag.find(x => x.id === 'key' && held.includes(x.lock)) || null;
+    },
+
+    // 2026-12-02 the water of a pit whose hatch is open goes on into it: the gate that held it is open from the
+    // start of every sortie. A new level record; the shared one stays as it was.
+    drained(profile, level, tier) {
+        const ids = Object.entries(SORTIE_BARRED_STAIRS[tier] || {}).filter(([room, b]) => b.drains && !this.barred(profile, tier, room)).map(([, b]) => b.drains);
+        if (!ids.length || !(level.gates || []).some(g => ids.includes(g.id))) return level;
+        return Object.assign({}, level, { gates: level.gates.map(g => (ids.includes(g.id) ? Object.assign({}, g, { open: true }) : g)) });
+    },
+
+    // He came up into a tier from the one below while its stairs were barred (the lift took him deeper, or an old
+    // save): the grate opens from beneath, by a latch, for good. The rooms opened.
+    cameUp(profile, tier) {
+        const out = Object.keys(SORTIE_BARRED_STAIRS[tier] || {}).filter(room => this.barred(profile, tier, room));
+        for (const room of out) profile.unbarred = Object.assign({}, profile.unbarred, { [tier + ':' + room]: true });
+        return out;
+    },
 
     // The key turned in the grate: it stays in the lock, the stairs are open for good. { ok, reason }.
     unbar(profile, tier, room) {
         if (!this.barred(profile, tier, room)) return { ok: true, reason: '' };
-        const key = profile.bag.find(x => x.id === 'key' && x.lock === 'stairs:' + tier + ':' + room);
+        const key = this.stairsKeyOf(profile, tier, room);
         if (!key) return { ok: false, reason: 'нет ключа' };
         Inventory.remove(profile, key.uid);
         profile.unbarred = Object.assign({}, profile.unbarred, { [tier + ':' + room]: true });

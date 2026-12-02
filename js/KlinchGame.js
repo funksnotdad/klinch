@@ -173,7 +173,8 @@ class KlinchGame {
         // the campfires and the traps of this Moon
         // 2026-11-26 the locks and their keys (Locks.js)
         // 2026-11-26 the crawls barred from the far side, the windows, the landmark (Shortcuts.js, Vistas.js: list 2, 3, 5)
-        const p = this.profile, t = tier || 1, dug = Vistas.lay(p, Shortcuts.lay(p, p.layout === 'A' ? T.A : T.B, t), t);
+        // 2026-12-02 an open hatch lets the pool out for good (Sortie.drained)
+        const p = this.profile, t = tier || 1, dug = Vistas.lay(p, Shortcuts.lay(p, Sortie.drained(p, p.layout === 'A' ? T.A : T.B, t), t), t);
         // 2026-11-26 cracked walls, a flooded side passage (Cracks.js, Floods.js: list 7, 8), the statues (Statues.js, list 15)
         const works = Floods.lay(p, Cracks.lay(p, dug, t), t);
         const lv = Statues.lay(p, Devices.lay(p, Fires.light(p, works, t)), t);
@@ -200,10 +201,15 @@ class KlinchGame {
         if (n >= 2) Diary.think(this.profile, 'tier' + n);
         if (n > this.profile.depth) this.profile.depth = n;
         if (n >= 2) this.profile.depthOpen = true;
+        // 2026-12-02 up through a barred hatch (the lift took him deeper): it opens from beneath, before the level is
+        // laid (its water goes)
+        const latch = way === 'up' ? Sortie.cameUp(this.profile, n) : [];
+        if (latch.length) GameLog.event('люк открыт снизу', { tier: n, rooms: latch });
         const level = this.sortieLevel(n);
         const app = this.build(level);
         this.chronWhere(n);
         this.scene = new SortieScene(app, level, this, null, way);
+        if (latch.length) this.scene.seal('Снизу решётка люка держалась на щеколде. Щеколда откинута, люк теперь открыт с обеих сторон.');
         this.scene.checkpoint();
     }
 
