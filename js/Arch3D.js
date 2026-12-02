@@ -71,7 +71,7 @@ class Arch3D {
     // A campfire: a ring of stones, logs leaning together, coals, flames (Flipbook3D); out — black coals, a thread of
     // smoke. Every part answers a pick (metadata.fire).
     addCampfire(f) {
-        const s = this.scene, M = BABYLON.MeshBuilder, c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell, y0 = this.dungeon.baseY(f.j);
+        const s = this.scene, M = BABYLON.MeshBuilder, c = this.dungeon.cellCenter(f.i, f.j), cell = this.dungeon.c.cell, y0 = this.dungeon.baseY(f.j, f.i);
         const x = c.x + f.dx * cell, z = c.y + f.dy * cell, parts = [];
         const stone = new BABYLON.StandardMaterial('campfire-stone-' + f.id, s), wood = this.mats.wood.clone('campfire-wood-' + f.id), coal = this.mats.ember.clone('campfire-coal-' + f.id);
         stone.diffuseColor = World3D.hexColor3(0x4a423a);
@@ -138,7 +138,7 @@ class Arch3D {
     frame(a) {
         const [nx, ny] = Explore.DIRS[a.dir], cell = this.dungeon.c.cell;
         const p = this.dungeon.cellCenter(a.i, a.j);
-        return { nx, ny, tx: -ny, ty: nx, cx: p.x + nx * cell / 2, cy: p.y + ny * cell / 2, y0: this.dungeon.baseY(a.j) };
+        return { nx, ny, tx: -ny, ty: nx, cx: p.x + nx * cell / 2, cy: p.y + ny * cell / 2, y0: a.ci != null ? Math.max(this.dungeon.baseY(a.j, a.i), this.dungeon.baseY(a.cj, a.ci)) : this.dungeon.baseY(a.j, a.i) };
     }
 
     // A box in an arch frame: u — along t, v — along n (px from the boundary center), y — center height.
@@ -412,7 +412,7 @@ class Arch3D {
     // it is set up under the hatch; set up, it is the way to the floor above. The ladder answers a pick.
     addLadder(g, open) {
         const s = this.scene, M = BABYLON.MeshBuilder, d = this.dungeon, L = g.lever, [nx, ny] = Explore.DIRS[L.dir];
-        const p = d.cellCenter(L.i, L.j), at = d.wallAt(L.i, L.j, L.dir), far = (at == null ? d.c.cell / 2 : at) - 16, y0 = d.baseY(L.j);
+        const p = d.cellCenter(L.i, L.j), at = d.wallAt(L.i, L.j, L.dir), far = (at == null ? d.c.cell / 2 : at) - 16, y0 = d.baseY(L.j, L.i);
         const H = (d.level.storeys ? d.level.storeys.height : 480) + 60;
         const glow = new BABYLON.StandardMaterial('lever-' + g.id, s);
         glow.diffuseColor = World3D.hexColor3(0x5a4030);
@@ -437,7 +437,7 @@ class Arch3D {
     placeLever(node, L) {
         const d = this.dungeon, [lx, ly] = Explore.DIRS[L.dir], [tx, ty] = Explore.DIRS[(L.dir + 1) % 4], p = d.cellCenter(L.i, L.j), at = d.wallAt(L.i, L.j, L.dir);
         const half = at == null ? this.wayAt(L.i, L.j).w / 2 : at, [lo, hi] = d.wallSpan(L.i, L.j, L.dir), u = Math.max(lo, Math.min(hi, L.u || 0));
-        node.position.set(p.x + lx * half + tx * u, (L.y || 0) + d.baseY(L.j), p.y + ly * half + ty * u);
+        node.position.set(p.x + lx * half + tx * u, (L.y || 0) + d.baseY(L.j, L.i), p.y + ly * half + ty * u);
         node.rotation.y = Math.atan2(lx, ly);
     }
 
@@ -585,7 +585,10 @@ class Arch3D {
             if (!build && !model) continue;
             const c = this.dungeon.cellCenter(p.i, p.j), [wx, wy] = Explore.DIRS[p.r || 0];
             root = new BABYLON.TransformNode('prop-' + p.t, s);
-            root.position.set(c.x + (p.dx || 0) * cell, (p.y || 0) + c.h, c.y + (p.dy || 0) * cell);
+            // what hangs from the vault keeps to the room's vault, not to a platform under it (relief)
+            const hung = ['beam', 'timber_arch', 'boards', 'post', 'skyhole', 'vines', 'lantern_hang', 'roots'].includes(p.t);
+            const y = hung ? c.h - this.dungeon.riseAt(p.i, p.j) + this.dungeon.ceilRise(p.i, p.j) : c.h;
+            root.position.set(c.x + (p.dx || 0) * cell, (p.y || 0) + y, c.y + (p.dy || 0) * cell);
             root.rotation.y = Math.atan2(wx, wy) + (p.a || 0) * P / 180;          // local +Z toward the wall
             if (p.s) root.scaling.setAll(p.s);
             if (model) { this.addModelProp(p, root, out); continue; }
@@ -966,7 +969,7 @@ class Arch3D {
         if (!on) { if (had) { for (const m of had) m.dispose(); delete this.stairBars[r.id]; } return; }
         if (had) return;
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
-        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j);
+        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j, r.i);
         const list = this.stairBars[r.id] = [];
         for (let k = -3; k <= 3; k++) for (const across of [false, true]) {
             const bar = M.CreateCylinder('stairs-bar', { height: 250, diameter: 12, tessellation: 6 }, s);
@@ -986,7 +989,7 @@ class Arch3D {
     // Greybox props by room kind: the campfire, the stairs (the loot is the level's own list).
     addProps(r) {
         const s = this.scene, M = BABYLON.MeshBuilder, cell = this.dungeon.c.cell;
-        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j);
+        const at = this.dungeon.cellCenter(r.i, r.j), cx = (r.i + r.w / 2) * cell, cy = at.y + (r.h - 1) / 2 * cell, y0 = this.dungeon.baseY(r.j, r.i);
         const list = this.roomProps[r.id] = [];
         const put = (mesh, material, x, y, z) => { mesh.material = material; mesh.position.set(x, y + y0, z); list.push(mesh); return this.register(mesh); };
         const kinds = [r.kind].concat(r.extra ? [r.extra] : []);

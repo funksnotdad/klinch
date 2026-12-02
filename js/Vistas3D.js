@@ -38,7 +38,7 @@ class Vistas3D {
         const d = this.dungeon, s = this.scene, M = BABYLON.MeshBuilder, c = d.c, list = [];
         const w = c.crawl - 20, h = c.crawlCeiling - 6, n = Math.max(3, Math.floor(w / 42));
         const at = (a, b, dir) => {
-            const p = d.cellCenter(a[0], a[1]), q = d.cellCenter(b[0], b[1]), [tx, ty] = Explore.DIRS[(dir + 1) % 4], y0 = d.baseY(a[1]);
+            const p = d.cellCenter(a[0], a[1]), q = d.cellCenter(b[0], b[1]), [tx, ty] = Explore.DIRS[(dir + 1) % 4], y0 = d.baseY(a[1], a[0]);
             const x = (p.x + q.x) / 2, z = (p.y + q.y) / 2;
             for (let k = 0; k < n; k++) {
                 const u = -w / 2 + (k + 0.5) * w / n, bar = M.CreateCylinder('vista-bar', { height: h, diameter: 8, tessellation: 6 }, s);
@@ -63,7 +63,7 @@ class Vistas3D {
 
     // The landmark's thing, standing in the middle of its hall.
     landmark(L) {
-        const d = this.dungeon, cell = d.c.cell, p = d.cellCenter(L.i, L.j), y0 = d.baseY(L.j);
+        const d = this.dungeon, cell = d.c.cell, p = d.cellCenter(L.i, L.j), y0 = d.baseY(L.j, L.i);
         const x = p.x + (L.w % 2 ? 0 : cell / 2), z = p.y + (L.h % 2 ? 0 : cell / 2), top = d.vaultOf(L.i, L.j);
         if (L.kind === 'shaft') this.shaft(x, z, y0, top, L);
         else if (L.kind === 'candles') this.candles(x, z, y0, top, L);

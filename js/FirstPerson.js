@@ -24,7 +24,7 @@ class FirstPerson {
         this.slopeTarget = 0;
         this.yaw = this.facing * Math.PI / 2;
         this.bob = 0;
-        /** @type {{ kind: string, t: number, dur: number, x0: number, y0: number, x1: number, y1: number, yaw0: number, yaw1: number, h0?: number, h1?: number, r0?: boolean, r1?: boolean, rungs?: number } | null} */
+        /** @type {{ kind: string, t: number, dur: number, x0: number, y0: number, x1: number, y1: number, yaw0: number, yaw1: number, h0?: number, h1?: number, r0?: boolean, r1?: boolean, rungs?: number, shape?: string } | null} */
         this.move = null;
         /** @type {string[]} commands that came mid-animation, in order (PT 2026-11-19: one slot lost
          *  the second of two — the eye drifted off the hero's cell and facing) */
@@ -138,12 +138,14 @@ class FirstPerson {
             const to = this.dungeon.stepTo(this.i, this.j, (this.facing + (cmd === 'forward' ? 0 : 2)) % 4);
             if (!to) { this.stats.bumps++; this.publish(); return; }
             const ramp = (i, j) => !!this.dungeon.level.storeys && Storeys.isRamp(this.dungeon.level, i, j), r0 = ramp(this.i, this.j);
+            // relief (2026-12-02): up or down a flight by the edge, or a jump off a ledge
+            const shape = !to.kind && this.dungeon.level.rise ? Storeys.edgeShape(this.dungeon.level, this.i, this.j, to.i, to.j) : 'flat';
             this.i = to.i;
             this.j = to.j;
             this.stats.steps++;
             const p = this.dungeon.cellCenter(this.i, this.j), kind = to.kind === 'ladder' ? 'climb' : to.kind === 'drop' ? 'drop' : 'step';
             const dur = kind === 'climb' ? this.c.climbSec : kind === 'drop' ? this.c.dropSec : this.stepSec * (cmd === 'back' ? 1.15 : 1) * (r0 || ramp(to.i, to.j) ? 1.2 : 1);
-            this.move = { kind, t: 0, dur, x0: this.x, y0: this.y, x1: p.x, y1: p.y, yaw0: this.yaw, yaw1: this.yaw, h0: this.fy, h1: p.h, r0, r1: ramp(to.i, to.j), rungs: 0 };
+            this.move = { kind, t: 0, dur, x0: this.x, y0: this.y, x1: p.x, y1: p.y, yaw0: this.yaw, yaw1: this.yaw, h0: this.fy, h1: p.h, r0, r1: ramp(to.i, to.j), rungs: 0, shape };
             this.feet = 0;
         }
         this.publish();
@@ -214,6 +216,7 @@ class FirstPerson {
                 this.move = null;
                 if (m.kind !== 'turn') { this.x = m.x1; this.y = m.y1; this.fy = m.h1 || 0; this.slopeTarget = 0; }
                 if (m.kind === 'drop' || m.kind === 'sink') { this.shake(14, 0.45); Sfx.step({ volume: 1 }); }
+                if (m.shape === 'ledge' && m.h1 < m.h0) this.shake(6, 0.25);          // down off a ledge: the landing
                 this.yaw = this.facing * Math.PI / 2;
                 this.bob = 0;
                 this.sway = 0;
@@ -244,7 +247,8 @@ class FirstPerson {
         this.yaw = m.yaw0;
         if (m.h0 !== m.h1) {
             // a stair under the feet: the height follows the ramp, the eye tilts along it
-            this.fy = Storeys.along(m.h0, m.r0, m.h1, m.r1, Math.max(0, Math.min(1, s)));
+            const t1 = Math.max(0, Math.min(1, s));
+            this.fy = m.shape && m.shape !== 'flat' && !m.r0 && !m.r1 ? Storeys.alongEdge(m.h0, m.h1, m.shape, t1, this.dungeon.c.cell) : Storeys.along(m.h0, m.r0, m.h1, m.r1, t1);
             const on = m.r0 === m.r1 || (m.r1 ? s > 0.4 : s < 0.6), back = Math.abs(Math.sin(this.yaw) * (m.x1 - m.x0) - Math.cos(this.yaw) * (m.y1 - m.y0)) > 1 && Math.sin(this.yaw) * (m.x1 - m.x0) - Math.cos(this.yaw) * (m.y1 - m.y0) < 0;
             this.slopeTarget = on ? (m.h1 > m.h0 ? -1 : 1) * (back ? -0.4 : 1) * 0.2 : 0;
         }

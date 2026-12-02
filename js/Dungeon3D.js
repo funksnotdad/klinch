@@ -97,21 +97,47 @@ class Dungeon3D {
 
     // The middle of a cell on the plan (one floor of a level under another: Storeys) and h — its floor's height.
     cellCenter(i, j) {
-        if (!this.level.storeys) return { x: (i + 0.5) * this.c.cell, y: (j + 0.5) * this.c.cell, h: 0 };
+        if (!this.level.storeys) return { x: (i + 0.5) * this.c.cell, y: (j + 0.5) * this.c.cell, h: this.riseAt(i, j) };
         return { x: (i + 0.5) * this.c.cell, y: (Storeys.fold(this.level, j) + 0.5) * this.c.cell, h: Storeys.floorY(this.level, i, j) };
     }
 
-    // The height of the floor a cell belongs to (a ramp's lower end).
-    baseY(j) {
-        return this.level.storeys ? Storeys.baseY(this.level, j) : 0;
+    // The height of the floor a cell belongs to (a ramp's lower end); with i — of the cell itself (its step up or down).
+    baseY(j, i) {
+        return (this.level.storeys ? Storeys.baseY(this.level, j) : 0) + (i != null ? this.riseAt(i, j) : 0);
+    }
+
+    // Relief (tier 1, 2026-12-02): a cell's own step up or down from its floor (level.rise, px).
+    riseAt(i, j) {
+        const r = this.level.rise;
+        return (r && r[i + ',' + j]) || 0;
+    }
+
+    // The vault over a cell rises with its room's floor, not with a platform in it (a room's — its lowest cell's).
+    ceilRise(i, j) {
+        if (!this.level.rise) return 0;
+        const r = this.roomOf(i, j);
+        if (!r) return this.riseAt(i, j);
+        let m = Infinity;
+        for (let y = r.j; y < r.j + r.h; y++) for (let x = r.i; x < r.i + r.w; x++) m = Math.min(m, this.riseAt(x, y));
+        return m;
+    }
+
+    roomOf(i, j) {
+        return (this.level.rooms || []).find(q => i >= q.i && i < q.i + q.w && j >= q.j && j < q.j + q.h) || null;
+    }
+
+    // How wide the way across the edge of two neighbour floor cells is: a tunnel's own width, a hall's whole cell.
+    openingAt(i, j, ni, nj) {
+        const a = this.tunnelAt(i, j), b = this.tunnelAt(ni, nj), cell = this.c.cell;
+        return Math.min(a ? a.w : cell, b ? b.w : cell);
     }
 
     // The height of the ground at a point of the hero's cell (a ramp rises under it).
     groundAt(i, j, x, y) {
         const level = this.level;
-        if (!level.storeys) return 0;
+        if (!level.storeys) return this.riseAt(i, j);
         const base = this.baseY(j), w = Storeys.isRamp(level, i, j) ? (level.ways || []).find(q => q.kind === 'stair' && q.i === i && q.j === j) : null;
-        if (!w) return base;
+        if (!w) return base + this.riseAt(i, j);
         const p = this.cellCenter(i, j), [dx, dy] = Storeys.DIRS[w.dir], k = ((x - p.x) * dx + (y - p.y) * dy) / this.c.cell + 0.5;
         return base + Math.max(0, Math.min(1, k)) * level.storeys.height;
     }
@@ -120,7 +146,8 @@ class Dungeon3D {
     cellAt(x, z, y) {
         const c = this.c.cell, i = Math.floor(x / c), k = Math.floor(z / c), st = this.level.storeys;
         if (!st) return { i, j: k };
-        const n = Storeys.count(this.level), L = Math.max(0, Math.min(n - 1, Math.floor((y + 60) / st.height) * (st.down ? -1 : 1)));
+        // (150: a cell a step below its floor still counts as that floor)
+        const n = Storeys.count(this.level), L = Math.max(0, Math.min(n - 1, Math.floor((y + 150) / st.height) * (st.down ? -1 : 1)));
         return { i, j: L * st.rows + k };
     }
 
@@ -171,6 +198,10 @@ class Dungeon3D {
     buildGeometry() {
         /** @type {Record<string, { ni: number, nj: number, kind: string }> | null} the ways between floors, made once (stepTo) */
         this.links = null;
+        // relief (tier 1): the lowest and the highest step, the walls and the vaults reach them
+        const rises = Object.values(this.level.rise || {});
+        this.reliefLo = Math.min(0, ...rises);
+        this.reliefHi = Math.max(0, ...rises);
         const st = this.level.storeys;
         if (!st) { this.buildFloor(); return; }
         if (!st.down) {
@@ -214,13 +245,18 @@ class Dungeon3D {
         // the cuts of the floor: the channels', the void's between the floors
         const cuts = (this.level.floorCuts || []).slice();
         this.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'o') cuts.push([i * c.cell, j * c.cell, (i + 1) * c.cell, (j + 1) * c.cell]); });
-        const floor = cuts.length ? this.cutFloor(W, H, cuts) : BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
+        // 2026-12-02 the cells a step up or down: out of the ground, each a piece at its own height
+        const holes = cuts.slice();
+        for (const k of Object.keys(this.level.rise || {})) { const [i, j] = k.split(',').map(Number); if (j < this.h && this.level.rise[k]) cuts.push([i * c.cell, j * c.cell, (i + 1) * c.cell, (j + 1) * c.cell]); }
+        let floor = cuts.length ? this.cutFloor(W, H, cuts) : BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: W, height: H }, s);
         if (!cuts.length) floor.position.set(W / 2, 0, H / 2);
+        const raised = this.reliefFloor(holes, W, H);
+        if (raised.length) { floor = BABYLON.Mesh.MergeMeshes([floor, ...raised], true, true); floor.name = 'dungeon-floor'; }
         floor.material = floorMat;
         let ceil;
         // 2026-11-25 the holes over the stairs into the houses (HouseWays3D, level.props)
         this.holes = typeof HouseWays3D !== 'undefined' ? HouseWays3D.holesOf(this.level.props, c.cell) : [];
-        if (!this.sky.size && !Object.keys(this.vaultAt).length && !this.holes.length) {
+        if (!this.sky.size && !Object.keys(this.vaultAt).length && !this.holes.length && !this.reliefLo && !this.reliefHi) {
             ceil = BABYLON.MeshBuilder.CreateGround('dungeon-ceiling', { width: W, height: H }, s);
             ceil.rotation.x = Math.PI;
             ceil.position.set(W / 2, c.ceiling, H / 2);
@@ -233,15 +269,17 @@ class Dungeon3D {
             for (let i = 0; i < this.w; i++) {
                 if (!this.isWall(i, j) || !this.touchesFloor(i, j)) continue;
                 // a yard's low stone fence (#69); the rock round a ravine rises to the sky (#81)
-                const wh = this.nearSky(i, j) ? c.skyHeight : this.level.wallHeight || c.ceiling;
+                // (relief: from the lowest step to over the highest vault)
+                const lo = this.reliefLo || 0, wh = (this.nearSky(i, j) ? c.skyHeight : this.level.wallHeight || c.ceiling) + (this.reliefHi || 0) - lo;
                 const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: c.cell, height: wh, depth: c.cell, faceUV: Dungeon3D.boxUV(c.cell, wh, c.cell), wrap: true }, s);
                 const p = this.cellCenter(i, j);
-                b.position.set(p.x, wh / 2, p.y);
+                b.position.set(p.x, lo + wh / 2, p.y);
                 boxes.push(b);
             }
         }
         boxes.push(...this.skyFascia());
         boxes.push(...this.insetBoxes());
+        boxes.push(...this.reliefBoxes());
         // the tunnels: collectors in brick with a gutter; crawls in the stone of the walls
         const bricks = [], gutters = [];
         for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
@@ -298,16 +336,82 @@ class Dungeon3D {
         for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < ys.length - 1; b++) {
             const x0 = xs[a], x1 = xs[a + 1], y0 = ys[b], y1 = ys[b + 1];
             if (x1 - x0 < 1 || y1 - y0 < 1 || inCut((x0 + x1) / 2, (y0 + y1) / 2)) continue;
-            const g = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: x1 - x0, height: y1 - y0, updatable: true }, this.scene);
-            g.position.set((x0 + x1) / 2, 0, (y0 + y1) / 2);
-            const pos = g.getVerticesData(BABYLON.VertexBuffer.PositionKind), uv = [];
-            for (let v = 0; v < pos.length; v += 3) uv.push((pos[v] + g.position.x) / W, (pos[v + 2] + g.position.z) / H);
-            g.setVerticesData(BABYLON.VertexBuffer.UVKind, uv);
-            parts.push(g);
+            parts.push(this.groundPiece(x0, y0, x1, y1, 0, W, H));
         }
         const floor = BABYLON.Mesh.MergeMeshes(parts, true, true);
         floor.name = 'dungeon-floor';
         return floor;
+    }
+
+    // A piece of floor [x0, y0, x1, y1] (map px) at height y; the UVs as the whole map's ground (W × H).
+    groundPiece(x0, y0, x1, y1, y, W, H) {
+        const g = BABYLON.MeshBuilder.CreateGround('dungeon-floor', { width: x1 - x0, height: y1 - y0, updatable: true }, this.scene);
+        g.position.set((x0 + x1) / 2, y, (y0 + y1) / 2);
+        const pos = g.getVerticesData(BABYLON.VertexBuffer.PositionKind), uv = [];
+        for (let v = 0; v < pos.length; v += 3) uv.push((pos[v] + g.position.x) / W, (pos[v + 2] + g.position.z) / H);
+        g.setVerticesData(BABYLON.VertexBuffer.UVKind, uv);
+        return g;
+    }
+
+    // --- Relief (tier 1, 2026-12-02) --------------------------------------------------------------
+
+    // The floor of the cells a step up or down: a piece at the cell's height, the channels' cuts left out.
+    reliefFloor(holes, W, H) {
+        const c = this.c, out = [], rise = this.level.rise || {};
+        for (const k of Object.keys(rise)) {
+            const [i, j] = k.split(',').map(Number);
+            if (!rise[k] || j >= this.h || this.isWall(i, j) || this.rows[j][i] === 'o') continue;
+            for (const [x0, y0, x1, y1] of Dungeon3D.subtract([i * c.cell, j * c.cell, (i + 1) * c.cell, (j + 1) * c.cell], holes)) out.push(this.groundPiece(x0, y0, x1, y1, rise[k], W, H));
+        }
+        return out;
+    }
+
+    // Where two neighbour floor cells stand at different heights: a stone face across the way between them, in the
+    // lower cell; on an edge with steps (level.treads) a flight there instead (a hall's: narrower than the cell,
+    // the face on both sides of it), its top step at the edge (Storeys.STEP_RISE high, STEP_RUN deep per px).
+    reliefBoxes() {
+        const level = this.level, c = this.c, s = this.scene, out = [];
+        if (!level.rise) return out;
+        const treads = new Set();
+        for (const e of level.treads || []) { treads.add(e); treads.add(e.split('>').reverse().join('>')); }
+        const RISE = Storeys.STEP_RISE, RUN = RISE * Storeys.STEP_RUN, T = 24, FLIGHT = 320;
+        const box = (w, h, d, x, y0, z) => {
+            const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: w, height: h, depth: d, faceUV: Dungeon3D.boxUV(w, h, d), wrap: true }, s);
+            b.position.set(x, y0 + h / 2, z);
+            out.push(b);
+        };
+        const floor = (i, j) => !this.isWall(i, j) && this.rows[j][i] !== 'o';
+        for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
+            if (!floor(i, j)) continue;
+            for (const [dx, dy] of [[1, 0], [0, 1]]) {
+                const ni = i + dx, nj = j + dy;
+                if (!floor(ni, nj)) continue;
+                const ha = this.riseAt(i, j), hb = this.riseAt(ni, nj);
+                if (ha === hb) continue;
+                const lo = Math.min(ha, hb), hi = Math.max(ha, hb), k = ha < hb ? -1 : 1;     // k: toward the lower cell
+                const ex = (i + 0.5 + dx * 0.5) * c.cell, ez = (j + 0.5 + dy * 0.5) * c.cell, sx = dx * k, sz = dy * k;
+                const open = this.openingAt(i, j, ni, nj);
+                const halls = !this.tunnelAt(i, j) && !this.tunnelAt(ni, nj);
+                const fw = treads.has(i + ',' + j + '>' + ni + ',' + nj) ? (halls ? Math.min(open, FLIGHT) : open) : 0;
+                // a face along the edge over [from, to] off its middle
+                const face = (from, to) => {
+                    const len = to - from, mid = (from + to) / 2;
+                    if (len < 2) return;
+                    if (dx) box(T, hi - lo, len, ex + sx * T / 2, lo, ez + mid);
+                    else box(len, hi - lo, T, ex + mid, lo, ez + sz * T / 2);
+                };
+                if (!fw) { face(-open / 2, open / 2); continue; }
+                face(-open / 2, -fw / 2);
+                face(fw / 2, open / 2);
+                const n = Math.max(1, Math.round((hi - lo) / RISE)), step = (hi - lo) / n;
+                for (let q = 1; q <= n; q++) {
+                    const cx = (n - q + 0.5) * RUN * step / RISE, top = lo + q * step, run = RUN * step / RISE;
+                    if (dx) box(run, top - lo, fw, ex + sx * cx, lo, ez);
+                    else box(fw, top - lo, run, ex, lo, ez + sz * cx);
+                }
+            }
+        }
+        return out;
     }
 
     // --- Sky over the ravines (#81) ----------------------------------------------------------
@@ -338,9 +442,9 @@ class Dungeon3D {
             let i = 0;
             while (i < this.w) {
                 if (this.isWall(i, j) || this.isSky(i, j)) { i++; continue; }
-                const v = this.vaultOf(i, j);
+                const v = this.vaultOf(i, j) + this.ceilRise(i, j);
                 let n = 0;
-                while (i + n < this.w && !this.isWall(i + n, j) && !this.isSky(i + n, j) && this.vaultOf(i + n, j) === v) n++;
+                while (i + n < this.w && !this.isWall(i + n, j) && !this.isSky(i + n, j) && this.vaultOf(i + n, j) + this.ceilRise(i + n, j) === v) n++;
                 const w = n * c.cell;
                 // the run's slab with the holes of the stairs left out
                 for (const [x0, y0, x1, y1] of Dungeon3D.subtract([i * c.cell, j * c.cell, i * c.cell + w, (j + 1) * c.cell], this.holes)) {
@@ -422,7 +526,7 @@ class Dungeon3D {
         for (const r of this.level.rooms || []) {
             const n = r.inset;
             if (!n) continue;
-            const v = r.vault || c.ceiling;
+            const v = (r.vault || c.ceiling) + this.ceilRise(r.i, r.j), lo = this.reliefLo || 0;
             for (let j = r.j; j < r.j + r.h; j++) for (let i = r.i; i < r.i + r.w; i++) {
                 const p = this.cellCenter(i, j);
                 for (const [k, dx, dy] of /** @type {[('n'|'e'|'s'|'w'), number, number][]} */ ([['n', 0, -1], ['e', 1, 0], ['s', 0, 1], ['w', -1, 0]])) {
@@ -430,8 +534,8 @@ class Dungeon3D {
                     const edge = (dx > 0 && i === r.i + r.w - 1) || (dx < 0 && i === r.i) || (dy > 0 && j === r.j + r.h - 1) || (dy < 0 && j === r.j);
                     if (t < 4 || !edge || !this.isWall(i + dx, j + dy)) continue;
                     const w = dx ? t : c.cell, d = dx ? c.cell : t;
-                    const b = BABYLON.MeshBuilder.CreateBox('dungeon-inset', { width: w, height: v, depth: d, faceUV: Dungeon3D.boxUV(w, v, d), wrap: true }, s);
-                    b.position.set(p.x + dx * (c.cell - t) / 2, v / 2, p.y + dy * (c.cell - t) / 2);
+                    const b = BABYLON.MeshBuilder.CreateBox('dungeon-inset', { width: w, height: v - lo, depth: d, faceUV: Dungeon3D.boxUV(w, v - lo, d), wrap: true }, s);
+                    b.position.set(p.x + dx * (c.cell - t) / 2, lo + (v - lo) / 2, p.y + dy * (c.cell - t) / 2);
                     list.push(b);
                 }
             }
@@ -442,10 +546,10 @@ class Dungeon3D {
     // A collector's gutter (#81): a dark wet strip down the middle of a tunnel cell along its way
     // (a crossing — both ways); GW — its width (the main collector's is wider).
     gutterBoxes(i, j, GW) {
-        const c = this.c, s = this.scene, p = this.cellCenter(i, j), list = [];
+        const c = this.c, s = this.scene, p = this.cellCenter(i, j), list = [], r = this.riseAt(i, j);
         const ew = !this.isWall(i - 1, j) || !this.isWall(i + 1, j), ns = !this.isWall(i, j - 1) || !this.isWall(i, j + 1);
-        if (ew || !ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: c.cell, height: 2, depth: GW }, s); b.position.set(p.x, 1, p.y); list.push(b); }
-        if (ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: GW, height: 2.2, depth: c.cell }, s); b.position.set(p.x, 1.1, p.y); list.push(b); }
+        if (ew || !ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: c.cell, height: 2, depth: GW }, s); b.position.set(p.x, 1 + r, p.y); list.push(b); }
+        if (ns) { const b = BABYLON.MeshBuilder.CreateBox('dungeon-gutter', { width: GW, height: 2.2, depth: c.cell }, s); b.position.set(p.x, 1.1 + r, p.y); list.push(b); }
         return list;
     }
 
@@ -488,19 +592,21 @@ class Dungeon3D {
         const c = Object.assign({}, this.c, top ? { ceiling: top } : {}), s = this.scene, p = this.cellCenter(i, j), half = c.cell / 2, t = this.tunnelAt(i, j);
         const inset = Math.max(0, (c.cell - t.w) / 2), list = [];
         if (inset <= 0) return list;
+        // relief (the level's own floor only): the walls from the lowest step up over the highest vault, the vault with the cell
+        const lo = top ? 0 : this.reliefLo || 0, Ht = c.ceiling + (top ? 0 : this.reliefHi || 0), r = top ? 0 : this.riseAt(i, j);
         const box = (w, d, x, y, h, y0) => {
             const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: w, height: h, depth: d, faceUV: Dungeon3D.boxUV(w, h, d), wrap: true }, s);
             b.position.set(x, y0 + h / 2, y);
             list.push(b);
         };
         const off = half - inset / 2;
-        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(inset, inset, p.x + sx * off, p.y + sy * off, c.ceiling, 0);
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(inset, inset, p.x + sx * off, p.y + sy * off, Ht - lo, lo);
         [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy]) => {
             if (!this.isWall(i + dx, j + dy)) return;
-            if (dx) box(inset, c.cell, p.x + dx * off, p.y, c.ceiling, 0);
-            else box(c.cell, inset, p.x, p.y + dy * off, c.ceiling, 0);
+            if (dx) box(inset, c.cell, p.x + dx * off, p.y, Ht - lo, lo);
+            else box(c.cell, inset, p.x, p.y + dy * off, Ht - lo, lo);
         });
-        if (c.ceiling > t.v) box(c.cell, c.cell, p.x, p.y, c.ceiling - t.v, t.v);
+        if (Ht > t.v + r) box(c.cell, c.cell, p.x, p.y, Ht - t.v - r, t.v + r);
         return list;
     }
 
@@ -708,7 +814,7 @@ class Dungeon3D {
     // stand — where the candle itself is (on a table), the light stays at its own place.
     addCandle(l) {
         const c = this.c, p = this.cellCenter(l.i, l.j);
-        const x = p.x + (l.dx || 0), y = p.y + (l.dy || 0), h = (l.h != null ? l.h : 140) + this.baseY(l.j);
+        const x = p.x + (l.dx || 0), y = p.y + (l.dy || 0), h = (l.h != null ? l.h : 140) + this.baseY(l.j, l.i);
         const light = new BABYLON.PointLight('candle', new BABYLON.Vector3(x, h + 14, y), this.scene);
         light.diffuse = World3D.hexColor3(c.torchColor);
         light.specular = light.diffuse.scale(0.7);
@@ -720,7 +826,7 @@ class Dungeon3D {
         // 2026-11-26 the three candles of a writing (Devices.js) dim as they are put out
         if (l.candle) { k.full = k.scale; (this.byCandle || (this.byCandle = {}))[l.candle] = k; }
         if (l.bare) return;
-        const st = l.stand || l, q = l.stand ? this.cellCenter(st.i, st.j) : p, wx = q.x + (st.dx || 0), wy = q.y + (st.dy || 0), wh = l.stand ? st.h + this.baseY(st.j) : h;
+        const st = l.stand || l, q = l.stand ? this.cellCenter(st.i, st.j) : p, wx = q.x + (st.dx || 0), wy = q.y + (st.dy || 0), wh = l.stand ? st.h + this.baseY(st.j, st.i) : h;
         const wax = k.wax = BABYLON.MeshBuilder.CreateCylinder('candle-wax', { height: 18, diameter: 5, tessellation: 10 }, this.scene);
         wax.position.set(wx, wh, wy);
         const waxMat = new BABYLON.StandardMaterial('candle-wax', this.scene);
@@ -747,7 +853,7 @@ class Dungeon3D {
     // A campfire's light (Fires.js): warm, low, flickering; the fire itself is Arch3D's. setFire turns it down and off.
     addFire(l) {
         const c = this.c, p = this.cellCenter(l.i, l.j);
-        const light = new BABYLON.PointLight('fire', new BABYLON.Vector3(p.x + (l.dx || 0), (l.h || 70) + this.baseY(l.j), p.y + (l.dy || 0)), this.scene);
+        const light = new BABYLON.PointLight('fire', new BABYLON.Vector3(p.x + (l.dx || 0), (l.h || 70) + this.baseY(l.j, l.i), p.y + (l.dy || 0)), this.scene);
         light.diffuse = World3D.hexColor3(0xff9a4a);
         light.specular = light.diffuse.scale(0.5);
         light.intensity = c.torchIntensity;
@@ -774,7 +880,7 @@ class Dungeon3D {
     // A light that is not a candle (#81: the cold sky over a ravine): no wax, no flame, no flicker.
     addGlow(l) {
         const p = this.cellCenter(l.i, l.j);
-        const light = new BABYLON.PointLight('glow', new BABYLON.Vector3(p.x + (l.dx || 0), (l.h != null ? l.h : 300) + this.baseY(l.j), p.y + (l.dy || 0)), this.scene);
+        const light = new BABYLON.PointLight('glow', new BABYLON.Vector3(p.x + (l.dx || 0), (l.h != null ? l.h : 300) + this.baseY(l.j, l.i), p.y + (l.dy || 0)), this.scene);
         light.diffuse = World3D.hexColor3(l.color);
         light.specular = light.diffuse.scale(0.4);
         light.intensity = this.c.torchIntensity * (l.scale || 1);
