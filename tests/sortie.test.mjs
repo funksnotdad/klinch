@@ -307,9 +307,9 @@ test('гибель стирает забег, но не профиль: клад
   p.defeated = { C: true };
   p.duels = { F: { round: 3 } };
   p.containers = { chest_a: { items: [] } };
-  const kept = JSON.stringify([p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]);
+  const kept = JSON.stringify([p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, { r: 'fist', l: 'fist' }]);
   Sortie.die(p, Sortie.begin(p));
-  assert.equal(JSON.stringify([p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]), kept, 'профиль не тронут');
+  assert.equal(JSON.stringify([p.forgeLit, p.depthOpen, p.iron, p.contract, p.met, p.took, p.hands]), kept, 'профиль не тронут, кроме рук: оружие пропало (2026-12-02)');
   assert.deepEqual([Sortie.stashCoins(p), p.debt], [10, 0], 'из кладовой Печать взяла только долг за возврат (2026-11-22)');
   assert.deepEqual([JSON.stringify(p.maps), Object.keys(p.defeated).length, Object.keys(p.duels).length, Object.keys(p.containers).length], ['{}', 0, 0, 0], 'забег этой Луны стёрт');
   assert.equal(p.moon, 2);

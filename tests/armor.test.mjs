@@ -79,12 +79,12 @@ test('находки: только сундуки Хранилища и редк
   for (const z of Inv.SLOTS) assert.ok(ARMOR.some(x => x.slot === z && !x.noise && !x.slow) && ARMOR.some(x => x.slot === z && x.noise), z + ': есть тихая и звонкая');
 });
 
-test('смерть: надетое остаётся на герое, Тень бьётся в его броне', () => {
+test('смерть: надетое и оружие пропадают с героя, Тень бьётся в его броне', () => {
   const p = Sortie.newProfile(), so = Sortie.begin(p);
   Inv.wear(p, Inv.add(p, 'mail').uid);
   Inv.add(p, 'bandage');
   Sortie.die(p, so);
-  same([p.armor.body, p.shade.armor.body], ['mail', 'mail']);
+  same([p.armor.body, p.shade.armor.body, p.hands.r], ['', 'mail', 'fist']);
   const s = Brawl.start('shade', { hands: ['iron_sword', 'fist'], mirror: Object.assign({}, p.shade.hands, { armor: Inv.armorAc({ armor: p.shade.armor }), slow: 1 }) });
   same([Brawl.foeAc(s, 'body'), Brawl.foeAc(s, 'head'), s.foe.mirror.dex], [16, 13, 1]);
   same([Brawl.foeAc(Brawl.start('rotter', {}), 'body')], [10], 'у прочих как было');

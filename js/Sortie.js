@@ -799,6 +799,12 @@ const Sortie = {
         // PT 2026-11-20: the Shade walks the first tier, wherever the hero fell, with the weapons he died with
         profile.shade = gone.length ? { coins, items: gone.map(x => Object.assign({}, x)), moon: profile.moon, tier: 1, hands: { r: profile.hands.r, l: profile.hands.l }, armor: Object.assign({}, Inventory.armorOf(profile)) } : null;
         profile.bag = profile.bag.filter(x => x.bound);
+        // 2026-12-02: the weapons in the hands and the worn armour are lost with him too (the Shade carries them)
+        const arm = Inventory.armorOf(profile);
+        const handsLost = [profile.hands.r, profile.hands.l].filter((x, k, a) => x && x !== 'fist' && a.indexOf(x) === k).length;
+        const armorLost = Inventory.SLOTS.filter(z => arm[z]).length;
+        profile.hands = { r: 'fist', l: 'fist' };
+        for (const z of Inventory.SLOTS) arm[z] = '';
         const beltLost = Inventory.beltCount(profile.belt), beltIds = profile.belt.filter(Boolean);
         profile.belt = profile.belt.map(() => '');
         const sealPaid = this.payFromStash(profile, due);
@@ -810,7 +816,7 @@ const Sortie = {
             + (profile.debt ? ' (срок ' + profile.cycle + ' из ' + p.sealCycle + ')' : '') + ', Луна ' + profile.moon + ', планировка ' + profile.layout + '.'
             + (over ? ' Срок вышел: носитель снят с учёта.' : ''));
         return { debtAdded, due, stash, sealPaid, debt: profile.debt, cycle: profile.cycle, cycleMax: p.sealCycle, over,
-            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, items: gone.length, insured,
+            moon: profile.moon, layout: profile.layout, bagCoins: coins, shade: !!profile.shade, lostOld, beltLost, handsLost, armorLost, items: gone.length, insured,
             goneIds: gone.filter(x => !x.coins).map(x => x.id).concat(beltIds) };
     },
 

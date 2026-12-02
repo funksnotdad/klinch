@@ -491,7 +491,7 @@ class KlinchGame {
             'Новая Луна ' + Klinch.roman(d.moon) + ': планировка ' + d.layout + ', карта скрыта, встречи и кострище заново',
             d.shade ? '◉ Мешок (' + d.items + ' вещ., ' + d.bagCoins + ' сер.) — у Тени в «Логове Шныря»' + (d.lostOld ? '; прежний мешок потерян' : '')
                 : 'Мешок пуст — Тени нет' + (d.lostOld ? '; прежний мешок (' + d.lostOld + ') потерян' : ''),
-            (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '')
+            (carried ? 'Пакет контракта — с вами (привязан)' : 'Подземелье перестроено — сундуки снова закрыты') + (d.beltLost ? ' · пояс потерян (' + d.beltLost + ')' : '') + (d.handsLost ? ' · оружие потеряно (' + d.handsLost + ')' : '') + (d.armorLost ? ' · одежда потеряна (' + d.armorLost + ')' : '')
         ], HUB_LINES.sealDeath, () => this.runSummary(sum, why, () => this.toHub(HUB_LINES.sealDeath)));
         const next = () => { if (d.over) this.debtEnd(d); else account(); };
         this.card('assets/art/13-awakening.jpg', 'Возврат № ' + (this.profile.deaths + 1), 'Печать вернула носителя на плиту. Расходы приложены.', 4, () => this.sealWindow(d, next));
