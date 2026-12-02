@@ -614,7 +614,7 @@ test('Гнилец (#129): после двух одинаковых приказ
     spits++;
     assert.equal(pl.block, 'head');
     assert.notEqual(pl.strikes[0].zone, 'legs');
-    assert.match(pl.tell, /ждёт их/);
+    assert.match(pl.tell, /ждёт удара в голову/);
   }
   assert.ok(spits >= 5, 'плевков после повтора: ' + spits);
 });

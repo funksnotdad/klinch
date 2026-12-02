@@ -36,7 +36,7 @@ const READ = {
     rotter: (Brawl, s, r) => {
         const v = Brawl.visible(s);
         const block = v.act === 'swing' ? ranked(shuffle(r, v.half === 'high' ? ['head', 'arms'] : ['body', 'legs']), r) : shuffle(r, ZONES);
-        const used = /ждёт их/.test(v.tell || '') ? (Brawl.habit(s, Brawl.params().rotterHabit) || {}).atk || [] : [];
+        const used = /ждёт удар/.test(v.tell || '') ? (Brawl.habit(s, Brawl.params().rotterHabit) || {}).atk || [] : [];
         const atk = [...shuffle(r, ['head', 'arms']), 'legs', 'body'];
         return { atk: [...atk.filter(z => !used.includes(z)), ...used], block };
     },

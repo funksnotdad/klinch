@@ -801,7 +801,7 @@ const Brawl = {
             f.windup = '';
             return { act: 'swing', strikes: [{ zone: this.pick(s, open.length ? open : zones), dmg: p.rotterSwing, heavy: true }],
                 block: '', half, pose: high ? 'overhead' : 'crouch', open: true,
-                tell: 'Размах ' + (high ? 'сверху — в голову или по рукам' : 'снизу — в корпус или по ногам') + (open.length === 1 ? '; видит, где вы закрываетесь' : '') };
+                tell: 'Размах ' + (high ? 'сверху — в голову или по рукам' : 'снизу — в корпус или по ногам') + (open.length === 1 ? '; видит ваш блок' : '') };
         }
         const last = s.history.length ? s.history[s.history.length - 1].foe.act : '';
         const chance = !last || last === 'swing' ? p.rotterWindupPct / 2 : p.rotterWindupPct;
@@ -812,8 +812,8 @@ const Brawl = {
                 tell: 'Замах ' + (high ? 'вверх' : 'вниз') + ': не бьёт, не закрывается · дальше Размах' };
         }
         const open = past(BRAWL_ZONES), told = [];
-        if (habit && habit.atk) told.push('привык к ударам ' + habit.atk.map(z => BRAWL_ZONE_TO[z]).join(' и ') + ', ждёт их');
-        if (open.length) told.push('видит, где вы закрываетесь');
+        if (habit && habit.atk) told.push('ждёт ' + (habit.atk.length > 1 ? 'ударов ' : 'удара ') + habit.atk.map(z => BRAWL_ZONE_TO[z]).join(' и '));
+        if (open.length) told.push('видит ваш блок');
         return { act: 'spit', strikes: [{ zone: this.pick(s, open.length ? open : BRAWL_ZONES), dmg: p.rotterSpit }],
             block: this.pick(s, habit && habit.atk ? habit.atk : BRAWL_ZONES), pose: 'hunch', tell: told.length ? 'Гнилец ' + told.join('; ') : '', open: false };
     },
