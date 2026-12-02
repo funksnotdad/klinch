@@ -4,7 +4,7 @@
 // browser) both use it. The bot sees only what the hero sees: past exchanges and the enemy's tell.
 
 const ZONES = ['head', 'arms', 'body', 'legs'];
-export const ENEMIES = ['shnyr', 'rotter', 'shade', 'warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge'];
+export const ENEMIES = ['shnyr', 'rotter', 'tibo', 'shade', 'warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge'];
 
 // The bot's own dice: seeded, separate from the fight's.
 export const dice = (seed) => {
@@ -30,11 +30,15 @@ const READ = {
         const last = s.history[s.history.length - 1];
         return { atk: ranked(last && last.foe.block ? [last.foe.block] : [], r), block: ['legs', 'body', 'arms', 'head'] };
     },
+    // (2026-12-02) the slimy belly last, the legs before it: a blow into two adjacent zones then
+    // takes the head and the arms, not the legs and the belly
     rotter: (Brawl, s, r) => {
         const v = Brawl.visible(s);
         const block = v.act === 'swing' ? ranked(shuffle(r, v.half === 'high' ? ['head', 'arms'] : ['body', 'legs']), r) : shuffle(r, ZONES);
-        return { atk: [...shuffle(r, ['head', 'arms', 'legs']), 'body'], block };
+        return { atk: [...shuffle(r, ['head', 'arms']), 'legs', 'body'], block };
     },
+    // Пекарь Тибо is a Rotter grown huge (BrawlData: ai 'rotter', the same belly): read him so
+    tibo: (Brawl, s, r) => READ.rotter(Brawl, s, r),
     shade: (Brawl, s, r) => {
         const v = Brawl.visible(s), last = s.history[s.history.length - 1], f = s.foe, p = Brawl.params();
         const nearFlee = !f.fleeing && (f.hp - Brawl.strikeDmg(s, 'head')) * 100 <= f.hpMax * p.shadeFleePct;
@@ -76,7 +80,8 @@ const READ = {
         let atk = shuffle(r, ZONES.filter(z => !no.has(z)));
         if (!atk.length) atk = shuffle(r, ZONES);
         if (e === 'chained' && last && atk.slice().sort().join() === last.hero.atk.slice().sort().join()) atk.reverse();
-        return { atk: ranked(atk, r).filter(z => !(wet && z === 'legs')), block };
+        // no — the zones a blow is wasted on (kitBot weighs the stances by them)
+        return { atk: ranked(atk, r).filter(z => !(wet && z === 'legs')), block, no: [...no] };
     },
     judge: (Brawl, s, r) => {
         const k = s.foe.hp / s.foe.hpMax;
@@ -84,20 +89,36 @@ const READ = {
     }
 };
 
+// Where a stance's blows go on the reader's zones, and what they are worth (Brawl.strikeDmg: the
+// zone's share of a blow, the Rotter's belly a half; a zone the reader rules out — nothing). A blow
+// into adjacent zones takes, of the windows around the reader's first zone, the one worth most
+// (2026-12-02: a sweep from the legs went into the belly or under the water).
+const aim = (Brawl, s, st, z) => {
+    if (!st.a) return { atk: [], worth: 0 };
+    const no = new Set(z.no || []);
+    const worth = (zones) => zones.reduce((a, zone, i) => a + (no.has(zone) ? 0 : Brawl.strikeDmg(s, zone, st, i)), 0);
+    if (!st.span) { const atk = z.atk.slice(0, st.a); return { atk, worth: worth(atk) }; }
+    let best = null;
+    for (let i = 0; i + st.a <= ZONES.length; i++) {
+        const atk = ZONES.slice(i, i + st.a), w = worth(atk);
+        if (atk.includes(z.atk[0]) && (!best || w > best.worth)) best = { atk, worth: w };
+    }
+    return best || { atk: Brawl.spanFrom(z.atk[0], st.a), worth: 0 };
+};
+
 // A kit bot: `main` — the stance it fights in; it switches when the enemy shows an opening (a
-// wind-up, backing away — no blow comes: the stance with the most blows) or a threat it can cover
-// whole (the Rotter's swing — a stance with two guards). A resting stance — the first ready one.
+// wind-up, backing away — no blow comes: the stance whose blows are worth most there) or a threat it
+// can cover whole (the Rotter's swing — a stance with two guards). A resting stance — the first ready one.
 export const kitBot = (Brawl, enemy, main, seed) => {
     const r = dice(seed);
     return (s) => {
         const k = Brawl.kit(s), v = Brawl.visible(s), z = (READ[enemy] || READ.deep)(Brawl, s, r);
         const ready = k.stances.filter(x => Brawl.ready(s, x.id));
         let st = Brawl.readyStance(s, main);
-        const most = ready.reduce((a, b) => (b.a > a.a ? b : a), st);
-        if (v.act === 'windup' || v.act === 'back') st = most;
+        if (v.act === 'windup' || v.act === 'back') st = ready.reduce((a, b) => (aim(Brawl, s, b, z).worth > aim(Brawl, s, a, z).worth ? b : a), st);
         // (D&D, PT 2026-11-20: a guard lets blows through on the dice — never give up the blows for it)
         if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) st = ready.filter(x => x.b >= 2 && (!s.dnd || x.a > 0)).sort((a, b) => b.a - a.a)[0] || st;
-        return { stance: st.id, atk: z.atk.slice(0, st.a), block: z.block.slice(0, st.b) };
+        return { stance: st.id, atk: aim(Brawl, s, st, z).atk, block: z.block.slice(0, st.b) };
     };
 };
 

@@ -574,7 +574,8 @@ test('D&D баланс (25.11, Шнырь 15 и Гнилец 20 хитов): к�
   assert.ok(swing < Brawl.params().dndHeroHp * 0.9, 'размах Гнильца в среднем ' + swing);
   // the deep tiers and the masters are not tuned yet (harder: the hero comes there better equipped)
   for (const e of ['warden', 'chained', 'faceless', 'drowned', 'communicant', 'scribe', 'executioner', 'gatekeeper', 'renye', 'collector', 'judge']) {
-    const best = Math.max(...['swords+shields', 'axes2h', 'knives+knives', 'polearms'].map(k => w(e, k, 40)));
+    // (2026-12-02) 120 fights: with 40 the best of four kits strayed by ten points either way
+    const best = Math.max(...['swords+shields', 'axes2h', 'knives+knives', 'polearms'].map(k => w(e, k, 120)));
     assert.ok(best >= 0.12 && best <= 0.6, e + ': лучшая связка ' + (best * 100).toFixed(0) + '%');
   }
 });
