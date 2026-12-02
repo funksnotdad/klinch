@@ -126,23 +126,29 @@
                 background: linear-gradient(0deg, #080706, #080706df 12%, #080706aa 24%,
                     #08070628 40%, transparent 52%) !important;
             }
+            /* 2026-12-02 (#142): a narrow screen puts the menu at the bottom center. The buttons
+               (menuNav, Babylon GUI, UI_THEME.COMPACT) take 40..248 px from the bottom, the logo
+               stands over them, a rare note (menuInfo) over the logo. Layout px of UILayout.js. */
             [data-ui="menuPanel"] {
                 left: 50% !important;
                 top: auto !important;
                 bottom: 20px;
                 width: min(329px, calc(100% - 34px)) !important;
-                height: 306px !important;
+                height: 400px !important;
                 transform: translateX(-50%) !important;
             }
             [data-ui="menuTitle"] {
-                left: calc(5.08% - 1px) !important;
-                top: calc(50% - 56px) !important;
-                width: min(270px, 85%) !important;
+                left: 50% !important;
+                top: auto !important;
+                bottom: 268px !important;
+                transform: translateX(-50%) !important;
+                width: min(300px, 85%) !important;
                 height: auto !important;
                 aspect-ratio: 683 / 104;
             }
             [data-ui="menuSub"] { top: 72px !important; }
-            [data-ui="menuInfo"] { top: 115px !important; }
+            [data-ui="menuInfo"] { top: 8px !important; bottom: 304px; left: 0 !important; right: 0; text-align: center; }
+            [data-ui="menuInfo"] > div { text-align: center !important; }
             [data-ui="menuContinue"], [data-ui="menuNew"] { width: 100% !important; }
         }
         @media (max-aspect-ratio: 7/10) {
@@ -151,9 +157,7 @@
             }
         }
         @media (max-aspect-ratio: 11/10) and (max-height: 670px) {
-            [data-ui="menuPanel"] { height: 262px !important; bottom: 8px; }
             [data-ui="menuSub"] { top: 61px !important; }
-            [data-ui="menuInfo"] { top: 99px !important; bottom: 125px; }
         }
     </style>
 </head>

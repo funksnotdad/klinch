@@ -48,12 +48,7 @@ const UIGui = {
         new BABYLON.FreeCamera('Камера интерфейса', BABYLON.Vector3.Zero(), scene);
         B.EngineStore._LastCreatedScene = prev;
         const adt = this.adt = B.GUI.AdvancedDynamicTexture.CreateFullscreenUI('Интерфейс', true, scene);
-        const ref = typeof UI_REF_HEIGHT !== 'undefined' ? UI_REF_HEIGHT : 720;
-        const wide = typeof UI_REF_WIDTH !== 'undefined' ? UI_REF_WIDTH : 1280;
-        if (ref > 0) {
-            adt.idealHeight = ref;
-            if (wide > 0) { adt.idealWidth = wide; adt.useSmallestIdeal = true; }
-        }
+        this.fit();
         window.addEventListener('keydown', (ev) => this.onKey(ev), true);
         // The fonts arrive after the first frame: measure the texts again once they are here.
         if (document.fonts && document.fonts.load) {
@@ -86,8 +81,31 @@ const UIGui = {
         else parent.box.addControl(e.box);
     },
 
+    // The same scale as the DOM layer (UI.scale: by the height, or by the width on a landscape
+    // screen narrower than UI_REF_WIDTH x UI_REF_HEIGHT): the texture's ideal height is the screen
+    // height in layout px. A narrow screen switches the records to UI_THEME.COMPACT.
+    fit() {
+        const c = UI.canvas;
+        if (!this.adt || !c || !c.clientHeight) return;
+        const s = UI.scale(), W = c.clientWidth / s, H = c.clientHeight / s;
+        if (H !== this._H) {
+            this._H = H;
+            this.adt.useSmallestIdeal = false;
+            this.adt.idealWidth = 0;
+            this.adt.idealHeight = H;
+        }
+        const compact = W / H <= (UI_THEME.COMPACT_ASPECT || 0);
+        if (compact !== this.compact) {
+            this.compact = compact;
+            for (const e of this.all) e.apply();
+        }
+    },
+    _H: 0,
+    compact: false,
+
     render() {
         if (!this.scene) return;
+        this.fit();
         const dt = Math.min(0.1, World3D.engine.getDeltaTime() / 1000);
         let any = false;
         for (const e of this.all) if (e.tick(dt)) any = true;
@@ -278,7 +296,8 @@ class GuiElement {
     // Record + run-time state + theme -> the controls. Cheap: called on every set and while fading.
     apply() {
         const C = /** @type {any} */ (BABYLON).GUI.Control, T = UI_THEME;
-        const d = this.def, box = this.box, p = this.parts;
+        const narrow = UIGui.compact && T.COMPACT ? T.COMPACT[this.def.id] : null;
+        const d = narrow ? Object.assign({}, this.def, narrow) : this.def, box = this.box, p = this.parts;
         const a = UI.parseAnchor(d.anchor), st = UI.stretchOf(d), x = Number(d.x) || 0, y = Number(d.y) || 0;
         const line = typeof UI_GUI_LINE !== 'undefined' ? UI_GUI_LINE : 1.5;
         const idle = typeof UI_GUI_IDLE !== 'undefined' ? UI_GUI_IDLE : 0.65;
@@ -356,7 +375,7 @@ class GuiElement {
             t.alpha = !this.enabled ? off : primary ? 1 : idle + (1 - idle) * this.lit;
             l.isVisible = !!text && this.enabled;
             l.height = px(line);
-            l.width = left ? '48px' : (under * 100) + '%';
+            l.width = left || nav ? '48px' : (under * 100) + '%';
             l.horizontalAlignment = left ? C.HORIZONTAL_ALIGNMENT_LEFT : C.HORIZONTAL_ALIGNMENT_CENTER;
             l.verticalAlignment = C.VERTICAL_ALIGNMENT_BOTTOM;
             l.alpha = this.chosen ? 0 : primary ? 0.45 + 0.55 * this.lit : this.lit;

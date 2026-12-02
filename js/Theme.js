@@ -22,6 +22,18 @@ const UI_THEME = {
     // Containers whose buttons the arrows walk through (Enter and Space press the chosen one).
     NAV: ['menuNav'],
 
+    // A narrow or upright screen (width / height up to this, the same as the menu's CSS in
+    // index.html, max-aspect-ratio 11/10): these fields replace the record's. The menu goes to the
+    // bottom center under the logo, with bigger buttons for a finger.
+    COMPACT_ASPECT: 1.1,
+    COMPACT: {
+        menuNav: { anchor: 'bottom-center', x: 0, y: 40, w: 320, h: 208 },
+        menuContinue: { anchor: 'bottom-center', y: 162, w: 320, h: 46, fontSize: 22 },
+        menuNew: { anchor: 'bottom-center', y: 108, w: 320, h: 46, fontSize: 22 },
+        menuSettings: { anchor: 'bottom-center', y: 54, w: 320, h: 46, fontSize: 22 },
+        menuExit: { anchor: 'bottom-center', y: 0, w: 320, h: 46, fontSize: 22 },
+    },
+
     /**
      * What a record is, for the theme.
      *   dim — a full-screen shade, kept dark; hurt — the red flash of a blow;
