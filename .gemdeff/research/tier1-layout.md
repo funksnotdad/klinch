@@ -37,3 +37,10 @@ runs in a channel by one wall of each collector (level.channel), 120 cm wide (18
 one), its bed 80 cm down and the water 40 cm below the berm, flowing toward the sink and falling
 where the floor steps down. The channel blocks the way (level.banks): it is crossed only by a
 footbridge (level.footbridges), and a spoke with none past it is a dead end (B-w, B-e).
+
+One way down (2026-12-02, the author's list 4): the gravediggers' stair has caved in and the overflow drain
+is a dry room. The way to tier 2 is the hatch at the bottom of the pool under the square, in a pit a whole
+floor deep under the lower drains (js/LevelsTier1Low.js, the third floor of the level). The wheel of the pump
+room lets the pool out; the hero jumps in over the broken parapet (4 HP) or takes the rungs, and climbs back
+by them. The hatch's grate opens with Тибо's key, and from then on the pool stays dry. Between tiers there is
+now one connection, behind the master of the tier; the loops stay inside the tier.
