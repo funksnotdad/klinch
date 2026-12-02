@@ -61,7 +61,13 @@ const READ = {
         let block;
         if (v.zones && v.zones.length) block = ranked(v.zones, r);
         else if (v.half) block = ranked(shuffle(r, v.half === 'high' ? ['head', 'arms'] : wet ? ['body', 'arms'] : ['body', 'legs']), r);
-        else block = shuffle(r, ZONES);
+        else {
+            // (2026-12-02) a blow he does not show (the Communicant's bite): cover where his blows fell so far, the
+            // log shows it — a random guard lost to an order that always covered the body
+            const seen = { head: 0, arms: 0, body: 0, legs: 0 };
+            for (const x of hist) for (const z of x.foe.atk) seen[z]++;
+            block = shuffle(r, ZONES).sort((a, b) => seen[b] - seen[a]);
+        }
         if (e === 'scribe' || e === 'collector') {
             // his stylus (his fine) goes where the hero covered least: cover that too
             const cov = { head: 0, arms: 0, body: 0, legs: 0 };
@@ -120,14 +126,14 @@ export const kitBot = (Brawl, enemy, main, seed) => {
         let st = Brawl.readyStance(s, main);
         if (v.act === 'windup' || v.act === 'back') st = ready.reduce((a, b) => (aim(Brawl, s, b, z).worth > aim(Brawl, s, a, z).worth ? b : a), st);
         // (D&D, PT 2026-11-20: a guard lets blows through on the dice — never give up the blows for it)
-        // (2026-12-02) two guards against a swing only when they cost no blow's worth, or when the pace so
+        // (2026-12-02) two guards only when they cost no blow's worth, or, against a swing, when the pace so
         // far finishes him before the round limit anyway (his HP and the damage dealt are on the screen):
         // a sword and a shield covering every swing of the Drowned struck at half strength till time ran out
         if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) {
             const two = ready.filter(x => x.b >= 2 && (!s.dnd || x.a > 0)).sort((a, b) => b.a - a.a)[0];
             const w1 = aim(Brawl, s, st, z).worth, pace = s.history.length ? s.dealt / s.history.length : w1 * 0.6;
             const left = Brawl.params().roundLimit - s.round + 1;
-            if (two && (aim(Brawl, s, two, z).worth >= w1 || s.foe.hp <= pace * left * 0.75)) st = two;
+            if (two && (aim(Brawl, s, two, z).worth >= w1 || (v.act === 'swing' && s.foe.hp <= pace * left * 0.75))) st = two;
         }
         return { stance: st.id, atk: aim(Brawl, s, st, z).atk, block: z.block.slice(0, st.b) };
     };
