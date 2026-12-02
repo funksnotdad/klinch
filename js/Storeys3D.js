@@ -93,6 +93,9 @@ const Storeys3D = {
         }
         for (const o of level.oculus || []) this.oculus(d, box, lists, o, o.top != null ? o.top : floors * H);
         for (const w of level.ways || []) if (w.kind === 'ladder') this.rungs(d, box, lists, w, H, cell);
+        // dug under a level (2026-12-02): this floor's top keeps under the level's floor, its cells a step down and the
+        // bed of its channel
+        if (under) for (const k of /** @type {('stone' | 'brick')[]} */ (['stone', 'brick'])) lists[k] = this.underTop(d, lists[k]);
 
         const merge = (list, name, mat) => {
             const out = Cull3D.merge(list, cell);
@@ -203,6 +206,71 @@ const Storeys3D = {
             if (nx) rail.rotation.z = nx * tilt; else rail.rotation.x = -ny * tilt;
             for (let k = 0; k < 5; k++) { const v = -cell / 2 + (k + 0.5) * cell / 5; box(lists.dark, 14, 100, 14, x + nx * v, y0 + H * (v / cell + 0.5) + 46, z + ny * v); }
         }
+    },
+
+    // The boxes of the floor under a level that reach up to the level's floor (their top at 0, the level's at 0 too:
+    // the two fought for the same pixels): kept 2 px under it, and under its lower places (a cell a step down,
+    // level.rise; the bed of its channel, d.chPieces) split round them, the part under one cut to under it (a
+    // thin slab there, the vault of a cellar, goes down with it).
+    /** @param {Dungeon3D} d @param {BABYLON.Mesh[]} list */
+    underTop(d, list) {
+        const out = [], s = d.scene, zones = this.zonesOf(d);
+        const piece = (x0, y0, z0, x1, y1, z1) => {
+            const w = x1 - x0, h = y1 - y0, dd = z1 - z0;
+            if (w < 0.5 || h < 0.5 || dd < 0.5) return;
+            const b = BABYLON.MeshBuilder.CreateBox('storey', { width: w, height: h, depth: dd, faceUV: Dungeon3D.boxUV(w, h, dd), wrap: true }, s);
+            b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+            out.push(b);
+        };
+        // the part of a box over [x0, z0, x1, z1] with its top at cut: down to its own bottom, or, a slab wholly over
+        // the cut, its thickness under it
+        const under = (r, lo, hi, cut) => {
+            const top = Math.min(hi, cut), bot = lo < top - 0.5 ? lo : top - (hi - lo);
+            piece(r[0], bot, r[1], r[2], top, r[3]);
+        };
+        for (const b of list) {
+            b.computeWorldMatrix(true);
+            const bb = b.getBoundingInfo().boundingBox, lo = bb.minimumWorld, hi = bb.maximumWorld, r = [lo.x, lo.z, hi.x, hi.z];
+            if (hi.y > 0.5 || hi.y < -2.5 && !zones.some(z => z.cut < hi.y) || b.rotation.y) { out.push(b); continue; }
+            const over = zones.filter(z => z.cut < hi.y - 0.5 && z.r[0] < r[2] - 0.5 && z.r[2] > r[0] + 0.5 && z.r[1] < r[3] - 0.5 && z.r[3] > r[1] + 0.5);
+            if (!over.length) {
+                if (hi.y > -2) { const top = -2; b.scaling.y = (top - lo.y) / (hi.y - lo.y); b.position.y = (lo.y + top) / 2; }
+                out.push(b);
+                continue;
+            }
+            let left = [r];
+            for (const z of over) {
+                for (const q of left) {
+                    const x0 = Math.max(q[0], z.r[0]), z0 = Math.max(q[1], z.r[1]), x1 = Math.min(q[2], z.r[2]), z1 = Math.min(q[3], z.r[3]);
+                    if (x1 - x0 > 0.5 && z1 - z0 > 0.5) under([x0, z0, x1, z1], lo.y, hi.y, z.cut);
+                }
+                left = left.flatMap(q => Dungeon3D.subtract(q, [z.r]));
+            }
+            for (const q of left) under(q, lo.y, hi.y, -2);
+            b.dispose();
+        }
+        return out;
+    },
+
+    // The places of a level that go lower than its floor, which the floor dug under it keeps under: the channel's
+    // pieces (to under the bed) and the cells a step down; map px rects with the height to keep under, lowest first.
+    /** @param {Dungeon3D} d @returns {{ r: number[], cut: number }[]} */
+    zonesOf(d) {
+        if (d.underZones) return d.underZones;
+        const cell = d.c.cell, rows = d.level.storeys ? d.level.storeys.rows : d.h;
+        const zones = d.chPieces.map(P => ({ r: P.r, cut: P.h - d.c.channelDepth - 6 }));
+        for (const [k, v] of Object.entries(d.level.rise || {})) {
+            const [i, j] = k.split(',').map(Number);
+            if (v < 0 && j < rows) zones.push({ r: [i * cell, j * cell, (i + 1) * cell, (j + 1) * cell], cut: v - 2 });
+        }
+        return (d.underZones = zones.sort((a, b) => a.cut - b.cut));
+    },
+
+    // How high the floor dug under a level may reach over the rect [x0, z0, x1, z1]: 2 px under the level's floor,
+    // lower under its lower places (zonesOf).
+    topAt(d, r) {
+        const z = this.zonesOf(d).find(q => q.r[0] < r[2] - 0.5 && q.r[2] > r[0] + 0.5 && q.r[1] < r[3] - 0.5 && q.r[3] > r[1] + 0.5);
+        return z ? Math.min(-2, z.cut) : -2;
     },
 
     // Iron rungs up a wall through a hatch: the hatch's frame on the floor above and a dark hole (the slab is not

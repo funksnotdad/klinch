@@ -44,6 +44,16 @@ class Dungeon3D {
         this.time = 0;
         /** @type {Record<string, { mesh: BABYLON.Mesh, y0: number, y1: number, dry: boolean }[]>} standing water by gate id (Storeys3D) */
         this.waters = {};
+        /** @type {{ r: number[], h: number, flow: number, key: string }[]} the channel's pieces of water (channelLayout) */
+        this.chPieces = [];
+        /** @type {{ key: string, d: number, at: number, a: number, b: number, h: number }[]} where a channel ends at a floor (a grate) */
+        this.chEnds = [];
+        /** @type {{ r: number[], cut: number }[] | null} what the floor dug under the level keeps under (Storeys3D.zonesOf) */
+        this.underZones = null;
+        /** @type {BABYLON.Texture | null} */
+        this.waterTex = null;
+        /** @type {BABYLON.Texture | null} */
+        this.fallTex = null;
         this.applyLight();
         this.buildGeometry();
         for (const l of level.lights || []) { if (l.fire) this.addFire(l); else if (l.color != null) this.addGlow(l); else this.addCandle(l); }
@@ -83,6 +93,13 @@ class Dungeon3D {
             crawlCeiling: typeof DUNGEON_CRAWL_CEILING !== U ? DUNGEON_CRAWL_CEILING : 290,
             brickColor: typeof DUNGEON_BRICK_COLOR !== U ? DUNGEON_BRICK_COLOR : 0x6b4434,
             gutterColor: typeof DUNGEON_GUTTER_COLOR !== U ? DUNGEON_GUTTER_COLOR : 0x2b2a24,
+            channelCol: typeof DUNGEON_CHANNEL_W_COL !== U ? DUNGEON_CHANNEL_W_COL : 120,
+            channelMain: typeof DUNGEON_CHANNEL_W_MAIN !== U ? DUNGEON_CHANNEL_W_MAIN : 180,
+            channelDepth: typeof DUNGEON_CHANNEL_DEPTH !== U ? DUNGEON_CHANNEL_DEPTH : 80,
+            waterDrop: typeof DUNGEON_WATER_DROP !== U ? DUNGEON_WATER_DROP : 40,
+            waterSpeed: typeof DUNGEON_WATER_SPEED !== U ? DUNGEON_WATER_SPEED : 35,
+            fallSpeed: typeof DUNGEON_FALL_SPEED !== U ? DUNGEON_FALL_SPEED : 160,
+            waterColor: typeof DUNGEON_WATER_COLOR !== U ? DUNGEON_WATER_COLOR : 0x2d3128,
             skyHeight: typeof DUNGEON_SKY_HEIGHT !== U ? DUNGEON_SKY_HEIGHT : 1900,
             skyColor: typeof DUNGEON_SKY_COLOR !== U ? DUNGEON_SKY_COLOR : 0x24303b,
             wallPattern: 'blocks', floorPattern: 'flags', brickPattern: 'bricks', floorSpecular: 0
@@ -158,6 +175,7 @@ class Dungeon3D {
         for (let dir = 0; dir < 4; dir++) { const w = this.wallAt(i, j, dir); if (w != null && off[dir] > w - margin) return false; }
         const t = this.tunnelAt(i, j);
         if (t && Math.abs(dx) > t.w / 2 - margin && Math.abs(dy) > t.w / 2 - margin) return false;      // the pillars of a turn
+        if (this.inChannel(i, j, x, y, margin)) return false;            // the channel's water is no floor
         const ni = i + (dx > half ? 1 : dx < -half ? -1 : 0), nj = j + (dy > half ? 1 : dy < -half ? -1 : 0);
         if (ni === i && nj === j) return true;
         if ((ni !== i && nj !== j) || this.isWall(ni, nj) || this.rows[nj][ni] === 'o') return false;
@@ -244,6 +262,9 @@ class Dungeon3D {
 
         // the cuts of the floor: the channels', the void's between the floors
         const cuts = (this.level.floorCuts || []).slice();
+        // 2026-12-02 the collectors' channel by the wall (level.channel)
+        this.channelLayout();
+        for (const P of this.chPieces) cuts.push(P.r);
         this.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'o') cuts.push([i * c.cell, j * c.cell, (i + 1) * c.cell, (j + 1) * c.cell]); });
         // 2026-12-02 the cells a step up or down: out of the ground, each a piece at its own height
         const holes = cuts.slice();
@@ -286,8 +307,9 @@ class Dungeon3D {
             const t = this.tunnelAt(i, j);
             if (!t) continue;
             (t.brick ? bricks : boxes).push(...this.narrowBoxes(i, j));
-            if (t.gutter) gutters.push(...this.gutterBoxes(i, j, t.gutter));
+            if (t.gutter && !(this.level.channel && this.level.channel[i + ',' + j])) gutters.push(...this.gutterBoxes(i, j, t.gutter));
         }
+        const water = this.channelBoxes(bricks, boxes);
         // by blocks of cells: what is behind the walls is not drawn (Cull3D)
         const walls = Cull3D.merge(boxes, c.cell), brick = Cull3D.merge(bricks, c.cell);
         for (const m of walls) {
@@ -320,6 +342,16 @@ class Dungeon3D {
             const gm = /** @type {BABYLON.StandardMaterial} */ (gutter.material);
             gm.specularColor = new BABYLON.Color3(0.55, 0.55, 0.5);    // stale water: a dull sheen, no mirror
             gm.specularPower = 40;
+        }
+        for (const m of [water.water, water.falls, water.grate]) {
+            if (!m) continue;
+            const mat = /** @type {BABYLON.StandardMaterial} */ (m.material), spec = mat.specularColor.clone(), pw = mat.specularPower;
+            World3D.addObject(this.view, m, 'prop', { castShadow: false, ink: false, outline: false });
+            m.receiveShadows = false;
+            m.isPickable = false;
+            mat.specularColor = spec;           // the water's own sheen over the group's
+            mat.specularPower = pw;
+            mat.maxSimultaneousLights = 6;
         }
         if (skyLid) World3D.addObject(this.view, skyLid, 'prop', { castShadow: false, ink: false, outline: false });
     }
@@ -392,7 +424,12 @@ class Dungeon3D {
                 const ex = (i + 0.5 + dx * 0.5) * c.cell, ez = (j + 0.5 + dy * 0.5) * c.cell, sx = dx * k, sz = dy * k;
                 const open = this.openingAt(i, j, ni, nj);
                 const halls = !this.tunnelAt(i, j) && !this.tunnelAt(ni, nj);
-                const fw = treads.has(i + ',' + j + '>' + ni + ',' + nj) ? (halls ? Math.min(open, FLIGHT) : open) : 0;
+                // a channel across the edge: the steps keep to the berm beside it; where it runs on over the edge its
+                // bed has its own step (channelBoxes), the face leaves it open
+                const band = this.channelBand(i, j, ni, nj);
+                let m0 = -open / 2, m1 = open / 2;
+                if (band) { if (band.from - m0 >= m1 - band.to) m1 = Math.min(m1, band.from); else m0 = Math.max(m0, band.to); }
+                const fw = treads.has(i + ',' + j + '>' + ni + ',' + nj) ? (halls ? Math.min(m1 - m0, FLIGHT) : m1 - m0) : 0, fc = fw ? (m0 + m1) / 2 : 0;
                 // a face along the edge over [from, to] off its middle
                 const face = (from, to) => {
                     const len = to - from, mid = (from + to) / 2;
@@ -400,18 +437,295 @@ class Dungeon3D {
                     if (dx) box(T, hi - lo, len, ex + sx * T / 2, lo, ez + mid);
                     else box(len, hi - lo, T, ex + mid, lo, ez + sz * T / 2);
                 };
-                if (!fw) { face(-open / 2, open / 2); continue; }
-                face(-open / 2, -fw / 2);
-                face(fw / 2, open / 2);
+                let spans = [[-open / 2, open / 2]];
+                if (fw) spans = Dungeon3D.cutSpans(spans, fc - fw / 2, fc + fw / 2);
+                if (band && band.both) spans = Dungeon3D.cutSpans(spans, band.from, band.to);
+                for (const [a, b] of spans) face(a, b);
+                if (!fw) continue;
                 const n = Math.max(1, Math.round((hi - lo) / RISE)), step = (hi - lo) / n;
                 for (let q = 1; q <= n; q++) {
                     const cx = (n - q + 0.5) * RUN * step / RISE, top = lo + q * step, run = RUN * step / RISE;
-                    if (dx) box(run, top - lo, fw, ex + sx * cx, lo, ez);
-                    else box(fw, top - lo, run, ex, lo, ez + sz * cx);
+                    if (dx) box(run, top - lo, fw, ex + sx * cx, lo, ez + fc);
+                    else box(fw, top - lo, run, ex + fc, lo, ez + sz * cx);
                 }
             }
         }
         return out;
+    }
+
+    // --- The channel by the wall (tier 1 relief, 2026-12-02) ---------------------------------------
+
+    // The collectors' water (level.channel) as pieces: map px rects r [x0, y0, x1, y1] at the floor height h of the
+    // cell they lie in (key), the water running to flow (dir). A straight cell's strip runs by its side wall from
+    // edge to edge (to its tunnel's own wall at a dead end; on into the next cell's opening where it joins the
+    // channel by that cell's side); a turn's is an L round its inner corner. A strip that stops at the floor of the
+    // next place leaves an end (a grate there: the water goes under the threshold).
+    channelLayout() {
+        const ch = this.level.channel || {}, c = this.c, half = c.cell / 2, DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        this.chPieces = [];
+        this.chEnds = [];
+        const at = (i, j) => (j >= 0 && j < this.h && ch[i + ',' + j]) || null;
+        // a rect from two ranges of offsets off p, each along its dir
+        const rect = (p, da, a0, a1, db, b0, b1) => {
+            const o = { x: [0, 0], y: [0, 0] };
+            for (const [d, u0, u1] of [[da, a0, a1], [db, b0, b1]]) {
+                const [dx, dy] = DIRS[d], sg = dx || dy, m = dx ? p.x : p.y;
+                o[dx ? 'x' : 'y'] = [Math.min(m + sg * u0, m + sg * u1), Math.max(m + sg * u0, m + sg * u1)];
+            }
+            return [o.x[0], o.y[0], o.x[1], o.y[1]];
+        };
+        const put = (r, key, flow) => { const [i, j] = key.split(',').map(Number); this.chPieces.push({ r, h: this.riseAt(i, j), flow, key }); };
+        for (const key of Object.keys(ch)) {
+            const [i, j] = key.split(',').map(Number), t = this.tunnelAt(i, j), w = ch[key];
+            if (j >= this.h || !t || !t.brick) continue;
+            const p = this.cellCenter(i, j), cw = this.channelWidth(i, j), in0 = t.w / 2 - cw, in1 = t.w / 2;
+            if (w.corner) {
+                const [d1, d2] = w.corner;
+                put(rect(p, d1, in0, in1, d2, in0, in1), key, w.flow >= 0 ? w.flow : d1);
+                for (const [d, o] of [[d1, d2], [d2, d1]]) put(rect(p, d, in1, half, o, in0, in1), key, w.flow === d ? d : (d + 2) % 4);
+                continue;
+            }
+            const s = w.side, fwd = (s + 1) % 4, back = (s + 3) % 4;
+            // how far the strip runs toward d (own: in this cell, ext: on into the next one), and whether it ends there
+            const reach = (d) => {
+                const [dx, dy] = DIRS[d], ni = i + dx, nj = j + dy, n = at(ni, nj), nt = n && this.tunnelAt(ni, nj);
+                if (this.isWall(ni, nj)) return { own: Math.min(in1, half), ext: 0, nk: '', end: false };
+                if (n && nt && n.side === (d + 2) % 4) return { own: half, ext: half - nt.w / 2, nk: ni + ',' + nj, end: false };
+                const on = n && nt && (n.side === s || (n.corner && n.corner.includes(s) && n.corner.includes((d + 2) % 4)));
+                return { own: half, ext: 0, nk: '', end: !on };
+            };
+            const F = reach(fwd), B = reach(back), f = w.flow;
+            // where the water leaves by the side (into a branch): the halves run to that branch's channel
+            let mid = null;
+            if (f !== fwd && f !== back) {
+                const [dx, dy] = DIRS[s], n = at(i + dx, j + dy), nt = n && this.tunnelAt(i + dx, j + dy);
+                mid = n && nt && (n.side === fwd || n.side === back) ? (n.side === fwd ? 1 : -1) * (nt.w / 2 - this.channelWidth(i + dx, j + dy) / 2) : 0;
+            }
+            if (mid == null) put(rect(p, s, in0, in1, fwd, -B.own, F.own), key, f);
+            else {
+                put(rect(p, s, in0, in1, fwd, -B.own, mid), key, fwd);
+                put(rect(p, s, in0, in1, fwd, mid, F.own), key, back);
+            }
+            for (const [d, R] of /** @type {[number, typeof F][]} */ ([[fwd, F], [back, B]])) {
+                if (R.ext > 0) put(rect(p, s, in0, in1, d, half, half + R.ext), R.nk, mid == null ? f : (d + 2) % 4);
+                if (!R.end) continue;
+                const [dx, dy] = DIRS[d], e = rect(p, s, in0, in1, d, half, half);
+                this.chEnds.push({ key, d, at: dx ? p.x + dx * half : p.y + dy * half, a: dx ? e[1] : e[0], b: dx ? e[3] : e[2], h: this.riseAt(i, j) });
+            }
+        }
+    }
+
+    // The footbridges over the channel (level.footbridges 'i,j>ni,nj', the cell whose channel lies by that edge on
+    // either end) as props of the kit (Props3D footbridge, across along its local z): over the middle of the
+    // channel, on the berm of the way it leads to (a branch's channel left beside it).
+    footbridgeProps() {
+        const out = [], ch = this.level.channel || {}, cell = this.c.cell, DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        for (const e of this.level.footbridges || []) {
+            const [a, b] = e.split('>');
+            for (const [from, to] of [[a, b], [b, a]]) {
+                const [i, j] = from.split(',').map(Number), [ni, nj] = to.split(',').map(Number), w = ch[from], t = this.tunnelAt(i, j);
+                const d = DIRS.findIndex(([dx, dy]) => i + dx === ni && j + dy === nj);
+                if (!w || !t || w.side !== d) continue;
+                const off = t.w / 2 - this.channelWidth(i, j) / 2, n = ch[to];
+                let ax = DIRS[d][0] * off, ay = DIRS[d][1] * off;
+                if (n && n.side != null && n.side % 2 !== d % 2) {
+                    const k = this.channelWidth(ni, nj) / 2;
+                    ax -= DIRS[n.side][0] * k;
+                    ay -= DIRS[n.side][1] * k;
+                }
+                out.push({ t: 'footbridge', i, j, r: d, dx: ax / cell, dy: ay / cell });
+                break;
+            }
+        }
+        return out;
+    }
+
+    // How wide a collector's channel is: the main collector's wider.
+    channelWidth(i, j) {
+        return this.rows[j][i] === ':' ? this.c.channelMain : this.c.channelCol;
+    }
+
+    // Is the point (x, y) of the cell (i, j) over its channel's water (margin px round it)?
+    inChannel(i, j, x, y, margin) {
+        const key = i + ',' + j, m = margin || 0;
+        return (this.chPieces || []).some(P => P.key === key && x > P.r[0] - m && x < P.r[2] + m && y > P.r[1] - m && y < P.r[3] + m);
+    }
+
+    // Where the channel crosses the edge of two neighbour cells: { from, to } off the edge's middle along it; both:
+    // it runs on over the edge (a piece on each side), else it ends there. null: no channel at the edge.
+    channelBand(i, j, ni, nj) {
+        if (!this.chPieces.length) return null;
+        const a = i + ',' + j, b = ni + ',' + nj, cell = this.c.cell, vert = ni !== i;
+        const line = (vert ? Math.max(i, ni) : Math.max(j, nj)) * cell, mid = ((vert ? j : i) + 0.5) * cell;
+        let from = Infinity, to = -Infinity, before = false, after = false;
+        for (const P of this.chPieces) {
+            if (P.key !== a && P.key !== b) continue;
+            const r = P.r, lo = vert ? r[0] : r[1], hi = vert ? r[2] : r[3];
+            const isBefore = Math.abs(hi - line) <= 0.5, isAfter = Math.abs(lo - line) <= 0.5;
+            if (!isBefore && !isAfter) continue;
+            from = Math.min(from, (vert ? r[1] : r[0]) - mid);
+            to = Math.max(to, (vert ? r[3] : r[2]) - mid);
+            if (isBefore) before = true; else after = true;
+        }
+        return from < to ? { from, to, both: before && after } : null;
+    }
+
+    // The channel's stone and water: a brick bed and walls (in `bricks`), kerb stones at its edges (in `stones`); where
+    // two pieces at different heights meet, a step of the bed and the water falling over it, foam at its foot; a
+    // grate over its ends at a floor. Returns the water, the falls and the grates as meshes (null if none).
+    channelBoxes(bricks, stones) {
+        const out = { water: null, falls: null, grate: null };
+        if (!this.chPieces.length) return out;
+        const c = this.c, s = this.scene, D = c.channelDepth, drop = c.waterDrop, WT = 10, K = 22, TW = 200, TF = 120;
+        const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        const box = (list, x0, y0, z0, x1, y1, z1) => {
+            const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+            if (w < 0.5 || h < 0.5 || d < 0.5) return;
+            const b = BABYLON.MeshBuilder.CreateBox('dungeon-rock', { width: w, height: h, depth: d, faceUV: Dungeon3D.boxUV(w, h, d), wrap: true }, s);
+            b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+            list.push(b);
+        };
+        // a slab along the side d of a piece, over [a, b] along it, from t0 to t1 across it (+ into the piece)
+        const slab = (list, d, line, a, b, t0, t1, y0, y1) => {
+            const inw = d === 0 || d === 3 ? 1 : -1, u0 = Math.min(line + inw * t0, line + inw * t1), u1 = Math.max(line + inw * t0, line + inw * t1);
+            if (d % 2) box(list, u0, y0, a, u1, y1, b);
+            else box(list, a, y0, u0, b, y1, u1);
+        };
+        const Q = { water: this.quads(), falls: this.quads(), grate: [] };
+        const sideOf = (r, d) => d === 0 ? { at: r[1], a: r[0], b: r[2] } : d === 1 ? { at: r[2], a: r[1], b: r[3] } : d === 2 ? { at: r[3], a: r[0], b: r[2] } : { at: r[0], a: r[1], b: r[3] };
+        // a flat quad over [x0, z0, x1, z1] at y, its texture running to flow
+        const flat = (q, r, y, flow, tile) => {
+            const [fx, fz] = DIRS[flow], pts = [[r[0], y, r[1]], [r[2], y, r[1]], [r[2], y, r[3]], [r[0], y, r[3]]];
+            this.quad(q, pts, [0, 1, 0], pts.map(([x, , z]) => [(-x * fz + z * fx) / tile, -(x * fx + z * fz) / tile]));
+        };
+        for (const P of this.chPieces) {
+            const [x0, z0, x1, z1] = P.r, h = P.h;
+            box(bricks, x0, h - D - 6, z0, x1, h - D, z1);
+            flat(Q.water, P.r, h - drop, P.flow, TW);
+            for (let d = 0; d < 4; d++) {
+                const e = sideOf(P.r, d), [ox, oz] = DIRS[d];
+                let free = [[e.a, e.b]];
+                for (const O of this.chPieces) {
+                    if (O === P) continue;
+                    const f = sideOf(O.r, (d + 2) % 4);
+                    if (Math.abs(f.at - e.at) > 0.5) continue;
+                    const a = Math.max(e.a, f.a), b = Math.min(e.b, f.b);
+                    if (b - a < 1) continue;
+                    free = Dungeon3D.cutSpans(free, a, b);
+                    if (O.h >= P.h) continue;
+                    // the bed steps down to the lower piece, the water falls over it
+                    slab(bricks, d, e.at, a, b, 0, WT, O.h - D, h - D);
+                    const yb = O.h - drop, yt = h - drop + 2, X = e.at + ox, Z = e.at + oz;
+                    const pts = d % 2 ? [[X, yb, a], [X, yb, b], [X, yt, b], [X, yt, a]] : [[a, yb, Z], [b, yb, Z], [b, yt, Z], [a, yt, Z]];
+                    this.quad(Q.falls, pts, [ox, 0, oz], pts.map(([x, y, z]) => [(d % 2 ? z : x) / TF, y / TF]));
+                    // foam at its foot
+                    const fr = d % 2 ? [Math.min(e.at, e.at + ox * 70), a, Math.max(e.at, e.at + ox * 70), b] : [a, Math.min(e.at, e.at + oz * 70), b, Math.max(e.at, e.at + oz * 70)];
+                    flat(Q.falls, fr, O.h - drop + 0.6, d, TF);
+                }
+                // the channel's wall where it meets floor or rock, a kerb stone along its top
+                for (const [a, b] of free) {
+                    slab(bricks, d, e.at, a, b, 0, WT, h - D, h);
+                    slab(stones, d, e.at, a, b, -K / 2, K / 2, h - 1, h + 4);
+                }
+            }
+        }
+        // the grates where a channel ends at a floor: iron bars along it over its last 40 cm, a bar across
+        for (const E of this.chEnds) {
+            const [dx, dy] = DIRS[E.d], y = E.h - 2, n = Math.max(2, Math.floor((E.b - E.a) / 18));
+            for (let k = 0; k <= n; k++) {
+                const u = E.a + 6 + (E.b - E.a - 12) * k / n;
+                if (dx) box(Q.grate, E.at - (dx > 0 ? 40 : 0), y - 2, u - 2, E.at + (dx < 0 ? 40 : 0), y + 2, u + 2);
+                else box(Q.grate, u - 2, y - 2, E.at - (dy > 0 ? 40 : 0), u + 2, y + 2, E.at + (dy < 0 ? 40 : 0));
+            }
+            const m = E.at - (dx || dy) * 20;
+            if (dx) box(Q.grate, m - 3, y - 3, E.a + 4, m + 3, y + 1.5, E.b - 4);
+            else box(Q.grate, E.a + 4, y - 3, m - 3, E.b - 4, y + 1.5, m + 3);
+        }
+        const wm = new BABYLON.StandardMaterial('dungeon-water', s);
+        wm.diffuseTexture = this.waterTex = this.waterTexture('dungeon-water-tex', c.waterColor, 61, false);
+        wm.specularColor = new BABYLON.Color3(0.7, 0.7, 0.62);
+        wm.specularPower = 56;
+        out.water = this.meshOf('dungeon-water', Q.water, wm);
+        if (Q.falls.idx.length) {
+            const fm = new BABYLON.StandardMaterial('dungeon-falls', s);
+            fm.diffuseTexture = this.fallTex = this.waterTexture('dungeon-falls-tex', c.waterColor, 67, true);
+            fm.specularColor = new BABYLON.Color3(0.5, 0.5, 0.45);
+            fm.specularPower = 24;
+            fm.emissiveColor = new BABYLON.Color3(0.05, 0.06, 0.06);
+            fm.alpha = 0.88;
+            fm.backFaceCulling = false;
+            out.falls = this.meshOf('dungeon-falls', Q.falls, fm);
+        }
+        if (Q.grate.length) {
+            out.grate = BABYLON.Mesh.MergeMeshes(Q.grate, true, true);
+            out.grate.name = 'dungeon-grate';
+            const gm = new BABYLON.StandardMaterial('dungeon-grate', s);
+            gm.diffuseColor = new BABYLON.Color3(0.13, 0.12, 0.11);
+            gm.specularColor = new BABYLON.Color3(0.45, 0.45, 0.42);
+            gm.specularPower = 30;
+            out.grate.material = gm;
+        }
+        return out;
+    }
+
+    // Spans [[a, b], ...] without [a, b].
+    static cutSpans(spans, a, b) {
+        const out = [];
+        for (const [x, y] of spans) {
+            if (b <= x || a >= y) { out.push([x, y]); continue; }
+            if (a > x) out.push([x, a]);
+            if (b < y) out.push([b, y]);
+        }
+        return out.filter(([x, y]) => y - x > 0.5);
+    }
+
+    // A list of quads for one custom mesh.
+    quads() {
+        return { pos: [], nrm: [], uv: [], idx: [] };
+    }
+
+    // A quad (4 corners in order round it, its normal, 4 UVs) into q, in Babylon's own winding: the first
+    // triangle's cross product against the normal (skill render-conventions).
+    quad(q, pts, n, uvs) {
+        const o = q.pos.length / 3, [a, b, c] = pts;
+        for (let k = 0; k < 4; k++) { q.pos.push(...pts[k]); q.nrm.push(...n); q.uv.push(...uvs[k]); }
+        const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const along = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] > 0;
+        q.idx.push(...(along ? [o, o + 2, o + 1, o, o + 3, o + 2] : [o, o + 1, o + 2, o, o + 2, o + 3]));
+    }
+
+    meshOf(name, q, mat) {
+        if (!q.idx.length) return null;
+        const m = new BABYLON.Mesh(name, this.scene), vd = new BABYLON.VertexData();
+        vd.positions = q.pos;
+        vd.normals = q.nrm;
+        vd.uvs = q.uv;
+        vd.indices = q.idx;
+        vd.applyToMesh(m);
+        m.material = mat;
+        return m;
+    }
+
+    // The running water's picture (one tile, seamless): a dark ground with long pale streaks down it (v runs with
+    // the water); foam: the falls', more and paler streaks.
+    waterTexture(name, color, seed, foam) {
+        const W = 256, tex = new BABYLON.DynamicTexture(name, { width: W, height: W }, this.scene, true);
+        const ctx = /** @type {CanvasRenderingContext2D} */ (/** @type {unknown} */ (tex.getContext()));
+        const rnd = Dungeon3D.rng(seed), base = World3D.hexColor3(color), k = foam ? 1.5 : 1;
+        const rgb = (t, a) => 'rgba(' + Math.round(Math.min(1, base.r * t) * 255) + ',' + Math.round(Math.min(1, base.g * t) * 255) + ',' + Math.round(Math.min(1, base.b * t) * 255) + ',' + a + ')';
+        ctx.fillStyle = rgb(k, 1);
+        ctx.fillRect(0, 0, W, W);
+        const n = foam ? 160 : 110;
+        for (let q = 0; q < n; q++) {
+            const x = rnd() * W, y = rnd() * W, rx = 1 + rnd() * (foam ? 4 : 3), ry = 10 + rnd() * (foam ? 40 : 30);
+            const light = foam ? 'rgba(' + (170 + rnd() * 60 | 0) + ',' + (175 + rnd() * 60 | 0) + ',' + (165 + rnd() * 50 | 0) + ',' + (0.12 + rnd() * 0.3) + ')' : rgb(1.6 + rnd() * 1.4, 0.1 + rnd() * 0.22);
+            ctx.fillStyle = rnd() < 0.3 && !foam ? rgb(0.55, 0.35) : light;
+            for (const ox of [-W, 0, W]) for (const oy of [-W, 0, W]) { ctx.beginPath(); ctx.ellipse(x + ox, y + oy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+        }
+        tex.update(true);
+        tex.wrapU = tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+        return tex;
     }
 
     // --- Sky over the ravines (#81) ----------------------------------------------------------
@@ -924,6 +1238,9 @@ class Dungeon3D {
         this.time += dt;
         const f = this.c.flicker, t = this.time;
         for (const sh of this.flameSheets || []) Flipbook3D.step(sh, dt);
+        // the channel's water runs, the falls fall (the planes' v runs with the water: channelBoxes)
+        if (this.waterTex) this.waterTex.vOffset = (this.waterTex.vOffset + dt * this.c.waterSpeed / 200) % 1;
+        if (this.fallTex) this.fallTex.vOffset = (this.fallTex.vOffset + dt * this.c.fallSpeed / 120) % 1;
         for (const k of this.candles) {
             if (k.steady) continue;
             const w = 1 + f * (0.6 * Math.sin(9.1 * t + k.phase) + 0.4 * Math.sin(23.7 * t + 2 * k.phase));

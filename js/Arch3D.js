@@ -12,6 +12,9 @@
 const ARCH_LID_OPEN = 1.9;
 
 class Arch3D {
+    /** the props that hang on a wall: over a channel by that wall they stay where they are (buildProps) */
+    static ON_WALL = ['chalk', 'lantern_wall', 'rib', 'footbridge', 'channel', 'culvert'];
+
     /**
      * @param {Dungeon3D} dungeon
      * @param {Record<string, any>} world Explore.build(level)
@@ -63,6 +66,7 @@ class Arch3D {
         for (const id of Object.keys(world.rooms)) this.addProps(world.rooms[id]);
         for (const l of world.loot || []) this.addLoot(l);
         this.addLevelProps(world.props || []);
+        this.addLevelProps(dungeon.footbridgeProps());
         /** @type {Record<string, { flames: any[], coal: BABYLON.StandardMaterial, parts: BABYLON.Mesh[], smoke: BABYLON.Mesh, k: number, t: number, mats: BABYLON.StandardMaterial[] }>} the campfires (Fires.js) by id */
         this.fires = {};
         for (const f of dungeon.level.fires || []) this.addCampfire(f);
@@ -162,7 +166,11 @@ class Arch3D {
         const side = (cell - OW) / 2, parts = [];
         for (const a of this.world.arches) {
             // a floor dug under the level is lower than the level's own halls
-            const f = this.frame(a), OH = this.ohOf(a), ceil = st && st.down && a.j >= st.rows ? st.height - 4 : this.dungeon.c.ceiling;
+            const f = this.frame(a), below = !!(st && st.down && a.j >= st.rows);
+            // (the stone over a doorway down there keeps under the level's floor, its channel, its cells a step down)
+            const hx = Math.abs(f.tx) * cell / 2 + Math.abs(f.nx) * T / 2, hz = Math.abs(f.ty) * cell / 2 + Math.abs(f.ny) * T / 2;
+            const ceil = below ? Storeys3D.topAt(this.dungeon, [f.cx - hx, f.cy - hz, f.cx + hx, f.cy + hz]) - f.y0 - 2 : this.dungeon.c.ceiling;
+            const OH = Math.min(this.ohOf(a), ceil - 24);
             parts.push(this.boxAt(f, 'arch-stone', side, ceil, T, -(OW / 2 + side / 2), 0, ceil / 2));
             parts.push(this.boxAt(f, 'arch-stone', side, ceil, T, OW / 2 + side / 2, 0, ceil / 2));
             parts.push(this.boxAt(f, 'arch-stone', OW, ceil - OH, T, 0, 0, OH + (ceil - OH) / 2));
@@ -588,13 +596,18 @@ class Arch3D {
             // what hangs from the vault keeps to the room's vault, not to a platform under it (relief)
             const hung = ['beam', 'timber_arch', 'boards', 'post', 'skyhole', 'vines', 'lantern_hang', 'roots'].includes(p.t);
             const y = hung ? c.h - this.dungeon.riseAt(p.i, p.j) + this.dungeon.ceilRise(p.i, p.j) : c.h;
-            root.position.set(c.x + (p.dx || 0) * cell, (p.y || 0) + y, c.y + (p.dy || 0) * cell);
+            // 2026-12-02 the channel by a collector's wall: what was laid by that wall stands on its bed, in the water
+            const x = c.x + (p.dx || 0) * cell, z = c.y + (p.dy || 0) * cell;
+            const sunk = !hung && !Arch3D.ON_WALL.includes(p.t) && this.dungeon.inChannel(p.i, p.j, x, z, 0) ? this.dungeon.c.channelDepth - 2 : 0;
+            root.position.set(x, (p.y || 0) + y - sunk, z);
             root.rotation.y = Math.atan2(wx, wy) + (p.a || 0) * P / 180;          // local +Z toward the wall
             if (p.s) root.scaling.setAll(p.s);
             if (model) { this.addModelProp(p, root, out); continue; }
             if (p.t === 'beam' || p.t === 'timber_arch') { if (this.crossesHole(p, holes, cell)) { root.dispose(); continue; } }
             roots.push(root);
-            if (p.t === 'boards' && holes.length) this.boardsAround(p, holes, cell, box, mt); else build(p);
+            if (p.t === 'boards' && holes.length) this.boardsAround(p, holes, cell, box, mt);
+            else if (p.t === 'rib') build(this.ribOverChannel(p, root.rotation.y));
+            else build(p);
             root.computeWorldMatrix(true);
             if (o.boxes) out.boxes.push(this.propBox(p, root));
         }
@@ -613,6 +626,16 @@ class Arch3D {
         }
         for (const r of roots) r.dispose();
         return out;
+    }
+
+    // A collector's rib over a channel by one of its walls: that pilaster's foot goes down to the channel's bed
+    // (yaw: the prop's turn, its local x across the tunnel).
+    ribOverChannel(p, yaw) {
+        const d = this.dungeon, w = d.level.channel && d.level.channel[p.i + ',' + p.j];
+        if (!w || w.side == null) return p;
+        const [sx, sz] = Explore.DIRS[w.side], k = Math.cos(yaw) * sx - Math.sin(yaw) * sz;
+        if (Math.abs(k) < 0.5) return p;
+        return Object.assign({}, p, { sink: d.c.channelDepth, sinkSide: k > 0 ? 1 : -1 });
     }
 
     // A beam or an arch across the room runs through a hole in the vault: it is left out.

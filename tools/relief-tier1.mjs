@@ -176,14 +176,22 @@ export function reliefTier1(level, runs) {
   // down to the wells first (and the chamber under the square: its well); what does not reach one runs into
   // the cellar its run ends at (a culvert under the threshold); a cell lower than the next never feeds it
   const coll = (i, j) => !!channel[key(i, j)];
-  const sinkRoom = (i, j, wells) => DIRS.findIndex(([dx, dy]) => {
-    const r = roomAt[key(i + dx, j + dy)], rec = r && level.rooms.find(x => x.id === r);
-    return rec && (!wells || rec.own === 'well' || rec.id === 'B');
-  });
-  for (const wells of [true, false]) {
+  // the lowest room beside a cell (a well's only, or any); flat: none higher than the cell
+  const sinkRoom = (i, j, wells, flat) => {
+    let best = -1, low = Infinity;
+    DIRS.forEach(([dx, dy], d) => {
+      const k = key(i + dx, j + dy), r = roomAt[k], rec = r && level.rooms.find(x => x.id === r);
+      if (!rec || (wells && rec.own !== 'well' && rec.id !== 'B')) return;
+      const h = rise[k] || 0;
+      if (flat && h > (rise[key(i, j)] || 0)) return;
+      if (h < low) { low = h; best = d; }
+    });
+    return best;
+  };
+  for (const [wells, flat] of [[true, true], [false, true], [false, false]]) {
     const q = [];
     for (const k of Object.keys(channel)) {
-      const [i, j] = k.split(',').map(Number), d = sinkRoom(i, j, wells);
+      const [i, j] = k.split(',').map(Number), d = sinkRoom(i, j, wells, flat);
       if (channel[k].flow < 0 && d >= 0) { channel[k].flow = d; q.push([i, j]); }
     }
     while (q.length) {

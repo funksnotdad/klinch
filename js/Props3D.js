@@ -134,6 +134,8 @@ const Props3D = {
                 const w = p.w || 400, h = p.h || 420;
                 for (const sx of [-1, 1]) {
                     box(54, h, 44, sx * (w / 2 - 25), h / 2, 0, mt.stone);
+                    // its foot down to the bed of the channel by that wall (p.sink px deep on the side p.sinkSide)
+                    if (p.sink && p.sinkSide === sx) box(54, p.sink, 44, sx * (w / 2 - 25), -p.sink / 2, 0, mt.stone);
                     box(60, 14, 52, sx * (w / 2 - 25), 7, 0, mt.stone);
                     box(90, 44, 44, sx * (w / 2 - 60), h - 64, 0, mt.stone, 0, 0, sx * 0.6);
                 }
