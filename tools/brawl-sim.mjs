@@ -68,6 +68,11 @@ const READ = {
             for (const x of hist) for (const z of x.foe.atk) seen[z]++;
             block = shuffle(r, ZONES).sort((a, b) => seen[b] - seen[a]);
         }
+        if (e === 'communicant' && !(v.zones && v.zones.length)) {
+            // (2026-12-02) his bite goes into the head or the body, whichever the hero left open last exchange
+            const open = ['head', 'body'].filter(z => !(last && last.hero.block.includes(z)));
+            block = ranked(shuffle(r, open.length ? open : ['head', 'body']), r);
+        }
         if (e === 'scribe' || e === 'collector') {
             // his stylus (his fine) goes where the hero covered least: cover that too
             const cov = { head: 0, arms: 0, body: 0, legs: 0 };

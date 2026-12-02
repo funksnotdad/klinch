@@ -621,6 +621,22 @@ test('Гнилец (#129): после двух одинаковых приказ
   assert.ok(spits >= 5, 'плевков после повтора: ' + spits);
 });
 
+// 2026-12-02 (the author): the Communicant bites where the hero was open last exchange.
+test('Причастник кусает в голову или корпус, туда, что герой не закрыл в прошлом размене', () => {
+  const { Brawl } = load({ dnd: true });
+  let bites = 0;
+  for (let seed = 1; seed <= 80; seed++) for (const guard of ['body', 'head']) {
+    const s = Brawl.start('communicant', { seed });
+    Brawl.resolve(s, { atk: ['arms'], block: [guard] });
+    const pl = s.foe.plan;
+    if (s.phase !== 'choose' || pl.act === 'hug' || s.history[0].hero.block.join() !== guard) continue;
+    bites++;
+    assert.equal(pl.strikes[0].zone, guard === 'body' ? 'head' : 'body');
+    assert.match(pl.tell, /где вы открылись/);
+  }
+  assert.ok(bites >= 20, 'укусов ' + bites);
+});
+
 // #129 (2026-12-02): the weapons' own faces under the D&D rules.
 test('оружие (#129): молот сбивает с ног любым попавшим ударом (одна попытка за размен), копьё и древковое бьют первыми, булава проходит шлем, но не брюхо', () => {
   const { Brawl } = load({ dnd: true });

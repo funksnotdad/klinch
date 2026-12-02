@@ -909,14 +909,17 @@ const Brawl = {
 
     // Причастник: the bandaged head is always covered; he opens his arms to embrace (both blows land —
     // he holds the hero: the next exchange is sat out), or bites. The pose shows which.
+    // (2026-12-02, the author) The bite goes into the head or the body, whichever the hero left open last
+    // exchange (both open or both covered — either): a guard kept on the body all fight is bitten in the face.
     planCommunicant(s) {
         const p = this.params();
         if (this.rand(s) * 100 < p.communicantHugPct) {
             return { act: 'hug', strikes: [{ zone: 'arms', dmg: p.communicantHug }, { zone: 'body', dmg: p.communicantHug }], block: 'head',
                 pose: 'neutral', open: true, exact: true, tell: 'Раскрыл руки: обнимет — руки и корпус. Не закроете — держит размен' };
         }
-        return { act: 'strike', strikes: [{ zone: this.pick(s, ['head', 'body']), dmg: p.communicantBite }], block: 'head', pose: 'hunch', open: false,
-            tell: 'Шепчет, тянется ртом' };
+        const last = s.history.length ? s.history[s.history.length - 1].hero.block : [], open = ['head', 'body'].filter(z => !last.includes(z));
+        return { act: 'strike', strikes: [{ zone: this.pick(s, open.length ? open : ['head', 'body']), dmg: p.communicantBite }], block: 'head', pose: 'hunch', open: false,
+            tell: 'Шепчет, тянется ртом туда, где вы открылись' };
     },
 
     // Писарь «оформляет»: covers the zone the hero struck most over the whole fight, stabs the zone
