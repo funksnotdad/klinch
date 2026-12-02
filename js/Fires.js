@@ -24,7 +24,9 @@ const Fires = {
             sec: typeof SORTIE_FIRE_SEC !== U ? SORTIE_FIRE_SEC : 60,
             hp: typeof SORTIE_FIRE_HP !== U ? SORTIE_FIRE_HP : 60,
             step: typeof SORTIE_FIRE_STEP !== U ? SORTIE_FIRE_STEP : 6,
-            chance: typeof SORTIE_FIRE_CHANCE !== U ? SORTIE_FIRE_CHANCE : 30
+            chance: typeof SORTIE_FIRE_CHANCE !== U ? SORTIE_FIRE_CHANCE : 30,
+            restSec: typeof SORTIE_REST_SEC !== U ? SORTIE_REST_SEC : 150,
+            restTurnHp: typeof SORTIE_REST_TURN_HP !== U ? SORTIE_REST_TURN_HP : 3
         };
     },
 
@@ -103,6 +105,28 @@ const Fires = {
             profile.fires[id] = left - n;
         }
         return { healed: n, out: this.left(profile, id) <= 0, full: sortie.hp >= sortie.hpMax };
+    },
+
+    // 2026-12-02 a rest anywhere (no fire): slower than a fire. Where he can sit down: { ok, reason }.
+    canRest(sortie, world, s) {
+        const max = typeof EXPLORE_PRESSURE_MAX !== 'undefined' ? EXPLORE_PRESSURE_MAX : 6;
+        if (sortie.hp >= sortie.hpMax) return { ok: false, reason: 'HP и так полны' };
+        if (s.room && Explore.hostile(world, s, s.room)) return { ok: false, reason: 'сначала враг' };
+        if (s.pressure >= max) return { ok: false, reason: 'Чутьё ' + max + ', Хранилище не даст присесть' };
+        return { ok: true, reason: '' };
+    },
+
+    // dt seconds of such a rest: { healed, turns, full }. turns: the walkers' steps due (every restTurnHp HP, kept in st.turnAcc).
+    restSit(sortie, st, dt) {
+        const p = this.params();
+        st.acc = (st.acc || 0) + dt * sortie.hpMax / p.restSec;
+        const n = Math.max(0, Math.min(Math.floor(st.acc + 1e-9), sortie.hpMax - sortie.hp));
+        st.acc -= n;
+        sortie.hp += n;
+        st.turnAcc = (st.turnAcc || 0) + n;
+        const turns = Math.floor(st.turnAcc / p.restTurnHp);
+        st.turnAcc -= turns * p.restTurnHp;
+        return { healed: n, turns, full: sortie.hp >= sortie.hpMax };
     },
 
     // Seconds to sit till the hero is whole (or the fire has nothing left).

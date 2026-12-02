@@ -25,7 +25,7 @@ class SortieScene extends ExploreScene {
         this.game = game;
         this.profile = game.profile;
         this.sortie = game.sortie;
-        /** @type {{ id: string, acc: number, wait: number, crackle: number } | null} sitting by a campfire (Fires.js) */
+        /** @type {{ id: string, acc: number, wait: number, crackle: number, free?: boolean, turnAcc?: number } | null} sitting by a campfire (Fires.js) */
         this.sitting = null;
         for (const f of level.fires || []) this.arches.setFire(f.id, Fires.high(this.profile, f.id));
         // 2026-11-25 the traps of this Moon (Traps.js); what came of them already stays so
@@ -1252,7 +1252,25 @@ class SortieScene extends ExploreScene {
     // The button of a room with a fire: the same as a click on it.
     rest() {
         const f = Fires.near(this.level, this.world, this.s);
-        if (f) this.sitBy(f.id);
+        if (f && Fires.left(this.profile, f.id) > 0 && this.sortie.hp < this.sortie.hpMax) this.sitBy(f.id);
+        else this.restHere();
+    }
+
+    // 2026-12-02 a rest anywhere: slower than a fire, and every restTurnHp HP the walkers take a step; one who finds him
+    // breaks it (the same Explore.wait as at a fire).
+    restHere() {
+        if (!this.canAct() || this.encounter) return;
+        const can = Fires.canRest(this.sortie, this.world, this.s);
+        if (!can.ok) { this.seal('Не присесть: ' + can.reason + '.'); return; }
+        const h = this.hero, yaw = h.yaw || 0;
+        GameLog.event('отдых: сел', { hp: this.sortie.hp, cell: this.s.i + ',' + this.s.j });
+        this.queue = [];
+        this.sitting = { id: '', free: true, acc: 0, wait: 0, crackle: 0, turnAcc: 0 };
+        h.sit({ x: h.x + Math.sin(yaw) * 400, y: h.y - Math.cos(yaw) * 400 });
+        this.setHover('');
+        this.stats.rests++;
+        this.seal('Вы садитесь отдохнуть. Каждые ' + Fires.params().restTurnHp + ' HP мир делает ход.');
+        this.refresh();
     }
 
     sitBy(id) {
@@ -1280,7 +1298,8 @@ class SortieScene extends ExploreScene {
         if (!st) return;
         this.sitting = null;
         this.hero.sit(null);
-        GameLog.event('костёр: встал', { id: st.id, hp: this.sortie.hp, left: Fires.left(this.profile, st.id) });
+        if (st.free) GameLog.event('отдых: встал', { hp: this.sortie.hp });
+        else GameLog.event('костёр: встал', { id: st.id, hp: this.sortie.hp, left: Fires.left(this.profile, st.id) });
         if (line) this.seal(line);
         this.checkpoint();
         this.refresh();
@@ -1291,6 +1310,18 @@ class SortieScene extends ExploreScene {
         if (!st || this.dead) return;
         // he sits down first
         if (this.hero.seatK < 0.95) return;
+        if (st.free) {
+            const r = Fires.restSit(this.sortie, st, dt);
+            for (let k = 0; k < r.turns; k++) {
+                const ev = Explore.wait(this.world, this.s, false);
+                this.handle(ev);
+                this.refresh();
+                if (ev.some(e => e.type === 'encounter')) { this.standFromFire('Кто-то вышел на вас.'); this.encounterIn(ev); return; }
+            }
+            if (r.full) { Sfx.play('heal'); this.standFromFire('HP полны.'); return; }
+            this.sitText();
+            return;
+        }
         const so = this.sortie, P = Fires.params(), r = Fires.sit(this.profile, so, st.id, st, dt);
         if (r.healed) this.arches.setFire(st.id, Fires.high(this.profile, st.id));
         if ((st.crackle += dt) > 7) { st.crackle = 0; Sfx.play('fire', { volume: 0.35 }); }
@@ -1325,6 +1356,7 @@ class SortieScene extends ExploreScene {
         this.text('sHpText', 'HP ' + so.hp + ' / ' + so.hpMax);
         const hb = UI.get('sHpBar');
         if (hb) hb.setValue(so.hp / so.hpMax);
+        if (st.free) { this.text('doorHint', 'Отдых: HP ' + so.hp + ' / ' + so.hpMax + ', ещё ' + Math.ceil((so.hpMax - so.hp) * Fires.params().restSec / so.hpMax) + ' с. Клик или пробел, чтобы встать'); return; }
         this.text('doorHint', 'У костра: ещё ' + Math.ceil(Fires.secondsLeft(this.profile, so, st.id, st)) + ' с, в огне ' + Fires.left(this.profile, st.id) + ' HP. Клик или пробел, чтобы встать');
     }
 
@@ -1803,8 +1835,11 @@ class SortieScene extends ExploreScene {
         const so = this.sortie, p = this.profile;
         // a room with a fire: the button sits him down by it
         const fire = this.encounter ? null : Fires.near(this.level, this.world, this.s), wood = fire ? Fires.left(p, fire.id) : 0;
-        this.show('restBtn', !!fire && !this.sitting);
-        if (fire) this.text('restBtn', wood <= 0 ? 'Костёр догорел' : so.hp >= so.hpMax ? 'Костёр: HP полны' : 'К огню, в нём ' + wood + ' HP');
+        const burning = fire && wood > 0;
+        const rb = UI.get('restBtn'), actB = UI.get('sAct');
+        if (rb) rb.def.y = actB && actB.visible ? 150 : 96;       // above the action button when there is one
+        this.show('restBtn', !this.encounter && !this.sitting && !this.dead);
+        this.text('restBtn', burning ? (so.hp >= so.hpMax ? 'Костёр: HP полны' : 'К огню, в нём ' + wood + ' HP') : so.hp >= so.hpMax ? 'Отдых: HP полны' : 'Отдохнуть здесь (H)');
         if (this.sitting) this.sitText();
         const more = BRAWL_HEAL.left(so);
         const hurt = Sortie.hurtWords(p);
@@ -1870,6 +1905,9 @@ class SortieScene extends ExploreScene {
         window.addEventListener('keydown', (e) => {
             if (!this.dead && this.act && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); this.actBreak('вы отступили'); return; }
             if (!this.dead && this.sitting && !e.repeat && ['Space', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); up(); }
+        }, own);
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyH' && !e.repeat && !this.dead && !this.locked && !this.fight.active && !this.sitting && !this.game.heroWin.isOpen) { e.preventDefault(); this.rest(); }
         }, own);
         for (let k = 0; k < 3; k++) { const b = UI.get('sBelt' + k); if (b) b.onClick(() => this.useBelt(k)); }
         window.addEventListener('keydown', (e) => {
