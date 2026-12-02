@@ -120,7 +120,15 @@ export const kitBot = (Brawl, enemy, main, seed) => {
         let st = Brawl.readyStance(s, main);
         if (v.act === 'windup' || v.act === 'back') st = ready.reduce((a, b) => (aim(Brawl, s, b, z).worth > aim(Brawl, s, a, z).worth ? b : a), st);
         // (D&D, PT 2026-11-20: a guard lets blows through on the dice — never give up the blows for it)
-        if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) st = ready.filter(x => x.b >= 2 && (!s.dnd || x.a > 0)).sort((a, b) => b.a - a.a)[0] || st;
+        // (2026-12-02) two guards against a swing only when they cost no blow's worth, or when the pace so
+        // far finishes him before the round limit anyway (his HP and the damage dealt are on the screen):
+        // a sword and a shield covering every swing of the Drowned struck at half strength till time ran out
+        if (v.act === 'swing' || (v.zones && v.zones.length >= 2)) {
+            const two = ready.filter(x => x.b >= 2 && (!s.dnd || x.a > 0)).sort((a, b) => b.a - a.a)[0];
+            const w1 = aim(Brawl, s, st, z).worth, pace = s.history.length ? s.dealt / s.history.length : w1 * 0.6;
+            const left = Brawl.params().roundLimit - s.round + 1;
+            if (two && (aim(Brawl, s, two, z).worth >= w1 || s.foe.hp <= pace * left * 0.75)) st = two;
+        }
         return { stance: st.id, atk: aim(Brawl, s, st, z).atk, block: z.block.slice(0, st.b) };
     };
 };
