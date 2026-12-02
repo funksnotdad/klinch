@@ -14,6 +14,9 @@
 /** @satisfies {Record<string, any>} */
 const Storeys = {
     DIRS: [[0, -1], [1, 0], [0, 1], [-1, 0]],
+    // relief steps: 20 px high, 32 px deep (a flight of 60 px — 3 of them, of 120 — 6)
+    STEP_RISE: 20,
+    STEP_RUN: 1.6,
 
     layer(level, j) {
         const st = level.storeys;
@@ -51,9 +54,39 @@ const Storeys = {
         return level.storeys ? this.elevation(level, this.layer(level, j)) : 0;
     },
 
+    // + the cell's own step up or down from its floor (level.rise, tier 1: a raised cellar, a platform in a hall)
     floorY(level, i, j) {
-        if (!level.storeys) return 0;
-        return this.baseY(level, j) + (this.isRamp(level, i, j) ? level.storeys.height / 2 : 0);
+        const own = this.rise(level, i, j);
+        if (!level.storeys) return own;
+        return this.baseY(level, j) + (this.isRamp(level, i, j) ? level.storeys.height / 2 : 0) + own;
+    },
+
+    // Relief (2026-12-02): a cell a step above or below the rest of its floor, px (60 or 120; a minus — down).
+    rise(level, i, j) {
+        return (level.rise && level.rise[i + ',' + j]) || 0;
+    },
+
+    // The way a step between two neighbour cells of one floor goes: 'flat', 'treads' (steps by the edge, in the lower
+    // cell), 'ledge' (no steps: only down, over the edge).
+    edgeShape(level, i, j, ni, nj) {
+        const a = this.rise(level, i, j), b = this.rise(level, ni, nj);
+        if (a === b) return 'flat';
+        const k = i + ',' + j + '>' + ni + ',' + nj, back = ni + ',' + nj + '>' + i + ',' + j;
+        return (level.treads || []).some(t => t === k || t === back) ? 'treads' : 'ledge';
+    },
+
+    // The height under the feet at the share t of a step from a cell (h0) to its neighbour (h1) over an edge of that
+    // shape: the steps lie in the lower cell by the edge (STEP_RUN px deep per px of height), a ledge drops right at it.
+    alongEdge(h0, h1, shape, t, cell) {
+        if (shape === 'flat' || h0 === h1) return h0 + (h1 - h0) * t;
+        const TREAD = Math.min(0.45, Math.abs(h1 - h0) * this.STEP_RUN / (cell || 800));
+        if (shape === 'treads') {
+            const a = h1 > h0 ? 0.5 - TREAD : 0.5, k = Math.max(0, Math.min(1, (t - a) / TREAD));
+            return h0 + (h1 - h0) * k;
+        }
+        // a ledge: flat to the edge, then down fast (a jump; up never comes here)
+        const k = Math.max(0, Math.min(1, (t - 0.5) / 0.12));
+        return h0 + (h1 - h0) * k * k;
     },
 
     // 'i,j:dir' -> where a step that way leads: { ni, nj, kind, oneWay, hurt }.

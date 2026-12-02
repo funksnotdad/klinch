@@ -41,6 +41,7 @@ const Shortcuts = {
             if (list.some(x => Math.abs(x.near[0] - c.near[0]) + Math.abs(x.near[1] - c.near[1]) < P.apart || Math.abs(x.far[0] - c.far[0]) + Math.abs(x.far[1] - c.far[1]) < P.apart)) continue;
             if (list.some(x => x.cells.some(([i, j]) => c.cells.some(([a, b]) => Math.abs(a - i) + Math.abs(b - j) <= 1)))) continue;
             for (const [i, j] of c.cells) out.map[j] = out.map[j].slice(0, i) + ';' + out.map[j].slice(i + 1);
+            Explore.setRise(out, c.cells, Explore.riseAt(out, c.near[0], c.near[1]));
             const id = 'sc' + tier + (level.name || '').replace(/\W/g, '') + list.length, last = c.cells[c.cells.length - 1];
             out.gates.push({ id, kind: 'bolt', i: last[0], j: last[1], ni: c.far[0], nj: c.far[1], open: false, rooms: [], lever: { i: c.far[0], j: c.far[1], dir: c.back, hidden: false } });
             list.push(Object.assign({ id }, c));
@@ -100,6 +101,7 @@ const Shortcuts = {
                 const ai = i + dx * k, aj = j + dy * k, ka = ai + ',' + aj;
                 if (!world.roomAt[aj] || layer(aj) !== layer(j) || !plain(ch(ai, aj)) || !(ka in from) || bad(ai, aj) || busy.has(ka)) continue;
                 if (busy.has(i + ',' + j + ':' + dir) || busy.has(ka + ':' + ((dir + 2) % 4))) continue;
+                if (Explore.riseAt(level, i, j) !== Explore.riseAt(level, ai, aj)) continue;      // no steps dug in a crawl (relief)
                 const a = from[i + ',' + j], b = from[ka], walk = this.dist(world, open, [i, j])[ka];
                 const gain = (walk == null ? Infinity : walk) - (cells.length + 1);
                 if (gain < P.gain || Math.abs(a - b) < cells.length + 1 + P.gain / 2) continue;

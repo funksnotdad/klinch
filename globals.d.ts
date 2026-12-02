@@ -145,6 +145,14 @@ interface LevelDef {
     floorTile?: number;
     /** 2026-11-21: map px rects [x0, y0, x1, y1] where the floor is cut (a channel sunk in it) */
     floorCuts?: number[][];
+    /** 2026-12-02 relief (tools/relief-tier1.mjs): 'i,j' -> px a cell stands above (or below) its floor */
+    rise?: Record<string, number>;
+    /** edges 'i,j>ni,nj' with steps on them; the edges a channel cuts with no bridge; the bridges over a channel */
+    treads?: string[];
+    banks?: string[];
+    footbridges?: string[];
+    /** a collector cell's channel: by the wall `side` (dir), or round the inner corner of a turn; the water runs to `flow` (dir, -1 still) */
+    channel?: Record<string, { side?: number; corner?: number[]; flow: number }>;
     torchIntensity?: number;
     /** Duel gym: the enemy's cell (the hero starts one cell south of it, facing north). */
     duel?: { i: number; j: number };

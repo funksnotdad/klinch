@@ -45,6 +45,7 @@ const Cracks = {
             if (list.length >= P.n) break;
             if (list.some(x => Math.abs(x.i - c.i) + Math.abs(x.j - c.j) < P.apart)) continue;
             out.map[c.cj] = out.map[c.cj].slice(0, c.ci) + ';' + out.map[c.cj].slice(c.ci + 1);
+            Explore.setRise(out, [[c.ci, c.cj]], Explore.riseAt(out, c.i, c.j));
             const id = 'crack' + tier + '_' + list.length, source = 't' + tier + '_crack_' + list.length, [dx, dy] = Explore.DIRS[c.dir];
             out.gates.push({ id, kind: 'crack', i: c.i, j: c.j, ni: c.ci, nj: c.cj, open: false, rooms: [], lever: { i: c.i, j: c.j, dir: c.dir, hidden: false } });
             if (typeof SORTIE_SOURCES !== 'undefined') SORTIE_SOURCES[source] = { type: 'rich_chest', sure: true, name: 'Тайник за треснувшей стеной' };

@@ -29,6 +29,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { dressLevel, checkDressed } from './level-kit.mjs';
 import { handEdits, houseWays, mirrorRooms } from './house-ways.mjs';
+import { reliefTier1, checkRelief } from './relief-tier1.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'js', 'LevelsTier1.js');
@@ -557,6 +558,8 @@ for (let tries = 0; ; tries++) {
   variants.B = levelOf('B', B);
   variants.A.breaks = bA;
   variants.B.breaks = bB;
+  variants.A.runs = A.runs;
+  variants.B.runs = B.runs;
   break;
 }
 const errors = checkLevel(variants.A).concat(checkLevel(variants.B));
@@ -573,9 +576,13 @@ const mirrored = mirrorRooms(variants.A, variants.B);
 const waysB = houseWays(variants.B, { edits, prefer: waysA.placed });
 const dressed = checkDressed(variants.A).concat(checkDressed(variants.B));
 if (dressed.length) { console.error(dressed.join('\n')); process.exit(1); }
+// 2026-12-02 the relief: steps up and down, platforms in the halls, the channel by the wall (tools/relief-tier1.mjs)
+const reliefBad = reliefTier1(variants.A, variants.A.runs).concat(reliefTier1(variants.B, variants.B.runs));
+reliefBad.push(...checkRelief(variants.A), ...checkRelief(variants.B));
+if (reliefBad.length) { console.error(reliefBad.join('\n')); process.exit(1); }
 
 const dump = (name, level) => {
-  const { breaks, ...rec } = level;
+  const { breaks, runs, ...rec } = level;
   const lines = ['/** @type {LevelDef} */', 'const ' + name + ' = {'];
   const keys = Object.keys(rec);
   keys.forEach((k, n) => {

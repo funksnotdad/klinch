@@ -76,7 +76,7 @@ const Explore = {
         const gates = (level.gates || []).map(g => Object.assign({}, g));
         for (const g of gates) { gateAt[g.i + ',' + g.j + '>' + g.ni + ',' + g.nj] = g; gateAt[g.ni + ',' + g.nj + '>' + g.i + ',' + g.j] = g; }
         const exits = (level.rooms || []).filter(r => r.kind === 'exit');
-        const world = { storeys: level.storeys || null, links: typeof Storeys !== 'undefined' ? Storeys.links(level) : {}, w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
+        const world = { storeys: level.storeys || null, links: typeof Storeys !== 'undefined' ? Storeys.links(level) : {}, relief: this.reliefOf(level), w, h, rows, roomAt, rooms, enemies, arches: [], archAt: {}, gates, gateAt, shift: level.shift || null,
             /** @type {Record<string, any>[]} M17: enemies walking their routes */
             patrols: guards.concat((level.patrols || []).map(p => Object.assign({}, p))),
             // the entrance (the first exit) — where every floor cell must lead; #81: a district may
@@ -184,6 +184,37 @@ const Explore = {
         return ch === '.' || ch === ',' || ch === ':' || ch === ';' || ch === '=' || ch === '/';
     },
 
+    // Relief (2026-12-02, tier 1): cells a step above or below the rest (level.rise, px), the edges with steps
+    // (level.treads) and the edges a channel cuts with no bridge over it (level.banks), 'i,j>ni,nj' both ways.
+    reliefOf(level) {
+        if (!level.rise && !level.banks) return null;
+        const both = (list) => { const out = new Set(); for (const e of list || []) { out.add(e); out.add(e.split('>').reverse().join('>')); } return out; };
+        return { rise: level.rise || {}, treads: both(level.treads), banks: both(level.banks) };
+    },
+
+    // Cells dug later (a crack's hollow, a shortcut's crawl) stand at the height of the cell they open off.
+    riseAt(level, i, j) { return (level.rise && level.rise[i + ',' + j]) || 0; },
+    setRise(level, cells, r) {
+        if (!r) return;
+        level.rise = Object.assign({}, level.rise);
+        for (const [i, j] of cells) level.rise[i + ',' + j] = r;
+    },
+
+    // What stops a step between neighbour cells of one floor: '' nothing; 'ledge' — up a ledge with no steps there
+    // (down is a jump, free); 'bank' — over a channel with no bridge.
+    edge(world, i, j, ni, nj) {
+        const R = world.relief;
+        if (!R || Math.abs(ni - i) + Math.abs(nj - j) !== 1) return '';
+        const k = i + ',' + j + '>' + ni + ',' + nj;
+        if (R.banks.has(k)) return 'bank';
+        return (R.rise[ni + ',' + nj] || 0) > (R.rise[i + ',' + j] || 0) && !R.treads.has(k) ? 'ledge' : '';
+    },
+
+    // A way there and back (the walkers, the autopath and «every cell leads to the entrance» take only these).
+    twoWay(world, i, j, ni, nj) {
+        return !this.edge(world, i, j, ni, nj) && !this.edge(world, ni, nj, i, j);
+    },
+
     // The way between floors a step from a cell takes (Storeys.links), or null.
     link(world, i, j, dir) {
         return world.links[i + ',' + j + ':' + dir] || null;
@@ -201,6 +232,7 @@ const Explore = {
         for (let dir = 0; dir < 4; dir++) {
             const l = this.link(world, i, j, dir);
             if (l && (l.oneWay || (walker && l.kind === 'ladder'))) continue;
+            if (!l && world.relief && !this.twoWay(world, i, j, i + this.DIRS[dir][0], j + this.DIRS[dir][1])) continue;     // a ledge, a channel
             out.push(l ? [l.ni, l.nj] : [i + this.DIRS[dir][0], j + this.DIRS[dir][1]]);
         }
         return out;
@@ -502,6 +534,8 @@ const Explore = {
         const dir = (s.facing + (back ? 2 : 0)) % 4, link = this.link(world, s.i, s.j, dir), [ni, nj] = this.next(world, s.i, s.j, dir);
         if (link && back && link.kind !== 'stair') return { ok: false, reason: link.kind === 'ladder' ? 'сзади скобы, повернитесь к ним' : 'сзади край', ni, nj, arch: null };
         if (!this.isFloor(world, ni, nj)) return { ok: false, reason: (world.rows[nj] || '')[ni] === 'o' ? 'обрыв' : (world.rows[nj] || '')[ni] === '!' ? 'решётка вмурована в камень, туда другой путь' : 'стена', ni, nj, arch: null };
+        const cut = link ? '' : this.edge(world, s.i, s.j, ni, nj);
+        if (cut) return { ok: false, reason: cut === 'bank' ? 'канал, мостика тут нет' : 'уступ, ступени в другом месте', ni, nj, arch: null };
         const arch = this.arch(world, s.i, s.j, ni, nj);
         const g = this.gate(world, s.i, s.j, ni, nj);
         if (g && !s.gates[g.id]) return { ok: false, reason: g.kind === 'bridge' ? 'мостки подняты' : g.kind === 'grate' ? 'решётка опущена' : g.kind === 'sluice' ? 'заслонка держит воду' : g.kind === 'bolt' ? 'дверь на засове с той стороны' : g.kind === 'ladder' ? (s.i === g.lever.i && s.j === g.lever.j ? 'лестница лежит у стены, её надо поставить' : 'под люком нет лестницы') : g.kind === 'crack' ? 'стена в трещинах, её можно проломить' : 'проход замурован', ni, nj, arch };
@@ -512,13 +546,13 @@ const Explore = {
     step(world, s, back) {
         const can = this.canStep(world, s, back);
         if (!can.ok) return [{ type: 'blocked', reason: can.reason, arch: can.arch ? can.arch.id : '' }];
-        const before = s.pressure;
+        const before = s.pressure, jump = !can.link && !!world.relief && !this.twoWay(world, s.i, s.j, can.ni, can.nj);
         s.i = can.ni;
         s.j = can.nj;
         s.steps++;
         s.actions++;
         /** @type {Record<string, any>[]} */
-        const ev = [Object.assign({ type: 'step', back: !!back }, can.link ? { way: can.link.kind, up: can.link.up, hurt: can.link.hurt } : {}), ...this.arrive(world, s)];
+        const ev = [Object.assign({ type: 'step', back: !!back }, can.link ? { way: can.link.kind, up: can.link.up, hurt: can.link.hurt } : {}, jump ? { ledge: true } : {}), ...this.arrive(world, s)];
         // The pair switches after the step and before its fight: the encounter goes last. Then the
         // patrols: the hero walked into one — a fight; else they take their step.
         const fight = ev.filter(e => e.type === 'encounter');
@@ -651,6 +685,7 @@ const Explore = {
     // Can a patrol pass between two neighbour cells: no shut door, no sealed seam (it opens nothing);
     // pt — the walker: one with `doors` (the Shade, PT 2026-11-20) opens a shut door.
     passable(world, s, i, j, ni, nj, pt) {
+        if (world.relief && !this.twoWay(world, i, j, ni, nj)) return false;
         const a = this.arch(world, i, j, ni, nj);
         if (a && a.door && !s.open[a.id] && (!(pt && pt.doors) || this.isLocked(world, a))) return false;
         const g = this.gate(world, i, j, ni, nj);
