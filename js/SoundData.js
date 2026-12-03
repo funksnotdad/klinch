@@ -22,7 +22,7 @@ const SOUND_FX = {
     rumble: { files: ['assets/sounds/fx_rumble.mp3'], volume: 0.7 },
     menuDistant: {
         files: ['assets/sounds/fx_menu_distant_drop.mp3', 'assets/sounds/fx_menu_distant_thump.mp3', 'assets/sounds/fx_menu_distant_stone.mp3'],
-        volume: 0.43, rate: [0.94, 1.04]
+        volume: 0.3, rate: [0.94, 1.04]
     },
     shift: { files: ['assets/sounds/fx_shift.mp3'], volume: 0.85 },
     sense: { files: ['assets/sounds/fx_sense.mp3'], volume: 0.5 },
@@ -166,7 +166,7 @@ const SOUND_MENU_FIRES = ['assets/sounds/env_menu_brazier_l.wav', 'assets/sounds
 
 /** A place: [music, ambience, volume of the music]. Town places by TOWN_PLACES id, tiers by number. */
 const SOUND_SCENES = {
-    menu: ['menu', '', 0.8],
+    menu: ['menu', '', 1],
     town: ['town', 'town', 0.7],
     'town:crypt': ['town', 'crypt', 0.5],
     'town:cemetery': ['town', 'cemetery', 0.6],
@@ -301,7 +301,7 @@ const Sfx = {
         SOUND_MENU_FIRES.forEach((file, i) => {
             if (fireAges[i] < 0 || this.menuFires[i]) return;
             this.menuFires[i] = Sound3D.play(file, {
-                loop: true, channel: 'ambience', volume: i ? 0.68 : 0.59, fadeIn: 0.55
+                loop: true, channel: 'ambience', volume: i ? 0.35 : 0.3, fadeIn: 0.55
             });
         });
         const ctx = Sound3D.ctx;
