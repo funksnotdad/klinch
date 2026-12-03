@@ -122,7 +122,7 @@
                 background-image: url("assets/art/hunger-menu-poster-compact.webp");
             }
             [data-ui="menuShade"] {
-                opacity: 1 !important;
+                /* Keep the layout's opacity: the GUI buttons share the canvas under this shade. */
                 background: linear-gradient(0deg, #080706, #080706df 12%, #080706aa 24%,
                     #08070628 40%, transparent 52%) !important;
             }
@@ -134,20 +134,20 @@
                 top: auto !important;
                 bottom: 20px;
                 width: min(329px, calc(100% - 34px)) !important;
-                height: 400px !important;
+                height: 424px !important;
                 transform: translateX(-50%) !important;
             }
             [data-ui="menuTitle"] {
                 left: 50% !important;
                 top: auto !important;
-                bottom: 268px !important;
+                bottom: 260px !important;
                 transform: translateX(-50%) !important;
-                width: min(300px, 85%) !important;
+                width: min(337px, 96%) !important;
                 height: auto !important;
-                aspect-ratio: 683 / 104;
+                aspect-ratio: 767 / 174;
             }
             [data-ui="menuSub"] { top: 72px !important; }
-            [data-ui="menuInfo"] { top: 8px !important; bottom: 304px; left: 0 !important; right: 0; text-align: center; }
+            [data-ui="menuInfo"] { top: 8px !important; bottom: 328px; left: 0 !important; right: 0; text-align: center; }
             [data-ui="menuInfo"] > div { text-align: center !important; }
             [data-ui="menuContinue"], [data-ui="menuNew"] { width: 100% !important; }
         }

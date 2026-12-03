@@ -8,6 +8,7 @@
 
 /** @satisfies {Record<string, any>} */
 const UI_THEME = {
+    BRAND: '#f0dcb4',              // Hungerdeep wordmark and main menu navigation
     BONE: '#e8e4da',
     RED: '#b5463c',
     INK: '#0b0a09',

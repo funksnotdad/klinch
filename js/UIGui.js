@@ -367,13 +367,14 @@ class GuiElement {
             t.fontFamily = head ? T.HEAD_FONT : T.TEXT_FONT;
             t.fontWeight = head ? '500' : '400';
             t.fontSize = px(head ? Math.round(size * 1.3) : size);
-            t.color = T.BONE;
+            t.color = nav ? T.BRAND : T.BONE;
             t.lineSpacing = px(Math.round(size * 0.2));
             t.width = '100%';
             t.height = '100%';
             t.textHorizontalAlignment = left ? C.HORIZONTAL_ALIGNMENT_LEFT : C.HORIZONTAL_ALIGNMENT_CENTER;
             t.alpha = !this.enabled ? off : primary ? 1 : idle + (1 - idle) * this.lit;
             l.isVisible = !!text && this.enabled;
+            l.background = t.color;
             l.height = px(line);
             l.width = left || nav ? '48px' : (under * 100) + '%';
             l.horizontalAlignment = left ? C.HORIZONTAL_ALIGNMENT_LEFT : C.HORIZONTAL_ALIGNMENT_CENTER;

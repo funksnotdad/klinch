@@ -321,9 +321,10 @@ const menu = [
   p('menuShade', 'menuDim', 'top-left', 0, 0, 0, 0, { stretch: 'both', fill: '#0c0a0b', border: '', radius: 0, alpha: 0.08 }),
   b('menuBlock', 'menuDim', 'top-left', 0, 0, 0, 0, '', { stretch: 'both', fill: '', border: '', radius: 0, visible: 0 }),
   p('menuPanel', 'menuDim', 'middle-left', 65, 16, 329, 344, { fill: '', border: '', radius: 0, alpha: 1 }),
-  img('menuTitle', 'menuDim', 'middle-left', 64, -104, 289, 44, { src: 'assets/ui/hungerdeep-wordmark.svg' }),
+  // The drawing extends to the left of the H. Align the letter with the menu text.
+  img('menuTitle', 'menuDim', 'middle-left', 38, -132, 476, 108, { src: 'assets/ui/hungerdeep-wordmark.svg' }),
   t('menuSub', 'menuPanel', 'top-left', 1, 84, 'Кромка. Сорок один житель и спуск в Хранилище.', 14, { color: '#b5a28a', visible: 0 }),
-  t('menuInfo', 'menuPanel', 'top-left', 1, 84, '', 13, { color: '#dfcfb9' }),
+  t('menuInfo', 'menuPanel', 'top-left', 1, 84, '', 13, { color: '#f0dcb4', alpha: 0.82 }),
   // 2026-12-02 (#142): the buttons are drawn by the Babylon GUI layer (Theme.js, UIGui.js), a list
   // on the left under the logo so the room behind stays open.
   p('menuNav', 'menuDim', 'middle-left', 65, 54, 297, 160, { fill: '', border: '', radius: 0, alpha: 1 }),
